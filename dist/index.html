@@ -685,6 +685,7 @@ a {
 }
 
 .row-left {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -700,9 +701,12 @@ a {
   padding: 3px 8px;
   border-radius: 6px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .row-title {
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -863,13 +867,20 @@ a {
 }
 
 .select-clean {
+  appearance: none;
+  -webkit-appearance: none;
   height: 36px;
-  padding: 0 11px;
+  line-height: 34px;
+  padding: 0 30px 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352565e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
   font-size: 13px;
   font-weight: 500;
+  cursor: pointer;
 }
 
 /* Task Cards & Kanban (1 Click Card = Open; 1 Subtle Mail Icon = Nudge) */
@@ -1095,15 +1106,25 @@ a {
   padding: 0 7px;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: transparent;
+  background-color: transparent;
   font-size: 13px;
 }
+.cell-select {
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 28px;
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%237a7f87' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  cursor: pointer;
+}
 .cell-input:hover,
-.cell-select:hover { background: var(--bg-subtle); }
+.cell-select:hover { background-color: var(--bg-subtle); }
 .cell-input:focus,
 .cell-select:focus {
   outline: none;
-  background: #ffffff;
+  background-color: #ffffff;
   border-color: var(--g-blue);
 }
 
@@ -1343,9 +1364,19 @@ a {
   padding: 0 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  background: #ffffff;
+  background-color: #ffffff;
   font-size: 13.5px;
   transition: border-color 0.14s ease;
+}
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 36px;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352565e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
 }
 .field textarea {
   height: auto;
