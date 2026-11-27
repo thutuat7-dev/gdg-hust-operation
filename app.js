@@ -22,7 +22,7 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v9";
+  const STORAGE_KEY = "gdg-hust-ope-v10";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
@@ -169,11 +169,12 @@
     return `${formatShortDateVN(startIso)} – ${formatDateVN(endIso)}`;
   }
 
+  // Vietnamese GivenName[0] + FamilyName[0] (e.g., Ninh Thị Thùy Dương -> DN)
   function getInitials(fullName) {
     const words = String(fullName || "").trim().split(/\s+/).filter(Boolean);
     if (words.length === 0) return "GD";
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-    return (words[words.length - 2].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+    return (words[words.length - 1].charAt(0) + words[0].charAt(0)).toUpperCase();
   }
 
   function getShortName(fullName) {
@@ -205,14 +206,29 @@
     }
   }
 
+  function dateToneClass(status) {
+    switch (status) {
+      case "Hoàn thành":
+      case "Đã xác nhận":
+        return "date-green";
+      case "Chờ chốt ngày":
+      case "Dự kiến":
+        return "date-yellow";
+      case "Bị chặn":
+        return "date-red";
+      default:
+        return "";
+    }
+  }
+
   function teamBadgeClass(teamCode) {
     if (teamCode === "HR") return "badge-green";
     if (teamCode === "PR") return "badge-red";
     if (teamCode === "Event") return "badge-blue";
-    return "badge-neutral";
+    return "badge-yellow";
   }
 
-  // ---------- Persistence ----------
+  // ---------- Persistence, Live System Status (#1) & Undo Freedom (#3) ----------
   function createSeedState() {
     const workbooks = {};
     HK1_EVENTS.forEach((ev) => {
@@ -264,13 +280,83 @@
   }
 
   let state = loadState();
+  const undoStack = [];
+  let syncTimer = null;
 
-  function saveState() {
+  function flashSyncStatus(text) {
+    const wrap = document.getElementById("sync-status");
+    const txtEl = document.getElementById("sync-text");
+    if (!wrap || !txtEl) return;
+    wrap.classList.add("is-saving");
+    txtEl.textContent = "Đang lưu...";
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      wrap.classList.remove("is-saving");
+      txtEl.textContent = text || "Đã lưu vừa xong";
+    }, 280);
+  }
+
+  function saveState(toastMessage) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_err) {
       // ignore storage quota
     }
+    flashSyncStatus("Đã lưu tự động");
+    if (toastMessage) {
+      showToast(toastMessage);
+    }
+  }
+
+  // Heuristic #3: User Control & Freedom — 1-Click Undo Snapshot
+  function pushUndo(actionLabel) {
+    undoStack.push({
+      label: actionLabel,
+      snapshot: deepClone(state),
+    });
+    if (undoStack.length > 15) undoStack.shift();
+    showToast(actionLabel, true);
+  }
+
+  function performUndo() {
+    if (undoStack.length === 0) {
+      showToast("Không có thao tác nào cần hoàn tác");
+      return;
+    }
+    const last = undoStack.pop();
+    state = last.snapshot;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_err) {
+      // ignore
+    }
+    flashSyncStatus("Đã hoàn tác");
+    showToast(`Đã hoàn tác: ${last.label}`, false);
+    renderApp();
+  }
+
+  // ---------- Toast (Supports Inline Undo Button!) ----------
+  let toastTimer = null;
+  function showToast(message, withUndo) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.innerHTML = `
+      <span>${esc(message)}</span>
+      ${
+        withUndo && undoStack.length > 0
+          ? `<button type="button" id="toast-undo-trigger" class="toast-undo-btn">${ICONS.undo}<span>Hoàn tác</span></button>`
+          : ""
+      }
+    `;
+    el.classList.add("is-visible");
+    const undoBtn = document.getElementById("toast-undo-trigger");
+    if (undoBtn) {
+      undoBtn.addEventListener("click", () => performUndo());
+    }
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove("is-visible");
+    }, withUndo ? 5500 : 3200);
   }
 
   // ---------- People & Auth ----------
@@ -460,7 +546,7 @@
     };
   }
 
-  // ---------- Modal System (4-Color Ribbon + 1 Close X + Tactile Footer) ----------
+  // ---------- Modal System ----------
   const modal = document.getElementById("modal");
   const modalForm = document.getElementById("modal-form");
 
@@ -482,7 +568,7 @@
       </div>
       <div class="modal-head">
         <h2 id="modal-title" class="modal-title">${esc(title)}</h2>
-        <button type="button" class="icon-btn js-close-modal" aria-label="Đóng">${ICONS.close}</button>
+        <button type="button" class="icon-btn js-close-modal" aria-label="Đóng (Esc)">${ICONS.close}</button>
       </div>
       <div class="modal-body">${bodyHtml}</div>
       <div class="modal-foot">${footHtml}</div>
@@ -495,21 +581,88 @@
     if (onMount) onMount(modalForm, modal);
   }
 
+  // Heuristic #10: Contextual Help & Keyboard Shortcuts Guide
+  function showHelpGuideModal(me) {
+    const roleSteps = !me
+      ? [
+          { bg: "#FFE078", text: "Đăng nhập bằng đúng <strong>Gmail CLB đã đăng ký</strong> trong danh sách Operation Gen 6 và mật khẩu cá nhân." },
+          { bg: "#E6F7EB", text: "Nếu quên mật khẩu hoặc đổi Gmail, nhắn 2 Trưởng ban Operation (Thùy Dương / Tâm Thư) cấp lại trong mục <strong>Thành viên</strong>." },
+        ]
+      : me.role === "admin"
+      ? [
+          { bg: "#FFE078", text: "<strong>Giao việc & Nhắc mail:</strong> Bấm <code>+ Giao việc</code> (hoặc phím <code>N</code>), chọn đúng mảng HR/PR/Event và gửi nhắc việc qua chuông + Gmail." },
+          { bg: "#E8F2FF", text: "<strong>Quản lý Sự kiện:</strong> Bấm thẳng vào dòng sự kiện bất kỳ để mở Mini-Sheet (Timeline, Thu chi, Rủi ro, Checklist, Khách mời)." },
+          { bg: "#E6F7EB", text: "<strong>Khóa dữ liệu & Phân quyền:</strong> Vào <code>Thành viên</code> để khóa nhanh sự kiện đã xong, khóa sửa bảng HR/PR hoặc cấp lại mật khẩu." },
+        ]
+      : me.team === "HR"
+      ? [
+          { bg: "#E6F7EB", text: "<strong>Bảng KeepTrack 117 TV:</strong> Tick trực tiếp vào ô vuông để cập nhật tương tác bài đăng, điểm danh họp hoặc tiền áo; lọc chưa tick và bấm <code>Copy chưa tick</code>." },
+          { bg: "#FFE078", text: "<strong>Việc của tôi:</strong> Bấm vào thẻ công việc để cập nhật trạng thái và ghi chú riêng vào Sổ tay nháp bên dưới." },
+        ]
+      : me.team === "PR"
+      ? [
+          { bg: "#FFECEA", text: "<strong>BGK & Mentor:</strong> Theo dõi tiến độ gửi thư mời và xác nhận khách mời gắn với từng sự kiện." },
+          { bg: "#FFE078", text: "<strong>Biên bản họp CLB:</strong> Ghi lại quyết định sau họp và bấm <code>Copy báo cáo</code> để gửi nhóm CLB." },
+        ]
+      : [
+          { bg: "#E8F2FF", text: "<strong>Mini-Sheet Sự kiện:</strong> Bấm vào sự kiện đang mở để cập nhật trực tiếp Kịch bản Timeline, Thu chi, Rủi ro và Checklist hậu cần." },
+          { bg: "#FFE078", text: "<strong>Việc của tôi:</strong> Bấm vào thẻ việc được giao để đổi trạng thái sang Đang làm / Hoàn thành." },
+        ];
+
+    openModal(
+      "Hướng dẫn nhanh & Phím tắt",
+      `
+        <div class="form-stack">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:48px;width:auto;" />
+            <div style="font-size:13px;color:var(--ink-secondary);">
+              Mọi thay đổi đều được <strong>lưu tự động</strong>. Nếu bấm nhầm, bạn luôn có thể bấm <strong>Hoàn tác</strong> ngay trên thông báo góc dưới.
+            </div>
+          </div>
+
+          <div class="help-grid">
+            ${roleSteps
+              .map(
+                (st, idx) => `
+                <div class="help-step">
+                  <span class="help-num" style="background:${st.bg};">${idx + 1}</span>
+                  <div>${st.text}</div>
+                </div>`
+              )
+              .join("")}
+          </div>
+
+          <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#ffffff;padding:6px 10px;">
+            <div style="font-size:12px;font-weight:800;padding:4px 10px;color:var(--ink-secondary);">PHÍM TẮT NHANH</div>
+            <div class="kbd-row"><span>Tìm kiếm nhanh trên trang hiện tại</span><span class="kbd-key">/</span></div>
+            <div class="kbd-row"><span>Tạo mới (Giao việc / Sự kiện / Dòng sheet)</span><span class="kbd-key">N</span></div>
+            <div class="kbd-row"><span>Hoàn tác thao tác vừa thực hiện</span><span class="kbd-key">Ctrl + Z</span></div>
+            <div class="kbd-row"><span>Mở bảng hướng dẫn này</span><span class="kbd-key">?</span></div>
+            <div class="kbd-row"><span>Đóng hộp thoại / Menu</span><span class="kbd-key">Esc</span></div>
+          </div>
+        </div>
+      `,
+      null,
+      null,
+      `<button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
+    );
+  }
+
   function showEmailDispatchModal(dispatchInfo) {
     if (!dispatchInfo) return;
     openModal(
       "Đã tạo thông báo nhắc việc",
       `
         <div class="form-stack">
-          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--g-blue-soft);border:1.5px solid var(--ink);">
-            <img src="assets/club/mail.png" alt="" class="px-art" style="height:36px;width:auto;" />
+          <div style="display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:var(--radius-px);background:var(--g-green-soft);border:1.5px solid var(--ink);">
+            <img src="assets/club/mail.png" alt="" class="px-art" style="height:34px;width:auto;" />
             <div style="font-size:13px;">
-              <strong style="display:block;color:var(--g-blue-ink);">Đã đẩy thông báo tới tài khoản người nhận</strong>
+              <strong style="display:block;color:var(--g-green-ink);">Đã gửi thông báo vào hệ thống</strong>
               <span style="color:var(--ink-secondary);">${esc(dispatchInfo.recipients.map((r) => `${r.name} (${r.email || "chưa có Gmail"})`).join(", "))}</span>
             </div>
           </div>
           <div class="field">
-            <label>Tiêu đề</label>
+            <label>Tiêu đề Email</label>
             <input readonly value="${esc(dispatchInfo.subject)}" />
           </div>
           <div class="field">
@@ -532,23 +685,10 @@
         }
       },
       `
-        <button type="button" id="copy-reminder-btn" class="btn btn-subtle">${ICONS.copy}<span>Copy nội dung</span></button>
-        <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">${ICONS.mail}<span>Mở Gmail gửi</span></a>
+        <button type="button" id="copy-reminder-btn" class="btn">${ICONS.copy}<span>Copy nội dung</span></button>
+        <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-blue">${ICONS.mail}<span>Mở Gmail gửi</span></a>
       `
     );
-  }
-
-  // ---------- Toast ----------
-  let toastTimer = null;
-  function showToast(message) {
-    const el = document.getElementById("toast");
-    if (!el) return;
-    el.textContent = message;
-    el.classList.add("is-visible");
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      el.classList.remove("is-visible");
-    }, 3500);
   }
 
   // ---------- Router & Filter State ----------
@@ -611,44 +751,44 @@
     return { route: "home", sub: "" };
   }
 
-  // ---------- Header & Consolidated Profile Dropdown ----------
+  // ---------- Header, Notifications & Frameless Avatar Dropdown ----------
   function getNavItems(me, issueCount) {
     if (me.role === "admin") {
       return [
-        { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "events", href: "#events", label: "Sự kiện" },
-        { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount },
-        { route: "HR", href: "#HR", label: "HR", dot: "dot-green", dept: "HR" },
-        { route: "PR", href: "#PR", label: "PR", dot: "dot-red", dept: "PR" },
-        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", dept: "Event" },
-        { route: "people", href: "#people", label: "Thành viên" },
+        { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount, colorKey: "tasks" },
+        { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
+        { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
+        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
+        { route: "people", href: "#people", label: "Thành viên", colorKey: "people" },
       ];
     }
 
     if (me.team === "HR") {
       return [
-        { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", dept: "HR" },
-        { route: "mine", href: "#mine", label: "Việc của tôi" },
-        { route: "events", href: "#events", label: "Sự kiện" },
+        { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
     if (me.team === "PR") {
       return [
-        { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", dept: "PR" },
-        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", dept: "PR" },
-        { route: "mine", href: "#mine", label: "Việc của tôi" },
-        { route: "events", href: "#events", label: "Sự kiện" },
+        { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
+        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
     return [
-      { route: "home", href: "#home", label: "Tổng quan" },
-      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", dept: "Event" },
-      { route: "mine", href: "#mine", label: "Việc của tôi" },
-      { route: "events", href: "#events", label: "Sự kiện" },
+      { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", colorKey: "Event" },
+      { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
+      { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
     ];
   }
 
@@ -658,7 +798,7 @@
       if (item.route === "HR") isActive = filters.hrTab === item.subMatch;
       if (item.route === "PR") isActive = filters.prTab === item.subMatch;
     }
-    const activeCls = isActive ? (item.dept ? `is-active-${item.dept}` : "is-active") : "";
+    const activeCls = isActive ? `is-active-${item.colorKey || "home"}` : "";
     const dotHtml = item.dot ? `<span class="nav-dot ${item.dot}" aria-hidden="true"></span>` : "";
     const badgeHtml =
       typeof item.badge === "number" && item.badge > 0
@@ -705,7 +845,7 @@
         list.forEach((n) => {
           n.read = true;
         });
-        saveState();
+        saveState("Đã đánh dấu đọc tất cả thông báo");
         renderNotificationsPopover(me);
       });
     }
@@ -715,19 +855,34 @@
     const trigger = document.getElementById("profile-menu-btn");
     const pop = document.getElementById("profile-popover");
     const roleLabel = me.role === "admin" ? "Admin Operation" : `Mảng ${me.team} · Gen ${me.gen}`;
+    const avatarBg =
+      me.role === "admin"
+        ? "var(--g-yellow-card)"
+        : me.team === "HR"
+        ? "var(--g-green-card)"
+        : me.team === "PR"
+        ? "var(--g-red-card)"
+        : "var(--g-blue-card)";
 
     trigger.innerHTML = `
-      <span class="avatar-circle"><span class="avatar-inner">${esc(getInitials(me.name))}</span></span>
+      <span class="avatar-px" style="background:${avatarBg};">${esc(getInitials(me.name))}</span>
       <span class="profile-short-name">${esc(getShortName(me.name))}</span>
     `;
 
     pop.innerHTML = `
-      <div style="padding:12px 14px;border-bottom:1.4px solid var(--border);background:#faf6ee;display:grid;gap:3px;">
+      <div style="padding:12px 14px;border-bottom:2px solid var(--ink);background:#faf6ee;display:grid;gap:3px;">
         <strong style="font-size:13.5px;line-height:1.3;">${esc(me.name)}</strong>
         <span style="font-size:12px;color:var(--ink-muted);word-break:break-all;">${esc(me.email || "")}</span>
         <div style="margin-top:4px;"><span class="badge ${me.role === "admin" ? "badge-yellow" : teamBadgeClass(me.team)}">${esc(roleLabel)}</span></div>
       </div>
       <div class="menu-list">
+        ${
+          undoStack.length > 0
+            ? `<button type="button" id="menu-undo" class="menu-item" role="menuitem">
+                 ${ICONS.undo}<span>Hoàn tác vừa xong</span>
+               </button>`
+            : ""
+        }
         <button type="button" id="menu-change-pw" class="menu-item" role="menuitem">
           ${ICONS.key}<span>Đổi mật khẩu</span>
         </button>
@@ -743,6 +898,15 @@
         </button>
       </div>
     `;
+
+    const undoMenuBtn = document.getElementById("menu-undo");
+    if (undoMenuBtn) {
+      undoMenuBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        performUndo();
+      });
+    }
 
     document.getElementById("menu-change-pw").addEventListener("click", () => {
       profileOpen = false;
@@ -765,6 +929,7 @@
       notifOpen = false;
       mobileMenuOpen = false;
       pop.classList.add("hidden");
+      showToast("Đã đăng xuất");
       renderApp();
     });
   }
@@ -805,7 +970,7 @@
     renderProfilePopover(me);
   }
 
-  // ---------- Tactile Login View with GDG·HUST Doodle Keycaps ----------
+  // ---------- Pixel-Framed Login View + Floating Clouds + Diagnostic Errors (#9, #10) ----------
   function renderLoginView() {
     renderHeader(null, "login");
     let showLocalPicker = false;
@@ -835,15 +1000,13 @@
       appEl.innerHTML = `
         <div class="login-shell">
           <section class="login-box" aria-labelledby="login-heading">
+            ${ART.loginClubScene()}
             <div class="login-head">
-              <div class="login-brand-capsule">
-                <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" />
-              </div>
-              ${ART.loginClubScene()}
+              <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
               ${ART.loginDoodleBadge()}
               <div>
-                <h1 id="login-heading" class="login-title">Đăng nhập GDG-HUST Operation</h1>
-                <p class="login-sub">Nhập Gmail CLB đã đăng ký và mật khẩu cá nhân</p>
+                <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
+                <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
               </div>
             </div>
 
@@ -861,14 +1024,17 @@
               </div>
 
               <div class="field">
-                <label for="login-password-input">Mật khẩu bảo mật</label>
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <label for="login-password-input">Mật khẩu</label>
+                  <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
+                </div>
                 <div class="pw-wrap">
                   <input
                     id="login-password-input"
                     name="password"
                     type="password"
                     autocomplete="current-password"
-                    placeholder="Nhập mật khẩu của bạn..."
+                    placeholder="Nhập mật khẩu cá nhân..."
                     required
                   />
                   <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
@@ -877,9 +1043,9 @@
 
               <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <button type="submit" class="btn btn-primary" style="width:100%;height:44px;font-size:14.5px;margin-top:4px;">
+              <button type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
                 ${ART.googleGIcon()}
-                <span>Đăng nhập vào Operation</span>
+                <span>Đăng nhập Operation</span>
                 ${ICONS.arrowRight}
               </button>
             </form>
@@ -888,6 +1054,8 @@
           </section>
         </div>
       `;
+
+      document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
 
       const pwInput = document.getElementById("login-password-input");
       const togglePwBtn = document.getElementById("toggle-login-pw");
@@ -899,35 +1067,49 @@
 
       document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const emailVal = document.getElementById("login-gmail-input").value.trim();
+        const emailInput = document.getElementById("login-gmail-input");
+        const emailVal = emailInput.value.trim();
         const pwVal = pwInput.value;
         const errBox = document.getElementById("login-error");
 
-        if (!emailVal || !pwVal) {
-          errBox.textContent = "Vui lòng nhập đầy đủ Gmail và mật khẩu.";
+        if (!emailVal) {
+          errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB (VD: tenban@gmail.com).";
           errBox.classList.remove("hidden");
+          emailInput.focus();
+          return;
+        }
+        if (!pwVal) {
+          errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
+          errBox.classList.remove("hidden");
+          pwInput.focus();
           return;
         }
 
         const found = findAccountByEmail(emailVal);
-        const inputHash = await hashPassword(pwVal);
+        if (!found) {
+          errBox.textContent = "Không tìm thấy Gmail này trong Ban Operation Gen 6: Kiểm tra lại chính tả Gmail hoặc liên hệ Trưởng ban Operation để thêm tài khoản.";
+          errBox.classList.remove("hidden");
+          emailInput.focus();
+          return;
+        }
 
-        if (!found || !found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác.";
+        const inputHash = await hashPassword(pwVal);
+        if (!found.passwordHash || inputHash !== found.passwordHash) {
+          errBox.textContent = "Mật khẩu chưa đúng: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt để xem lại hoặc nhờ Trưởng ban cấp lại mật khẩu.";
           errBox.classList.remove("hidden");
           pwInput.focus();
           return;
         }
 
         if (!found.active) {
-          errBox.textContent = "Tài khoản đang tạm khóa truy cập.";
+          errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
           errBox.classList.remove("hidden");
           return;
         }
 
         sessionStorage.setItem(STORAGE_KEY, found.id);
         window.location.hash = "#home";
-        showToast(`Chào mừng ${getShortName(found.name)}!`);
+        showToast(`Đã đăng nhập: ${found.name}`);
         renderApp();
       });
 
@@ -998,7 +1180,7 @@
             <input id="f-new-pw" type="password" required />
           </div>
           <div class="field">
-            <label for="f-confirm-pw">Xác nhận mật khẩu mới *</label>
+            <label for="f-confirm-pw">Nhập lại mật khẩu mới *</label>
             <input id="f-confirm-pw" type="password" required />
           </div>
           <div id="form-error" class="form-alert hidden" role="alert"></div>
@@ -1015,24 +1197,23 @@
 
           const oldHash = await hashPassword(oldPw);
           if (oldHash !== account.passwordHash) {
-            errEl.textContent = "Mật khẩu hiện tại không đúng.";
+            errEl.textContent = "Mật khẩu hiện tại không khớp: Hãy nhập lại mật khẩu bạn vừa dùng để đăng nhập.";
             errEl.classList.remove("hidden");
             return;
           }
           if (newPw.length < 6) {
-            errEl.textContent = "Mật khẩu mới cần ít nhất 6 ký tự.";
+            errEl.textContent = "Mật khẩu mới quá ngắn: Hãy đặt tối thiểu 6 ký tự để đảm bảo an toàn.";
             errEl.classList.remove("hidden");
             return;
           }
           if (newPw !== cfPw) {
-            errEl.textContent = "Mật khẩu xác nhận không khớp.";
+            errEl.textContent = "Xác nhận mật khẩu chưa khớp: Hãy nhập giống hệt ô mật khẩu mới ở trên.";
             errEl.classList.remove("hidden");
             return;
           }
           account.passwordHash = await hashPassword(newPw);
-          saveState();
+          saveState("Đã cập nhật mật khẩu mới");
           mDialog.close();
-          showToast("Đã cập nhật mật khẩu");
         };
       }
     );
@@ -1048,7 +1229,7 @@
             <input id="f-cfg-gid" value="${esc(state.settings.googleClientId || "")}" placeholder="xxxx.apps.googleusercontent.com" />
           </div>
           <div class="field">
-            <label for="f-cfg-hook">Webhook gửi Email (Apps Script / Make)</label>
+            <label for="f-cfg-hook">Webhook gửi Email tự động (Apps Script / Make)</label>
             <input id="f-cfg-hook" type="url" value="${esc(state.settings.emailWebhookUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" />
           </div>
         </div>
@@ -1059,15 +1240,14 @@
           e.preventDefault();
           state.settings.googleClientId = document.getElementById("f-cfg-gid").value.trim();
           state.settings.emailWebhookUrl = document.getElementById("f-cfg-hook").value.trim();
-          saveState();
+          saveState("Đã lưu cấu hình tích hợp");
           mDialog.close();
-          showToast("Đã lưu cấu hình");
         };
       }
     );
   }
 
-  // ---------- Home View (#home) — Creative Notebook Concept + Strict 1-CTA Discipline ----------
+  // ---------- Home View (#home) — Frameless Pixel Scene, Floating Clouds & Balanced 4 Colors ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
     const myTasks = state.tasks.filter(
@@ -1120,18 +1300,18 @@
         <section class="hero-card" aria-label="Tổng quan">
           <div class="hero-left">
             <div class="role-pill">
-              <span class="nav-dot dot-blue" aria-hidden="true"></span>
+              <span class="nav-dot dot-yellow" aria-hidden="true"></span>
               <span>Trưởng ban Operation · Gen ${esc(me.gen)}</span>
             </div>
             <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-            <p class="hero-desc">Điều phối nhịp HK1, phân quyền dữ liệu và theo dõi 3 mảng chuyên môn.</p>
+            <p class="hero-desc">Nắm nhanh nhịp Học kỳ 1, phân quyền dữ liệu và điều phối 3 mảng HR · PR · Event.</p>
             <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>
           </div>
           ${ART.heroClubShowcase()}
         </section>
 
-        <section class="kpi-grid-4" aria-label="Chỉ số nhanh">
-          <a href="#tasks" class="kpi-card kpi-blue">
+        <section class="kpi-grid-4" aria-label="Chỉ số điều hành">
+          <a href="#tasks" class="kpi-card kpi-yellow">
             <div>
               <div class="kpi-number">${openAll.length}</div>
               <div class="kpi-label">Việc đang mở</div>
@@ -1149,16 +1329,16 @@
             <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
           </a>
 
-          <a href="#events" class="kpi-card kpi-yellow">
+          <a href="#people" class="kpi-card kpi-green">
             <div>
               <div class="kpi-number">${lockedCount}/${state.events.length}</div>
               <div class="kpi-label">Sự kiện khóa TV</div>
-              <div class="kpi-hint">Kiểm soát truy cập</div>
+              <div class="kpi-hint">Kiểm soát quyền xem</div>
             </div>
             <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
 
-          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-green">
+          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-blue">
             <div style="min-width:0;">
               <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
               <div class="kpi-label">Sự kiện kế tiếp</div>
@@ -1181,7 +1361,7 @@
                   (ev) => `
                   <a href="#event/${esc(ev.id)}/timeline" class="list-row">
                     <div class="row-left">
-                      <span class="date-tag">${esc(formatShortDateVN(ev.date))}</span>
+                      <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatShortDateVN(ev.date))}</span>
                       <span class="row-title">${esc(ev.name)}</span>
                     </div>
                     <div class="row-right">
@@ -1193,14 +1373,14 @@
             </div>
           </div>
 
-          <aside class="sticky-note" aria-label="Ghi chú trạng thái">
+          <aside class="sticky-note" aria-label="Sổ tay trạng thái">
             <div>
               <div class="sticky-tape" aria-hidden="true"></div>
               <div class="sticky-head">OPERATION NOTEBOOK</div>
               <ul class="sticky-list">
                 <li>
                   <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${lockedCount}</strong> sự kiện hoàn thành đang khóa thành viên</span>
+                  <span><strong>${lockedCount}</strong> sự kiện đã xong đang khóa thành viên</span>
                 </li>
                 <li>
                   <span class="sticky-check">${ICONS.checkSquare}</span>
@@ -1212,10 +1392,11 @@
                 </li>
                 <li>
                   <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${state.people.length}</strong> tài khoản Operation đang hoạt động</span>
+                  <span><strong>${state.people.length}</strong> tài khoản Operation hoạt động</span>
                 </li>
               </ul>
             </div>
+            <img src="assets/club/cat.png" alt="" class="px-art sticky-cat-deco" aria-hidden="true" />
           </aside>
         </section>
 
@@ -1233,7 +1414,7 @@
     // 2. MEMBER HOME (HR / PR / Event Gen 6)
     const myTasksHtml =
       myTasks.length === 0
-        ? `<div class="empty-box">${ART.allClearArt()}<span>Chưa có đầu việc mới đang chờ</span></div>`
+        ? `<div class="empty-box">${ART.allClearArt()}<span>Bạn đã hoàn thành hết đầu việc hiện tại</span></div>`
         : `<div class="clean-list">
             ${myTasks
               .slice(0, 5)
@@ -1242,7 +1423,7 @@
                 return `
                   <div class="list-row js-edit-task" data-task-id="${esc(t.id)}" role="button" tabindex="0">
                     <div class="row-left">
-                      ${t.due ? `<span class="date-tag">${esc(formatShortDateVN(t.due))}</span>` : ""}
+                      ${t.due ? `<span class="date-tag date-yellow">${esc(formatShortDateVN(t.due))}</span>` : ""}
                       <span class="row-title">${esc(t.title)}</span>
                     </div>
                     <div class="row-right">
@@ -1275,17 +1456,17 @@
             </div>
             <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
             <p class="hero-desc">Theo dõi KeepTrack ${totalMembers} thành viên CLB và đầu việc HR của bạn.</p>
-            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>
+            <a href="#HR/keeptrack" class="btn btn-green"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>
           </div>
           ${ART.heroClubShowcase()}
         </section>
 
         <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-blue">
+          <a href="#mine" class="kpi-card kpi-yellow">
             <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
             <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#mine/soon" class="kpi-card kpi-yellow">
+          <a href="#mine/soon" class="kpi-card kpi-red">
             <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
             <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
           </a>
@@ -1293,7 +1474,7 @@
             <div><div class="kpi-number">${latestPct}%</div><div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div></div>
             <div class="kpi-icon-box"><img src="assets/club/library-green.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#HR/keeptrack" class="kpi-card kpi-red">
+          <a href="#HR/keeptrack" class="kpi-card kpi-blue">
             <div><div class="kpi-number">${shirtDone}/${totalMembers}</div><div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div></div>
             <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
@@ -1301,7 +1482,7 @@
 
         <section class="pulse-grid">
           <div class="surface-card">
-            <div class="card-header">
+            <div class="card-header head-green">
               <h2 class="card-title">Các cột KeepTrack</h2>
               <a href="#HR/keeptrack" class="text-link-btn">Tick nhanh →</a>
             </div>
@@ -1353,13 +1534,13 @@
             </div>
             <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
             <p class="hero-desc">Quản lý mời BGK · Mentor từng sự kiện và lưu biên bản họp CLB.</p>
-            <a href="#PR/partners" class="btn btn-primary"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>
+            <a href="#PR/partners" class="btn btn-red"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>
           </div>
           ${ART.heroClubShowcase()}
         </section>
 
         <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-blue">
+          <a href="#mine" class="kpi-card kpi-yellow">
             <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
             <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
           </a>
@@ -1367,11 +1548,11 @@
             <div><div class="kpi-number">${confirmedPr}/${state.prPartners.length}</div><div class="kpi-label">Đối tác xác nhận</div></div>
             <div class="kpi-icon-box"><img src="assets/club/mail.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#PR/meetings" class="kpi-card kpi-yellow">
+          <a href="#PR/meetings" class="kpi-card kpi-red">
             <div><div class="kpi-number">${visibleMeetings.length}</div><div class="kpi-label">Biên bản họp</div></div>
             <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#events" class="kpi-card kpi-red">
+          <a href="#events" class="kpi-card kpi-blue">
             <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện sắp tới</div></div>
             <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
           </a>
@@ -1379,7 +1560,7 @@
 
         <section class="pulse-grid">
           <div class="surface-card">
-            <div class="card-header">
+            <div class="card-header head-red">
               <h2 class="card-title">BGK & Mentor đang chờ</h2>
               <a href="#PR/partners" class="text-link-btn">Mở Sheet →</a>
             </div>
@@ -1429,18 +1610,18 @@
             <span>Mảng Event · Gen ${esc(me.gen)}</span>
           </div>
           <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-          <p class="hero-desc">Theo dõi Timeline, Dự trù tài chính, Rủi ro và Checklist từng sự kiện.</p>
-          <a href="#Event/workspaces" class="btn btn-primary"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
+          <p class="hero-desc">Theo dõi Timeline, Thu chi, Rủi ro và Checklist hậu cần từng sự kiện.</p>
+          <a href="#Event/workspaces" class="btn btn-blue"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
         </div>
         ${ART.heroClubShowcase()}
       </section>
 
       <section class="kpi-grid-4">
-        <a href="#mine" class="kpi-card kpi-blue">
+        <a href="#mine" class="kpi-card kpi-yellow">
           <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
           <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
         </a>
-        <a href="#mine/soon" class="kpi-card kpi-yellow">
+        <a href="#mine/soon" class="kpi-card kpi-red">
           <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
           <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
         </a>
@@ -1448,7 +1629,7 @@
           <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện đang mở</div></div>
           <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
         </a>
-        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-red">
+        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-blue">
           <div style="min-width:0;">
             <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
             <div class="kpi-label">Sự kiện kế tiếp</div>
@@ -1459,7 +1640,7 @@
 
       <section class="pulse-grid">
         <div class="surface-card">
-          <div class="card-header">
+          <div class="card-header head-blue">
             <h2 class="card-title">Mini-Sheet sự kiện sắp tới</h2>
             <a href="#Event/workspaces" class="text-link-btn">Tất cả →</a>
           </div>
@@ -1472,7 +1653,7 @@
                 return `
                   <a href="#event/${esc(ev.id)}/timeline" class="list-row">
                     <div class="row-left">
-                      <span class="date-tag">${esc(formatShortDateVN(ev.date))}</span>
+                      <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatShortDateVN(ev.date))}</span>
                       <span class="row-title">${esc(ev.name)}</span>
                     </div>
                     <div class="row-right">
@@ -1497,7 +1678,7 @@
     bindActionButtons(me);
   }
 
-  // ---------- Task Card & Kanban (Whole Card Clickable; Subtle Mail Icon = Nudge) ----------
+  // ---------- Task Card & Kanban ----------
   function renderTaskCard(task, me) {
     const flags = getTaskFlags(task);
     const displayStatus = me.role === "member" ? getMemberEffectiveStatus(task, me) : task.status;
@@ -1512,7 +1693,7 @@
         dueText = `Trễ ${Math.abs(left)} ngày`;
         dueDanger = true;
       } else if (left === 0 && isOpenTask(task)) {
-        dueText = "Hôm nay";
+        dueText = "Hạn hôm nay";
       } else {
         dueText = formatShortDateVN(task.due);
       }
@@ -1532,7 +1713,8 @@
     }
 
     const canEdit = me.role === "admin" || isAssignedTo(task, me);
-    const canNudge = me.role === "admin" && isOpenTask(task);
+    const hasRecipient = task.audience === "team" || !!task.owner || !!task.support;
+    const canNudge = me.role === "admin" && isOpenTask(task) && hasRecipient;
 
     return `
       <article class="task-item ${canEdit ? "js-edit-task" : ""}" data-task-id="${esc(task.id)}" ${canEdit ? 'role="button" tabindex="0"' : ""}>
@@ -1553,7 +1735,7 @@
 
           <h3 class="task-item-title">${esc(task.title)}</h3>
           ${task.detail ? `<p class="task-item-desc">${esc(task.detail)}</p>` : ""}
-          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue-ink);font-weight:700;">${esc(linkedEv.name)}</div>` : ""}
+          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--ink-secondary);font-weight:700;">Sự kiện: ${esc(linkedEv.name)}</div>` : ""}
           ${teamBarHtml}
         </div>
 
@@ -1563,7 +1745,7 @@
             <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:700;" : "font-weight:600;color:var(--ink-muted);"}">${esc(dueText)}</span>
             ${
               canNudge
-                ? `<button type="button" class="icon-btn js-nudge-task" style="width:30px;height:30px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
+                ? `<button type="button" class="px-icon-btn js-nudge-task" style="width:28px;height:28px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
                 : ""
             }
           </div>
@@ -1597,7 +1779,7 @@
               id="task-search-input"
               type="search"
               value="${esc(filters.taskQuery)}"
-              placeholder="Tìm công việc, người phụ trách..."
+              placeholder="Tìm công việc, người phụ trách (phím /)..."
             />
             <button id="task-clear-btn" type="button" class="search-clear ${filters.taskQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
@@ -1613,7 +1795,7 @@
 
           ${
             route === "tasks"
-              ? `<select id="task-team-select" class="select-clean">
+              ? `<select id="task-team-select" class="select-clean" aria-label="Lọc theo mảng">
                   <option value="all" ${filters.taskTeam === "all" ? "selected" : ""}>Tất cả mảng</option>
                   <option value="HR" ${filters.taskTeam === "HR" ? "selected" : ""}>Mảng HR</option>
                   <option value="PR" ${filters.taskTeam === "PR" ? "selected" : ""}>Mảng PR</option>
@@ -1624,7 +1806,7 @@
 
           ${
             isTeamRoute
-              ? `<select id="task-scope-select" class="select-clean">
+              ? `<select id="task-scope-select" class="select-clean" aria-label="Lọc theo người nhận">
                   <option value="all" ${filters.taskScope === "all" ? "selected" : ""}>Mọi phân công</option>
                   <option value="team" ${filters.taskScope === "team" ? "selected" : ""}>Giao cả mảng</option>
                   ${scopeMembers.map((m) => `<option value="${esc(m.id)}" ${filters.taskScope === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
@@ -1635,8 +1817,8 @@
 
         ${
           route === "tasks"
-            ? `<div class="segmented" aria-label="Chế độ hiển thị">
-                <button type="button" class="seg-btn js-view-mode ${filters.taskViewMode === "cards" ? "is-active" : ""}" data-mode="cards">${ICONS.grid}<span>Danh sách</span></button>
+            ? `<div class="segmented" aria-label="Chế độ xem">
+                <button type="button" class="seg-btn js-view-mode ${filters.taskViewMode === "cards" ? "is-active" : ""}" data-mode="cards">${ICONS.grid}<span>Thẻ</span></button>
                 <button type="button" class="seg-btn js-view-mode ${filters.taskViewMode === "kanban" ? "is-active" : ""}" data-mode="kanban">${ICONS.kanban}<span>Kanban</span></button>
               </div>`
             : ""
@@ -1792,13 +1974,13 @@
           </div>
           <div style="display:flex;align-items:center;gap:14px;">
             <img src="assets/club/library-green.png" alt="" class="px-art" style="height:56px;width:auto;" />
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
+            ${me.role === "admin" ? `<button type="button" class="btn btn-green js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
           </div>
         </section>
 
         <nav class="underline-tabs">
-          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">Bảng KeepTrack (${state.clubRoster.length})</button>
-          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc HR</button>
+          <button type="button" class="u-tab u-tab-green js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">Bảng KeepTrack (${state.clubRoster.length})</button>
+          <button type="button" class="u-tab u-tab-green js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc HR</button>
         </nav>
 
         <div id="hr-tab-body"></div>
@@ -1826,15 +2008,15 @@
             <div class="page-meta-inline">Quản lý BGK, Mentor, Khách mời và lịch sử cuộc họp CLB</div>
           </div>
           <div style="display:flex;align-items:center;gap:14px;">
-            <img src="assets/club/mail.png" alt="" class="px-art" style="height:52px;width:auto;" />
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
+            <img src="assets/club/library-red.png" alt="" class="px-art" style="height:56px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-red js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
           </div>
         </section>
 
         <nav class="underline-tabs">
-          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">BGK · Mentor · Khách mời (${state.prPartners.length})</button>
-          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Biên bản họp (${state.meetings.length})</button>
-          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc PR</button>
+          <button type="button" class="u-tab u-tab-red js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">BGK · Mentor · Khách mời (${state.prPartners.length})</button>
+          <button type="button" class="u-tab u-tab-red js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Biên bản họp (${state.meetings.length})</button>
+          <button type="button" class="u-tab u-tab-red js-pr-tab ${filters.prTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc PR</button>
         </nav>
 
         <div id="pr-tab-body"></div>
@@ -1861,17 +2043,17 @@
         <section class="team-banner team-banner-Event">
           <div>
             <h1 class="page-title">Mảng Event · Mini-Sheet Sự kiện</h1>
-            <div class="page-meta-inline">Timeline, Dự trù tài chính, Rủi ro và Checklist từng chương trình</div>
+            <div class="page-meta-inline">Timeline, Thu chi, Rủi ro và Checklist hậu cần từng chương trình</div>
           </div>
           <div style="display:flex;align-items:center;gap:14px;">
             <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:56px;width:auto;" />
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
+            ${me.role === "admin" ? `<button type="button" class="btn btn-blue js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
           </div>
         </section>
 
         <nav class="underline-tabs">
-          <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Mini-Sheet Sự kiện (${upcoming.length})</button>
-          <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Event</button>
+          <button type="button" class="u-tab u-tab-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Mini-Sheet Sự kiện (${upcoming.length})</button>
+          <button type="button" class="u-tab u-tab-blue js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Event</button>
         </nav>
 
         <div id="event-tab-body"></div>
@@ -1897,15 +2079,15 @@
                   <a href="#event/${esc(ev.id)}/timeline" class="task-item">
                     <div>
                       <div class="task-item-head">
-                        <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                        <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
                         <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                       </div>
                       <h3 class="task-item-title">${esc(ev.name)}</h3>
                       ${ev.note ? `<p class="task-item-desc">${esc(ev.note)}</p>` : ""}
                     </div>
                     <div class="task-item-foot">
-                      <span style="font-weight:600;">${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
-                      <span style="color:var(--g-blue-ink);display:flex;">${ICONS.arrowRight}</span>
+                      <span style="font-weight:700;">${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
+                      <span style="color:var(--ink);display:flex;">${ICONS.arrowRight}</span>
                     </div>
                   </a>`;
               })
@@ -1926,7 +2108,7 @@
         <aside class="scratchpad">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <strong style="font-size:14px;">Sổ tay nháp của ${esc(getShortName(me.name))}</strong>
-            <span style="font-size:12px;color:var(--ink-secondary);">Tự lưu riêng trên trình duyệt</span>
+            <span style="font-size:12px;color:var(--ink-secondary);">Tự động lưu riêng trên trình duyệt</span>
           </div>
           <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc đầu việc cá nhân...">${esc(
             (state.personalNotes && state.personalNotes[me.id]) || ""
@@ -1957,7 +2139,7 @@
     bindActionButtons(me);
   }
 
-  // ---------- Events Page (#events) — Whole Row Clickable, Zero Duplicate Open Button ----------
+  // ---------- Events Page (#events) — Single Top CTA + Whole Row Click ----------
   function renderEventsPage(me) {
     const uniqueMonths = Array.from(
       new Set(state.events.map((e) => (e.date ? e.date.slice(0, 7) : "")).filter(Boolean))
@@ -1969,10 +2151,7 @@
         <h1 class="page-title">Lịch sự kiện Học kỳ 1</h1>
         ${
           me.role === "admin"
-            ? `<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
-                <button type="button" id="lock-completed-events-btn" class="btn btn-subtle">${ICONS.lock}<span>Khóa sự kiện đã xong</span></button>
-                <button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Thêm sự kiện</span></button>
-              </div>`
+            ? `<button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Thêm sự kiện</span></button>`
             : ""
         }
       </div>
@@ -1981,11 +2160,11 @@
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện theo tên hoặc giai đoạn..." />
+            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện theo tên hoặc giai đoạn (phím /)..." />
             <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
-          <select id="event-month-select" class="select-clean">
+          <select id="event-month-select" class="select-clean" aria-label="Lọc theo tháng">
             <option value="all" ${filters.eventMonth === "all" ? "selected" : ""}>Cả học kỳ</option>
             ${uniqueMonths
               .map((ym) => {
@@ -2050,7 +2229,7 @@
                     return `
                       <div class="list-row ${blockedForMe ? "is-disabled" : "js-open-ev"}" ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}" role="link" tabindex="0"`}>
                         <div class="row-left">
-                          <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                          <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
                           <div style="min-width:0;flex:1;">
                             <div class="row-title">${esc(ev.name)}</div>
                             ${ev.phase ? `<div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.phase)}</div>` : ""}
@@ -2062,8 +2241,7 @@
                           <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                           ${
                             me.role === "admin"
-                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
-                                 <button type="button" class="icon-btn js-edit-event" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
+                              ? `<button type="button" class="row-del-btn js-toggle-ev-lock" style="opacity:0.75;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>`
                               : !blockedForMe
                               ? `<span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>`
                               : ""
@@ -2096,30 +2274,14 @@
           e.stopPropagation();
           const ev = state.events.find((item) => item.id === btn.dataset.eventId);
           if (!ev) return;
+          pushUndo(ev.lockedForMembers ? `Đã mở khóa "${ev.name}"` : `Đã khóa "${ev.name}"`);
           ev.lockedForMembers = !ev.lockedForMembers;
           saveState();
-          showToast(ev.lockedForMembers ? `Đã khóa "${ev.name}" với thành viên` : `Đã mở "${ev.name}" cho thành viên`);
           updateEventResults();
         });
       });
 
       bindActionButtons(me);
-    }
-
-    const lockDoneBtn = document.getElementById("lock-completed-events-btn");
-    if (lockDoneBtn) {
-      lockDoneBtn.addEventListener("click", () => {
-        let count = 0;
-        state.events.forEach((ev) => {
-          if (ev.status === "Hoàn thành") {
-            ev.lockedForMembers = true;
-            count++;
-          }
-        });
-        saveState();
-        showToast(`Đã khóa ${count} sự kiện hoàn thành`);
-        updateEventResults();
-      });
     }
 
     const searchInput = document.getElementById("event-search-input");
@@ -2165,15 +2327,15 @@
       </div>
 
       <section class="access-strip" aria-label="Quyền dữ liệu">
-        <div class="access-card">
+        <div class="access-card ac-yellow">
           <div>
-            <div style="font-weight:700;font-size:13.5px;">Sự kiện khóa thành viên</div>
+            <div style="font-weight:700;font-size:13.5px;">Sự kiện đã hoàn thành</div>
             <div style="font-size:12px;color:var(--ink-secondary);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
           </div>
-          <a href="#events" class="btn btn-sm">Quản lý</a>
+          <button type="button" id="lock-completed-events-btn" class="btn btn-sm">Khóa sự kiện xong</button>
         </div>
 
-        <div class="access-card">
+        <div class="access-card ac-green">
           <div>
             <div style="font-weight:700;font-size:13.5px;">Bảng HR KeepTrack</div>
             <div style="font-size:12px;color:var(--ink-secondary);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
@@ -2184,7 +2346,7 @@
           </button>
         </div>
 
-        <div class="access-card">
+        <div class="access-card ac-red">
           <div>
             <div style="font-weight:700;font-size:13.5px;">Sheet PR & Biên bản</div>
             <div style="font-size:12px;color:var(--ink-secondary);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
@@ -2205,7 +2367,7 @@
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm tên, Gmail, MSSV..." />
+            <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm tên, Gmail, MSSV (phím /)..." />
             <button id="people-clear-btn" type="button" class="search-clear ${filters.peopleQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
@@ -2232,16 +2394,24 @@
     });
 
     document.getElementById("add-op-member-btn").addEventListener("click", () => showAdminPersonModal(null));
+    document.getElementById("lock-completed-events-btn").addEventListener("click", () => {
+      pushUndo("Đã khóa tất cả sự kiện hoàn thành");
+      state.events.forEach((ev) => {
+        if (ev.status === "Hoàn thành") ev.lockedForMembers = true;
+      });
+      saveState();
+      renderPeoplePage(me);
+    });
     document.getElementById("toggle-hr-ro").addEventListener("click", () => {
+      pushUndo(state.accessControl.hrKeepTrackReadOnly ? "Đã mở sửa HR KeepTrack" : "Đã khóa sửa HR KeepTrack");
       state.accessControl.hrKeepTrackReadOnly = !state.accessControl.hrKeepTrackReadOnly;
       saveState();
-      showToast(state.accessControl.hrKeepTrackReadOnly ? "Đã khóa sửa HR KeepTrack" : "Đã mở quyền sửa HR KeepTrack");
       renderPeoplePage(me);
     });
     document.getElementById("toggle-pr-ro").addEventListener("click", () => {
+      pushUndo(state.accessControl.prSheetReadOnly ? "Đã mở sửa Sheet PR" : "Đã khóa sửa Sheet PR");
       state.accessControl.prSheetReadOnly = !state.accessControl.prSheetReadOnly;
       saveState();
-      showToast(state.accessControl.prSheetReadOnly ? "Đã khóa sửa Sheet PR" : "Đã mở quyền sửa Sheet PR");
       renderPeoplePage(me);
     });
 
@@ -2259,17 +2429,25 @@
             ${list
               .map((p) => {
                 const openLoad = state.tasks.filter((t) => isOpenTask(t) && (t.owner === p.id || t.support === p.id)).length;
+                const avBg =
+                  p.role === "admin"
+                    ? "var(--g-yellow-card)"
+                    : p.team === "HR"
+                    ? "var(--g-green-card)"
+                    : p.team === "PR"
+                    ? "var(--g-red-card)"
+                    : "var(--g-blue-card)";
                 return `
                   <article class="person-card js-edit-person" data-person-id="${esc(p.id)}" role="button" tabindex="0">
                     <div style="display:flex;align-items:center;gap:11px;">
-                      <span class="avatar-circle" style="width:36px;height:36px;"><span class="avatar-inner" style="font-size:12px;">${esc(getInitials(p.name))}</span></span>
+                      <span class="avatar-px" style="width:34px;height:34px;font-size:12px;background:${avBg};">${esc(getInitials(p.name))}</span>
                       <div style="min-width:0;">
                         <div style="font-weight:700;font-size:14.5px;">${esc(p.name)}</div>
                         <div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.email || "Chưa có Gmail")}</div>
                       </div>
                     </div>
 
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px dashed var(--border);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px dashed var(--border-strong);">
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">${p.role === "admin" ? "Admin" : esc(p.team)}</span>
                         <span class="badge ${p.active ? "badge-green" : "badge-red"}">${p.active ? "Hoạt động" : "Đã khóa"}</span>
@@ -2347,7 +2525,7 @@
     updatePeopleResults();
   }
 
-  // ---------- Form Modals ----------
+  // ---------- Form Modals (Heuristics #5, #6, #9: Smart Filtering, Date Bounds, Recovery) ----------
   function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting) {
     const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
     const task = existing
@@ -2371,14 +2549,25 @@
       (p) => p.role === "member" && (p.active || p.id === task.owner || p.id === task.support)
     );
 
-    const memberOptions = (selectedId) =>
-      `<option value="">— Chưa chọn —</option>` +
-      selectableMembers
-        .map(
-          (m) =>
-            `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>[${esc(m.team)}] ${esc(m.name)}</option>`
-        )
-        .join("");
+    function buildMemberOptions(selectedId, teamPriority) {
+      const sorted = [...selectableMembers].sort((a, b) => {
+        const aMatch = a.team === teamPriority ? 0 : 1;
+        const bMatch = b.team === teamPriority ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+        return a.name.localeCompare(b.name, "vi");
+      });
+      return (
+        `<option value="">— Chọn thành viên —</option>` +
+        sorted
+          .map(
+            (m) =>
+              `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>${
+                m.team === teamPriority ? "★ " : ""
+              }[${esc(m.team)}] ${esc(m.name)}</option>`
+          )
+          .join("")
+      );
+    }
 
     openModal(
       existing ? "Chỉnh sửa công việc" : "Giao việc mới",
@@ -2386,18 +2575,18 @@
         <div class="form-stack">
           <div class="field">
             <label for="f-task-title">Tên công việc *</label>
-            <input id="f-task-title" required value="${esc(task.title)}" placeholder="VD: Chuẩn bị check-in Onboarding Gen 6" />
+            <input id="f-task-title" required value="${esc(task.title)}" placeholder="VD: Chuẩn bị bàn check-in Onboarding Gen 6" />
           </div>
 
           <div class="form-two-col">
             <div class="field">
-              <label for="f-task-team">Mảng</label>
+              <label for="f-task-team">Mảng chuyên môn</label>
               <select id="f-task-team">
-                ${["HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>${tm}</option>`).join("")}
+                ${["HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>Mảng ${tm}</option>`).join("")}
               </select>
             </div>
             <div class="field">
-              <label for="f-task-priority">Ưu tiên</label>
+              <label for="f-task-priority">Mức ưu tiên</label>
               <select id="f-task-priority">
                 ${TASK_PRIORITIES.map((pr) => `<option value="${esc(pr)}" ${(task.priority || "Trung bình") === pr ? "selected" : ""}>${esc(pr)}</option>`).join("")}
               </select>
@@ -2412,20 +2601,20 @@
               </select>
             </div>
             <div class="field">
-              <label for="f-task-event">Sự kiện liên quan</label>
+              <label for="f-task-event">Gắn với sự kiện</label>
               <select id="f-task-event">
-                <option value="">— Không gắn —</option>
-                ${state.events.map((ev) => `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(ev.name)}</option>`).join("")}
+                <option value="">— Không gắn sự kiện —</option>
+                ${state.events.map((ev) => `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(ev.name)} (${esc(formatShortDateVN(ev.date))})</option>`).join("")}
               </select>
             </div>
           </div>
 
           <div class="form-two-col">
             <div class="field">
-              <label for="f-task-audience">Phân công</label>
+              <label for="f-task-audience">Hình thức giao</label>
               <select id="f-task-audience">
-                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Cá nhân</option>
-                <option value="team" ${task.audience === "team" ? "selected" : ""}>Cả mảng</option>
+                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Cá nhân phụ trách</option>
+                <option value="team" ${task.audience === "team" ? "selected" : ""}>Cả mảng cùng làm</option>
               </select>
             </div>
             <div class="field">
@@ -2436,18 +2625,18 @@
 
           <div id="assignment-people" class="form-two-col ${task.audience === "team" ? "hidden" : ""}">
             <div class="field">
-              <label for="f-task-owner">Phụ trách chính</label>
-              <select id="f-task-owner">${memberOptions(task.owner)}</select>
+              <label for="f-task-owner">Phụ trách chính (★ đúng mảng)</label>
+              <select id="f-task-owner">${buildMemberOptions(task.owner, task.team)}</select>
             </div>
             <div class="field">
-              <label for="f-task-support">Hỗ trợ</label>
-              <select id="f-task-support">${memberOptions(task.support)}</select>
+              <label for="f-task-support">Người hỗ trợ</label>
+              <select id="f-task-support">${buildMemberOptions(task.support, task.team)}</select>
             </div>
           </div>
 
           <div class="field">
-            <label for="f-task-detail">Chi tiết / Đầu ra</label>
-            <textarea id="f-task-detail" placeholder="Mô tả ngắn gọn kết quả cần bàn giao...">${esc(task.detail)}</textarea>
+            <label for="f-task-detail">Đầu ra cần bàn giao</label>
+            <textarea id="f-task-detail" placeholder="Mô tả ngắn gọn kết quả mong muốn...">${esc(task.detail)}</textarea>
           </div>
 
           <label class="check-line">
@@ -2460,8 +2649,19 @@
       `,
       existing ? "Lưu thay đổi" : "Giao việc",
       (mForm, mDialog) => {
+        const teamSel = document.getElementById("f-task-team");
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
+        const ownerSel = document.getElementById("f-task-owner");
+        const supportSel = document.getElementById("f-task-support");
+
+        teamSel.addEventListener("change", () => {
+          const curOwner = ownerSel.value;
+          const curSupport = supportSel.value;
+          ownerSel.innerHTML = buildMemberOptions(curOwner, teamSel.value);
+          supportSel.innerHTML = buildMemberOptions(curSupport, teamSel.value);
+        });
+
         audienceSel.addEventListener("change", () => {
           peopleGroup.classList.toggle("hidden", audienceSel.value === "team");
         });
@@ -2469,23 +2669,26 @@
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const title = document.getElementById("f-task-title").value.trim();
-          const team = document.getElementById("f-task-team").value;
+          const team = teamSel.value;
           const priority = document.getElementById("f-task-priority").value;
           const status = document.getElementById("f-task-status").value;
           const eventId = document.getElementById("f-task-event").value;
           const audience = audienceSel.value;
           const due = document.getElementById("f-task-due").value;
-          const owner = audience === "team" ? "" : document.getElementById("f-task-owner").value;
-          const support = audience === "team" ? "" : document.getElementById("f-task-support").value;
+          const owner = audience === "team" ? "" : ownerSel.value;
+          const support = audience === "team" ? "" : supportSel.value;
           const detail = document.getElementById("f-task-detail").value.trim();
           const sendNotify = document.getElementById("f-send-notify").checked;
 
           if (!title) {
             const errEl = document.getElementById("form-error");
-            errEl.textContent = "Nhập tên công việc.";
+            errEl.textContent = "Thiếu tên công việc: Vui lòng nhập tiêu đề công việc trước khi lưu.";
             errEl.classList.remove("hidden");
+            document.getElementById("f-task-title").focus();
             return;
           }
+
+          pushUndo(existing ? `Đã sửa việc "${title}"` : `Đã giao việc "${title}"`);
 
           let savedTask = existing;
           if (existing) {
@@ -2539,10 +2742,8 @@
             if (dispatchInfo) {
               renderNotificationsPopover(me);
               showEmailDispatchModal(dispatchInfo);
-              return;
             }
           }
-          showToast("Đã lưu công việc");
         };
       }
     );
@@ -2555,16 +2756,16 @@
     const memberStatuses = TASK_STATUSES.slice(0, 4);
 
     openModal(
-      "Cập nhật tiến độ",
+      "Cập nhật tiến độ công việc",
       `
         <div class="form-stack">
-          <div style="padding:12px 14px;border-radius:14px;background:#faf6ee;border:1.5px solid var(--border-strong);">
+          <div style="padding:12px 14px;border-radius:var(--radius-px);background:#faf6ee;border:1.5px solid var(--ink);">
             <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
             <div style="font-weight:700;font-size:15px;margin-top:6px;">${esc(task.title)}</div>
             ${task.detail ? `<p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">${esc(task.detail)}</p>` : ""}
           </div>
           <div class="field">
-            <label for="f-member-status">Trạng thái của bạn</label>
+            <label for="f-member-status">Trạng thái thực hiện của bạn</label>
             <select id="f-member-status">
               ${memberStatuses.map((st) => `<option value="${esc(st)}" ${currentStatus === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
             </select>
@@ -2576,6 +2777,7 @@
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const nextStatus = document.getElementById("f-member-status").value;
+          pushUndo(`Đã đổi trạng thái "${task.title}" sang ${nextStatus}`);
           if (task.audience === "team") {
             if (!task.progress) task.progress = {};
             task.progress[me.id] = nextStatus;
@@ -2584,7 +2786,6 @@
           }
           saveState();
           mDialog.close();
-          showToast("Đã cập nhật tiến độ");
           renderApp();
         };
       }
@@ -2595,10 +2796,10 @@
     const existing = eventId ? state.events.find((ev) => ev.id === eventId) : null;
     const ev = existing
       ? deepClone(existing)
-      : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "" };
+      : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "", lockedForMembers: false };
 
     openModal(
-      existing ? "Chỉnh sửa sự kiện" : "Thêm sự kiện mới",
+      existing ? "Cài đặt sự kiện & Quyền xem" : "Thêm sự kiện mới",
       `
         <div class="form-stack">
           <div class="field">
@@ -2607,12 +2808,12 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-ev-date">Bắt đầu</label>
+              <label for="f-ev-date">Ngày bắt đầu</label>
               <input id="f-ev-date" type="date" value="${esc(ev.date)}" />
             </div>
             <div class="field">
-              <label for="f-ev-end">Kết thúc</label>
-              <input id="f-ev-end" type="date" value="${esc(ev.endDate)}" />
+              <label for="f-ev-end">Ngày kết thúc</label>
+              <input id="f-ev-end" type="date" value="${esc(ev.endDate)}" min="${esc(ev.date || "")}" />
             </div>
           </div>
           <div class="form-two-col">
@@ -2623,8 +2824,8 @@
               </select>
             </div>
             <div class="field">
-              <label for="f-ev-phase">Giai đoạn</label>
-              <input id="f-ev-phase" value="${esc(ev.phase)}" />
+              <label for="f-ev-phase">Giai đoạn học kỳ</label>
+              <input id="f-ev-phase" value="${esc(ev.phase)}" placeholder="VD: Chuỗi sự kiện Tháng 12" />
             </div>
           </div>
           <div class="field">
@@ -2632,46 +2833,75 @@
             <input id="f-ev-url" type="url" value="${esc(ev.url)}" placeholder="https://docs.google.com/spreadsheets/d/..." />
           </div>
           <div class="field">
-            <label for="f-ev-note">Ghi chú</label>
+            <label for="f-ev-note">Ghi chú vận hành</label>
             <textarea id="f-ev-note">${esc(ev.note)}</textarea>
           </div>
+          <label class="check-line">
+            <input id="f-ev-locked" type="checkbox" ${ev.lockedForMembers ? "checked" : ""} />
+            <span>Khóa quyền truy cập Mini-Sheet sự kiện này đối với thành viên</span>
+          </label>
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
       "Lưu sự kiện",
       (mForm, mDialog) => {
+        const startInp = document.getElementById("f-ev-date");
+        const endInp = document.getElementById("f-ev-end");
+        startInp.addEventListener("change", () => {
+          endInp.min = startInp.value || "";
+          if (endInp.value && startInp.value && endInp.value < startInp.value) {
+            endInp.value = startInp.value;
+          }
+        });
+
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const name = document.getElementById("f-ev-name").value.trim();
-          const date = document.getElementById("f-ev-date").value;
-          const endDate = document.getElementById("f-ev-end").value || date;
+          const date = startInp.value;
+          const endDate = endInp.value || date;
           const status = document.getElementById("f-ev-status").value;
           const phase = document.getElementById("f-ev-phase").value.trim();
-          const url = document.getElementById("f-ev-url").value.trim();
+          const urlInp = document.getElementById("f-ev-url");
+          const url = urlInp.value.trim();
           const note = document.getElementById("f-ev-note").value.trim();
+          const lockedForMembers = document.getElementById("f-ev-locked").checked;
           const errEl = document.getElementById("form-error");
 
           if (!name) {
-            errEl.textContent = "Nhập tên sự kiện.";
+            errEl.textContent = "Chưa có tên sự kiện: Vui lòng nhập tên sự kiện trước khi lưu.";
             errEl.classList.remove("hidden");
+            document.getElementById("f-ev-name").focus();
+            return;
+          }
+          if (date && endDate && endDate < date) {
+            errEl.textContent = "Ngày kết thúc đang sớm hơn ngày bắt đầu: Hãy chọn ngày kết thúc từ ngày bắt đầu trở đi.";
+            errEl.classList.remove("hidden");
+            endInp.focus();
             return;
           }
           if (url && !SHEET_URL_RE.test(url)) {
-            errEl.textContent = "Link Google Sheet không hợp lệ.";
+            errEl.innerHTML = `Link Sheet chưa đúng định dạng <code>https://docs.google.com/spreadsheets/d/...</code>. <button type="button" id="clear-bad-url" class="text-link-btn" style="color:var(--g-red-ink);margin-left:6px;">Xóa link lỗi</button>`;
             errEl.classList.remove("hidden");
+            const fixBtn = document.getElementById("clear-bad-url");
+            if (fixBtn) {
+              fixBtn.onclick = () => {
+                urlInp.value = "";
+                errEl.classList.add("hidden");
+              };
+            }
             return;
           }
 
+          pushUndo(existing ? `Đã cập nhật sự kiện "${name}"` : `Đã thêm sự kiện "${name}"`);
           if (existing) {
-            Object.assign(existing, { name, date, endDate, status, phase, url, note });
+            Object.assign(existing, { name, date, endDate, status, phase, url, note, lockedForMembers });
           } else {
-            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, url, note, lockedForMembers: false };
+            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, url, note, lockedForMembers };
             state.events.push(newEv);
             state.eventWorkbooks[newEv.id] = createDefaultEventWorkbook(newEv);
           }
           saveState();
           mDialog.close();
-          showToast("Đã lưu sự kiện");
           renderApp();
         };
       }
@@ -2690,11 +2920,11 @@
         <div class="form-stack">
           <div class="field">
             <label for="f-p-name">Họ và tên *</label>
-            <input id="f-p-name" required value="${esc(p.name)}" />
+            <input id="f-p-name" required value="${esc(p.name)}" placeholder="VD: Nguyễn Văn A" />
           </div>
           <div class="field">
             <label for="f-p-email">Gmail đăng nhập *</label>
-            <input id="f-p-email" type="email" required value="${esc(p.email)}" />
+            <input id="f-p-email" type="email" required value="${esc(p.email)}" placeholder="tenban@gmail.com" />
           </div>
           <div class="form-two-col">
             <div class="field">
@@ -2727,7 +2957,7 @@
           </div>
           <label class="check-line">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
-            <span>Cho phép đăng nhập</span>
+            <span>Cho phép đăng nhập vào hệ thống</span>
           </label>
           <label class="check-line">
             <input id="f-p-edit-sheets" type="checkbox" ${p.canEditSheets !== false ? "checked" : ""} />
@@ -2749,16 +2979,18 @@
           const pwReset = document.getElementById("f-p-pw").value;
           const err = document.getElementById("form-error");
 
-          if (!name || !email) {
-            err.textContent = "Nhập đầy đủ họ tên và Gmail.";
+          if (!name || !email || !email.includes("@")) {
+            err.textContent = "Thông tin chưa hợp lệ: Hãy nhập đầy đủ Họ tên và địa chỉ Gmail đúng định dạng.";
             err.classList.remove("hidden");
             return;
           }
           if (!existing && (!pwReset || pwReset.length < 4)) {
-            err.textContent = "Mật khẩu cần tối thiểu 4 ký tự.";
+            err.textContent = "Mật khẩu ban đầu quá ngắn: Vui lòng đặt ít nhất 4 ký tự.";
             err.classList.remove("hidden");
             return;
           }
+
+          pushUndo(existing ? `Đã cập nhật quyền của ${name}` : `Đã thêm tài khoản ${name}`);
 
           const payload = {
             name,
@@ -2788,7 +3020,31 @@
           }
           saveState();
           mDialog.close();
-          showToast("Đã lưu tài khoản");
+          renderApp();
+        };
+      }
+    );
+  }
+
+  // Heuristic #5: Confirm Destructive Reset + Allow Undo!
+  function confirmResetDemoData() {
+    openModal(
+      "Khôi phục dữ liệu mẫu ban đầu?",
+      `
+        <div class="form-stack">
+          <p style="margin:0;font-size:13.5px;color:var(--ink-secondary);">
+            Toàn bộ chỉnh sửa hiện tại trên trình duyệt sẽ quay về trạng thái gốc của học kỳ. Bạn vẫn có thể bấm <strong>Hoàn tác</strong> ngay sau khi khôi phục nếu đổi ý.
+          </p>
+        </div>
+      `,
+      "Khôi phục dữ liệu gốc",
+      (mForm, mDialog) => {
+        mForm.onsubmit = (e) => {
+          e.preventDefault();
+          pushUndo("Đã khôi phục dữ liệu gốc");
+          state = createSeedState();
+          saveState();
+          mDialog.close();
           renderApp();
         };
       }
@@ -2826,7 +3082,7 @@
           renderNotificationsPopover(me);
           showEmailDispatchModal(dispatchInfo);
         } else {
-          showToast("Chưa gán người phụ trách để nhắc");
+          showToast("Công việc chưa có người phụ trách để gửi nhắc");
         }
       };
     });
@@ -2863,6 +3119,7 @@
       formatRangeVN,
       badgeClass,
       saveState,
+      pushUndo,
       showToast,
       openModal,
       renderApp,
@@ -2905,8 +3162,12 @@
     else renderTaskOrDeptPage(me, parsed.route);
   }
 
-  // Static Header Icons & Global Popover Listeners
+  // Static Header Icons & Global Listeners
+  document.getElementById("help-btn").innerHTML = ICONS.help;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
+
+  document.getElementById("help-btn").addEventListener("click", () => showHelpGuideModal(getCurrentUser()));
+  document.getElementById("footer-help-btn").addEventListener("click", () => showHelpGuideModal(getCurrentUser()));
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {
     mobileMenuOpen = !mobileMenuOpen;
@@ -2947,12 +3208,57 @@
     }
   });
 
-  document.getElementById("reset-demo-btn").addEventListener("click", () => {
-    state = createSeedState();
-    saveState();
-    showToast("Đã đặt lại dữ liệu gốc");
-    renderApp();
+  // Heuristic #3 & #7: Global Keyboard Shortcuts (/, N, Ctrl+Z, ?, Esc)
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+
+    if (e.key === "Escape") {
+      if (notifOpen || profileOpen || mobileMenuOpen) {
+        notifOpen = false;
+        profileOpen = false;
+        mobileMenuOpen = false;
+        document.getElementById("notif-popover").classList.add("hidden");
+        document.getElementById("profile-popover").classList.add("hidden");
+        document.getElementById("mobile-drawer").classList.add("hidden");
+      }
+      return;
+    }
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !inEditable) {
+      e.preventDefault();
+      performUndo();
+      return;
+    }
+
+    if (inEditable || modal.open) return;
+
+    if (e.key === "/") {
+      const searchEl = document.querySelector("#app input[type='search']");
+      if (searchEl) {
+        e.preventDefault();
+        searchEl.focus();
+      }
+    } else if (e.key === "?") {
+      e.preventDefault();
+      showHelpGuideModal(getCurrentUser());
+    } else if (e.key.toLowerCase() === "n" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const primaryAdd =
+        document.getElementById("ev-primary-add") ||
+        document.getElementById("hr-add-col") ||
+        document.getElementById("pr-add-partner") ||
+        document.getElementById("add-meeting-btn") ||
+        document.getElementById("add-op-member-btn") ||
+        document.querySelector("#app .js-add-event") ||
+        document.querySelector("#app .js-add-task");
+      if (primaryAdd) {
+        e.preventDefault();
+        primaryAdd.click();
+      }
+    }
   });
+
+  document.getElementById("reset-demo-btn").addEventListener("click", confirmResetDemoData);
 
   window.addEventListener("hashchange", renderApp);
   renderApp();

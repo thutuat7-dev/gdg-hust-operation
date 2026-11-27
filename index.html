@@ -24,23 +24,36 @@
   <div class="page-shell">
     <header id="site-header" class="site-header hidden">
       <div class="header-container">
-        <a href="#home" class="brand-pill" aria-label="GDG-HUST Operation">
+        <a href="#home" class="brand-link" aria-label="Trang chủ GDG-HUST Operation">
           <img
             src="assets/brand.svg"
             alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
             class="brand-img"
           />
-          <span class="op-tag">OPERATION</span>
         </a>
 
-        <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng"></nav>
+        <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng chính"></nav>
 
         <div class="header-actions">
+          <span id="sync-status" class="sync-indicator" aria-live="polite" title="Trạng thái lưu tự động">
+            <span class="sync-dot"></span>
+            <span id="sync-text">Đã lưu</span>
+          </span>
+
+          <button
+            id="help-btn"
+            class="px-icon-btn"
+            type="button"
+            title="Hướng dẫn sử dụng & Phím tắt (?)"
+            aria-label="Hướng dẫn sử dụng"
+          ></button>
+
           <div class="notif-wrap">
             <button
               id="notif-bell-btn"
-              class="bell-btn"
+              class="px-icon-btn"
               type="button"
+              title="Thông báo nhắc việc"
               aria-label="Thông báo"
               aria-expanded="false"
             >
@@ -55,6 +68,7 @@
               id="profile-menu-btn"
               class="profile-trigger"
               type="button"
+              title="Tài khoản & Cài đặt"
               aria-expanded="false"
               aria-haspopup="menu"
             ></button>
@@ -63,7 +77,7 @@
 
           <button
             id="mobile-menu-btn"
-            class="icon-btn menu-toggle"
+            class="px-icon-btn menu-toggle"
             type="button"
             aria-expanded="false"
             aria-label="Menu"
@@ -82,7 +96,8 @@
         <div class="footer-links">
           <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
           <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
-          <button id="reset-demo-btn" type="button" class="text-link-btn">Đặt lại dữ liệu gốc</button>
+          <button id="footer-help-btn" type="button" class="text-link-btn">Hướng dẫn (?)</button>
+          <button id="reset-demo-btn" type="button" class="text-link-btn">Khôi phục dữ liệu gốc</button>
         </div>
       </div>
     </footer>

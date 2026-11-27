@@ -30,9 +30,10 @@
   }
 
   // ---------- 1. EVENT MINI-SHEET WORKSPACE (#event/<id>) ----------
+  // Streamlined UX: Breadcrumb + 1 Admin Settings CTA + Unified Tab/Action Bar (Zero Button Bloat!)
   function renderEventWorkspace(ctx, eventId, activeTab) {
-    const { state, me, esc, formatRangeVN, badgeClass, saveState, showToast, renderApp } = ctx;
-    const { PR_ROLES, PR_STATUSES, createDefaultEventWorkbook } = window.GDG_DATA;
+    const { state, me, esc, formatRangeVN, badgeClass, saveState, pushUndo, showToast, renderApp } = ctx;
+    const { PR_STATUSES, createDefaultEventWorkbook } = window.GDG_DATA;
 
     const ev = state.events.find((e) => e.id === eventId);
     if (!ev) {
@@ -43,12 +44,12 @@
     if (me.role !== "admin" && (ev.lockedForMembers || me.canViewEvents === false)) {
       document.getElementById("app").innerHTML = `
         <div class="lock-panel">
-          <div class="metric-icon mi-neutral" style="margin:0 auto 12px;width:40px;height:40px;background:var(--bg-subtle);">${ICONS.lock}</div>
-          <h1 class="page-title" style="font-size:19px;margin-bottom:6px;">${esc(ev.name)}</h1>
-          <p style="margin:0 0 18px;color:var(--ink-muted);font-size:13.5px;">
-            Dữ liệu sự kiện này đã được Trưởng ban Operation khóa quyền xem.
+          <img src="assets/club/cat.png" alt="" class="px-art" style="height:56px;margin:0 auto 10px;" />
+          <h1 class="page-title" style="font-size:20px;margin-bottom:6px;">${esc(ev.name)}</h1>
+          <p style="margin:0 0 18px;color:var(--ink-secondary);font-size:13.5px;">
+            Sự kiện đã hoàn tất hoặc đang được Trưởng ban Operation khóa quyền truy cập đối với thành viên.
           </p>
-          <a href="#events" class="btn">${ICONS.arrowLeft}<span>Quay lại Sự kiện</span></a>
+          <a href="#events" class="btn btn-yellow">${ICONS.arrowLeft}<span>Quay lại Lịch sự kiện</span></a>
         </div>
       `;
       return;
@@ -70,29 +71,37 @@
     const eventPartners = state.prPartners.filter((p) => p.eventId === ev.id);
     const canEdit = me.role === "admin" || (me.canEditSheets !== false && !ev.lockedForMembers);
 
+    const addLabelMap = {
+      timeline: "Thêm mốc",
+      budget: "Thêm khoản chi",
+      risks: "Thêm rủi ro",
+      checklist: "Thêm đầu việc",
+      guests: "Thêm khách mời",
+    };
+    const addBtnColorMap = {
+      timeline: "btn-blue",
+      budget: "btn-yellow",
+      risks: "btn-red",
+      checklist: "btn-green",
+      guests: "btn-red",
+    };
+
     let tabBody = "";
 
     if (tab === "timeline") {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-bar">
-            <span style="font-weight:600;font-size:13.5px;">Kịch bản & Mốc thời gian</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="ev-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-              ${canEdit ? `<button type="button" id="ev-add-row" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm dòng</span></button>` : ""}
-            </div>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table">
               <thead>
                 <tr>
-                  <th style="width:135px;">Thời gian</th>
-                  <th>Hoạt động</th>
+                  <th style="width:135px;">Khung giờ</th>
+                  <th>Hoạt động chính</th>
                   <th style="width:105px;">Mảng</th>
                   <th style="width:165px;">Phụ trách</th>
                   <th style="width:140px;">Trạng thái</th>
-                  <th>Ghi chú</th>
-                  ${canEdit ? `<th style="width:44px;"></th>` : ""}
+                  <th>Ghi chú vận hành</th>
+                  ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
@@ -100,21 +109,21 @@
                   .map(
                     (row, idx) => `
                     <tr>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="time" value="${esc(row.time)}" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="time" value="${esc(row.time)}" placeholder="08:00 – 08:30" ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" placeholder="Nhập hoạt động..." ${canEdit ? "" : "disabled"} /></td>
                       <td>
                         <select class="cell-select js-tl-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
                           ${["Event", "HR", "PR", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
                         </select>
                       </td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" placeholder="Tên người trực" ${canEdit ? "" : "disabled"} /></td>
                       <td>
                         <select class="cell-select js-tl-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                           ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                         </select>
                       </td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" ${canEdit ? "" : "disabled"} /></td>
-                      ${canEdit ? `<td><button type="button" class="icon-btn js-del-tl" style="width:28px;height:28px;border:0;" data-idx="${idx}" aria-label="Xóa">${ICONS.trash}</button></td>` : ""}
+                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
+                      ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-tl" data-idx="${idx}" title="Xóa dòng" aria-label="Xóa dòng">${ICONS.close}</button></td>` : ""}
                     </tr>`
                   )
                   .join("")}
@@ -126,31 +135,24 @@
     } else if (tab === "budget") {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-bar">
-            <span style="font-weight:600;font-size:13.5px;">Dự trù & Quyết toán</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="ev-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-              ${canEdit ? `<button type="button" id="ev-add-row" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm khoản mục</span></button>` : ""}
-            </div>
-          </div>
-          <div class="sheet-totals">
+          <div class="sheet-totals strip-yellow">
             <span>Dự trù: <strong id="budget-total-est">${formatVnd(totalBudget)}</strong></span>
             <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
-            <span>Chênh lệch: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
+            <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table">
               <thead>
                 <tr>
-                  <th>Khoản mục</th>
+                  <th>Khoản mục chi</th>
                   <th style="width:120px;">Nhóm</th>
-                  <th style="width:70px;">SL</th>
-                  <th style="width:125px;">Đơn giá</th>
+                  <th style="width:68px;">SL</th>
+                  <th style="width:125px;">Đơn giá (đ)</th>
                   <th style="width:130px;">Thành tiền</th>
-                  <th style="width:125px;">Thực chi</th>
-                  <th style="width:125px;">Trạng thái</th>
+                  <th style="width:125px;">Thực chi (đ)</th>
+                  <th style="width:130px;">Trạng thái</th>
                   <th>Ghi chú</th>
-                  ${canEdit ? `<th style="width:44px;"></th>` : ""}
+                  ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
@@ -159,7 +161,7 @@
                     const line = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
                     return `
                       <tr>
-                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" ${canEdit ? "" : "disabled"} /></td>
+                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" placeholder="Tên khoản mục..." ${canEdit ? "" : "disabled"} /></td>
                         <td>
                           <select class="cell-select js-bg-cell" data-idx="${idx}" data-field="category" ${canEdit ? "" : "disabled"}>
                             ${["Hậu cần", "In ấn", "Quà tặng", "Giải thưởng", "Truyền thông", "Dự phòng", "Khác"].map((c) => `<option value="${c}" ${row.category === c ? "selected" : ""}>${c}</option>`).join("")}
@@ -167,15 +169,15 @@
                         </td>
                         <td><input type="number" min="0" class="cell-input js-bg-cell" data-idx="${idx}" data-field="qty" value="${esc(row.qty)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="unitPrice" value="${esc(row.unitPrice)}" ${canEdit ? "" : "disabled"} /></td>
-                        <td style="padding-left:14px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
+                        <td style="padding-left:12px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="actual" value="${esc(row.actual)}" ${canEdit ? "" : "disabled"} /></td>
                         <td>
                           <select class="cell-select js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                             ${["Chờ duyệt", "Đã duyệt", "Đã tạm ứng", "Đã quyết toán", "Dự phòng"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                           </select>
                         </td>
-                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" ${canEdit ? "" : "disabled"} /></td>
-                        ${canEdit ? `<td><button type="button" class="icon-btn js-del-bg" style="width:28px;height:28px;border:0;" data-idx="${idx}" aria-label="Xóa">${ICONS.trash}</button></td>` : ""}
+                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
+                        ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-bg" data-idx="${idx}" title="Xóa khoản mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                       </tr>`;
                   })
                   .join("")}
@@ -187,24 +189,17 @@
     } else if (tab === "risks") {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-bar">
-            <span style="font-weight:600;font-size:13.5px;">Rủi ro & Phương án dự phòng</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="ev-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-              ${canEdit ? `<button type="button" id="ev-add-row" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm rủi ro</span></button>` : ""}
-            </div>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table">
               <thead>
                 <tr>
-                  <th>Rủi ro</th>
-                  <th style="width:110px;">Mức độ</th>
-                  <th>Phòng ngừa</th>
-                  <th>Plan B</th>
-                  <th style="width:150px;">Phụ trách</th>
-                  <th style="width:130px;">Trạng thái</th>
-                  ${canEdit ? `<th style="width:44px;"></th>` : ""}
+                  <th>Tình huống rủi ro</th>
+                  <th style="width:112px;">Mức độ</th>
+                  <th>Cách phòng ngừa</th>
+                  <th>Phương án dự phòng (Plan B)</th>
+                  <th style="width:150px;">Người trực</th>
+                  <th style="width:135px;">Trạng thái</th>
+                  ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
@@ -212,21 +207,21 @@
                   .map(
                     (row, idx) => `
                     <tr>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="risk" value="${esc(row.risk)}" ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="risk" value="${esc(row.risk)}" placeholder="Mô tả rủi ro..." ${canEdit ? "" : "disabled"} /></td>
                       <td>
                         <select class="cell-select js-rk-cell" data-idx="${idx}" data-field="level" ${canEdit ? "" : "disabled"}>
                           ${["Cao", "Trung bình", "Thấp"].map((lv) => `<option value="${lv}" ${row.level === lv ? "selected" : ""}>${lv}</option>`).join("")}
                         </select>
                       </td>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="prevention" value="${esc(row.prevention)}" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="planB" value="${esc(row.planB)}" ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="prevention" value="${esc(row.prevention)}" placeholder="Chuẩn bị trước..." ${canEdit ? "" : "disabled"} /></td>
+                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="planB" value="${esc(row.planB)}" placeholder="Xử lý khi xảy ra..." ${canEdit ? "" : "disabled"} /></td>
                       <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" ${canEdit ? "" : "disabled"} /></td>
                       <td>
                         <select class="cell-select js-rk-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                           ${["Đang theo dõi", "Đã kiểm soát", "Đang xảy ra"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                         </select>
                       </td>
-                      ${canEdit ? `<td><button type="button" class="icon-btn js-del-rk" style="width:28px;height:28px;border:0;" data-idx="${idx}" aria-label="Xóa">${ICONS.trash}</button></td>` : ""}
+                      ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-rk" data-idx="${idx}" title="Xóa rủi ro" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                     </tr>`
                   )
                   .join("")}
@@ -236,26 +231,23 @@
         </div>
       `;
     } else if (tab === "checklist") {
+      const ckPct = ckTotal ? Math.round((ckDone / ckTotal) * 100) : 0;
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-bar">
-            <span style="font-weight:600;font-size:13.5px;">Checklist chuẩn bị (${ckDone}/${ckTotal})</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" id="ev-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-              ${canEdit ? `<button type="button" id="ev-add-row" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm mục</span></button>` : ""}
-            </div>
+          <div class="sheet-totals strip-green">
+            <span>Tiến độ chuẩn bị: <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table">
               <thead>
                 <tr>
                   <th style="width:52px;text-align:center;">Xong</th>
-                  <th>Hạng mục</th>
+                  <th>Đầu việc chuẩn bị</th>
                   <th style="width:105px;">Mảng</th>
                   <th style="width:160px;">Phụ trách</th>
-                  <th style="width:130px;">Hạn</th>
+                  <th style="width:132px;">Hạn chót</th>
                   <th>Ghi chú</th>
-                  ${canEdit ? `<th style="width:44px;"></th>` : ""}
+                  ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
@@ -272,8 +264,8 @@
                       </td>
                       <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" ${canEdit ? "" : "disabled"} /></td>
                       <td><input type="date" class="cell-input js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" ${canEdit ? "" : "disabled"} /></td>
-                      ${canEdit ? `<td><button type="button" class="icon-btn js-del-ck" style="width:28px;height:28px;border:0;" data-idx="${idx}" aria-label="Xóa">${ICONS.trash}</button></td>` : ""}
+                      <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
+                      ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                     </tr>`
                   )
                   .join("")}
@@ -285,13 +277,9 @@
     } else {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-bar">
-            <span style="font-weight:600;font-size:13.5px;">BGK · Mentor · Khách mời</span>
-            ${canEdit ? `<button type="button" id="ev-add-guest" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm khách mời</span></button>` : ""}
-          </div>
           ${
             eventPartners.length === 0
-              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có khách mời hoặc mentor cho sự kiện này</span></div>`
+              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK hoặc Mentor cho sự kiện này</span></div>`
               : `<div class="sheet-scroll">
                   <table class="sheet-table">
                     <thead>
@@ -300,7 +288,7 @@
                         <th>Vai trò</th>
                         <th>Tổ chức</th>
                         <th>Liên hệ</th>
-                        <th style="width:150px;">Trạng thái</th>
+                        <th style="width:152px;">Trạng thái mời</th>
                         <th>PR phụ trách</th>
                         <th>Ghi chú</th>
                       </tr>
@@ -311,7 +299,7 @@
                           (p) => `
                           <tr>
                             <td><strong>${esc(p.name)}</strong></td>
-                            <td><span class="badge badge-blue">${esc(p.role)}</span></td>
+                            <td><span class="badge badge-red">${esc(p.role)}</span></td>
                             <td>${esc(p.org)}</td>
                             <td>${esc(p.contact)}</td>
                             <td>
@@ -334,39 +322,47 @@
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <div class="page-bar">
+      <nav class="breadcrumb" aria-label="Đường dẫn">
+        <a href="#events">Lịch sự kiện</a>
+        <span>/</span>
+        <strong>${esc(ev.name)}</strong>
+      </nav>
+
+      <div class="page-bar" style="margin-bottom:14px;">
         <div>
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-            <a href="#events" class="btn btn-subtle btn-sm">${ICONS.arrowLeft}<span>Sự kiện</span></a>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <h1 class="page-title">${esc(ev.name)}</h1>
             <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
             <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
             ${ev.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đang khóa TV</span></span>` : ""}
           </div>
-          <h1 class="page-title">${esc(ev.name)}</h1>
           ${ev.note ? `<div class="page-meta-inline">${esc(ev.note)}</div>` : ""}
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;">
-          ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Sheet gốc ${ICONS.external}</a>` : ""}
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="text-link-btn">Sheet gốc ${ICONS.external}</a>` : ""}
           ${
             me.role === "admin"
-              ? `<button type="button" id="ev-toggle-lock" class="btn btn-sm ${ev.lockedForMembers ? "btn-danger-soft" : ""}" title="Khóa hoặc mở quyền xem của thành viên">
-                  ${ev.lockedForMembers ? ICONS.lock : ICONS.unlock}
-                  <span>${ev.lockedForMembers ? "Mở khóa TV" : "Khóa TV"}</span>
-                </button>
-                <button type="button" class="icon-btn js-edit-event" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
+              ? `<button type="button" class="btn btn-sm js-edit-event" data-event-id="${esc(ev.id)}">${ICONS.settings}<span>Cài đặt & Quyền xem</span></button>`
               : ""
           }
         </div>
       </div>
 
-      <nav class="underline-tabs" aria-label="Sheet sự kiện">
-        <a href="#event/${esc(ev.id)}/timeline" class="u-tab ${tab === "timeline" ? "is-active" : ""}">Timeline (${wb.timeline.length})</a>
-        <a href="#event/${esc(ev.id)}/budget" class="u-tab ${tab === "budget" ? "is-active" : ""}">Dự trù tài chính (${formatVnd(totalBudget)})</a>
-        <a href="#event/${esc(ev.id)}/risks" class="u-tab ${tab === "risks" ? "is-active" : ""}">Rủi ro (${wb.risks.length})</a>
-        <a href="#event/${esc(ev.id)}/checklist" class="u-tab ${tab === "checklist" ? "is-active" : ""}">Checklist (${ckDone}/${ckTotal})</a>
-        <a href="#event/${esc(ev.id)}/guests" class="u-tab ${tab === "guests" ? "is-active" : ""}">BGK & Mentor (${eventPartners.length})</a>
-      </nav>
+      <div class="sheet-tabs-bar">
+        <nav class="underline-tabs" style="margin-bottom:0;" aria-label="Trang tính sự kiện">
+          <a href="#event/${esc(ev.id)}/timeline" class="u-tab u-tab-blue ${tab === "timeline" ? "is-active" : ""}">Timeline (${wb.timeline.length})</a>
+          <a href="#event/${esc(ev.id)}/budget" class="u-tab u-tab-yellow ${tab === "budget" ? "is-active" : ""}">Thu chi (${formatVnd(totalBudget)})</a>
+          <a href="#event/${esc(ev.id)}/risks" class="u-tab u-tab-red ${tab === "risks" ? "is-active" : ""}">Rủi ro (${wb.risks.length})</a>
+          <a href="#event/${esc(ev.id)}/checklist" class="u-tab u-tab-green ${tab === "checklist" ? "is-active" : ""}">Checklist (${ckDone}/${ckTotal})</a>
+          <a href="#event/${esc(ev.id)}/guests" class="u-tab u-tab-red ${tab === "guests" ? "is-active" : ""}">BGK & Mentor (${eventPartners.length})</a>
+        </nav>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${tab !== "guests" ? `<button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>` : ""}
+          ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
+        </div>
+      </div>
 
       ${tabBody}
     `;
@@ -374,11 +370,12 @@
     appEl.querySelectorAll(".js-tl-cell").forEach((el) => {
       el.addEventListener("change", () => {
         wb.timeline[Number(el.dataset.idx)][el.dataset.field] = el.value;
-        saveState();
+        saveState("Đã lưu mốc Timeline");
       });
     });
     appEl.querySelectorAll(".js-del-tl").forEach((btn) => {
       btn.addEventListener("click", () => {
+        pushUndo("Đã xóa mốc Timeline");
         wb.timeline.splice(Number(btn.dataset.idx), 1);
         saveState();
         renderApp();
@@ -403,6 +400,7 @@
     });
     appEl.querySelectorAll(".js-del-bg").forEach((btn) => {
       btn.addEventListener("click", () => {
+        pushUndo("Đã xóa khoản mục chi");
         wb.budget.splice(Number(btn.dataset.idx), 1);
         saveState();
         renderApp();
@@ -412,11 +410,12 @@
     appEl.querySelectorAll(".js-rk-cell").forEach((el) => {
       el.addEventListener("change", () => {
         wb.risks[Number(el.dataset.idx)][el.dataset.field] = el.value;
-        saveState();
+        saveState("Đã lưu bảng rủi ro");
       });
     });
     appEl.querySelectorAll(".js-del-rk").forEach((btn) => {
       btn.addEventListener("click", () => {
+        pushUndo("Đã xóa dòng rủi ro");
         wb.risks.splice(Number(btn.dataset.idx), 1);
         saveState();
         renderApp();
@@ -425,6 +424,7 @@
 
     appEl.querySelectorAll(".js-ck-toggle").forEach((cb) => {
       cb.addEventListener("change", () => {
+        pushUndo(cb.checked ? "Đã đánh dấu hoàn thành" : "Đã bỏ đánh dấu");
         wb.checklist[Number(cb.dataset.idx)].done = cb.checked;
         saveState();
         renderApp();
@@ -433,11 +433,12 @@
     appEl.querySelectorAll(".js-ck-cell").forEach((el) => {
       el.addEventListener("change", () => {
         wb.checklist[Number(el.dataset.idx)][el.dataset.field] = el.value;
-        saveState();
+        saveState("Đã lưu Checklist");
       });
     });
     appEl.querySelectorAll(".js-del-ck").forEach((btn) => {
       btn.addEventListener("click", () => {
+        pushUndo("Đã xóa đầu việc Checklist");
         wb.checklist.splice(Number(btn.dataset.idx), 1);
         saveState();
         renderApp();
@@ -449,45 +450,37 @@
         const found = state.prPartners.find((p) => p.id === sel.dataset.id);
         if (found) {
           found.status = sel.value;
-          saveState();
-          showToast("Đã lưu");
+          saveState("Đã cập nhật trạng thái khách mời");
         }
       });
     });
 
-    const addBtn = document.getElementById("ev-add-row");
+    const addBtn = document.getElementById("ev-primary-add");
     if (addBtn) {
       addBtn.addEventListener("click", () => {
+        if (tab === "guests") {
+          openPrPartnerModal(ctx, null, ev.id);
+          return;
+        }
         if (tab === "timeline") wb.timeline.push({ id: `tl-${Date.now()}`, time: "", item: "", team: "Event", owner: "", status: "Chưa bắt đầu", note: "" });
         else if (tab === "budget") wb.budget.push({ id: `bg-${Date.now()}`, item: "", category: "Hậu cần", qty: 1, unitPrice: 0, actual: 0, status: "Chờ duyệt", note: "" });
         else if (tab === "risks") wb.risks.push({ id: `rk-${Date.now()}`, risk: "", level: "Trung bình", prevention: "", planB: "", owner: "", status: "Đang theo dõi" });
         else if (tab === "checklist") wb.checklist.push({ id: `ck-${Date.now()}`, done: false, title: "", team: "Event", owner: "", due: ev.date || "", note: "" });
-        saveState();
+        saveState("Đã thêm dòng mới");
         renderApp();
+        const inputs = document.querySelectorAll("#app tbody tr:last-child input.cell-input");
+        if (inputs[0]) inputs[0].focus();
       });
     }
-
-    const addGuestBtn = document.getElementById("ev-add-guest");
-    if (addGuestBtn) addGuestBtn.addEventListener("click", () => openPrPartnerModal(ctx, null, ev.id));
 
     const exportBtn = document.getElementById("ev-export-csv");
     if (exportBtn) {
       exportBtn.addEventListener("click", () => {
-        if (tab === "timeline") downloadCsv(`${ev.id}-timeline.csv`, [["Thời gian", "Hoạt động", "Mảng", "Phụ trách", "Trạng thái", "Ghi chú"], ...wb.timeline.map((r) => [r.time, r.item, r.team, r.owner, r.status, r.note])]);
-        else if (tab === "budget") downloadCsv(`${ev.id}-tai-chinh.csv`, [["Khoản mục", "Nhóm", "SL", "Đơn giá", "Thành tiền", "Thực chi", "Trạng thái", "Ghi chú"], ...wb.budget.map((r) => [r.item, r.category, r.qty, r.unitPrice, (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), r.actual, r.status, r.note])]);
-        else if (tab === "risks") downloadCsv(`${ev.id}-rui-ro.csv`, [["Rủi ro", "Mức độ", "Phòng ngừa", "Plan B", "Phụ trách", "Trạng thái"], ...wb.risks.map((r) => [r.risk, r.level, r.prevention, r.planB, r.owner, r.status])]);
-        else if (tab === "checklist") downloadCsv(`${ev.id}-checklist.csv`, [["Xong", "Hạng mục", "Mảng", "Phụ trách", "Hạn", "Ghi chú"], ...wb.checklist.map((r) => [r.done ? "TRUE" : "FALSE", r.title, r.team, r.owner, r.due, r.note])]);
-        showToast("Đã tải file CSV");
-      });
-    }
-
-    const toggleLockBtn = document.getElementById("ev-toggle-lock");
-    if (toggleLockBtn) {
-      toggleLockBtn.addEventListener("click", () => {
-        ev.lockedForMembers = !ev.lockedForMembers;
-        saveState();
-        showToast(ev.lockedForMembers ? "Đã khóa quyền xem thành viên" : "Đã mở quyền xem cho thành viên");
-        renderApp();
+        if (tab === "timeline") downloadCsv(`${ev.id}-timeline.csv`, [["Khung giờ", "Hoạt động", "Mảng", "Phụ trách", "Trạng thái", "Ghi chú"], ...wb.timeline.map((r) => [r.time, r.item, r.team, r.owner, r.status, r.note])]);
+        else if (tab === "budget") downloadCsv(`${ev.id}-thu-chi.csv`, [["Khoản mục", "Nhóm", "SL", "Đơn giá", "Thành tiền", "Thực chi", "Trạng thái", "Ghi chú"], ...wb.budget.map((r) => [r.item, r.category, r.qty, r.unitPrice, (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), r.actual, r.status, r.note])]);
+        else if (tab === "risks") downloadCsv(`${ev.id}-rui-ro.csv`, [["Rủi ro", "Mức độ", "Phòng ngừa", "Plan B", "Người trực", "Trạng thái"], ...wb.risks.map((r) => [r.risk, r.level, r.prevention, r.planB, r.owner, r.status])]);
+        else if (tab === "checklist") downloadCsv(`${ev.id}-checklist.csv`, [["Xong", "Đầu việc", "Mảng", "Phụ trách", "Hạn", "Ghi chú"], ...wb.checklist.map((r) => [r.done ? "TRUE" : "FALSE", r.title, r.team, r.owner, r.due, r.note])]);
+        showToast("Đã xuất file CSV thành công");
       });
     }
 
@@ -498,7 +491,7 @@
   const hrFilter = { query: "", ban: "all", gen: "all", onlyMissingCol: "all" };
 
   function renderHrKeepTrackPanel(ctx, mountEl) {
-    const { state, me, esc, normText, saveState, showToast, openModal, renderApp } = ctx;
+    const { state, me, esc, normText, saveState, pushUndo, showToast, openModal, renderApp } = ctx;
     const tracker = state.hrTracker;
     const roster = state.clubRoster || [];
     const cols = tracker.columns || [];
@@ -510,11 +503,11 @@
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="hr-kt-search" type="search" value="${esc(hrFilter.query)}" placeholder="Tìm tên, MSSV, Gmail..." />
+            <input id="hr-kt-search" type="search" value="${esc(hrFilter.query)}" placeholder="Tìm tên, MSSV, Gmail (phím /)..." />
             <button id="hr-kt-clear" type="button" class="search-clear ${hrFilter.query ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
-          <select id="hr-kt-ban" class="select-clean">
+          <select id="hr-kt-ban" class="select-clean" aria-label="Lọc theo Ban">
             <option value="all" ${hrFilter.ban === "all" ? "selected" : ""}>Tất cả Ban (${roster.length})</option>
             <option value="Operation" ${hrFilter.ban === "Operation" ? "selected" : ""}>Operation</option>
             <option value="Developer" ${hrFilter.ban === "Developer" ? "selected" : ""}>Developer</option>
@@ -522,26 +515,26 @@
             <option value="Inno" ${hrFilter.ban === "Inno" ? "selected" : ""}>Inno / BĐH</option>
           </select>
 
-          <select id="hr-kt-gen" class="select-clean">
+          <select id="hr-kt-gen" class="select-clean" aria-label="Lọc theo Gen">
             <option value="all" ${hrFilter.gen === "all" ? "selected" : ""}>Mọi Gen</option>
             ${["3", "4", "5", "6"].map((g) => `<option value="${g}" ${hrFilter.gen === g ? "selected" : ""}>Gen ${g}</option>`).join("")}
           </select>
 
-          <select id="hr-kt-missing" class="select-clean">
+          <select id="hr-kt-missing" class="select-clean" aria-label="Lọc chưa hoàn thành">
             <option value="all" ${hrFilter.onlyMissingCol === "all" ? "selected" : ""}>Mọi trạng thái</option>
             ${cols.map((c) => `<option value="${esc(c.id)}" ${hrFilter.onlyMissingCol === c.id ? "selected" : ""}>Chưa tick: ${esc(c.label)}</option>`).join("")}
           </select>
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" id="hr-copy-missing" class="btn btn-sm" title="Copy danh sách chưa tick">${ICONS.copy}<span>Copy chưa tick</span></button>
-          <button type="button" id="hr-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-          ${!hrReadOnly ? `<button type="button" id="hr-add-col" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm cột</span></button>` : ""}
+          <button type="button" id="hr-copy-missing" class="btn btn-sm" title="Sao chép danh sách bạn chưa hoàn thành để nhắn nhắc">${ICONS.copy}<span>Copy chưa tick</span></button>
+          <button type="button" id="hr-export-csv" class="px-icon-btn" title="Tải bảng CSV" aria-label="Tải CSV">${ICONS.download}</button>
+          ${!hrReadOnly ? `<button type="button" id="hr-add-col" class="btn btn-green btn-sm">${ICONS.plus}<span>Thêm cột</span></button>` : ""}
         </div>
       </div>
 
       <div class="sheet-card">
-        <div id="hr-kt-summary" class="sheet-totals"></div>
+        <div id="hr-kt-summary" class="sheet-totals strip-green"></div>
         <div id="hr-kt-table-wrap" class="sheet-scroll"></div>
       </div>
     `;
@@ -559,15 +552,28 @@
 
     function renderGrid() {
       const filtered = getFiltered();
+      const hasActiveFilter = hrFilter.query || hrFilter.ban !== "all" || hrFilter.gen !== "all" || hrFilter.onlyMissingCol !== "all";
       document.getElementById("hr-kt-summary").innerHTML =
-        `<span>Hiển thị: <strong>${filtered.length}/${roster.length}</strong></span>` +
+        `<span>Đang hiện: <strong>${filtered.length}/${roster.length}</strong></span>` +
         cols
           .map((c) => {
             const done = filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][c.id]).length;
             const pct = filtered.length ? Math.round((done / filtered.length) * 100) : 0;
-            return `<span>${esc(c.label)}: <strong>${done}/${filtered.length} (${pct}%)</strong></span>`;
+            return `<span>${esc(c.label)}: <strong>${pct}%</strong></span>`;
           })
-          .join("");
+          .join("") +
+        (hasActiveFilter ? `<button type="button" id="hr-reset-filters" class="text-link-btn" style="margin-left:auto;">Xóa bộ lọc</button>` : "");
+
+      const resetFilterBtn = document.getElementById("hr-reset-filters");
+      if (resetFilterBtn) {
+        resetFilterBtn.addEventListener("click", () => {
+          hrFilter.query = "";
+          hrFilter.ban = "all";
+          hrFilter.gen = "all";
+          hrFilter.onlyMissingCol = "all";
+          renderHrKeepTrackPanel(ctx, mountEl);
+        });
+      }
 
       const wrapEl = document.getElementById("hr-kt-table-wrap");
       wrapEl.innerHTML = `
@@ -576,20 +582,20 @@
             <tr>
               <th class="sheet-sticky-col" style="min-width:205px;">Thành viên</th>
               <th style="width:125px;">Ban · Mảng</th>
-              <th style="width:65px;">Gen</th>
+              <th style="width:60px;">Gen</th>
               ${cols
                 .map((c) => {
                   const done = filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][c.id]).length;
                   const pct = filtered.length ? Math.round((done / filtered.length) * 100) : 0;
                   const lockControl =
                     me.role === "admin"
-                      ? `<button type="button" class="text-link-btn js-hr-col-lock" data-cid="${esc(c.id)}" style="margin-left:5px;vertical-align:middle;" title="${c.locked ? "Mở khóa cột" : "Khóa cột"}">${c.locked ? ICONS.lock : ICONS.unlock}</button>`
+                      ? `<button type="button" class="text-link-btn js-hr-col-lock" data-cid="${esc(c.id)}" style="margin-left:5px;vertical-align:middle;" title="${c.locked ? "Mở khóa cột này" : "Khóa cột không cho sửa"}">${c.locked ? ICONS.lock : ICONS.unlock}</button>`
                       : c.locked
-                      ? `<span style="margin-left:4px;vertical-align:middle;opacity:0.65;">${ICONS.lock}</span>`
+                      ? `<span style="margin-left:4px;vertical-align:middle;opacity:0.65;" title="Cột đã khóa">${ICONS.lock}</span>`
                       : "";
                   return `<th style="text-align:center;min-width:130px;">
                     <div>${esc(c.label)}${lockControl}</div>
-                    <span class="col-pct">${pct}% (${done}/${filtered.length})</span>
+                    <span class="col-pct">${done}/${filtered.length} (${pct}%)</span>
                   </th>`;
                 })
                 .join("")}
@@ -604,7 +610,7 @@
                 return `
                   <tr>
                     <td class="sheet-sticky-col">
-                      <div style="font-weight:600;">${esc(m.name)}</div>
+                      <div style="font-weight:700;">${esc(m.name)}</div>
                       <div style="font-size:11.5px;color:var(--ink-muted);">${esc(m.mssv || m.id)}</div>
                     </td>
                     <td><span class="badge badge-neutral">${esc(m.ban || "CLB")}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
@@ -612,7 +618,7 @@
                     ${cols
                       .map((c) => {
                         const disabled = hrReadOnly || (me.role !== "admin" && c.locked);
-                        return `<td class="tick-cell" style="${c.locked ? "background:#faf9f6;" : ""}">
+                        return `<td class="tick-cell" style="${c.locked ? "background:#f6f2e8;" : ""}">
                           <input type="checkbox" class="tick-box js-hr-tick" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" ${rowChecks[c.id] ? "checked" : ""} ${disabled ? "disabled" : ""} />
                         </td>`;
                       })
@@ -629,15 +635,17 @@
         btn.addEventListener("click", () => {
           const col = cols.find((c) => c.id === btn.dataset.cid);
           if (!col) return;
+          pushUndo(col.locked ? `Đã mở khóa cột "${col.label}"` : `Đã khóa cột "${col.label}"`);
           col.locked = !col.locked;
           saveState();
-          showToast(col.locked ? `Đã khóa cột "${col.label}"` : `Đã mở khóa cột "${col.label}"`);
           renderGrid();
         });
       });
 
       wrapEl.querySelectorAll(".js-hr-tick").forEach((cb) => {
         cb.addEventListener("change", () => {
+          const memberObj = roster.find((x) => x.id === cb.dataset.mid);
+          pushUndo(`Đã cập nhật tick của ${memberObj ? memberObj.name : cb.dataset.mid}`);
           if (!tracker.checks[cb.dataset.mid]) tracker.checks[cb.dataset.mid] = {};
           tracker.checks[cb.dataset.mid][cb.dataset.cid] = cb.checked;
           saveState();
@@ -649,7 +657,7 @@
         inp.addEventListener("change", () => {
           if (!tracker.notes) tracker.notes = {};
           tracker.notes[inp.dataset.mid] = inp.value;
-          saveState();
+          saveState("Đã lưu ghi chú KeepTrack");
         });
       });
     }
@@ -675,42 +683,44 @@
     if (addColBtn) {
       addColBtn.addEventListener("click", () => {
         openModal(
-          "Thêm cột theo dõi",
+          "Thêm cột theo dõi mới",
           `
             <div class="form-stack">
               <div class="field">
-                <label for="f-col-label">Tên cột *</label>
-                <input id="f-col-label" required placeholder="VD: Cmt bài Giáng sinh" />
+                <label for="f-col-label">Tên cột theo dõi *</label>
+                <input id="f-col-label" required placeholder="VD: Cmt bài Giáng sinh CLB" />
               </div>
               <div class="form-two-col">
                 <div class="field">
-                  <label for="f-col-type">Phân loại</label>
+                  <label for="f-col-type">Nhóm hoạt động</label>
                   <select id="f-col-type">
-                    <option value="Bài đăng">Bài đăng</option>
-                    <option value="Điểm danh">Điểm danh</option>
-                    <option value="Sự kiện">Sự kiện</option>
-                    <option value="Tài chính">Tài chính</option>
+                    <option value="Bài đăng">Bài đăng truyền thông</option>
+                    <option value="Điểm danh">Điểm danh họp</option>
+                    <option value="Sự kiện">Tham gia sự kiện</option>
+                    <option value="Tài chính">Đóng quỹ / Tiền áo</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="f-col-date">Ngày</label>
+                  <label for="f-col-date">Ngày mốc</label>
                   <input id="f-col-date" type="date" />
                 </div>
               </div>
               <div id="form-error" class="form-alert hidden"></div>
             </div>
           `,
-          "Thêm cột",
+          "Tạo cột",
           (mForm, mDialog) => {
             mForm.onsubmit = (e) => {
               e.preventDefault();
               const label = document.getElementById("f-col-label").value.trim();
               if (!label) {
                 const err = document.getElementById("form-error");
-                err.textContent = "Nhập tên cột theo dõi.";
+                err.textContent = "Chưa có tên cột: Hãy nhập tên hoạt động cần theo dõi (VD: Cmt bài Hackathon).";
                 err.classList.remove("hidden");
+                document.getElementById("f-col-label").focus();
                 return;
               }
+              pushUndo(`Đã thêm cột "${label}"`);
               tracker.columns.push({ id: `col_${Date.now()}`, label, type: document.getElementById("f-col-type").value, date: document.getElementById("f-col-date").value, locked: false });
               saveState();
               mDialog.close();
@@ -725,9 +735,9 @@
       const cid = hrFilter.onlyMissingCol !== "all" ? hrFilter.onlyMissingCol : cols[0] && cols[0].id;
       const colObj = cols.find((c) => c.id === cid);
       const list = getFiltered().filter((m) => !(tracker.checks[m.id] && tracker.checks[m.id][cid]));
-      const text = `[HR · ${colObj ? colObj.label : "KeepTrack"}] Chưa hoàn thành (${list.length}):\n` + list.map((m, i) => `${i + 1}. ${m.name} (${m.ban})`).join("\n");
+      const text = `[HR · ${colObj ? colObj.label : "KeepTrack"}] Danh sách chưa tick (${list.length}):\n` + list.map((m, i) => `${i + 1}. ${m.name} (${m.ban})`).join("\n");
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(`Đã copy ${list.length} tên`));
+        navigator.clipboard.writeText(text).then(() => showToast(`Đã copy ${list.length} thành viên chưa tick (${colObj ? colObj.label : ""})`));
       }
     });
 
@@ -737,7 +747,7 @@
         ["STT", "Họ và tên", "Ban", "Mảng", "Gen", "MSSV", "Email", ...cols.map((c) => c.label), "Ghi chú"],
         ...list.map((m) => [m.stt, m.name, m.ban, m.mang, m.gen, m.mssv, m.email, ...cols.map((c) => (tracker.checks[m.id] && tracker.checks[m.id][c.id] ? "TRUE" : "FALSE")), (tracker.notes && tracker.notes[m.id]) || ""]),
       ]);
-      showToast("Đã tải CSV");
+      showToast("Đã xuất file CSV KeepTrack");
     });
 
     renderGrid();
@@ -747,7 +757,7 @@
   const prFilter = { eventId: "all", role: "all" };
 
   function openPrPartnerModal(ctx, partnerId, defaultEventId) {
-    const { state, esc, saveState, showToast, openModal, renderApp } = ctx;
+    const { state, esc, formatDateVN, saveState, pushUndo, openModal, renderApp } = ctx;
     const { PR_ROLES, PR_STATUSES } = window.GDG_DATA;
     const existing = partnerId ? state.prPartners.find((p) => p.id === partnerId) : null;
     const p = existing || {
@@ -762,17 +772,17 @@
     };
 
     openModal(
-      existing ? "Cập nhật đối tác / khách mời" : "Thêm BGK · Mentor · Khách mời",
+      existing ? "Cập nhật khách mời / đối tác" : "Thêm BGK · Mentor · Khách mời",
       `
         <div class="form-stack">
           <div class="field">
             <label for="f-pr-ev">Sự kiện</label>
-            <select id="f-pr-ev">${state.events.map((e) => `<option value="${esc(e.id)}" ${p.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>
+            <select id="f-pr-ev">${state.events.map((e) => `<option value="${esc(e.id)}" ${p.eventId === e.id ? "selected" : ""}>${esc(e.name)} (${esc(formatDateVN(e.date))})</option>`).join("")}</select>
           </div>
           <div class="form-two-col">
             <div class="field">
               <label for="f-pr-name">Họ tên / Đơn vị *</label>
-              <input id="f-pr-name" required value="${esc(p.name)}" />
+              <input id="f-pr-name" required value="${esc(p.name)}" placeholder="VD: Anh Nguyễn Minh Hoàng" />
             </div>
             <div class="field">
               <label for="f-pr-role">Vai trò</label>
@@ -782,16 +792,16 @@
           <div class="form-two-col">
             <div class="field">
               <label for="f-pr-org">Tổ chức / Công ty</label>
-              <input id="f-pr-org" value="${esc(p.org)}" />
+              <input id="f-pr-org" value="${esc(p.org)}" placeholder="VD: Google Developer Expert" />
             </div>
             <div class="field">
-              <label for="f-pr-contact">Liên hệ</label>
-              <input id="f-pr-contact" value="${esc(p.contact)}" />
+              <label for="f-pr-contact">Email / SĐT liên hệ</label>
+              <input id="f-pr-contact" value="${esc(p.contact)}" placeholder="email@domain.com" />
             </div>
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-pr-status">Trạng thái</label>
+              <label for="f-pr-status">Trạng thái mời</label>
               <select id="f-pr-status">${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
             </div>
             <div class="field">
@@ -800,23 +810,25 @@
             </div>
           </div>
           <div class="field">
-            <label for="f-pr-note">Ghi chú</label>
+            <label for="f-pr-note">Ghi chú đón tiếp</label>
             <textarea id="f-pr-note">${esc(p.note)}</textarea>
           </div>
           <div id="form-error" class="form-alert hidden"></div>
         </div>
       `,
-      "Lưu",
+      "Lưu đối tác",
       (mForm, mDialog) => {
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const name = document.getElementById("f-pr-name").value.trim();
           if (!name) {
             const err = document.getElementById("form-error");
-            err.textContent = "Nhập họ tên hoặc đơn vị.";
+            err.textContent = "Thiếu họ tên/đơn vị: Vui lòng nhập tên khách mời hoặc đối tác.";
             err.classList.remove("hidden");
+            document.getElementById("f-pr-name").focus();
             return;
           }
+          pushUndo(existing ? `Đã cập nhật "${name}"` : `Đã thêm "${name}"`);
           const payload = {
             eventId: document.getElementById("f-pr-ev").value,
             name,
@@ -831,7 +843,6 @@
           else state.prPartners.unshift({ id: `pr-${Date.now()}`, ...payload });
           saveState();
           mDialog.close();
-          showToast("Đã lưu");
           renderApp();
         };
       }
@@ -839,7 +850,7 @@
   }
 
   function renderPrPartnersPanel(ctx, mountEl) {
-    const { state, me, esc, saveState, showToast, renderApp } = ctx;
+    const { state, me, esc, saveState, pushUndo, showToast, renderApp } = ctx;
     const { PR_ROLES, PR_STATUSES } = window.GDG_DATA;
     const prReadOnly =
       me.role !== "admin" && ((state.accessControl && state.accessControl.prSheetReadOnly) || me.canEditSheets === false);
@@ -862,9 +873,9 @@
             ${PR_ROLES.map((r) => `<option value="${esc(r)}" ${prFilter.role === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
           </select>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="pr-export-csv" class="btn btn-sm">${ICONS.download}<span>CSV</span></button>
-          ${!prReadOnly ? `<button type="button" id="pr-add-partner" class="btn btn-primary btn-sm">${ICONS.plus}<span>Thêm đối tác</span></button>` : ""}
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="pr-export-csv" class="px-icon-btn" title="Tải CSV" aria-label="Tải CSV">${ICONS.download}</button>
+          ${!prReadOnly ? `<button type="button" id="pr-add-partner" class="btn btn-red btn-sm">${ICONS.plus}<span>Thêm đối tác</span></button>` : ""}
         </div>
       </div>
 
@@ -878,10 +889,10 @@
                 <th>Vai trò</th>
                 <th>Tổ chức</th>
                 <th>Liên hệ</th>
-                <th style="width:148px;">Trạng thái</th>
+                <th style="width:152px;">Trạng thái mời</th>
                 <th>PR phụ trách</th>
                 <th>Ghi chú</th>
-                ${!prReadOnly ? `<th style="width:76px;"></th>` : ""}
+                ${!prReadOnly ? `<th style="width:68px;"></th>` : ""}
               </tr>
             </thead>
             <tbody>
@@ -890,7 +901,7 @@
                   const ev = state.events.find((e) => e.id === p.eventId);
                   return `
                     <tr>
-                      <td><a href="#event/${esc(p.eventId)}/guests" style="color:var(--g-blue);font-weight:600;">${esc(ev ? ev.name : p.eventId)}</a></td>
+                      <td><a href="#event/${esc(p.eventId)}/guests" style="font-weight:700;text-decoration:underline;">${esc(ev ? ev.name : p.eventId)}</a></td>
                       <td><strong>${esc(p.name)}</strong></td>
                       <td><span class="badge badge-red">${esc(p.role)}</span></td>
                       <td>${esc(p.org)}</td>
@@ -904,10 +915,10 @@
                       <td>${esc(p.note)}</td>
                       ${
                         !prReadOnly
-                          ? `<td>
-                              <div style="display:flex;gap:4px;">
-                                <button type="button" class="icon-btn js-pr-edit" style="width:28px;height:28px;border:0;" data-id="${esc(p.id)}" title="Sửa">${ICONS.edit}</button>
-                                <button type="button" class="icon-btn js-pr-del" style="width:28px;height:28px;border:0;" data-id="${esc(p.id)}" title="Xóa">${ICONS.trash}</button>
+                          ? `<td class="row-del-cell">
+                              <div style="display:flex;gap:4px;justify-content:flex-end;">
+                                <button type="button" class="row-del-btn js-pr-edit" data-id="${esc(p.id)}" title="Chỉnh sửa">${ICONS.edit}</button>
+                                <button type="button" class="row-del-btn js-pr-del" data-id="${esc(p.id)}" title="Xóa">${ICONS.close}</button>
                               </div>
                             </td>`
                           : ""
@@ -928,12 +939,17 @@
     mountEl.querySelectorAll(".js-pr-st").forEach((sel) => {
       sel.addEventListener("change", () => {
         const item = state.prPartners.find((p) => p.id === sel.dataset.id);
-        if (item) { item.status = sel.value; saveState(); showToast("Đã lưu"); }
+        if (item) {
+          item.status = sel.value;
+          saveState(`Đã lưu trạng thái "${item.name}"`);
+        }
       });
     });
     mountEl.querySelectorAll(".js-pr-edit").forEach((btn) => btn.addEventListener("click", () => openPrPartnerModal(ctx, btn.dataset.id)));
     mountEl.querySelectorAll(".js-pr-del").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const target = state.prPartners.find((p) => p.id === btn.dataset.id);
+        pushUndo(`Đã xóa "${target ? target.name : "đối tác"}"`);
         state.prPartners = state.prPartners.filter((p) => p.id !== btn.dataset.id);
         saveState();
         renderApp();
@@ -944,13 +960,13 @@
         ["Sự kiện", "Họ tên", "Vai trò", "Tổ chức", "Liên hệ", "Trạng thái", "PR phụ trách", "Ghi chú"],
         ...filtered.map((p) => { const ev = state.events.find((e) => e.id === p.eventId); return [ev ? ev.name : p.eventId, p.name, p.role, p.org, p.contact, p.status, p.prOwner, p.note]; }),
       ]);
-      showToast("Đã tải CSV");
+      showToast("Đã xuất file CSV đối tác PR");
     });
   }
 
-  // ---------- 4. PR MEETING MINUTES ----------
+  // ---------- 4. PR MEETING MINUTES (Consolidated Controls: Lock Inside Edit Modal!) ----------
   function openMeetingModal(ctx, meetingId) {
-    const { state, me, esc, saveState, showToast, openModal, renderApp } = ctx;
+    const { state, me, esc, saveState, pushUndo, openModal, renderApp } = ctx;
     const existing = meetingId ? state.meetings.find((m) => m.id === meetingId) : null;
     const mt = existing || {
       date: new Date().toISOString().slice(0, 10),
@@ -961,17 +977,18 @@
       summary: "",
       decisions: "",
       postReport: "",
+      lockedForMembers: false,
       actionItems: [],
     };
     const actionText = (mt.actionItems || []).map((a) => a.text).join("\n");
 
     openModal(
-      existing ? "Chỉnh sửa biên bản họp" : "Ghi biên bản họp",
+      existing ? "Biên bản họp CLB" : "Ghi biên bản họp mới",
       `
         <div class="form-stack">
           <div class="field">
             <label for="f-mt-title">Tiêu đề cuộc họp *</label>
-            <input id="f-mt-title" required value="${esc(mt.title)}" />
+            <input id="f-mt-title" required value="${esc(mt.title)}" placeholder="VD: Họp Ban Operation tổng duyệt Onboarding" />
           </div>
           <div class="form-two-col">
             <div class="field">
@@ -987,11 +1004,11 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-mt-recorder">Thư ký</label>
+              <label for="f-mt-recorder">Thư ký PR</label>
               <input id="f-mt-recorder" value="${esc(mt.recorder)}" />
             </div>
             <div class="field">
-              <label for="f-mt-att">Tham dự</label>
+              <label for="f-mt-att">Thành phần tham dự</label>
               <input id="f-mt-att" value="${esc(mt.attendees)}" />
             </div>
           </div>
@@ -1004,13 +1021,21 @@
             <textarea id="f-mt-dec">${esc(mt.decisions)}</textarea>
           </div>
           <div class="field">
-            <label for="f-mt-actions">Việc cần làm sau họp (mỗi dòng 1 việc)</label>
+            <label for="f-mt-actions">Đầu việc sau họp (mỗi dòng 1 đầu việc)</label>
             <textarea id="f-mt-actions">${esc(actionText)}</textarea>
           </div>
           <div class="field">
-            <label for="f-mt-report">Báo cáo sau họp</label>
+            <label for="f-mt-report">Bản tin báo cáo sau họp</label>
             <textarea id="f-mt-report">${esc(mt.postReport)}</textarea>
           </div>
+          ${
+            me.role === "admin"
+              ? `<label class="check-line">
+                  <input id="f-mt-lock" type="checkbox" ${mt.lockedForMembers ? "checked" : ""} />
+                  <span>Khóa biên bản này đối với thành viên</span>
+                </label>`
+              : ""
+          }
           <div id="form-error" class="form-alert hidden"></div>
         </div>
       `,
@@ -1021,15 +1046,18 @@
           const title = document.getElementById("f-mt-title").value.trim();
           if (!title) {
             const err = document.getElementById("form-error");
-            err.textContent = "Nhập tiêu đề cuộc họp.";
+            err.textContent = "Chưa có tiêu đề: Vui lòng nhập tên cuộc họp.";
             err.classList.remove("hidden");
+            document.getElementById("f-mt-title").focus();
             return;
           }
+          pushUndo(existing ? "Đã cập nhật biên bản họp" : "Đã thêm biên bản họp");
           const lines = document.getElementById("f-mt-actions").value.split("\n").map((l) => l.trim()).filter(Boolean);
           const actionItems = lines.map((text, idx) => {
             const prev = (mt.actionItems || [])[idx];
             return prev && prev.text === text ? prev : { id: `ai-${Date.now()}-${idx}`, text, team: "PR", ownerId: "", due: "", convertedTaskId: "" };
           });
+          const lockEl = document.getElementById("f-mt-lock");
           const payload = {
             title,
             date: document.getElementById("f-mt-date").value,
@@ -1039,13 +1067,13 @@
             summary: document.getElementById("f-mt-summary").value.trim(),
             decisions: document.getElementById("f-mt-dec").value.trim(),
             postReport: document.getElementById("f-mt-report").value.trim(),
+            lockedForMembers: lockEl ? lockEl.checked : !!mt.lockedForMembers,
             actionItems,
           };
           if (existing) Object.assign(existing, payload);
           else state.meetings.unshift({ id: `mt-${Date.now()}`, ...payload });
           saveState();
           mDialog.close();
-          showToast("Đã lưu biên bản");
           renderApp();
         };
       }
@@ -1053,15 +1081,15 @@
   }
 
   function renderMeetingsPanel(ctx, mountEl) {
-    const { state, me, esc, formatDateVN, saveState, showToast, renderApp } = ctx;
+    const { state, me, esc, formatDateVN, showToast } = ctx;
     const prReadOnly =
       me.role !== "admin" && ((state.accessControl && state.accessControl.prSheetReadOnly) || me.canEditSheets === false);
     const canRecord = me.role === "admin" || (me.team === "PR" && !prReadOnly);
 
     mountEl.innerHTML = `
       <div class="filter-bar">
-        <span style="font-size:13px;color:var(--ink-muted);">${state.meetings.length} biên bản lưu trữ</span>
-        ${canRecord ? `<button type="button" id="add-meeting-btn" class="btn btn-primary btn-sm">${ICONS.plus}<span>Ghi biên bản</span></button>` : ""}
+        <span style="font-size:13px;font-weight:700;">Lưu trữ ${state.meetings.length} biên bản họp CLB</span>
+        ${canRecord ? `<button type="button" id="add-meeting-btn" class="btn btn-red btn-sm">${ICONS.plus}<span>Ghi biên bản mới</span></button>` : ""}
       </div>
 
       <div class="meetings-stack">
@@ -1079,20 +1107,19 @@
             return `
               <article class="meeting-card">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-                  <div>
-                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-                      <span class="date-tag">${esc(formatDateVN(mt.date))}</span>
+                  <div class="${canRecord ? "js-edit-meeting" : ""}" data-id="${esc(mt.id)}" style="${canRecord ? "cursor:pointer;" : ""}">
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap;">
+                      <span class="date-tag date-yellow">${esc(formatDateVN(mt.date))}</span>
                       <span class="badge badge-neutral">${esc(mt.scope)}</span>
                       <span style="font-size:12px;color:var(--ink-muted);">Thư ký: ${esc(mt.recorder)}</span>
                       ${mt.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Khóa TV</span></span>` : ""}
                     </div>
-                    <h3 style="margin:0;font-size:16.5px;font-weight:700;">${esc(mt.title)}</h3>
+                    <h3 style="margin:0;font-size:17px;font-weight:700;">${esc(mt.title)}</h3>
                   </div>
 
                   <div style="display:flex;align-items:center;gap:6px;">
                     <button type="button" class="btn btn-sm js-copy-report" data-id="${esc(mt.id)}">${ICONS.copy}<span>Copy báo cáo</span></button>
-                    ${canRecord ? `<button type="button" class="icon-btn js-edit-meeting" data-id="${esc(mt.id)}" title="Chỉnh sửa">${ICONS.edit}</button>` : ""}
-                    ${me.role === "admin" ? `<button type="button" class="icon-btn js-lock-meeting" data-id="${esc(mt.id)}" title="${mt.lockedForMembers ? "Mở khóa" : "Khóa biên bản"}">${mt.lockedForMembers ? ICONS.lock : ICONS.unlock}</button>` : ""}
+                    ${canRecord ? `<button type="button" class="px-icon-btn js-edit-meeting" data-id="${esc(mt.id)}" title="Chỉnh sửa biên bản">${ICONS.edit}</button>` : ""}
                   </div>
                 </div>
 
@@ -1113,7 +1140,7 @@
                                 ai.convertedTaskId
                                   ? `<span class="badge badge-green">Đã giao (${esc(ai.convertedTaskId)})</span>`
                                   : me.role === "admin"
-                                  ? `<button type="button" class="btn btn-sm js-convert-action" data-mid="${esc(mt.id)}" data-aid="${esc(ai.id)}">Giao việc ${ICONS.arrowRight}</button>`
+                                  ? `<button type="button" class="btn btn-yellow btn-sm js-convert-action" data-mid="${esc(mt.id)}" data-aid="${esc(ai.id)}">Giao việc ${ICONS.arrowRight}</button>`
                                   : ""
                               }
                             </div>`
@@ -1130,23 +1157,14 @@
 
     const addBtn = document.getElementById("add-meeting-btn");
     if (addBtn) addBtn.addEventListener("click", () => openMeetingModal(ctx, null));
-    mountEl.querySelectorAll(".js-edit-meeting").forEach((btn) => btn.addEventListener("click", () => openMeetingModal(ctx, btn.dataset.id)));
-    mountEl.querySelectorAll(".js-lock-meeting").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mt = state.meetings.find((m) => m.id === btn.dataset.id);
-        if (!mt) return;
-        mt.lockedForMembers = !mt.lockedForMembers;
-        saveState();
-        renderApp();
-      });
-    });
+    mountEl.querySelectorAll(".js-edit-meeting").forEach((el) => el.addEventListener("click", () => openMeetingModal(ctx, el.dataset.id)));
     mountEl.querySelectorAll(".js-copy-report").forEach((btn) => {
       btn.addEventListener("click", () => {
         const mt = state.meetings.find((m) => m.id === btn.dataset.id);
         if (!mt) return;
         const text = mt.postReport || `[${mt.title}]\n${mt.summary}\n${mt.decisions}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => showToast("Đã copy báo cáo"));
+          navigator.clipboard.writeText(text).then(() => showToast("Đã copy bản tin báo cáo sau họp"));
         }
       });
     });
