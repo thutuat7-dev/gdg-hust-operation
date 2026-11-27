@@ -1711,6 +1711,7 @@ a {
   .menu-toggle { padding: 7px 9px; font-size: 11px; gap: 5px; }
   .op-tag,
   .user-meta,
+  #change-pw-desktop-btn,
   #logout-desktop-btn { display: none; }
   .kpi-grid-4 { grid-template-columns: 1fr; }
   .mobile-drawer { grid-template-columns: 1fr; }

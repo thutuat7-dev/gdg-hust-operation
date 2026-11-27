@@ -2359,6 +2359,7 @@
     "phone": "",
     "major": "",
     "fbUrl": "",
+    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
     "active": true
   },
   {
@@ -2375,6 +2376,7 @@
     "phone": "",
     "major": "",
     "fbUrl": "",
+    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
     "active": true
   },
   {
@@ -2391,6 +2393,7 @@
     "phone": "",
     "major": "IT1",
     "fbUrl": "https://web.facebook.com/aonghia.675606/",
+    "passwordHash": "baf4294b87a6de5da6de415330bf2d5b800ba08358b5b003a67cff132afe2f23",
     "active": true
   },
   {
@@ -2407,6 +2410,7 @@
     "phone": "",
     "major": "IT-E7",
     "fbUrl": "https://www.facebook.com/dangoc.hoang.31/",
+    "passwordHash": "74e8ed30abe3b23a7865617ccc2a42d2c53a294c137ffb3856892363862af405",
     "active": true
   },
   {
@@ -2423,6 +2427,7 @@
     "phone": "",
     "major": "CTRINH ĐHNNQT TÀI CHÍNH CÔNG NGHỆ VÀ TÀI CHÍNH BỀN VỮNG",
     "fbUrl": "[suspicious link removed]re/1Dsdz9UZ44/?mibextid=wwXIfr",
+    "passwordHash": "2b5348cecd9f65abea0d74dc6e7a3d9b47b4f3d63168e3ea71a3ae28aaebd56a",
     "active": true
   },
   {
@@ -2439,6 +2444,7 @@
     "phone": "",
     "major": "ME-E1",
     "fbUrl": "https://www.facebook.com/lypham101008/",
+    "passwordHash": "74631d039aaa697565c411e15d1eabafa92b1502edb32cfccbf5da922edfb6f3",
     "active": true
   },
   {
@@ -2455,6 +2461,7 @@
     "phone": "",
     "major": "IT-E10",
     "fbUrl": "https://www.facebook.com/brawl.truong",
+    "passwordHash": "73f2162f287d9278b1f8d15d23d2a5935a411769a365ea36be8eb9e4d7882a3e",
     "active": true
   },
   {
@@ -2471,6 +2478,7 @@
     "phone": "",
     "major": "IT-E10",
     "fbUrl": "https://www.facebook.com/phuc.phan.17944/",
+    "passwordHash": "c0dfe2f21a3bf3a4910eb4f800485703acd0f458f1526a3e7fb1cdec71449f06",
     "active": true
   },
   {
@@ -2487,6 +2495,7 @@
     "phone": "",
     "major": "IT-E7",
     "fbUrl": "https://www.facebook.com/nguyen.khoa.521040",
+    "passwordHash": "03616388eac05c240a454102a346571f1afcb374227859e8f9b804e62d3157ce",
     "active": true
   },
   {
@@ -2503,6 +2512,7 @@
     "phone": "",
     "major": "IT-E10",
     "fbUrl": "https://www.facebook.com/share/1JmnjR6HVg/",
+    "passwordHash": "636dbdbd5aa7f7bf17f93333ac1ec45cce34b02d867db383c180aaf83af8e4c2",
     "active": true
   },
   {
@@ -2519,6 +2529,7 @@
     "phone": "",
     "major": "IT2",
     "fbUrl": "https://www.facebook.com/nguyen.kiet.680547/",
+    "passwordHash": "ea980bb3acf123f738f1ebde189b786fab20c550ddde9596dabdf2aacc3f6624",
     "active": true
   },
   {
@@ -2535,6 +2546,7 @@
     "phone": "",
     "major": "MI1",
     "fbUrl": "https://www.facebook.com/tran.trong.at.621638",
+    "passwordHash": "25db1240bc2a83221ca75d965acc50d19e828a3d9e4e96fcdcb2d9e1d34d0f43",
     "active": true
   }
 ];

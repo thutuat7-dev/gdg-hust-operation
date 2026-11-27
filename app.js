@@ -23,8 +23,91 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v6";
+  const STORAGE_KEY = "gdg-hust-ope-v7";
+  const AUTH_SALT = "gdg-hust-ope-2026:";
+  const IS_LOCAL_DEV =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const SHEET_URL_RE = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//;
+
+  // Salted SHA-256 password hashing (Web Crypto + pure-JS fallback)
+  function sha256PureJs(ascii) {
+    function rightRotate(value, amount) {
+      return (value >>> amount) | (value << (32 - amount));
+    }
+    const mathPow = Math.pow;
+    const maxWord = mathPow(2, 32);
+    let result = "";
+    const words = [];
+    const asciiBitLength = ascii.length * 8;
+    let hash = [];
+    const k = [];
+    let primeCounter = 0;
+    const isComposite = {};
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    ascii += "\x80";
+    while ((ascii.length % 64) - 56) ascii += "\x00";
+    for (let i = 0; i < ascii.length; i++) {
+      const j = ascii.charCodeAt(i);
+      words[i >> 2] |= j << (((3 - i) % 4) * 8);
+    }
+    words[words.length] = (asciiBitLength / maxWord) | 0;
+    words[words.length] = asciiBitLength;
+    for (let j = 0; j < words.length; ) {
+      const w = words.slice(j, (j += 16));
+      const oldHash = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15];
+        const w2 = w[i - 2];
+        const a = hash[0];
+        const e = hash[4];
+        const temp1 =
+          hash[7] +
+          (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+          ((e & hash[5]) ^ (~e & hash[6])) +
+          k[i] +
+          (w[i] =
+            i < 16
+              ? w[i]
+              : (w[i - 16] +
+                  (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                  w[i - 7] +
+                  (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                0);
+        const temp2 =
+          (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(temp1 + temp2) | 0].concat(hash);
+        hash[4] = (hash[4] + temp1) | 0;
+        hash.pop();
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j + 1; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        result += (b < 16 ? "0" : "") + b.toString(16);
+      }
+    }
+    return result;
+  }
+
+  async function hashPassword(pw) {
+    const input = AUTH_SALT + String(pw || "");
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+    const utf8 = unescape(encodeURIComponent(input));
+    return sha256PureJs(utf8);
+  }
 
   // ---------- Utilities ----------
   function deepClone(v) {
@@ -652,6 +735,7 @@
         <span class="user-name-short">${esc(me.name)}</span>
         <span class="user-role-mini">${esc(roleLabel)}</span>
       </div>
+      <button id="change-pw-desktop-btn" type="button" class="btn btn-ghost btn-sm" title="Đổi mật khẩu cá nhân">🔑 Đổi MK</button>
       <button id="logout-desktop-btn" type="button" class="btn btn-soft btn-sm">Đăng xuất</button>
     `;
 
@@ -662,7 +746,10 @@
         .join("") +
       `<div class="mobile-drawer-footer">
         <span class="user-role-mini">${esc(me.name)} · ${esc(me.email || roleLabel)}</span>
-        <button id="logout-mobile-btn" type="button" class="btn btn-soft btn-sm">Đăng xuất</button>
+        <div style="display:flex;gap:6px;">
+          <button id="change-pw-mobile-btn" type="button" class="btn btn-ghost btn-sm">🔑 Đổi MK</button>
+          <button id="logout-mobile-btn" type="button" class="btn btn-soft btn-sm">Đăng xuất</button>
+        </div>
       </div>`;
 
     drawer.classList.toggle("hidden", !mobileMenuOpen);
@@ -679,6 +766,11 @@
     if (dBtn) dBtn.onclick = logoutHandler;
     if (mBtn) mBtn.onclick = logoutHandler;
 
+    const cpwD = document.getElementById("change-pw-desktop-btn");
+    const cpwM = document.getElementById("change-pw-mobile-btn");
+    if (cpwD) cpwD.onclick = () => showChangePasswordModal(me);
+    if (cpwM) cpwM.onclick = () => showChangePasswordModal(me);
+
     drawer.querySelectorAll("a.nav-pill").forEach((link) => {
       link.addEventListener("click", () => {
         mobileMenuOpen = false;
@@ -689,15 +781,32 @@
     renderNotificationsPopover(me);
   }
 
-  // ---------- Login View (Google Sign-In by Registered Gmail) ----------
+  // ---------- Secure Login View (Gmail + Password; Quick-Picker ONLY on Localhost) ----------
   function renderLoginView() {
     renderHeader(null, "login");
-    let showChooser = true;
-    let showPasswordMode = false;
+    let showLocalPicker = false;
 
     const appEl = document.getElementById("app");
     function drawLogin() {
       const registeredOp = state.people.filter((p) => p.active);
+
+      const localDevSection = IS_LOCAL_DEV
+        ? `
+          <div style="margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--border-soft);">
+            <button id="btn-local-picker" type="button" class="btn btn-yellow btn-sm" style="width:100%;">
+              🛠️ Chế độ Localhost của bạn: Chuyển nhanh ${registeredOp.length} tài khoản ${showLocalPicker ? "▲" : "▼"}
+            </button>
+            <div id="local-chooser-box" class="account-chooser ${showLocalPicker ? "" : "hidden"}">
+              <div class="chooser-head">
+                <span>Chỉ hiển thị trên localhost / 127.0.0.1</span>
+                <input id="chooser-search" type="search" placeholder="Lọc tên..." style="padding:4px 9px;border-radius:8px;border:1.2px solid var(--ink);font-size:12px;width:135px;background:#fff;" />
+              </div>
+              <div id="chooser-list" class="chooser-list"></div>
+            </div>
+          </div>
+        `
+        : "";
+
       appEl.innerHTML = `
         <div class="login-wrap">
           <section class="login-card" aria-labelledby="login-heading">
@@ -709,165 +818,211 @@
               ${ART.loginDoodleBadge()}
               <div>
                 <h1 id="login-heading" class="section-title" style="margin-bottom:4px;">Đăng nhập GDG-HUST Operation</h1>
-                <p class="section-sub">Đăng nhập bằng <strong>Google (Gmail đã đăng ký CLB)</strong> để vào không gian cá nhân hóa của bạn.</p>
+                <p class="section-sub">Nhập đúng <strong>Gmail CLB đã đăng ký</strong> và <strong>mật khẩu cá nhân</strong> của bạn để truy cập.</p>
               </div>
             </div>
 
-            <button id="btn-google-signin" type="button" class="google-btn">
-              ${ART.googleGIcon()}
-              <span>Tiếp tục với Google (Chọn Gmail đã đăng ký)</span>
-            </button>
-
-            <div id="google-chooser-box" class="account-chooser ${showChooser ? "" : "hidden"}">
-              <div class="chooser-head">
-                <span>Chọn tài khoản Google (2 Admin Ope & ${registeredOp.filter((p) => p.role !== "admin").length} Gen 6)</span>
-                <input id="chooser-search" type="search" placeholder="Lọc tên / Gmail..." style="padding:4px 9px;border-radius:8px;border:1.2px solid var(--ink);font-size:12px;width:155px;background:#fff;" />
-              </div>
-              <div id="chooser-list" class="chooser-list"></div>
-            </div>
-
-            <div class="or-divider">hoặc nhập trực tiếp Gmail (chỉ 2 Trưởng ban & Operation Gen 6)</div>
-
-            <form id="gmail-direct-form" class="form-stack" novalidate>
-              <div style="display:flex;gap:8px;">
+            <form id="secure-login-form" class="form-stack" novalidate>
+              <div class="field">
+                <label for="login-gmail-input">Gmail thành viên Operation *</label>
                 <input
                   id="login-gmail-input"
+                  name="email"
                   type="email"
-                  placeholder="VD: khoapolyglot@gmail.com hoặc duongninh225@gmail.com"
-                  style="flex:1;padding:10px 13px;border-radius:13px;border:1.6px solid var(--ink);background:#fff;font-size:13.5px;"
+                  autocomplete="username"
+                  placeholder="tenban@gmail.com"
                   required
                 />
-                <button type="submit" class="btn btn-primary btn-sm">Vào bằng Gmail →</button>
               </div>
+
+              <div class="field">
+                <label for="login-password-input">Mật khẩu bảo mật *</label>
+                <div style="display:flex;gap:8px;">
+                  <input
+                    id="login-password-input"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="Nhập mật khẩu của bạn..."
+                    style="flex:1;"
+                    required
+                  />
+                  <button id="toggle-login-pw" type="button" class="btn btn-soft btn-sm" aria-label="Hiện hoặc ẩn mật khẩu">Hiện</button>
+                </div>
+              </div>
+
               <div id="login-error" class="form-alert hidden" role="alert"></div>
+
+              <button type="submit" class="btn btn-primary" style="width:100%;padding:12px 18px;font-size:15px;">
+                ${ART.googleGIcon()}
+                <span>Đăng nhập vào Operation →</span>
+              </button>
             </form>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border-soft);">
-              <button id="toggle-pw-mode" type="button" class="btn btn-ghost btn-xs">
-                ${showPasswordMode ? "Ẩn đăng nhập mật khẩu" : "Đăng nhập bằng mật khẩu dự phòng"}
-              </button>
-              <button id="open-oauth-cfg" type="button" class="btn btn-ghost btn-xs">
-                ⚙️ Cài đặt Google OAuth / Email tự động
-              </button>
-            </div>
-
-            <form id="pw-fallback-form" class="form-stack ${showPasswordMode ? "" : "hidden"}" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft);" novalidate>
-              <div class="field">
-                <label for="pw-account">Tài khoản</label>
-                <select id="pw-account">
-                  ${registeredOp
-                    .map((p) => `<option value="${esc(p.id)}" ${p.id === "NS-01" ? "selected" : ""}>${esc(p.name)} · ${esc(p.email)}</option>`)
-                    .join("")}
-                </select>
-              </div>
-              <div class="field">
-                <label for="pw-input">Mật khẩu</label>
-                <input id="pw-input" type="password" placeholder="Nhập mật khẩu..." required />
-              </div>
-              <button type="submit" class="btn btn-yellow btn-sm">Đăng nhập bằng mật khẩu</button>
-            </form>
+            ${localDevSection}
           </section>
         </div>
       `;
 
-      function renderChooserList(query) {
-        const q = normText(query || "");
-        const listEl = document.getElementById("chooser-list");
-        const matched = registeredOp.filter((p) => {
-          if (!q) return true;
-          return [p.name, p.email, p.team, p.title, `gen ${p.gen}`].map(normText).join(" ").includes(q);
-        });
-        listEl.innerHTML = matched
-          .map(
-            (p) => `
-            <button type="button" class="chooser-item js-pick-google" data-id="${esc(p.id)}">
-              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <div class="avatar-ring" style="width:32px;height:32px;">
-                  <div class="avatar-core" style="font-size:11px;">${esc(getInitials(p.name))}</div>
-                </div>
-                <div style="min-width:0;">
-                  <div style="font-weight:700;font-size:13.5px;">${esc(p.name)}</div>
-                  <div class="person-sub">${esc(p.email)}${p.emailPending ? " · (chưa cập nhật Gmail thật)" : ""}</div>
-                </div>
-              </div>
-              <span class="pill ${p.role === "admin" ? "pill-yellow" : teamPillClass(p.team)}">
-                ${p.role === "admin" ? "Admin Ope" : `${esc(p.team)} · G${esc(p.gen)}`}
-              </span>
-            </button>`
-          )
-          .join("");
-
-        listEl.querySelectorAll(".js-pick-google").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const person = getPersonById(btn.dataset.id);
-            if (!person) return;
-            sessionStorage.setItem(STORAGE_KEY, person.id);
-            window.location.hash = "#home";
-            showToast(`Đã đăng nhập Google: ${person.name} (${person.email})`);
-            renderApp();
-          });
-        });
-      }
-
-      renderChooserList("");
-
-      document.getElementById("btn-google-signin").addEventListener("click", () => {
-        showChooser = !showChooser;
-        document.getElementById("google-chooser-box").classList.toggle("hidden", !showChooser);
+      const pwInput = document.getElementById("login-password-input");
+      const togglePwBtn = document.getElementById("toggle-login-pw");
+      togglePwBtn.addEventListener("click", () => {
+        const isText = pwInput.type === "text";
+        pwInput.type = isText ? "password" : "text";
+        togglePwBtn.textContent = isText ? "Hiện" : "Ẩn";
       });
 
-      document.getElementById("chooser-search").addEventListener("input", (e) => {
-        renderChooserList(e.target.value);
-      });
-
-      document.getElementById("gmail-direct-form").addEventListener("submit", (e) => {
+      document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const emailVal = document.getElementById("login-gmail-input").value.trim();
+        const pwVal = pwInput.value;
         const errBox = document.getElementById("login-error");
+
+        if (!emailVal || !pwVal) {
+          errBox.textContent = "Vui lòng nhập đầy đủ Gmail và mật khẩu.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
         const found = findAccountByEmail(emailVal);
-        if (!found) {
-          errBox.textContent = `Gmail "${emailVal}" không thuộc quyền truy cập web nội bộ Ban Operation (chỉ dành cho 2 Trưởng ban Operation & 10 thành viên Operation Gen 6).`;
+        const inputHash = await hashPassword(pwVal);
+
+        if (!found || !found.passwordHash || inputHash !== found.passwordHash) {
+          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác, hoặc tài khoản không thuộc Ban Operation Gen 6.";
           errBox.classList.remove("hidden");
+          pwInput.focus();
           return;
         }
+
         if (!found.active) {
-          errBox.textContent = "Tài khoản này đang tạm dừng hoạt động.";
+          errBox.textContent = "Tài khoản của bạn hiện đang bị Trưởng ban Operation khóa đăng nhập.";
           errBox.classList.remove("hidden");
           return;
         }
+
         sessionStorage.setItem(STORAGE_KEY, found.id);
         window.location.hash = "#home";
         showToast(`Chào mừng ${found.name} quay lại!`);
         renderApp();
       });
 
-      document.getElementById("toggle-pw-mode").addEventListener("click", () => {
-        showPasswordMode = !showPasswordMode;
-        drawLogin();
-      });
+      if (IS_LOCAL_DEV) {
+        const localBtn = document.getElementById("btn-local-picker");
+        localBtn.addEventListener("click", () => {
+          showLocalPicker = !showLocalPicker;
+          drawLogin();
+        });
 
-      document.getElementById("open-oauth-cfg").addEventListener("click", showIntegrationSettingsModal);
+        if (showLocalPicker) {
+          const renderChooserList = (query) => {
+            const q = normText(query || "");
+            const listEl = document.getElementById("chooser-list");
+            const matched = registeredOp.filter((p) => {
+              if (!q) return true;
+              return [p.name, p.email, p.team, p.title].map(normText).join(" ").includes(q);
+            });
+            listEl.innerHTML = matched
+              .map(
+                (p) => `
+                <button type="button" class="chooser-item js-pick-local" data-id="${esc(p.id)}">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="avatar-ring" style="width:30px;height:30px;">
+                      <div class="avatar-core" style="font-size:11px;">${esc(getInitials(p.name))}</div>
+                    </div>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;font-size:13px;">${esc(p.name)}</div>
+                      <div class="person-sub">${esc(p.email)}</div>
+                    </div>
+                  </div>
+                  <span class="pill ${p.role === "admin" ? "pill-yellow" : teamPillClass(p.team)}">
+                    ${p.role === "admin" ? "Admin" : esc(p.team)}
+                  </span>
+                </button>`
+              )
+              .join("");
 
-      document.getElementById("pw-fallback-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const pid = document.getElementById("pw-account").value;
-        const pw = document.getElementById("pw-input").value;
-        const errBox = document.getElementById("login-error");
-        const person = getPersonById(pid);
-        const expected = person && person.role === "admin" ? "1@3$5^" : "123456";
-        if (!person || pw !== expected) {
-          errBox.textContent = "Mật khẩu chưa đúng.";
-          errBox.classList.remove("hidden");
-          return;
+            listEl.querySelectorAll(".js-pick-local").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const person = getPersonById(btn.dataset.id);
+                if (!person) return;
+                sessionStorage.setItem(STORAGE_KEY, person.id);
+                window.location.hash = "#home";
+                showToast(`[Localhost] Đã chuyển sang tài khoản: ${person.name}`);
+                renderApp();
+              });
+            });
+          };
+          renderChooserList("");
+          const searchEl = document.getElementById("chooser-search");
+          if (searchEl) searchEl.addEventListener("input", (ev) => renderChooserList(ev.target.value));
         }
-        sessionStorage.setItem(STORAGE_KEY, person.id);
-        window.location.hash = "#home";
-        showToast(`Chào mừng ${person.name}!`);
-        renderApp();
-      });
+      }
     }
 
     drawLogin();
+  }
+
+  function showChangePasswordModal(me) {
+    const account = state.people.find((p) => p.id === me.id);
+    if (!account) return;
+    openModal(
+      `
+        <div class="modal-head">
+          <h2 id="modal-title" class="modal-title">🔑 Đổi mật khẩu cá nhân</h2>
+          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
+        </div>
+        <div class="form-stack">
+          <p class="section-sub" style="margin:0;">Tài khoản: <strong>${esc(account.name)}</strong> (${esc(account.email)})</p>
+          <div class="field">
+            <label for="f-old-pw">Mật khẩu hiện tại *</label>
+            <input id="f-old-pw" type="password" required placeholder="Nhập mật khẩu hiện tại..." />
+          </div>
+          <div class="field">
+            <label for="f-new-pw">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+            <input id="f-new-pw" type="password" required placeholder="Nhập mật khẩu mới..." />
+          </div>
+          <div class="field">
+            <label for="f-confirm-pw">Nhập lại mật khẩu mới *</label>
+            <input id="f-confirm-pw" type="password" required placeholder="Xác nhận mật khẩu mới..." />
+          </div>
+          <div id="form-error" class="form-alert hidden" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu mật khẩu mới</button>
+        </div>
+      `,
+      (mForm, mDialog) => {
+        mForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const oldPw = document.getElementById("f-old-pw").value;
+          const newPw = document.getElementById("f-new-pw").value;
+          const cfPw = document.getElementById("f-confirm-pw").value;
+          const errEl = document.getElementById("form-error");
+
+          const oldHash = await hashPassword(oldPw);
+          if (oldHash !== account.passwordHash) {
+            errEl.textContent = "Mật khẩu hiện tại không đúng.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (newPw.length < 6) {
+            errEl.textContent = "Mật khẩu mới cần ít nhất 6 ký tự.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (newPw !== cfPw) {
+            errEl.textContent = "Mật khẩu xác nhận chưa khớp.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          account.passwordHash = await hashPassword(newPw);
+          saveState();
+          mDialog.close();
+          showToast("🔑 Đã cập nhật mật khẩu mới thành công!");
+        };
+      }
+    );
   }
 
   function showIntegrationSettingsModal() {
@@ -2717,6 +2872,10 @@
               <input id="f-p-mssv" value="${esc(p.mssv || "")}" />
             </div>
           </div>
+          <div class="field">
+            <label for="f-p-pw">${existing ? "Đặt lại mật khẩu mới (bỏ trống nếu giữ nguyên)" : "Mật khẩu đăng nhập ban đầu *"}</label>
+            <input id="f-p-pw" type="text" placeholder="${existing ? "Nhập mật khẩu mới nếu muốn cấp lại..." : "VD: Ope@2026"}" ${existing ? "" : "required"} />
+          </div>
           <label class="checkbox-row">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
             <span>Cho phép tài khoản này đăng nhập bằng Gmail</span>
@@ -2737,16 +2896,24 @@
         </div>
       `,
       () => {
-        modalForm.onsubmit = (e) => {
+        modalForm.onsubmit = async (e) => {
           e.preventDefault();
           const name = document.getElementById("f-p-name").value.trim();
           const email = document.getElementById("f-p-email").value.trim().toLowerCase();
+          const pwReset = document.getElementById("f-p-pw").value;
+          const err = document.getElementById("form-error");
+
           if (!name || !email) {
-            const err = document.getElementById("form-error");
             err.textContent = "Vui lòng nhập đầy đủ Họ tên và Gmail.";
             err.classList.remove("hidden");
             return;
           }
+          if (!existing && (!pwReset || pwReset.length < 4)) {
+            err.textContent = "Vui lòng đặt mật khẩu ban đầu (ít nhất 4 ký tự).";
+            err.classList.remove("hidden");
+            return;
+          }
+
           const payload = {
             name,
             email,
@@ -2759,12 +2926,16 @@
             canEditSheets: document.getElementById("f-p-edit-sheets").checked,
             canViewEvents: document.getElementById("f-p-view-events").checked,
           };
+          if (pwReset) {
+            payload.passwordHash = await hashPassword(pwReset);
+          }
+
           if (existing) {
             Object.assign(existing, payload);
           } else {
             state.people.push({
               id: `OP-${Date.now().toString().slice(-4)}`,
-              title: payload.role === "admin" ? "Quản trị Operation" : `Thành viên ${payload.team}`,
+              title: payload.role === "admin" ? "Quản trị Operation" : `Thành viên ${payload.team} · Gen ${payload.gen}`,
               khoa: "K71",
               ...payload,
             });
