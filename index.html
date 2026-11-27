@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GDG-HUST · Operation Hub</title>
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Google+Sans+Flex:opsz,wght@6..144,400..800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="top-ribbon" aria-hidden="true">
+    <span class="seg-blue"></span>
+    <span class="seg-red"></span>
+    <span class="seg-yellow"></span>
+    <span class="seg-green"></span>
+  </div>
+
+  <div class="page-shell">
+    <header id="site-header" class="site-header hidden">
+      <div class="header-inner">
+        <a href="#home" class="brand-pill" aria-label="Trang chủ GDG-HUST Operation">
+          <img
+            src="assets/brand.svg"
+            alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
+            class="brand-img"
+          />
+          <span class="op-tag">OPERATION</span>
+        </a>
+
+        <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng chính"></nav>
+
+        <div class="header-actions">
+          <div class="notif-wrap">
+            <button
+              id="notif-bell-btn"
+              class="bell-btn"
+              type="button"
+              aria-label="Thông báo nhắc việc"
+              aria-expanded="false"
+            >
+              <img src="assets/club/mail.png" alt="" class="px-art bell-px" />
+              <span id="notif-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notif-popover" class="notif-popover hidden" role="dialog" aria-label="Thông báo của bạn"></div>
+          </div>
+
+          <div id="user-pill" class="user-pill"></div>
+
+          <button
+            id="mobile-menu-btn"
+            class="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+          >
+            <span>MENU</span>
+            <span class="menu-bars" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobile-quick-nav" class="mobile-quick-nav" aria-label="Điều hướng nhanh"></div>
+      <div id="mobile-drawer" class="mobile-drawer hidden" aria-label="Menu di động"></div>
+    </header>
+
+    <main id="app" class="app-container" tabindex="-1"></main>
+
+    <footer id="site-footer" class="site-footer hidden">
+      <div class="footer-card">
+        <div class="footer-left">
+          <img
+            src="assets/brand.svg"
+            alt="GDG On Campus HUST"
+            class="footer-brand-img"
+          />
+          <p class="footer-note">
+            GDG on Campus HUST · Nhiệm kỳ 2026–2027 · Dữ liệu lưu trực tiếp trên trình duyệt này.
+          </p>
+        </div>
+        <div class="footer-right">
+          <a
+            href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-soft btn-sm"
+          >
+            Roadmap gốc ↗
+          </a>
+          <a
+            href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-soft btn-sm"
+          >
+            Sheet Nhân sự ↗
+          </a>
+          <button id="reset-demo-btn" type="button" class="btn btn-ghost btn-sm">
+            Khôi phục dữ liệu mẫu
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="modal" class="modal-dialog" aria-labelledby="modal-title">
+    <form id="modal-form" class="modal-form" novalidate></form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="members_data.js"></script>
+  <script src="data.js"></script>
+  <script src="illustrations.js"></script>
+  <script src="sheets_views.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
