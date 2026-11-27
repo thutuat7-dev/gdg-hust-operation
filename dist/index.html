@@ -13,57 +13,63 @@
   />
   <style>
 :root {
-  /* Studio Neutral Palette */
-  --bg-canvas: #f7f6f2;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f2f0ea;
-  --bg-hover: #f6f5f0;
+  /* Warm Creative Notebook Paper & Surfaces (mijonju × Rayo) */
+  --bg-canvas: #faf6ee;
+  --bg-dot: #dfd7c5;
+  --bg-surface: #fffdf9;
+  --bg-subtle: #f3ede1;
+  --bg-hover: #f8f3e8;
+  --bg-sticky: #fff6c2;
 
-  /* Official GDG-HUST Accents (from Design/colors.svg) */
-  --g-blue: #2b7de9;
+  /* Official GDG-HUST Brand Colors (from Design/colors.svg) */
+  --g-blue: #428eff;
   --g-blue-brand: #428eff;
-  --g-blue-soft: #edf4ff;
-  --g-blue-border: #c9dfff;
-  --g-blue-ink: #174ea6;
+  --g-blue-card: #7db4ff;
+  --g-blue-soft: #e8f2ff;
+  --g-blue-border: #9ec5ff;
+  --g-blue-ink: #134eb0;
 
-  --g-red: #e5483d;
+  --g-red: #ff5145;
   --g-red-brand: #ff5145;
-  --g-red-soft: #fef0ef;
-  --g-red-border: #fad2cf;
-  --g-red-ink: #a50e0e;
+  --g-red-card: #ff8c83;
+  --g-red-soft: #ffecea;
+  --g-red-border: #ffb4ae;
+  --g-red-ink: #a82017;
 
-  --g-yellow: #f5ab00;
+  --g-yellow: #ffbb00;
   --g-yellow-brand: #ffbb00;
-  --g-yellow-soft: #fef8e6;
-  --g-yellow-border: #fde293;
-  --g-yellow-ink: #855800;
+  --g-yellow-card: #ffe078;
+  --g-yellow-soft: #fff5cc;
+  --g-yellow-border: #ffd966;
+  --g-yellow-ink: #785000;
 
-  --g-green: #2ea44f;
+  --g-green: #3ebc5c;
   --g-green-brand: #3ebc5c;
-  --g-green-soft: #ecf8ef;
-  --g-green-border: #ceead6;
-  --g-green-ink: #0d652d;
+  --g-green-card: #72d68a;
+  --g-green-soft: #e6f7eb;
+  --g-green-border: #9be0ac;
+  --g-green-ink: #0f6927;
 
-  /* Ink & Hairlines */
-  --ink: #18191b;
-  --ink-secondary: #52565e;
-  --ink-muted: #7a7f87;
-  --border: #e5e3dc;
-  --border-strong: #cfcbc0;
+  /* Tactile Ink & Borders */
+  --ink: #202124;
+  --ink-secondary: #4a4f57;
+  --ink-muted: #6e747e;
+  --border: #dfd7c5;
+  --border-strong: #c8beaa;
 
-  /* Elevation */
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.05), 0 4px 12px rgba(16, 24, 40, 0.03);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.06), 0 12px 28px rgba(16, 24, 40, 0.05);
-  --shadow-pop: 0 10px 32px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.06);
+  /* Crisp Offset Ink Shadows */
+  --shadow-ink: 0 4px 0 #202124;
+  --shadow-ink-sm: 0 2.5px 0 #202124;
+  --shadow-soft: 0 10px 26px rgba(32, 33, 36, 0.06);
+  --shadow-pop: 0 8px 0 rgba(32, 33, 36, 0.16), 0 18px 36px rgba(32, 33, 36, 0.14);
 
-  /* Typography */
+  /* Official Google Sans Typography */
   --font-sans: "Google Sans", "Google Sans Flex", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  --radius-xl: 20px;
-  --radius-lg: 14px;
-  --radius-md: 10px;
-  --radius-sm: 8px;
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 13px;
+  --radius-sm: 10px;
   --radius-pill: 999px;
 }
 
@@ -80,12 +86,12 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
   font-family: var(--font-sans);
   font-size: 14px;
   color: var(--ink);
-  background: var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--bg-dot) 1.15px, transparent 1.15px);
+  background-size: 22px 22px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -119,65 +125,90 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--g-blue);
+  outline: 2.5px solid var(--g-blue);
   outline-offset: 2px;
 }
 
-/* 3px Google Brand Top Line */
+/* 5px Google 4-Color Top Bar */
 .top-ribbon {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 5px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   z-index: 200;
 }
-.seg-blue { background: var(--g-blue-brand); }
-.seg-red { background: var(--g-red-brand); }
-.seg-yellow { background: var(--g-yellow-brand); }
-.seg-green { background: var(--g-green-brand); }
+.seg-blue { background: var(--g-blue); }
+.seg-red { background: var(--g-red); }
+.seg-yellow { background: var(--g-yellow); }
+.seg-green { background: var(--g-green); }
 
-/* Single-Row Sticky Studio Top Bar */
+.page-shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+}
+
+/* Rounded Notebook Pill Header (Zero Overlap, Clean Consolidated Profile) */
 .site-header {
   position: sticky;
-  top: 3px;
+  top: 10px;
   z-index: 100;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 22px;
+  background: rgba(255, 253, 249, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.75px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 4px 0 rgba(32, 33, 36, 0.1), var(--shadow-soft);
+  padding: 10px 14px;
 }
 
 .header-container {
-  max-width: 1200px;
-  height: 60px;
-  margin: 0 auto;
-  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.brand-link {
+.brand-pill {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 0 rgba(32, 33, 36, 0.12);
   flex-shrink: 0;
-  padding: 4px 0;
+  transition: transform 0.14s ease;
 }
+.brand-pill:hover { transform: translateY(-1px); }
 
 .brand-img {
-  height: 25px;
+  height: 24px;
   width: auto;
+}
+
+.op-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--g-yellow-soft);
+  color: var(--g-yellow-ink);
+  border: 1.4px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 2px 7px;
 }
 
 .nav-desktop {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .nav-tab {
@@ -186,35 +217,58 @@ a {
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
-  font-size: 13.5px;
-  font-weight: 500;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--ink-secondary);
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: all 0.13s ease;
 }
-
 .nav-tab:hover {
   background: var(--bg-subtle);
   color: var(--ink);
 }
-
 .nav-tab.is-active {
-  background: var(--ink);
-  color: #ffffff;
-  font-weight: 600;
+  background: var(--g-blue-soft);
+  color: var(--g-blue-ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  font-weight: 700;
+}
+.nav-tab.is-active-HR {
+  background: var(--g-green-soft);
+  color: var(--g-green-ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  font-weight: 700;
+}
+.nav-tab.is-active-PR {
+  background: var(--g-red-soft);
+  color: var(--g-red-ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  font-weight: 700;
+}
+.nav-tab.is-active-Event {
+  background: var(--g-blue-soft);
+  color: var(--g-blue-ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  font-weight: 700;
 }
 
 .nav-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+  border: 1.2px solid var(--ink);
   flex-shrink: 0;
 }
-.dot-green { background: var(--g-green-brand); }
-.dot-red { background: var(--g-red-brand); }
-.dot-blue { background: var(--g-blue-brand); }
-.dot-yellow { background: var(--g-yellow-brand); }
+.dot-green { background: var(--g-green); }
+.dot-red { background: var(--g-red); }
+.dot-blue { background: var(--g-blue); }
+.dot-yellow { background: var(--g-yellow); }
 
 .nav-count {
   display: inline-flex;
@@ -224,18 +278,14 @@ a {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  font-size: 11px;
-  font-weight: 700;
-  background: var(--g-red-soft);
-  color: var(--g-red-ink);
-}
-
-.nav-tab.is-active .nav-count {
-  background: var(--g-red-brand);
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--g-red);
   color: #ffffff;
+  border: 1.2px solid var(--ink);
 }
 
-/* Header Right Actions */
+/* Header Right Controls */
 .header-actions {
   display: flex;
   align-items: center;
@@ -243,77 +293,83 @@ a {
   flex-shrink: 0;
 }
 
-.icon-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--ink-secondary);
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-.icon-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
-
 .notif-wrap,
 .profile-wrap {
   position: relative;
 }
 
-.notif-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--g-red-brand);
-  color: #ffffff;
-  font-size: 10.5px;
-  font-weight: 700;
+.bell-btn,
+.icon-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #ffffff;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.bell-btn:hover,
+.icon-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ink);
+  background: #fffdf6;
+}
+.bell-px { height: 20px; width: auto; }
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--g-red);
+  color: #ffffff;
+  border: 1.4px solid var(--ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .profile-trigger {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 3px 10px 3px 4px;
+  height: 36px;
+  padding: 3px 11px 3px 4px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
+  border: 1.5px solid var(--ink);
+  background: #ffffff;
+  box-shadow: 0 2px 0 var(--ink);
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .profile-trigger:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ink);
 }
 
 .avatar-circle {
-  width: 26px;
-  height: 26px;
+  width: 27px;
+  height: 27px;
   border-radius: 50%;
   background: conic-gradient(
-    var(--g-blue-brand) 0deg 90deg,
-    var(--g-red-brand) 90deg 180deg,
-    var(--g-yellow-brand) 180deg 270deg,
-    var(--g-green-brand) 270deg 360deg
+    var(--g-blue) 0deg 90deg,
+    var(--g-red) 90deg 180deg,
+    var(--g-yellow) 180deg 270deg,
+    var(--g-green) 270deg 360deg
   );
   padding: 2px;
+  border: 1.2px solid var(--ink);
   flex-shrink: 0;
 }
 .avatar-inner {
@@ -325,62 +381,52 @@ a {
   align-items: center;
   justify-content: center;
   font-size: 10.5px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 800;
 }
 .profile-short-name {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
 }
 
 /* Popover Panels */
 .popover-panel {
   position: absolute;
   right: 0;
-  top: calc(100% + 8px);
-  width: min(350px, calc(100vw - 24px));
+  top: calc(100% + 9px);
+  width: min(360px, calc(100vw - 28px));
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 1.8px solid var(--ink);
+  border-radius: 18px;
   box-shadow: var(--shadow-pop);
   z-index: 160;
   overflow: hidden;
 }
-.profile-popover {
-  width: 240px;
-}
+.profile-popover { width: 245px; }
 
 .popover-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 11px 14px;
+  background: var(--g-yellow-soft);
+  border-bottom: 1.5px solid var(--ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.notif-list {
-  max-height: 320px;
-  overflow-y: auto;
-}
+.notif-list { max-height: 320px; overflow-y: auto; }
 .notif-item {
   padding: 11px 14px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px dashed var(--border);
   font-size: 13px;
   display: grid;
   gap: 4px;
 }
 .notif-item:last-child { border-bottom: 0; }
-.notif-item.is-unread { background: var(--g-blue-soft); }
+.notif-item.is-unread { background: #f2f7ff; }
 .notif-meta { font-size: 11.5px; color: var(--ink-muted); }
 
-.menu-list {
-  padding: 6px;
-  display: grid;
-  gap: 2px;
-}
+.menu-list { padding: 6px; display: grid; gap: 3px; }
 .menu-item {
   width: 100%;
   display: flex;
@@ -388,11 +434,10 @@ a {
   gap: 9px;
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: transparent;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -402,106 +447,95 @@ a {
 
 .menu-toggle { display: none; }
 .mobile-drawer {
-  border-top: 1px solid var(--border);
-  padding: 10px 16px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--border);
   display: grid;
-  gap: 4px;
-  background: var(--bg-surface);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.mobile-drawer .nav-tab {
+  justify-content: flex-start;
+  background: #ffffff;
+  border: 1.4px solid var(--border-strong);
+  border-radius: 12px;
 }
 
-/* Main Content Shell */
-.app-shell {
-  flex: 1;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 28px 24px 48px;
-}
-
-/* Clean Buttons */
+/* Tactile Pill Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1.6px solid var(--ink);
+  background: #ffffff;
   color: var(--ink);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 3px 0 var(--ink);
   white-space: nowrap;
-  transition: all 0.14s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
 }
 .btn:hover {
-  background: var(--bg-hover);
-  border-color: #b7b2a6;
+  transform: translateY(-1.5px);
+  box-shadow: 0 4.5px 0 var(--ink);
 }
 .btn:active {
-  transform: translateY(0.5px);
+  transform: translateY(1.5px);
+  box-shadow: 0 1.5px 0 var(--ink);
 }
 
 .btn-primary {
   background: var(--g-blue);
-  border-color: var(--g-blue);
   color: #ffffff;
 }
-.btn-primary:hover {
-  background: #1f6fd8;
-  border-color: #1f6fd8;
-}
+.btn-primary:hover { background: #317ef4; }
 
 .btn-subtle {
-  background: var(--bg-subtle);
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--ink-secondary);
-}
-.btn-subtle:hover {
-  background: #e8e5dd;
+  background: var(--g-yellow-soft);
   color: var(--ink);
 }
 
 .btn-danger-soft {
   background: var(--g-red-soft);
-  border-color: var(--g-red-border);
   color: var(--g-red-ink);
-  box-shadow: none;
 }
 
 .btn-sm {
-  height: 30px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   font-size: 12.5px;
+  box-shadow: 0 2px 0 var(--ink);
 }
 
 .text-link-btn {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
 }
-.text-link-btn:hover { color: var(--ink); text-decoration: underline; }
+.text-link-btn:hover { color: var(--g-blue-ink); text-decoration: underline; }
 
-/* Page Header (Minimal: Title + 1 CTA) */
+/* Page Header & Color-Blocked Team Banners */
 .page-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .page-title {
   margin: 0;
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.2;
@@ -512,136 +546,179 @@ a {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   margin-top: 3px;
 }
 
-/* Home Greeting Banner (Editorial & Minimal) */
-.welcome-strip {
+.team-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  gap: 18px;
+  flex-wrap: wrap;
+  border: 2px solid var(--ink);
   border-radius: var(--radius-xl);
-  padding: 22px 26px;
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 20px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow-ink);
+  margin-bottom: 18px;
+}
+.team-banner-HR { background: var(--g-green-soft); }
+.team-banner-PR { background: var(--g-red-soft); }
+.team-banner-Event { background: var(--g-blue-soft); }
+
+/* Hero Card & Full Club Pixel-Art Stage */
+.hero-card {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(270px, 0.95fr);
+  gap: 20px;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-xl);
+  padding: 24px 28px;
+  box-shadow: 0 5px 0 var(--ink), var(--shadow-soft);
+  margin-bottom: 18px;
   overflow: hidden;
 }
+.hero-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 6% 12%, rgba(66, 142, 255, 0.1), transparent 38%),
+    radial-gradient(circle at 92% 85%, rgba(255, 187, 0, 0.15), transparent 40%);
+  pointer-events: none;
+}
 
-.welcome-role {
+.hero-left { position: relative; z-index: 1; }
+
+.role-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--ink);
+  background: var(--g-yellow-card);
   font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  margin-bottom: 6px;
-}
-
-.welcome-title {
-  margin: 0;
-  font-size: clamp(22px, 2.8vw, 28px);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  box-shadow: 0 2px 0 var(--ink);
+  margin-bottom: 10px;
 }
 
-.welcome-right {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+.hero-title {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
-.hero-art {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  height: 68px;
+.hero-desc {
+  margin: 7px 0 16px;
+  font-size: 14px;
+  color: var(--ink-secondary);
+  max-width: 48ch;
 }
-.hero-art-b1 { height: 62px; width: auto; opacity: 0.9; }
-.hero-art-mascot { height: 68px; width: auto; }
-.hero-art-cat { height: 42px; width: auto; }
 
-/* 4 Clean Metric Tiles */
-.metrics-row {
+.club-stage {
+  position: relative;
+  z-index: 1;
+  height: 176px;
+  width: 100%;
+  max-width: 375px;
+  margin-left: auto;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #edf5ff 0%, #fffdf9 72%, #e6f7eb 100%);
+  border: 1.6px solid var(--ink);
+  overflow: hidden;
+  box-shadow: 0 3px 0 rgba(32, 33, 36, 0.14);
+}
+.stage-cloud-a { position: absolute; top: 10px; left: 14px; height: 26px; opacity: 0.9; }
+.stage-cloud-b { position: absolute; top: 15px; right: 18px; height: 24px; opacity: 0.85; }
+.stage-b1 { position: absolute; bottom: 0; left: 12px; height: 106px; opacity: 0.9; }
+.stage-lib { position: absolute; bottom: 0; right: 12px; height: 98px; opacity: 0.9; }
+.stage-mascot { position: absolute; bottom: 5px; left: 50%; transform: translateX(-58%); height: 116px; z-index: 3; }
+.stage-cat { position: absolute; bottom: 5px; left: 50%; transform: translateX(36%); height: 64px; z-index: 4; }
+.stage-mail { position: absolute; top: 40px; left: 31%; height: 32px; z-index: 2; transform: rotate(-10deg); }
+
+/* 4 Pastel Color-Blocked KPI Tiles */
+.kpi-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
-.metric-tile {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+.kpi-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 17px;
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-xs);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  transition: all 0.15s ease;
+  border: 1.75px solid var(--ink);
+  box-shadow: var(--shadow-ink-sm);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.metric-tile:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--ink);
 }
+.kpi-blue { background: var(--g-blue-soft); }
+.kpi-yellow { background: var(--g-yellow-soft); }
+.kpi-red { background: var(--g-red-soft); }
+.kpi-green { background: var(--g-green-soft); }
 
-.metric-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--ink-secondary);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.metric-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.mi-blue { background: var(--g-blue-soft); color: var(--g-blue-ink); }
-.mi-red { background: var(--g-red-soft); color: var(--g-red-ink); }
-.mi-yellow { background: var(--g-yellow-soft); color: var(--g-yellow-ink); }
-.mi-green { background: var(--g-green-soft); color: var(--g-green-ink); }
-
-.metric-val {
-  font-size: 28px;
+.kpi-number {
+  font-size: 30px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  line-height: 1.05;
+  margin-bottom: 3px;
+  letter-spacing: -0.02em;
 }
-
-.metric-val-sm {
-  font-size: 16px;
+.kpi-number-text {
+  font-size: 15.5px;
   font-weight: 700;
   line-height: 1.25;
+  margin-bottom: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.kpi-label { font-size: 13px; font-weight: 700; color: var(--ink); }
+.kpi-hint { font-size: 11.5px; color: var(--ink-secondary); margin-top: 2px; }
 
-/* Home Split Layout */
-.home-columns {
+.kpi-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 2px 0 rgba(32, 33, 36, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.kpi-icon-box img { max-height: 28px; width: auto; }
+
+/* Home Pulse Strip + Washi-Taped Sticky Note (mijonju inspired!) */
+.pulse-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 22px;
 }
 
-.surface-card {
+.surface-card,
+.cozy-panel {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.75px solid var(--ink);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-ink-sm);
   overflow: hidden;
 }
 
@@ -651,55 +728,55 @@ a {
   justify-content: space-between;
   gap: 12px;
   padding: 15px 20px;
-  border-bottom: 1px solid var(--border);
+  background: #f8f4ea;
+  border-bottom: 1.5px solid var(--ink);
 }
 
 .card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-/* Interactive List Rows (1 Click = Open!) */
-.clean-list {
-  display: grid;
-}
+.clean-list { display: grid; }
 
 .list-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 13px 20px;
-  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px dashed var(--border);
+  background: var(--bg-surface);
   transition: background-color 0.12s ease;
   cursor: pointer;
 }
 .list-row:last-child { border-bottom: 0; }
-.list-row:hover { background: var(--bg-hover); }
+.list-row:hover { background: #fff9eb; }
 .list-row.is-disabled {
   cursor: default;
   opacity: 0.62;
-  background: #faf9f6;
+  background: #f6f2e8;
 }
 
 .row-left {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 
 .date-tag {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-secondary);
-  background: var(--bg-subtle);
-  padding: 3px 8px;
-  border-radius: 6px;
+  color: var(--g-blue-ink);
+  background: var(--g-blue-soft);
+  border: 1.2px solid var(--g-blue);
+  padding: 2px 8px;
+  border-radius: 8px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -708,7 +785,7 @@ a {
   flex: 1;
   min-width: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -717,115 +794,238 @@ a {
 .row-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-shrink: 0;
 }
 
-/* Studio Department Cards (H · P · E) */
-.dept-stack {
+/* Washi-Taped Sticky Note (Pure Checklist — Zero Button Clutter) */
+.sticky-note {
+  position: relative;
+  background: var(--bg-sticky);
+  border: 1.75px solid var(--ink);
+  border-radius: 20px;
+  padding: 22px 20px 18px;
+  box-shadow: var(--shadow-ink-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.sticky-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 82px;
+  height: 19px;
+  background: rgba(62, 188, 92, 0.48);
+  border: 1.3px solid rgba(32, 33, 36, 0.35);
+  border-radius: 4px;
+}
+.sticky-head {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--g-yellow-ink);
+  margin-bottom: 12px;
+}
+.sticky-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   gap: 10px;
-  padding: 14px;
+  font-size: 13.5px;
+}
+.sticky-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+}
+.sticky-check {
+  color: var(--g-green-ink);
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
-.dept-studio-card {
+/* Bold Full-Color H · P · E Poster Blocks (mijonju T·A·P·E·R Concept!) */
+.section-label-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  transition: all 0.15s ease;
+  margin-bottom: 12px;
 }
-.dept-studio-card:hover {
-  transform: translateX(2px);
-  box-shadow: var(--shadow-sm);
+.section-heading {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.dept-studio-HR { background: var(--g-green-soft); border-color: var(--g-green-border); }
-.dept-studio-PR { background: var(--g-red-soft); border-color: var(--g-red-border); }
-.dept-studio-Event { background: var(--g-blue-soft); border-color: var(--g-blue-border); }
 
-.dept-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: #ffffff;
+.dept-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.dept-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 252px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-xl);
+  padding: 20px 20px 16px;
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.dept-block:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 0 var(--ink);
+}
+.dept-HR { background: var(--g-green-card); color: #0c2614; }
+.dept-PR { background: var(--g-red-card); color: #2a0d0a; }
+.dept-Event { background: var(--g-blue-card); color: #0b1f3b; }
+
+.dept-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dept-letter {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
+}
+.dept-pill {
+  background: #fffdf9;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.dept-name {
+  margin: 10px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.dept-art-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px 0 8px;
+}
+.dept-px-img {
+  height: 76px;
+  width: auto;
+  filter: drop-shadow(0 3px 0 rgba(32, 33, 36, 0.22));
+}
+.dept-foot {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: 800;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-xs);
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 11px;
+  border-top: 1.5px solid rgba(32, 33, 36, 0.22);
+  font-size: 13px;
+  font-weight: 700;
 }
-.dept-studio-HR .dept-mark { color: var(--g-green-ink); }
-.dept-studio-PR .dept-mark { color: var(--g-red-ink); }
-.dept-studio-Event .dept-mark { color: var(--g-blue-ink); }
-
-.dept-px-img {
-  height: 38px;
-  width: auto;
+.dept-stats {
+  background: rgba(255, 253, 249, 0.92);
+  border: 1.4px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  font-size: 11.5px;
 }
 
-/* Badges / Status Chips */
+/* Badges / Status Pills */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
-  padding: 0 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
+  border: 1.3px solid currentColor;
   white-space: nowrap;
 }
 .badge-blue { background: var(--g-blue-soft); color: var(--g-blue-ink); }
 .badge-green { background: var(--g-green-soft); color: var(--g-green-ink); }
 .badge-yellow { background: var(--g-yellow-soft); color: var(--g-yellow-ink); }
 .badge-red { background: var(--g-red-soft); color: var(--g-red-ink); }
-.badge-neutral { background: var(--bg-subtle); color: var(--ink-secondary); }
+.badge-neutral { background: var(--bg-subtle); color: var(--ink-secondary); border-color: var(--border-strong); }
 
-/* Unified Filter & Search Bar (Zero Duplicate Search Button!) */
+.metric-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.4px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+}
+.mi-neutral { background: var(--bg-subtle); }
+
+/* Google-Doodle Inspired Search & Filter Bar (Zero Duplicate Search Submit Button!) */
 .filter-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
+  background: var(--bg-surface);
+  border: 1.6px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-soft);
   margin-bottom: 16px;
 }
 
 .search-field {
   position: relative;
   display: flex;
-  align-items: center;
-  width: min(320px, 100%);
+  align-items: stretch;
+  width: min(330px, 100%);
+  background: #ffffff;
+  border: 1.8px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 2px 2.5px 0 var(--ink);
 }
 .search-field-icon {
-  position: absolute;
-  left: 11px;
-  color: var(--ink-muted);
-  display: flex;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  background: var(--g-blue);
+  color: #ffffff;
+  border-right: 1.8px solid var(--ink);
+  flex-shrink: 0;
   pointer-events: none;
 }
 .search-field input {
+  flex: 1;
   width: 100%;
-  height: 36px;
-  padding: 0 30px 0 34px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
+  height: 34px;
+  padding: 0 28px 0 11px;
+  border: 0;
+  background: transparent;
   font-size: 13.5px;
-  transition: border-color 0.14s ease;
+  min-width: 0;
 }
-.search-field input:focus {
-  outline: none;
-  border-color: var(--g-blue);
-}
+.search-field input:focus { outline: none; }
 .search-clear {
   position: absolute;
-  right: 6px;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
   border: 0;
   background: none;
   color: var(--ink-muted);
@@ -833,80 +1033,111 @@ a {
   padding: 4px;
   display: flex;
 }
+.search-clear:hover { color: var(--g-red); }
 
 .segmented {
   display: inline-flex;
   align-items: center;
-  background: var(--bg-subtle);
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  gap: 2px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .seg-btn {
-  height: 30px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+  height: 32px;
+  padding: 0 12px;
+  border: 1.4px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: #ffffff;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink-secondary);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+  transition: all 0.12s ease;
 }
-.seg-btn:hover { color: var(--ink); }
+.seg-btn:hover { border-color: var(--ink); color: var(--ink); }
 .seg-btn.is-active {
-  background: var(--bg-surface);
+  background: var(--g-yellow-card);
   color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  font-weight: 700;
 }
 
 .select-clean {
   appearance: none;
   -webkit-appearance: none;
   height: 36px;
-  line-height: 34px;
-  padding: 0 30px 0 11px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background-color: var(--bg-surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352565e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  line-height: 32px;
+  padding: 0 30px 0 12px;
+  border-radius: 12px;
+  border: 1.6px solid var(--ink);
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23202124' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
-/* Task Cards & Kanban (1 Click Card = Open; 1 Subtle Mail Icon = Nudge) */
+/* Sub-Navigation Tactile Pills */
+.underline-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.u-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: var(--radius-pill);
+  border: 1.6px solid var(--border-strong);
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.13s ease;
+}
+.u-tab:hover { border-color: var(--ink); color: var(--ink); }
+.u-tab.is-active {
+  background: var(--g-yellow-card);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 2.5px 0 var(--ink);
+  font-weight: 700;
+}
+
+/* Task Cards & Kanban (Whole Card = Open; Subtle Mail Icon = Nudge) */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 14px;
 }
 
 .task-item {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.7px solid var(--ink);
   border-radius: var(--radius-lg);
-  padding: 15px 16px;
-  box-shadow: var(--shadow-xs);
+  padding: 16px;
+  box-shadow: var(--shadow-ink-sm);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.13s ease, box-shadow 0.13s ease;
 }
 .task-item:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--ink);
 }
 
 .task-item-head {
@@ -917,16 +1148,16 @@ a {
 }
 
 .task-item-title {
-  margin: 7px 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
+  margin: 8px 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.32;
 }
 
 .task-item-desc {
   margin: 0;
-  font-size: 12.5px;
-  color: var(--ink-muted);
+  font-size: 13px;
+  color: var(--ink-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -939,7 +1170,7 @@ a {
   justify-content: space-between;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--bg-subtle);
+  border-top: 1px dashed var(--border);
   font-size: 12.5px;
   color: var(--ink-secondary);
 }
@@ -947,16 +1178,18 @@ a {
 .assignee-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
+  font-weight: 600;
 }
 .mini-avatar {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--bg-subtle);
-  font-size: 9.5px;
-  font-weight: 700;
+  background: var(--g-yellow-soft);
+  border: 1.2px solid var(--ink);
+  font-size: 10px;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -964,11 +1197,12 @@ a {
 }
 
 .progress-mini {
-  height: 5px;
+  height: 8px;
   border-radius: var(--radius-pill);
   background: var(--bg-subtle);
+  border: 1.2px solid var(--ink);
   overflow: hidden;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .progress-mini-bar {
   height: 100%;
@@ -978,17 +1212,18 @@ a {
 .kanban-board {
   display: grid;
   grid-template-columns: repeat(4, minmax(250px, 1fr));
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 .kanban-col {
-  background: #f1efe9;
+  background: #f5efe2;
+  border: 1.6px solid var(--ink);
   border-radius: var(--radius-lg);
-  padding: 10px;
+  padding: 11px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-height: 260px;
 }
 .kanban-head {
@@ -996,44 +1231,16 @@ a {
   align-items: center;
   justify-content: space-between;
   padding: 4px 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 700;
 }
 
-/* Sub-navigation Underline Tabs (Sheets / Workspaces) */
-.underline-tabs {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 18px;
-  overflow-x: auto;
-}
-.u-tab {
-  padding: 10px 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.u-tab:hover { color: var(--ink); }
-.u-tab.is-active {
-  color: var(--g-blue);
-  border-bottom-color: var(--g-blue);
-  font-weight: 600;
-}
-
-/* Spreadsheet Grid (Clean Notion / Linear Data Table) */
+/* Tactile Mini-Sheet Tables */
 .sheet-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.8px solid var(--ink);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-ink-sm);
   overflow: hidden;
 }
 
@@ -1043,69 +1250,74 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 13px 16px;
+  background: #f8f4ea;
+  border-bottom: 1.5px solid var(--ink);
 }
 
 .sheet-totals {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 14px;
   padding: 10px 16px;
-  background: #faf9f6;
-  border-bottom: 1px solid var(--border);
+  background: var(--g-blue-soft);
+  border-bottom: 1.4px solid var(--border);
   font-size: 12.5px;
-  color: var(--ink-secondary);
+  font-weight: 600;
+  color: var(--ink);
 }
-.sheet-totals strong { color: var(--ink); font-weight: 700; margin-left: 4px; }
+.sheet-totals span {
+  background: #ffffff;
+  border: 1.2px solid var(--ink);
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+.sheet-totals strong { font-weight: 800; margin-left: 4px; }
 
-.sheet-scroll {
-  overflow-x: auto;
-}
+.sheet-scroll { overflow-x: auto; }
 
 .sheet-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  min-width: 720px;
+  min-width: 740px;
 }
 .sheet-table th {
   text-align: left;
-  padding: 9px 12px;
-  background: #faf9f6;
-  border-bottom: 1px solid var(--border);
-  border-right: 1px solid #efede7;
+  padding: 10px 12px;
+  background: #f3ede1;
+  border-bottom: 1.6px solid var(--ink);
+  border-right: 1px solid var(--border);
   font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-weight: 700;
   white-space: nowrap;
 }
 .sheet-table td {
-  padding: 7px 10px;
-  border-bottom: 1px solid #efede7;
-  border-right: 1px solid #f4f2ec;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid #ece5d6;
   background: #ffffff;
   vertical-align: middle;
 }
 .sheet-table tr:last-child td { border-bottom: 0; }
-.sheet-table tr:hover td { background: #fbfaf7; }
+.sheet-table tr:hover td { background: #fffdf6; }
 
 .sheet-sticky-col {
   position: sticky;
   left: 0;
   z-index: 2;
-  background: #ffffff !important;
-  box-shadow: 1px 0 0 var(--border);
+  background: #fffdf9 !important;
+  box-shadow: 2px 0 0 var(--border);
 }
 
 .cell-input,
 .cell-select {
   width: 100%;
-  min-width: 80px;
+  min-width: 82px;
   height: 30px;
   padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 1.2px solid transparent;
+  border-radius: 7px;
   background-color: transparent;
   font-size: 13px;
 }
@@ -1114,13 +1326,16 @@ a {
   -webkit-appearance: none;
   line-height: 28px;
   padding-right: 24px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%237a7f87' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%234a4f57' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 6px center;
   cursor: pointer;
 }
 .cell-input:hover,
-.cell-select:hover { background-color: var(--bg-subtle); }
+.cell-select:hover {
+  background-color: #faf6ee;
+  border-color: var(--border-strong);
+}
 .cell-input:focus,
 .cell-select:focus {
   outline: none;
@@ -1130,37 +1345,41 @@ a {
 
 .tick-cell { text-align: center; }
 .tick-box {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--g-green);
   cursor: pointer;
 }
 .col-pct {
   display: block;
   font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-muted);
+  font-weight: 700;
+  color: var(--g-green-ink);
+  margin-top: 2px;
 }
 
-/* Events Grouped List */
+/* Events Month Sections */
 .month-section { margin-bottom: 22px; }
 .month-label {
+  display: inline-block;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: 0 0 8px 4px;
+  font-weight: 800;
+  background: var(--g-yellow-soft);
+  border: 1.4px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 3px 12px;
+  box-shadow: 0 2px 0 var(--ink);
+  margin: 0 0 10px;
 }
 
 /* Meetings Cards */
 .meetings-stack { display: grid; gap: 14px; }
 .meeting-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.75px solid var(--ink);
   border-radius: var(--radius-lg);
   padding: 18px 20px;
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-ink-sm);
   display: grid;
   gap: 12px;
 }
@@ -1170,8 +1389,8 @@ a {
   gap: 12px;
 }
 .meeting-note-box {
-  background: #faf9f6;
-  border: 1px solid var(--border);
+  background: #faf6ee;
+  border: 1.4px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 11px 13px;
   font-size: 13px;
@@ -1183,8 +1402,9 @@ a {
   justify-content: space-between;
   gap: 10px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1.4px solid var(--border-strong);
+  border-radius: 10px;
   font-size: 13px;
 }
 
@@ -1192,8 +1412,8 @@ a {
 .access-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 14px;
+  margin-bottom: 18px;
 }
 .access-card {
   display: flex;
@@ -1201,54 +1421,56 @@ a {
   justify-content: space-between;
   gap: 12px;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.7px solid var(--ink);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
+  box-shadow: var(--shadow-ink-sm);
 }
 .people-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 14px;
 }
 .person-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1.7px solid var(--ink);
   border-radius: var(--radius-lg);
-  padding: 15px 16px;
+  padding: 16px;
+  box-shadow: var(--shadow-ink-sm);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.13s ease, box-shadow 0.13s ease;
 }
 .person-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--ink);
 }
 
 /* Personal Scratchpad */
 .scratchpad {
   margin-top: 20px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: var(--bg-sticky);
+  border: 1.75px solid var(--ink);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-ink-sm);
 }
 .scratchpad textarea {
   width: 100%;
-  min-height: 68px;
+  min-height: 72px;
   margin-top: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 9px 11px;
-  font-size: 13px;
-  background: #faf9f6;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  background: #fffdf9;
   resize: vertical;
 }
 .scratchpad textarea:focus {
   outline: none;
-  background: #ffffff;
   border-color: var(--g-blue);
 }
 
@@ -1259,39 +1481,40 @@ a {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 8px;
+  gap: 10px;
   padding: 36px 20px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
+  font-weight: 600;
   font-size: 13.5px;
 }
 
 .lock-panel {
-  max-width: 440px;
-  margin: 48px auto;
+  max-width: 450px;
+  margin: 44px auto;
   text-align: center;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 2px solid var(--ink);
   border-radius: var(--radius-xl);
   padding: 32px 26px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-ink);
 }
 
-/* Clean Studio Login View */
+/* Tactile Login Card with GDG·HUST Doodle Keycaps */
 .login-shell {
-  min-height: calc(100vh - 40px);
+  min-height: calc(100vh - 96px);
   display: grid;
   place-items: center;
-  padding: 24px 16px;
+  padding: 18px 0;
 }
 
 .login-box {
   width: 100%;
-  max-width: 410px;
+  max-width: 480px;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 32px 30px 28px;
-  box-shadow: var(--shadow-md);
+  border: 2px solid var(--ink);
+  border-radius: 28px;
+  padding: 28px 28px 24px;
+  box-shadow: 0 7px 0 var(--ink), var(--shadow-soft);
 }
 
 .login-head {
@@ -1299,49 +1522,84 @@ a {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
+
+.login-brand-capsule {
+  background: #ffffff;
+  border: 1.6px solid var(--ink);
+  border-radius: 16px;
+  padding: 9px 15px;
+  box-shadow: 0 2.5px 0 rgba(32, 33, 36, 0.14);
+}
+.login-brand-capsule img { height: 30px; width: auto; }
 
 .login-pixel-scene {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
+  margin-top: 2px;
 }
-.login-mascot { height: 56px; width: auto; }
-.login-cat { height: 38px; width: auto; }
+.login-mascot { height: 70px; width: auto; }
+.login-cat { height: 48px; width: auto; }
+.login-pc { height: 50px; width: auto; }
+
+.doodle-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.doodle-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  border: 1.5px solid var(--ink);
+  transform: rotate(var(--tilt, 0deg));
+  box-shadow: 0 2px 0 var(--ink);
+}
 
 .login-title {
-  margin: 0;
-  font-size: 20px;
+  margin: 2px 0 0;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .login-sub {
   margin: 4px 0 0;
   font-size: 13px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .local-switcher {
-  margin-top: 18px;
+  margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid var(--border);
+  border-top: 1.5px dashed var(--border);
 }
 .chooser-list {
   margin-top: 8px;
-  max-height: 210px;
+  max-height: 215px;
   overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: #ffffff;
 }
 .chooser-row {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 11px;
+  padding: 9px 12px;
   border: 0;
   border-bottom: 1px solid var(--border);
   background: #ffffff;
@@ -1350,30 +1608,29 @@ a {
   text-align: left;
 }
 .chooser-row:last-child { border-bottom: 0; }
-.chooser-row:hover { background: var(--bg-hover); }
+.chooser-row:hover { background: #f6faff; }
 
-/* Forms & Modals (Single Close X + Single Save CTA) */
-.form-stack { display: grid; gap: 14px; }
+/* Forms & Modals */
+.form-stack { display: grid; gap: 13px; }
 .field { display: grid; gap: 5px; }
-.field label { font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); }
+.field label { font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .field input,
 .field select,
 .field textarea {
   width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1.6px solid var(--ink);
   background-color: #ffffff;
   font-size: 13.5px;
-  transition: border-color 0.14s ease;
 }
 .field select {
   appearance: none;
   -webkit-appearance: none;
   line-height: 36px;
   padding-right: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352565e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23202124' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   cursor: pointer;
@@ -1381,7 +1638,7 @@ a {
 .field textarea {
   height: auto;
   min-height: 76px;
-  padding: 9px 12px;
+  padding: 9px 13px;
   resize: vertical;
 }
 .field input:focus,
@@ -1389,6 +1646,7 @@ a {
 .field textarea:focus {
   outline: none;
   border-color: var(--g-blue);
+  box-shadow: 0 0 0 3px rgba(66, 142, 255, 0.18);
 }
 
 .pw-wrap {
@@ -1396,22 +1654,22 @@ a {
   display: flex;
   align-items: center;
 }
-.pw-wrap input { padding-right: 38px; }
+.pw-wrap input { padding-right: 40px; }
 .pw-eye-btn {
   position: absolute;
-  right: 6px;
+  right: 7px;
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.pw-eye-btn:hover { color: var(--ink); background: var(--bg-subtle); }
+.pw-eye-btn:hover { background: var(--bg-subtle); color: var(--ink); }
 
 .form-two-col {
   display: grid;
@@ -1423,88 +1681,97 @@ a {
   display: flex;
   align-items: center;
   gap: 9px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.4px solid var(--border-strong);
+  background: #faf6ee;
   font-size: 13px;
-  color: var(--ink-secondary);
+  font-weight: 600;
   cursor: pointer;
 }
 .check-line input {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   accent-color: var(--g-blue);
 }
 
 .form-alert {
   padding: 9px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   background: var(--g-red-soft);
-  border: 1px solid var(--g-red-border);
+  border: 1.5px solid var(--g-red);
   color: var(--g-red-ink);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .modal-dialog {
-  width: min(520px, calc(100vw - 24px));
+  width: min(530px, calc(100vw - 24px));
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
   background: var(--bg-surface);
   box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 .modal-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.36);
+  background: rgba(32, 33, 36, 0.42);
   backdrop-filter: blur(3px);
+}
+.modal-ribbon {
+  height: 5px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
 }
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 15px 20px;
+  background: #f8f4ea;
+  border-bottom: 1.5px solid var(--ink);
 }
 .modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 .modal-body {
   padding: 18px 20px;
-  max-height: 76vh;
+  max-height: 74vh;
   overflow-y: auto;
 }
 .modal-foot {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 9px;
   padding: 13px 20px;
-  background: #faf9f6;
-  border-top: 1px solid var(--border);
+  background: #f8f4ea;
+  border-top: 1.5px solid var(--ink);
 }
 
-/* Minimal Footer */
+/* Footer */
 .site-footer {
-  border-top: 1px solid var(--border);
-  background: var(--bg-surface);
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--border-strong);
 }
 .footer-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 14px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
   font-size: 12.5px;
-  color: var(--ink-muted);
+  font-weight: 600;
+  color: var(--ink-secondary);
 }
 .footer-links {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.footer-links a:hover { color: var(--ink); }
+.footer-links a:hover { color: var(--g-blue-ink); text-decoration: underline; }
 
 /* Toast */
 .toast {
@@ -1514,10 +1781,11 @@ a {
   z-index: 250;
   background: var(--ink);
   color: #ffffff;
-  border-radius: var(--radius-sm);
-  padding: 9px 14px;
+  border: 1.5px solid #ffffff;
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   box-shadow: var(--shadow-pop);
   opacity: 0;
   transform: translateY(10px);
@@ -1527,24 +1795,37 @@ a {
 .toast.is-visible { opacity: 1; transform: translateY(0); }
 
 /* Responsive */
-@media (max-width: 960px) {
+@media (max-width: 1040px) {
+  .nav-desktop {
+    order: 3;
+    flex-basis: 100%;
+    padding-top: 8px;
+    border-top: 1.5px dashed var(--border);
+  }
+}
+
+@media (max-width: 920px) {
   .nav-desktop { display: none; }
   .menu-toggle { display: inline-flex; }
-  .metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-columns,
+  .hero-card { grid-template-columns: 1fr; }
+  .club-stage { max-width: 100%; height: 160px; }
+  .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pulse-grid,
+  .dept-trio,
   .access-strip,
   .meeting-cols { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 640px) {
-  .header-container { padding: 0 14px; height: 56px; }
-  .brand-img { height: 21px; }
+@media (max-width: 600px) {
+  .page-shell { padding: 12px 12px 32px; }
+  .brand-img { height: 20px; }
+  .op-tag { display: none; }
   .profile-short-name { display: none; }
   .profile-trigger { padding: 3px; }
-  .app-shell { padding: 20px 14px 36px; }
-  .welcome-strip { flex-direction: column; align-items: flex-start; padding: 18px; }
-  .hero-art { display: none; }
-  .form-two-col { grid-template-columns: 1fr; }
+  .hero-card { padding: 20px 18px; }
+  .kpi-grid-4,
+  .form-two-col,
+  .mobile-drawer { grid-template-columns: 1fr; }
 }
 
 </style>
@@ -1557,69 +1838,72 @@ a {
     <span class="seg-green"></span>
   </div>
 
-  <header id="site-header" class="site-header hidden">
-    <div class="header-container">
-      <a href="#home" class="brand-link" aria-label="GDG-HUST Operation">
-        <img
-          src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDAgNTIiIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iR29vZ2xlIERldmVsb3BlciBHcm91cHMgT24gQ2FtcHVzIC0gSGFub2kgVW5pdmVyc2l0eSBvZiBTY2llbmNlIGFuZCBUZWNobm9sb2d5Ij4KICA8IS0tIEdERyA0LWNvbG9yIGNhcHN1bGUgY2hldnJvbnMgLS0+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMiwgNikiPgogICAgPGxpbmUgeDE9IjI1IiB5MT0iOSIgeDI9IjgiIHkyPSIyMCIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPgogICAgPGxpbmUgeDE9IjgiIHkxPSIyMCIgeDI9IjI1IiB5Mj0iMzEiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICAgIDxsaW5lIHgxPSIzOSIgeTE9IjkiIHgyPSI1NiIgeTI9IjIwIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iNy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+CiAgICA8bGluZSB4MT0iNTYiIHkxPSIyMCIgeDI9IjM5IiB5Mj0iMzEiIHN0cm9rZT0iI0ZCQkMwNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICA8L2c+CiAgPCEtLSBDbHViIGxvY2t1cCB0eXBvZ3JhcGh5IC0tPgogIDx0ZXh0IHg9Ijc0IiB5PSIyMyIgZm9udC1mYW1pbHk9IidCZSBWaWV0bmFtIFBybycsICdOdW5pdG8nLCAtYXBwbGUtc3lzdGVtLCBCbGlua01hY1N5c3RlbUZvbnQsICdTZWdvZSBVSScsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTguNSIgZm9udC13ZWlnaHQ9IjYwMCIgZmlsbD0iIzNDNDA0MyIgbGV0dGVyLXNwYWNpbmc9Ii0wLjIiPgogICAgR29vZ2xlIERldmVsb3BlciBHcm91cHMKICA8L3RleHQ+CiAgPHRleHQgeD0iNzQiIHk9IjQwIiBmb250LWZhbWlseT0iJ0JlIFZpZXRuYW0gUHJvJywgJ051bml0bycsIC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgJ1NlZ29lIFVJJywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMS41Ij4KICAgIDx0c3BhbiBmaWxsPSIjNDI4NUY0IiBmb250LXdlaWdodD0iNzAwIj5PbiBDYW1wdXM8L3RzcGFuPjx0c3BhbiBmaWxsPSIjNUY2MzY4IiBmb250LXdlaWdodD0iNTAwIj4g4oCiIEhhbm9pIFVuaXZlcnNpdHkgb2YgU2NpZW5jZSBhbmQgVGVjaG5vbG9neTwvdHNwYW4+CiAgPC90ZXh0Pgo8L3N2Zz4K"
-          alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
-          class="brand-img"
-        />
-      </a>
+  <div class="page-shell">
+    <header id="site-header" class="site-header hidden">
+      <div class="header-container">
+        <a href="#home" class="brand-pill" aria-label="GDG-HUST Operation">
+          <img
+            src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDAgNTIiIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iR29vZ2xlIERldmVsb3BlciBHcm91cHMgT24gQ2FtcHVzIC0gSGFub2kgVW5pdmVyc2l0eSBvZiBTY2llbmNlIGFuZCBUZWNobm9sb2d5Ij4KICA8IS0tIEdERyA0LWNvbG9yIGNhcHN1bGUgY2hldnJvbnMgLS0+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMiwgNikiPgogICAgPGxpbmUgeDE9IjI1IiB5MT0iOSIgeDI9IjgiIHkyPSIyMCIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPgogICAgPGxpbmUgeDE9IjgiIHkxPSIyMCIgeDI9IjI1IiB5Mj0iMzEiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICAgIDxsaW5lIHgxPSIzOSIgeTE9IjkiIHgyPSI1NiIgeTI9IjIwIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iNy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+CiAgICA8bGluZSB4MT0iNTYiIHkxPSIyMCIgeDI9IjM5IiB5Mj0iMzEiIHN0cm9rZT0iI0ZCQkMwNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICA8L2c+CiAgPCEtLSBDbHViIGxvY2t1cCB0eXBvZ3JhcGh5IC0tPgogIDx0ZXh0IHg9Ijc0IiB5PSIyMyIgZm9udC1mYW1pbHk9IidCZSBWaWV0bmFtIFBybycsICdOdW5pdG8nLCAtYXBwbGUtc3lzdGVtLCBCbGlua01hY1N5c3RlbUZvbnQsICdTZWdvZSBVSScsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTguNSIgZm9udC13ZWlnaHQ9IjYwMCIgZmlsbD0iIzNDNDA0MyIgbGV0dGVyLXNwYWNpbmc9Ii0wLjIiPgogICAgR29vZ2xlIERldmVsb3BlciBHcm91cHMKICA8L3RleHQ+CiAgPHRleHQgeD0iNzQiIHk9IjQwIiBmb250LWZhbWlseT0iJ0JlIFZpZXRuYW0gUHJvJywgJ051bml0bycsIC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgJ1NlZ29lIFVJJywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMS41Ij4KICAgIDx0c3BhbiBmaWxsPSIjNDI4NUY0IiBmb250LXdlaWdodD0iNzAwIj5PbiBDYW1wdXM8L3RzcGFuPjx0c3BhbiBmaWxsPSIjNUY2MzY4IiBmb250LXdlaWdodD0iNTAwIj4g4oCiIEhhbm9pIFVuaXZlcnNpdHkgb2YgU2NpZW5jZSBhbmQgVGVjaG5vbG9neTwvdHNwYW4+CiAgPC90ZXh0Pgo8L3N2Zz4K"
+            alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
+            class="brand-img"
+          />
+          <span class="op-tag">OPERATION</span>
+        </a>
 
-      <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng"></nav>
+        <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng"></nav>
 
-      <div class="header-actions">
-        <div class="notif-wrap">
+        <div class="header-actions">
+          <div class="notif-wrap">
+            <button
+              id="notif-bell-btn"
+              class="bell-btn"
+              type="button"
+              aria-label="Thông báo"
+              aria-expanded="false"
+            >
+              <img src="data:image/png;base64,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" alt="" class="px-art bell-px" />
+              <span id="notif-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notif-popover" class="popover-panel hidden" role="dialog" aria-label="Thông báo"></div>
+          </div>
+
+          <div class="profile-wrap">
+            <button
+              id="profile-menu-btn"
+              class="profile-trigger"
+              type="button"
+              aria-expanded="false"
+              aria-haspopup="menu"
+            ></button>
+            <div id="profile-popover" class="popover-panel profile-popover hidden" role="menu"></div>
+          </div>
+
           <button
-            id="notif-bell-btn"
-            class="icon-btn"
-            type="button"
-            aria-label="Thông báo"
-            aria-expanded="false"
-          >
-            <span id="notif-bell-icon"></span>
-            <span id="notif-badge" class="notif-badge hidden">0</span>
-          </button>
-          <div id="notif-popover" class="popover-panel hidden" role="dialog" aria-label="Thông báo"></div>
-        </div>
-
-        <div class="profile-wrap">
-          <button
-            id="profile-menu-btn"
-            class="profile-trigger"
+            id="mobile-menu-btn"
+            class="icon-btn menu-toggle"
             type="button"
             aria-expanded="false"
-            aria-haspopup="menu"
+            aria-label="Menu"
           ></button>
-          <div id="profile-popover" class="popover-panel profile-popover hidden" role="menu"></div>
         </div>
-
-        <button
-          id="mobile-menu-btn"
-          class="icon-btn menu-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-label="Menu"
-        ></button>
       </div>
-    </div>
 
-    <div id="mobile-drawer" class="mobile-drawer hidden"></div>
-  </header>
+      <div id="mobile-drawer" class="mobile-drawer hidden"></div>
+    </header>
 
-  <main id="app" class="app-shell" tabindex="-1"></main>
+    <main id="app" class="app-shell" tabindex="-1"></main>
 
-  <footer id="site-footer" class="site-footer hidden">
-    <div class="footer-inner">
-      <span class="footer-brand-text">GDG on Campus · HUST Operation</span>
-      <div class="footer-links">
-        <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
-        <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
-        <button id="reset-demo-btn" type="button" class="text-link-btn">Đặt lại dữ liệu gốc</button>
+    <footer id="site-footer" class="site-footer hidden">
+      <div class="footer-inner">
+        <span class="footer-brand-text">GDG on Campus · HUST Operation</span>
+        <div class="footer-links">
+          <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
+          <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <button id="reset-demo-btn" type="button" class="text-link-btn">Đặt lại dữ liệu gốc</button>
+        </div>
       </div>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
   <dialog id="modal" class="modal-dialog" aria-labelledby="modal-title">
     <form id="modal-form" class="modal-form" novalidate></form>
@@ -4994,41 +5278,46 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
   "use strict";
 
   const ICONS = {
-    search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
-    plus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`,
-    lock: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
-    unlock: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`,
-    edit: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
-    trash: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
-    bell: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
-    mail: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`,
-    calendar: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
-    checkCircle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
-    alertCircle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>`,
-    clock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
-    users: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-    grid: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>`,
-    kanban: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="14" x="3" y="5" rx="1"/><rect width="5" height="9" x="10" y="5" rx="1"/><rect width="5" height="17" x="17" y="5" rx="1"/></svg>`,
-    download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
-    copy: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
-    external: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>`,
-    arrowRight: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
-    arrowLeft: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
-    close: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
-    key: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>`,
-    settings: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
-    logOut: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
-    menu: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
-    eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
-    eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`,
+    search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+    plus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`,
+    lock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+    unlock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`,
+    edit: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
+    trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+    bell: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+    mail: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`,
+    calendar: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+    checkCircle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
+    checkSquare: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="m9 12 2 2 4-4"/></svg>`,
+    alertCircle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>`,
+    clock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+    users: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    grid: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>`,
+    kanban: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="14" x="3" y="5" rx="1"/><rect width="5" height="9" x="10" y="5" rx="1"/><rect width="5" height="17" x="17" y="5" rx="1"/></svg>`,
+    download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
+    copy: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+    external: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>`,
+    arrowRight: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
+    arrowLeft: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
+    close: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+    key: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>`,
+    settings: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+    logOut: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
+    menu: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
+    eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`,
   };
 
-  function heroMascotCluster() {
+  function heroClubShowcase() {
     return `
-      <div class="hero-art" aria-hidden="true">
-        <img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art hero-art-b1" />
-        <img src="${window.__GDG_ASSETS__.a4}" alt="" class="px-art hero-art-mascot" />
-        <img src="${window.__GDG_ASSETS__.a13}" alt="" class="px-art hero-art-cat" />
+      <div class="club-stage" aria-hidden="true">
+        <img src="${window.__GDG_ASSETS__.a7}" alt="" class="px-art stage-cloud-a" />
+        <img src="${window.__GDG_ASSETS__.a8}" alt="" class="px-art stage-cloud-b" />
+        <img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art stage-b1" />
+        <img src="${window.__GDG_ASSETS__.a0}" alt="" class="px-art stage-lib" />
+        <img src="${window.__GDG_ASSETS__.a4}" alt="" class="px-art stage-mascot" />
+        <img src="${window.__GDG_ASSETS__.a13}" alt="" class="px-art stage-cat" />
+        <img src="${window.__GDG_ASSETS__.a12}" alt="" class="px-art stage-mail" />
       </div>
     `;
   }
@@ -5038,13 +5327,37 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       <div class="login-pixel-scene" aria-hidden="true">
         <img src="${window.__GDG_ASSETS__.a13}" alt="" class="px-art login-cat" />
         <img src="${window.__GDG_ASSETS__.a4}" alt="" class="px-art login-mascot" />
+        <img src="${window.__GDG_ASSETS__.a5}" alt="" class="px-art login-pc" />
+      </div>
+    `;
+  }
+
+  function loginDoodleBadge() {
+    const letters = [
+      { ch: "G", bg: "#E8F2FF", fg: "#1859C9" },
+      { ch: "D", bg: "#FFECEA", fg: "#C62820" },
+      { ch: "G", bg: "#FFF4CC", fg: "#8C5E00" },
+      { ch: "·", bg: "#FFFDF9", fg: "#202124" },
+      { ch: "H", bg: "#E6F7EB", fg: "#147A33" },
+      { ch: "U", bg: "#E8F2FF", fg: "#1859C9" },
+      { ch: "S", bg: "#FFECEA", fg: "#C62820" },
+      { ch: "T", bg: "#FFF4CC", fg: "#8C5E00" },
+    ];
+    return `
+      <div class="doodle-pills" aria-hidden="true">
+        ${letters
+          .map(
+            (item, idx) =>
+              `<span class="doodle-pill" style="--pill-bg:${item.bg};--pill-fg:${item.fg};--tilt:${idx % 2 === 0 ? "-3deg" : "3deg"}">${item.ch}</span>`
+          )
+          .join("")}
       </div>
     `;
   }
 
   function googleGIcon() {
     return `
-      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="#428EFF" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81Z"/>
         <path fill="#3EBC5C" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.88-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24Z"/>
         <path fill="#FFBB00" d="M5.29 14.28A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4.01-3.1Z"/>
@@ -5054,11 +5367,11 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
   }
 
   function emptyStateArt() {
-    return `<img src="${window.__GDG_ASSETS__.a5}" alt="" class="px-art" style="height:48px;width:auto;opacity:0.9;" />`;
+    return `<img src="${window.__GDG_ASSETS__.a5}" alt="" class="px-art" style="height:56px;width:auto;" />`;
   }
 
   function allClearArt() {
-    return `<img src="${window.__GDG_ASSETS__.a13}" alt="" class="px-art" style="height:52px;width:auto;" />`;
+    return `<img src="${window.__GDG_ASSETS__.a13}" alt="" class="px-art" style="height:60px;width:auto;" />`;
   }
 
   const deptArt = {
@@ -5069,8 +5382,9 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
   window.GDG_ART = {
     ICONS,
-    heroMascotCluster,
+    heroClubShowcase,
     loginClubScene,
+    loginDoodleBadge,
     googleGIcon,
     emptyStateArt,
     allClearArt,
@@ -6278,7 +6592,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v8";
+  const STORAGE_KEY = "gdg-hust-ope-v9";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
@@ -6459,12 +6773,6 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       default:
         return "badge-neutral";
     }
-  }
-
-  function priorityBadgeClass(priority) {
-    if (priority === "Cao") return "badge-red";
-    if (priority === "Thấp") return "badge-neutral";
-    return "badge-yellow";
   }
 
   function teamBadgeClass(teamCode) {
@@ -6722,7 +7030,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     };
   }
 
-  // ---------- Modal System (Unified 1 Close X + Clean Footer) ----------
+  // ---------- Modal System (4-Color Ribbon + 1 Close X + Tactile Footer) ----------
   const modal = document.getElementById("modal");
   const modalForm = document.getElementById("modal-form");
 
@@ -6736,9 +7044,15 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         `;
 
     modalForm.innerHTML = `
+      <div class="modal-ribbon" aria-hidden="true">
+        <span class="seg-blue"></span>
+        <span class="seg-red"></span>
+        <span class="seg-yellow"></span>
+        <span class="seg-green"></span>
+      </div>
       <div class="modal-head">
         <h2 id="modal-title" class="modal-title">${esc(title)}</h2>
-        <button type="button" class="icon-btn js-close-modal" style="border:0;" aria-label="Đóng">${ICONS.close}</button>
+        <button type="button" class="icon-btn js-close-modal" aria-label="Đóng">${ICONS.close}</button>
       </div>
       <div class="modal-body">${bodyHtml}</div>
       <div class="modal-foot">${footHtml}</div>
@@ -6757,10 +7071,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       "Đã tạo thông báo nhắc việc",
       `
         <div class="form-stack">
-          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-md);background:var(--g-blue-soft);border:1px solid var(--g-blue-border);">
-            <img src="${window.__GDG_ASSETS__.a12}" alt="" class="px-art" style="height:34px;width:auto;" />
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--g-blue-soft);border:1.5px solid var(--ink);">
+            <img src="${window.__GDG_ASSETS__.a12}" alt="" class="px-art" style="height:36px;width:auto;" />
             <div style="font-size:13px;">
-              <strong style="display:block;color:var(--g-blue-ink);">Đã gửi vào chuông thông báo hệ thống</strong>
+              <strong style="display:block;color:var(--g-blue-ink);">Đã đẩy thông báo tới tài khoản người nhận</strong>
               <span style="color:var(--ink-secondary);">${esc(dispatchInfo.recipients.map((r) => `${r.name} (${r.email || "chưa có Gmail"})`).join(", "))}</span>
             </div>
           </div>
@@ -6788,7 +7102,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         }
       },
       `
-        <button type="button" id="copy-reminder-btn" class="btn">${ICONS.copy}<span>Copy nội dung</span></button>
+        <button type="button" id="copy-reminder-btn" class="btn btn-subtle">${ICONS.copy}<span>Copy nội dung</span></button>
         <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">${ICONS.mail}<span>Mở Gmail gửi</span></a>
       `
     );
@@ -6811,10 +7125,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
   const filters = {
     route: "home",
     taskQuery: "",
-    taskStatus: "all", // "all" | "open" | "issues" | "soon" | "done"
+    taskStatus: "all",
     taskTeam: "all",
     taskScope: "all",
-    taskViewMode: "cards", // "cards" | "kanban"
+    taskViewMode: "cards",
     eventQuery: "",
     eventMonth: "all",
     eventStatus: "all",
@@ -6850,10 +7164,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       return { route: "home", sub: "" };
     }
     if (base === "issues") {
-      if (me.role === "admin") {
-        return { route: "tasks", sub: "issues" };
-      }
-      return { route: "home", sub: "" };
+      return me.role === "admin" ? { route: "tasks", sub: "issues" } : { route: "home", sub: "" };
     }
     if (["tasks", "people"].includes(base)) {
       return me.role === "admin" ? { route: base, sub } : { route: "home", sub: "" };
@@ -6870,16 +7181,16 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     return { route: "home", sub: "" };
   }
 
-  // ---------- Single-Row Header, Notifications & Consolidated Profile Menu ----------
+  // ---------- Header & Consolidated Profile Dropdown ----------
   function getNavItems(me, issueCount) {
     if (me.role === "admin") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
         { route: "events", href: "#events", label: "Sự kiện" },
         { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount },
-        { route: "HR", href: "#HR", label: "HR", dot: "dot-green" },
-        { route: "PR", href: "#PR", label: "PR", dot: "dot-red" },
-        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue" },
+        { route: "HR", href: "#HR", label: "HR", dot: "dot-green", dept: "HR" },
+        { route: "PR", href: "#PR", label: "PR", dot: "dot-red", dept: "PR" },
+        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", dept: "Event" },
         { route: "people", href: "#people", label: "Thành viên" },
       ];
     }
@@ -6887,7 +7198,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     if (me.team === "HR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green" },
+        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", dept: "HR" },
         { route: "mine", href: "#mine", label: "Việc của tôi" },
         { route: "events", href: "#events", label: "Sự kiện" },
       ];
@@ -6896,8 +7207,8 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     if (me.team === "PR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red" },
-        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp" },
+        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", dept: "PR" },
+        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", dept: "PR" },
         { route: "mine", href: "#mine", label: "Việc của tôi" },
         { route: "events", href: "#events", label: "Sự kiện" },
       ];
@@ -6905,7 +7216,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
     return [
       { route: "home", href: "#home", label: "Tổng quan" },
-      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue" },
+      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", dept: "Event" },
       { route: "mine", href: "#mine", label: "Việc của tôi" },
       { route: "events", href: "#events", label: "Sự kiện" },
     ];
@@ -6917,12 +7228,13 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       if (item.route === "HR") isActive = filters.hrTab === item.subMatch;
       if (item.route === "PR") isActive = filters.prTab === item.subMatch;
     }
+    const activeCls = isActive ? (item.dept ? `is-active-${item.dept}` : "is-active") : "";
     const dotHtml = item.dot ? `<span class="nav-dot ${item.dot}" aria-hidden="true"></span>` : "";
     const badgeHtml =
       typeof item.badge === "number" && item.badge > 0
         ? `<span class="nav-count">${item.badge}</span>`
         : "";
-    return `<a href="${esc(item.href)}" class="nav-tab ${isActive ? "is-active" : ""}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
+    return `<a href="${esc(item.href)}" class="nav-tab ${activeCls}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
   }
 
   function renderNotificationsPopover(me) {
@@ -6937,7 +7249,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     popEl.innerHTML = `
       <div class="popover-head">
         <span>${me.role === "admin" ? "Nhật ký nhắc việc" : "Thông báo của bạn"}</span>
-        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đánh dấu đã đọc</button>` : ""}
+        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đã đọc hết</button>` : ""}
       </div>
       <div class="notif-list">
         ${
@@ -6980,7 +7292,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     `;
 
     pop.innerHTML = `
-      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:grid;gap:3px;">
+      <div style="padding:12px 14px;border-bottom:1.4px solid var(--border);background:#faf6ee;display:grid;gap:3px;">
         <strong style="font-size:13.5px;line-height:1.3;">${esc(me.name)}</strong>
         <span style="font-size:12px;color:var(--ink-muted);word-break:break-all;">${esc(me.email || "")}</span>
         <div style="margin-top:4px;"><span class="badge ${me.role === "admin" ? "badge-yellow" : teamBadgeClass(me.team)}">${esc(roleLabel)}</span></div>
@@ -7063,7 +7375,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     renderProfilePopover(me);
   }
 
-  // ---------- Clean Studio Login View ----------
+  // ---------- Tactile Login View with GDG·HUST Doodle Keycaps ----------
   function renderLoginView() {
     renderHeader(null, "login");
     let showLocalPicker = false;
@@ -7076,13 +7388,13 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         ? `
           <div class="local-switcher">
             <button id="btn-local-picker" type="button" class="btn btn-subtle btn-sm" style="width:100%;justify-content:space-between;">
-              <span>Chuyển nhanh trên Localhost (${registeredOp.length})</span>
+              <span>Localhost: Chuyển nhanh ${registeredOp.length} tài khoản</span>
               <span>${showLocalPicker ? "Thu gọn" : "Mở"}</span>
             </button>
             <div class="${showLocalPicker ? "" : "hidden"}">
-              <div class="search-field" style="width:100%;margin-top:8px;">
+              <div class="search-field" style="width:100%;margin-top:9px;">
                 <span class="search-field-icon">${ICONS.search}</span>
-                <input id="chooser-search" type="search" placeholder="Lọc nhanh tài khoản..." style="height:32px;font-size:12.5px;" />
+                <input id="chooser-search" type="search" placeholder="Lọc nhanh tên hoặc Gmail..." />
               </div>
               <div id="chooser-list" class="chooser-list"></div>
             </div>
@@ -7094,17 +7406,20 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         <div class="login-shell">
           <section class="login-box" aria-labelledby="login-heading">
             <div class="login-head">
-              <img src="${window.__GDG_ASSETS__.a16}" alt="Google Developer Groups On Campus · HUST" style="height:26px;width:auto;" />
+              <div class="login-brand-capsule">
+                <img src="${window.__GDG_ASSETS__.a16}" alt="Google Developer Groups On Campus · HUST" />
+              </div>
               ${ART.loginClubScene()}
+              ${ART.loginDoodleBadge()}
               <div>
-                <h1 id="login-heading" class="login-title">Đăng nhập Operation</h1>
-                <p class="login-sub">Dành cho Admin & Thành viên Operation Gen 6</p>
+                <h1 id="login-heading" class="login-title">Đăng nhập GDG-HUST Operation</h1>
+                <p class="login-sub">Nhập Gmail CLB đã đăng ký và mật khẩu cá nhân</p>
               </div>
             </div>
 
             <form id="secure-login-form" class="form-stack" novalidate>
               <div class="field">
-                <label for="login-gmail-input">Gmail CLB</label>
+                <label for="login-gmail-input">Gmail thành viên Operation</label>
                 <input
                   id="login-gmail-input"
                   name="email"
@@ -7116,14 +7431,14 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
               </div>
 
               <div class="field">
-                <label for="login-password-input">Mật khẩu</label>
+                <label for="login-password-input">Mật khẩu bảo mật</label>
                 <div class="pw-wrap">
                   <input
                     id="login-password-input"
                     name="password"
                     type="password"
                     autocomplete="current-password"
-                    placeholder="Nhập mật khẩu"
+                    placeholder="Nhập mật khẩu của bạn..."
                     required
                   />
                   <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
@@ -7132,9 +7447,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
               <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:14px;margin-top:2px;">
+              <button type="submit" class="btn btn-primary" style="width:100%;height:44px;font-size:14.5px;margin-top:4px;">
                 ${ART.googleGIcon()}
-                <span>Đăng nhập</span>
+                <span>Đăng nhập vào Operation</span>
+                ${ICONS.arrowRight}
               </button>
             </form>
 
@@ -7158,7 +7474,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         const errBox = document.getElementById("login-error");
 
         if (!emailVal || !pwVal) {
-          errBox.textContent = "Nhập đầy đủ Gmail và mật khẩu.";
+          errBox.textContent = "Vui lòng nhập đầy đủ Gmail và mật khẩu.";
           errBox.classList.remove("hidden");
           return;
         }
@@ -7167,7 +7483,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         const inputHash = await hashPassword(pwVal);
 
         if (!found || !found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Gmail hoặc mật khẩu không đúng.";
+          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác.";
           errBox.classList.remove("hidden");
           pwInput.focus();
           return;
@@ -7181,7 +7497,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
         sessionStorage.setItem(STORAGE_KEY, found.id);
         window.location.hash = "#home";
-        showToast(`Xin chào ${getShortName(found.name)}`);
+        showToast(`Chào mừng ${getShortName(found.name)}!`);
         renderApp();
       });
 
@@ -7204,7 +7520,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                 (p) => `
                 <button type="button" class="chooser-row js-pick-local" data-id="${esc(p.id)}">
                   <div style="min-width:0;">
-                    <div style="font-weight:600;color:var(--ink);">${esc(p.name)}</div>
+                    <div style="font-weight:700;color:var(--ink);">${esc(p.name)}</div>
                     <div style="font-size:11.5px;color:var(--ink-muted);">${esc(p.email)}</div>
                   </div>
                   <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">
@@ -7239,7 +7555,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     const account = state.people.find((p) => p.id === me.id);
     if (!account) return;
     openModal(
-      "Đổi mật khẩu",
+      "Đổi mật khẩu cá nhân",
       `
         <div class="form-stack">
           <div style="font-size:13px;color:var(--ink-secondary);">${esc(account.name)} · <strong>${esc(account.email)}</strong></div>
@@ -7258,7 +7574,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
-      "Cập nhật",
+      "Lưu mật khẩu",
       (mForm, mDialog) => {
         mForm.onsubmit = async (e) => {
           e.preventDefault();
@@ -7321,7 +7637,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     );
   }
 
-  // ---------- Home View (#home) — Minimal, Editorial, Zero Duplicate Buttons ----------
+  // ---------- Home View (#home) — Creative Notebook Concept + Strict 1-CTA Discipline ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
     const myTasks = state.tasks.filter(
@@ -7340,95 +7656,97 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       const issueTasks = state.tasks.filter((t) => getTaskFlags(t).length > 0);
       const lockedCount = state.events.filter((ev) => ev.lockedForMembers).length;
       const nextEvent = upcomingEvents[0];
+      const confirmedPartners = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
 
       const deptCardsHtml = ["HR", "PR", "Event"]
         .map((code) => {
           const team = TEAMS[code];
           const openCount = state.tasks.filter((t) => t.team === code && isOpenTask(t)).length;
-          const statText =
+          const statChip =
             code === "HR"
-              ? `${state.clubRoster.length} thành viên · ${openCount} việc mở`
+              ? `${state.clubRoster.length} TV · ${openCount} việc`
               : code === "PR"
-              ? `${state.prPartners.length} đối tác · ${state.meetings.length} biên bản`
-              : `${upcomingEvents.length} sự kiện sắp tới · ${openCount} việc mở`;
+              ? `${state.prPartners.length} đối tác · ${state.meetings.length} họp`
+              : `${upcomingEvents.length} sự kiện · ${openCount} việc`;
           return `
-            <a href="#${esc(code)}" class="dept-studio-card dept-studio-${esc(code)}">
-              <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                <span class="dept-mark">${esc(team.letter)}</span>
-                <div style="min-width:0;">
-                  <div style="font-weight:700;font-size:14.5px;">${esc(team.label)}</div>
-                  <div style="font-size:12.5px;color:var(--ink-secondary);">${esc(statText)}</div>
+            <a href="#${esc(code)}" class="dept-block dept-${esc(code)}">
+              <div>
+                <div class="dept-top-row">
+                  <span class="dept-letter">${esc(team.letter)}</span>
+                  <span class="dept-pill">${esc(team.label)}</span>
                 </div>
+                <h3 class="dept-name">${esc(team.tagline)}</h3>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                ${ART.deptArt[code] || ""}
-                <span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>
+              <div class="dept-art-wrap">${ART.deptArt[code] || ""}</div>
+              <div class="dept-foot">
+                <span class="dept-stats">${esc(statChip)}</span>
+                <span>${ICONS.arrowRight}</span>
               </div>
             </a>`;
         })
         .join("");
 
       appEl.innerHTML = `
-        <section class="welcome-strip" aria-label="Tổng quan">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card" aria-label="Tổng quan">
+          <div class="hero-left">
+            <div class="role-pill">
               <span class="nav-dot dot-blue" aria-hidden="true"></span>
               <span>Trưởng ban Operation · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Điều phối nhịp HK1, phân quyền dữ liệu và theo dõi 3 mảng chuyên môn.</p>
+            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row" aria-label="Chỉ số nhanh">
-          <a href="#tasks" class="metric-tile">
-            <div class="metric-top">
-              <span>Việc đang mở</span>
-              <span class="metric-icon mi-blue">${ICONS.grid}</span>
+        <section class="kpi-grid-4" aria-label="Chỉ số nhanh">
+          <a href="#tasks" class="kpi-card kpi-blue">
+            <div>
+              <div class="kpi-number">${openAll.length}</div>
+              <div class="kpi-label">Việc đang mở</div>
+              <div class="kpi-hint">HR · PR · Event</div>
             </div>
-            <div class="metric-val">${openAll.length}</div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a14}" alt="" class="px-art" /></div>
           </a>
 
-          <a href="#tasks/issues" class="metric-tile">
-            <div class="metric-top">
-              <span>Cần xử lý</span>
-              <span class="metric-icon mi-red">${ICONS.alertCircle}</span>
+          <a href="#tasks/issues" class="kpi-card kpi-red">
+            <div>
+              <div class="kpi-number">${issueTasks.length}</div>
+              <div class="kpi-label">Cần xử lý</div>
+              <div class="kpi-hint">Thiếu hạn / bị chặn</div>
             </div>
-            <div class="metric-val">${issueTasks.length}</div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a3}" alt="" class="px-art" /></div>
           </a>
 
-          <a href="#events" class="metric-tile">
-            <div class="metric-top">
-              <span>Sự kiện khóa TV</span>
-              <span class="metric-icon mi-yellow">${ICONS.lock}</span>
+          <a href="#events" class="kpi-card kpi-yellow">
+            <div>
+              <div class="kpi-number">${lockedCount}/${state.events.length}</div>
+              <div class="kpi-label">Sự kiện khóa TV</div>
+              <div class="kpi-hint">Kiểm soát truy cập</div>
             </div>
-            <div class="metric-val">${lockedCount}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.events.length}</span></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a10}" alt="" class="px-art" /></div>
           </a>
 
-          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
-            <div class="metric-top">
-              <span>Sự kiện kế tiếp</span>
-              <span class="metric-icon mi-green">${ICONS.calendar}</span>
-            </div>
+          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-green">
             <div style="min-width:0;">
-              <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-              ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
+              <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+              <div class="kpi-label">Sự kiện kế tiếp</div>
+              <div class="kpi-hint">${esc(nextEvent ? formatDateVN(nextEvent.date) : "")}</div>
             </div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Sự kiện sắp tới</h2>
-              <a href="#events" class="text-link-btn">Tất cả (${state.events.length})</a>
+              <a href="#events" class="text-link-btn">Tất cả (${state.events.length}) →</a>
             </div>
             <div class="clean-list">
               ${upcomingEvents
-                .slice(0, 5)
+                .slice(0, 4)
                 .map(
                   (ev) => `
                   <a href="#event/${esc(ev.id)}/timeline" class="list-row">
@@ -7445,12 +7763,37 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
             </div>
           </div>
 
-          <div class="surface-card">
-            <div class="card-header">
-              <h2 class="card-title">Không gian chuyên môn</h2>
+          <aside class="sticky-note" aria-label="Ghi chú trạng thái">
+            <div>
+              <div class="sticky-tape" aria-hidden="true"></div>
+              <div class="sticky-head">OPERATION NOTEBOOK</div>
+              <ul class="sticky-list">
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${lockedCount}</strong> sự kiện hoàn thành đang khóa thành viên</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${state.clubRoster.length}</strong> thành viên trên HR KeepTrack</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${confirmedPartners}/${state.prPartners.length}</strong> BGK & Mentor đã xác nhận</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${state.people.length}</strong> tài khoản Operation đang hoạt động</span>
+                </li>
+              </ul>
             </div>
-            <div class="dept-stack">${deptCardsHtml}</div>
+          </aside>
+        </section>
+
+        <section>
+          <div class="section-label-bar">
+            <h2 class="section-heading">Không gian chuyên môn</h2>
           </div>
+          <div class="dept-trio">${deptCardsHtml}</div>
         </section>
       `;
       bindActionButtons(me);
@@ -7460,7 +7803,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     // 2. MEMBER HOME (HR / PR / Event Gen 6)
     const myTasksHtml =
       myTasks.length === 0
-        ? `<div class="empty-box">${ART.allClearArt()}<span>Bạn không có đầu việc tồn đọng</span></div>`
+        ? `<div class="empty-box">${ART.allClearArt()}<span>Chưa có đầu việc mới đang chờ</span></div>`
         : `<div class="clean-list">
             ${myTasks
               .slice(0, 5)
@@ -7494,44 +7837,43 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         : 0;
 
       appEl.innerHTML = `
-        <section class="welcome-strip">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card">
+          <div class="hero-left">
+            <div class="role-pill" style="background:var(--g-green-soft);color:var(--g-green-ink);">
               <span class="nav-dot dot-green"></span>
               <span>Mảng HR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Theo dõi KeepTrack ${totalMembers} thành viên CLB và đầu việc HR của bạn.</p>
+            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở KeepTrack</span>${ICONS.arrowRight}</a>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row">
-          <a href="#mine" class="metric-tile">
-            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-            <div class="metric-val">${myTasks.length}</div>
+        <section class="kpi-grid-4">
+          <a href="#mine" class="kpi-card kpi-blue">
+            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a14}" alt="" class="px-art" /></div>
           </a>
-          <a href="#mine/soon" class="metric-tile">
-            <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
-            <div class="metric-val">${mySoonTasks.length}</div>
+          <a href="#mine/soon" class="kpi-card kpi-yellow">
+            <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a3}" alt="" class="px-art" /></div>
           </a>
-          <a href="#HR/keeptrack" class="metric-tile">
-            <div class="metric-top"><span>${esc(latestCol ? latestCol.label : "KeepTrack")}</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
-            <div class="metric-val">${latestPct}%</div>
+          <a href="#HR/keeptrack" class="kpi-card kpi-green">
+            <div><div class="kpi-number">${latestPct}%</div><div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a0}" alt="" class="px-art" /></div>
           </a>
-          <a href="#HR/keeptrack" class="metric-tile">
-            <div class="metric-top"><span>${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</span><span class="metric-icon mi-red">${ICONS.users}</span></div>
-            <div class="metric-val">${shirtDone}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${totalMembers}</span></div>
+          <a href="#HR/keeptrack" class="kpi-card kpi-red">
+            <div><div class="kpi-number">${shirtDone}/${totalMembers}</div><div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a10}" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
-              <h2 class="card-title">Tiến độ KeepTrack</h2>
-              <a href="#HR/keeptrack" class="text-link-btn">Mở bảng</a>
+              <h2 class="card-title">Các cột KeepTrack</h2>
+              <a href="#HR/keeptrack" class="text-link-btn">Tick nhanh →</a>
             </div>
             <div class="clean-list">
               ${cols
@@ -7557,7 +7899,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả</a>
+              <a href="#mine" class="text-link-btn">Tất cả →</a>
             </div>
             ${myTasksHtml}
           </div>
@@ -7573,44 +7915,43 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       const visibleMeetings = state.meetings.filter((m) => !m.lockedForMembers);
 
       appEl.innerHTML = `
-        <section class="welcome-strip">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card">
+          <div class="hero-left">
+            <div class="role-pill" style="background:var(--g-red-soft);color:var(--g-red-ink);">
               <span class="nav-dot dot-red"></span>
               <span>Mảng PR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Quản lý mời BGK · Mentor từng sự kiện và lưu biên bản họp CLB.</p>
+            <a href="#PR/partners" class="btn btn-primary"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <a href="#PR/partners" class="btn btn-primary"><span>BGK & Mentor</span>${ICONS.arrowRight}</a>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row">
-          <a href="#mine" class="metric-tile">
-            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-            <div class="metric-val">${myTasks.length}</div>
+        <section class="kpi-grid-4">
+          <a href="#mine" class="kpi-card kpi-blue">
+            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a14}" alt="" class="px-art" /></div>
           </a>
-          <a href="#PR/partners" class="metric-tile">
-            <div class="metric-top"><span>Đối tác xác nhận</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
-            <div class="metric-val">${confirmedPr}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.prPartners.length}</span></div>
+          <a href="#PR/partners" class="kpi-card kpi-green">
+            <div><div class="kpi-number">${confirmedPr}/${state.prPartners.length}</div><div class="kpi-label">Đối tác xác nhận</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a12}" alt="" class="px-art" /></div>
           </a>
-          <a href="#PR/meetings" class="metric-tile">
-            <div class="metric-top"><span>Biên bản họp</span><span class="metric-icon mi-yellow">${ICONS.copy}</span></div>
-            <div class="metric-val">${visibleMeetings.length}</div>
+          <a href="#PR/meetings" class="kpi-card kpi-yellow">
+            <div><div class="kpi-number">${visibleMeetings.length}</div><div class="kpi-label">Biên bản họp</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a10}" alt="" class="px-art" /></div>
           </a>
-          <a href="#events" class="metric-tile">
-            <div class="metric-top"><span>Sự kiện sắp tới</span><span class="metric-icon mi-red">${ICONS.calendar}</span></div>
-            <div class="metric-val">${unlockedUpcoming.length}</div>
+          <a href="#events" class="kpi-card kpi-red">
+            <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện sắp tới</div></div>
+            <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">BGK & Mentor đang chờ</h2>
-              <a href="#PR/partners" class="text-link-btn">Mở Sheet</a>
+              <a href="#PR/partners" class="text-link-btn">Mở Sheet →</a>
             </div>
             <div class="clean-list">
               ${
@@ -7638,7 +7979,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả</a>
+              <a href="#mine" class="text-link-btn">Tất cả →</a>
             </div>
             ${myTasksHtml}
           </div>
@@ -7651,47 +7992,46 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     // EVENT MEMBER HOME
     const nextEvent = unlockedUpcoming[0];
     appEl.innerHTML = `
-      <section class="welcome-strip">
-        <div>
-          <div class="welcome-role">
+      <section class="hero-card">
+        <div class="hero-left">
+          <div class="role-pill" style="background:var(--g-blue-soft);color:var(--g-blue-ink);">
             <span class="nav-dot dot-blue"></span>
             <span>Mảng Event · Gen ${esc(me.gen)}</span>
           </div>
-          <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
-        </div>
-        <div class="welcome-right">
-          ${ART.heroMascotCluster()}
+          <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+          <p class="hero-desc">Theo dõi Timeline, Dự trù tài chính, Rủi ro và Checklist từng sự kiện.</p>
           <a href="#Event/workspaces" class="btn btn-primary"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
         </div>
+        ${ART.heroClubShowcase()}
       </section>
 
-      <section class="metrics-row">
-        <a href="#mine" class="metric-tile">
-          <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-          <div class="metric-val">${myTasks.length}</div>
+      <section class="kpi-grid-4">
+        <a href="#mine" class="kpi-card kpi-blue">
+          <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+          <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a14}" alt="" class="px-art" /></div>
         </a>
-        <a href="#mine/soon" class="metric-tile">
-          <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
-          <div class="metric-val">${mySoonTasks.length}</div>
+        <a href="#mine/soon" class="kpi-card kpi-yellow">
+          <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
+          <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a3}" alt="" class="px-art" /></div>
         </a>
-        <a href="#Event/workspaces" class="metric-tile">
-          <div class="metric-top"><span>Sự kiện đang mở</span><span class="metric-icon mi-green">${ICONS.calendar}</span></div>
-          <div class="metric-val">${unlockedUpcoming.length}</div>
+        <a href="#Event/workspaces" class="kpi-card kpi-green">
+          <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện đang mở</div></div>
+          <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art" /></div>
         </a>
-        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
-          <div class="metric-top"><span>Sự kiện kế tiếp</span><span class="metric-icon mi-red">${ICONS.clock}</span></div>
+        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-red">
           <div style="min-width:0;">
-            <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-            ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
+            <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+            <div class="kpi-label">Sự kiện kế tiếp</div>
           </div>
+          <div class="kpi-icon-box"><img src="${window.__GDG_ASSETS__.a10}" alt="" class="px-art" /></div>
         </a>
       </section>
 
-      <section class="home-columns">
+      <section class="pulse-grid">
         <div class="surface-card">
           <div class="card-header">
             <h2 class="card-title">Mini-Sheet sự kiện sắp tới</h2>
-            <a href="#Event/workspaces" class="text-link-btn">Tất cả</a>
+            <a href="#Event/workspaces" class="text-link-btn">Tất cả →</a>
           </div>
           <div class="clean-list">
             ${unlockedUpcoming
@@ -7718,7 +8058,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         <div class="surface-card">
           <div class="card-header">
             <h2 class="card-title">Việc của tôi</h2>
-            <a href="#mine" class="text-link-btn">Tất cả</a>
+            <a href="#mine" class="text-link-btn">Tất cả →</a>
           </div>
           ${myTasksHtml}
         </div>
@@ -7727,7 +8067,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     bindActionButtons(me);
   }
 
-  // ---------- Task Card & Kanban (Whole Card = Open; Subtle Mail Icon = Nudge) ----------
+  // ---------- Task Card & Kanban (Whole Card Clickable; Subtle Mail Icon = Nudge) ----------
   function renderTaskCard(task, me) {
     const flags = getTaskFlags(task);
     const displayStatus = me.role === "member" ? getMemberEffectiveStatus(task, me) : task.status;
@@ -7735,7 +8075,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     const linkedEv = task.eventId ? state.events.find((e) => e.id === task.eventId) : null;
     const left = daysLeft(task.due);
 
-    let dueText = "Chưa gán hạn";
+    let dueText = "Chưa chốt hạn";
     let dueDanger = false;
     if (task.due) {
       if (left !== null && left < 0 && isOpenTask(task)) {
@@ -7758,7 +8098,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     } else if (ownerObj) {
       assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(getInitials(ownerObj.name))}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">${esc(getShortName(ownerObj.name))}</span></span>`;
     } else {
-      assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:500;">Chưa gán người</span>`;
+      assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:700;">Chưa gán người</span>`;
     }
 
     const canEdit = me.role === "admin" || isAssignedTo(task, me);
@@ -7783,17 +8123,17 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
           <h3 class="task-item-title">${esc(task.title)}</h3>
           ${task.detail ? `<p class="task-item-desc">${esc(task.detail)}</p>` : ""}
-          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue);font-weight:500;">${esc(linkedEv.name)}</div>` : ""}
+          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue-ink);font-weight:700;">${esc(linkedEv.name)}</div>` : ""}
           ${teamBarHtml}
         </div>
 
         <div class="task-item-foot">
           ${assigneeHtml}
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:600;" : "color:var(--ink-muted);"}">${esc(dueText)}</span>
+          <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
+            <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:700;" : "font-weight:600;color:var(--ink-muted);"}">${esc(dueText)}</span>
             ${
               canNudge
-                ? `<button type="button" class="icon-btn js-nudge-task" style="width:28px;height:28px;" data-task-id="${esc(task.id)}" title="Nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
+                ? `<button type="button" class="icon-btn js-nudge-task" style="width:30px;height:30px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
                 : ""
             }
           </div>
@@ -7930,7 +8270,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         resultsEl.innerHTML = `
           <div class="surface-card empty-box">
             ${filters.taskStatus === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
-            <span>${filters.taskStatus === "issues" && !q ? "Mọi đầu việc đều đã đủ người phụ trách và đúng tiến độ" : "Không có công việc phù hợp"}</span>
+            <span>${filters.taskStatus === "issues" && !q ? "Mọi đầu việc đều ổn định và đúng hạn" : "Không tìm thấy công việc phù hợp"}</span>
           </div>
         `;
       } else if (route === "tasks" && filters.taskViewMode === "kanban") {
@@ -7943,8 +8283,8 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                 return `
                   <div class="kanban-col">
                     <div class="kanban-head">
-                      <span>${esc(colStatus)}</span>
-                      <span class="badge badge-neutral">${items.length}</span>
+                      <span class="badge ${badgeClass(colStatus)}">${esc(colStatus)}</span>
+                      <span style="font-size:12px;">${items.length}</span>
                     </div>
                     ${items.map((t) => renderTaskCard(t, me)).join("")}
                   </div>
@@ -8015,19 +8355,19 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
     if (route === "HR") {
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-green-border);color:var(--g-green-ink);background:var(--g-green-soft);">H</span>
-            <div>
-              <h1 class="page-title">Mảng HR</h1>
-              <div class="page-meta-inline">KeepTrack 117 thành viên & gắn kết CLB</div>
-            </div>
+        <section class="team-banner team-banner-HR">
+          <div>
+            <h1 class="page-title">Mảng HR · KeepTrack CLB</h1>
+            <div class="page-meta-inline">Theo dõi tương tác, điểm danh và đóng phí của ${state.clubRoster.length} thành viên</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="${window.__GDG_ASSETS__.a0}" alt="" class="px-art" style="height:56px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
-          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">KeepTrack (${state.clubRoster.length})</button>
+          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">Bảng KeepTrack (${state.clubRoster.length})</button>
           <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc HR</button>
         </nav>
 
@@ -8050,16 +8390,16 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
     if (route === "PR") {
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-red-border);color:var(--g-red-ink);background:var(--g-red-soft);">P</span>
-            <div>
-              <h1 class="page-title">Mảng PR</h1>
-              <div class="page-meta-inline">BGK · Mentor · Khách mời & Biên bản họp CLB</div>
-            </div>
+        <section class="team-banner team-banner-PR">
+          <div>
+            <h1 class="page-title">Mảng PR · Đối tác & Biên bản họp</h1>
+            <div class="page-meta-inline">Quản lý BGK, Mentor, Khách mời và lịch sử cuộc họp CLB</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="${window.__GDG_ASSETS__.a12}" alt="" class="px-art" style="height:52px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
           <button type="button" class="u-tab js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">BGK · Mentor · Khách mời (${state.prPartners.length})</button>
@@ -8088,16 +8428,16 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     if (route === "Event") {
       const upcoming = getUpcomingEvents().filter((ev) => me.role === "admin" || !ev.lockedForMembers);
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-blue-border);color:var(--g-blue-ink);background:var(--g-blue-soft);">E</span>
-            <div>
-              <h1 class="page-title">Mảng Event</h1>
-              <div class="page-meta-inline">Mini-Sheet từng sự kiện & điều phối hậu cần</div>
-            </div>
+        <section class="team-banner team-banner-Event">
+          <div>
+            <h1 class="page-title">Mảng Event · Mini-Sheet Sự kiện</h1>
+            <div class="page-meta-inline">Timeline, Dự trù tài chính, Rủi ro và Checklist từng chương trình</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="${window.__GDG_ASSETS__.a6}" alt="" class="px-art" style="height:56px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
           <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Mini-Sheet Sự kiện (${upcoming.length})</button>
@@ -8134,8 +8474,8 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                       ${ev.note ? `<p class="task-item-desc">${esc(ev.note)}</p>` : ""}
                     </div>
                     <div class="task-item-foot">
-                      <span>${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
-                      <span style="color:var(--g-blue);display:flex;">${ICONS.arrowRight}</span>
+                      <span style="font-weight:600;">${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
+                      <span style="color:var(--g-blue-ink);display:flex;">${ICONS.arrowRight}</span>
                     </div>
                   </a>`;
               })
@@ -8155,10 +8495,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       ? `
         <aside class="scratchpad">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:13.5px;">Ghi chú cá nhân</strong>
-            <span style="font-size:12px;color:var(--ink-muted);">Tự động lưu trên trình duyệt</span>
+            <strong style="font-size:14px;">Sổ tay nháp của ${esc(getShortName(me.name))}</strong>
+            <span style="font-size:12px;color:var(--ink-secondary);">Tự lưu riêng trên trình duyệt</span>
           </div>
-          <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc danh sách việc riêng của bạn...">${esc(
+          <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc đầu việc cá nhân...">${esc(
             (state.personalNotes && state.personalNotes[me.id]) || ""
           )}</textarea>
         </aside>
@@ -8167,8 +8507,8 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
     appEl.innerHTML = `
       <div class="page-bar">
-        <h1 class="page-title">${isMine ? "Việc của tôi" : "Công việc"}</h1>
-        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>` : ""}
+        <h1 class="page-title">${isMine ? "Việc của tôi" : "Công việc Operation"}</h1>
+        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>` : ""}
       </div>
       <div id="task-page-body"></div>
       ${personalScratchpad}
@@ -8196,10 +8536,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
       <div class="page-bar">
-        <h1 class="page-title">Sự kiện Học kỳ 1</h1>
+        <h1 class="page-title">Lịch sự kiện Học kỳ 1</h1>
         ${
           me.role === "admin"
-            ? `<div style="display:flex;align-items:center;gap:8px;">
+            ? `<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
                 <button type="button" id="lock-completed-events-btn" class="btn btn-subtle">${ICONS.lock}<span>Khóa sự kiện đã xong</span></button>
                 <button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Thêm sự kiện</span></button>
               </div>`
@@ -8211,7 +8551,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện..." />
+            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện theo tên hoặc giai đoạn..." />
             <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
@@ -8270,7 +8610,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         .map(
           ([monthTitle, evs]) => `
           <div class="month-section">
-            <h2 class="month-label">${esc(monthTitle)}</h2>
+            <div class="month-label">${esc(monthTitle)}</div>
             <div class="surface-card">
               <div class="clean-list">
                 ${evs
@@ -8281,7 +8621,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                       <div class="list-row ${blockedForMe ? "is-disabled" : "js-open-ev"}" ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}" role="link" tabindex="0"`}>
                         <div class="row-left">
                           <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <div style="min-width:0;">
+                          <div style="min-width:0;flex:1;">
                             <div class="row-title">${esc(ev.name)}</div>
                             ${ev.phase ? `<div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.phase)}</div>` : ""}
                           </div>
@@ -8292,10 +8632,10 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                           <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                           ${
                             me.role === "admin"
-                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
-                                 <button type="button" class="icon-btn js-edit-event" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
+                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
+                                 <button type="button" class="icon-btn js-edit-event" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
                               : !blockedForMe
-                              ? `<span style="color:var(--ink-muted);display:flex;">${ICONS.arrowRight}</span>`
+                              ? `<span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>`
                               : ""
                           }
                         </div>
@@ -8397,16 +8737,16 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       <section class="access-strip" aria-label="Quyền dữ liệu">
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Sự kiện khóa thành viên</div>
-            <div style="font-size:12px;color:var(--ink-muted);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
+            <div style="font-weight:700;font-size:13.5px;">Sự kiện khóa thành viên</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
           </div>
           <a href="#events" class="btn btn-sm">Quản lý</a>
         </div>
 
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Bảng HR KeepTrack</div>
-            <div style="font-size:12px;color:var(--ink-muted);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
+            <div style="font-weight:700;font-size:13.5px;">Bảng HR KeepTrack</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
           </div>
           <button type="button" id="toggle-hr-ro" class="btn btn-sm ${hrLocked ? "btn-danger-soft" : ""}">
             ${hrLocked ? ICONS.lock : ICONS.unlock}
@@ -8416,8 +8756,8 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
 
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Sheet PR & Biên bản</div>
-            <div style="font-size:12px;color:var(--ink-muted);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
+            <div style="font-weight:700;font-size:13.5px;">Sheet PR & Biên bản</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
           </div>
           <button type="button" id="toggle-pr-ro" class="btn btn-sm ${prLocked ? "btn-danger-soft" : ""}">
             ${prLocked ? ICONS.lock : ICONS.unlock}
@@ -8494,18 +8834,18 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                     <div style="display:flex;align-items:center;gap:11px;">
                       <span class="avatar-circle" style="width:36px;height:36px;"><span class="avatar-inner" style="font-size:12px;">${esc(getInitials(p.name))}</span></span>
                       <div style="min-width:0;">
-                        <div style="font-weight:700;font-size:14px;">${esc(p.name)}</div>
+                        <div style="font-weight:700;font-size:14.5px;">${esc(p.name)}</div>
                         <div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.email || "Chưa có Gmail")}</div>
                       </div>
                     </div>
 
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px solid var(--bg-subtle);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px dashed var(--border);">
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">${p.role === "admin" ? "Admin" : esc(p.team)}</span>
                         <span class="badge ${p.active ? "badge-green" : "badge-red"}">${p.active ? "Hoạt động" : "Đã khóa"}</span>
                         ${p.canEditSheets === false ? `<span class="badge badge-neutral">Chỉ xem</span>` : ""}
                       </div>
-                      <span style="font-size:12px;color:var(--ink-muted);">${openLoad} việc</span>
+                      <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">${openLoad} việc</span>
                     </div>
                   </article>`;
               })
@@ -8788,7 +9128,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       "Cập nhật tiến độ",
       `
         <div class="form-stack">
-          <div style="padding:12px 14px;border-radius:var(--radius-md);background:#faf9f6;border:1px solid var(--border);">
+          <div style="padding:12px 14px;border-radius:14px;background:#faf6ee;border:1.5px solid var(--border-strong);">
             <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
             <div style="font-weight:700;font-size:15px;margin-top:6px;">${esc(task.title)}</div>
             ${task.detail ? `<p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">${esc(task.detail)}</p>` : ""}
@@ -9136,7 +9476,6 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
   }
 
   // Static Header Icons & Global Popover Listeners
-  document.getElementById("notif-bell-icon").innerHTML = ICONS.bell;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {

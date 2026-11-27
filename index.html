@@ -21,69 +21,72 @@
     <span class="seg-green"></span>
   </div>
 
-  <header id="site-header" class="site-header hidden">
-    <div class="header-container">
-      <a href="#home" class="brand-link" aria-label="GDG-HUST Operation">
-        <img
-          src="assets/brand.svg"
-          alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
-          class="brand-img"
-        />
-      </a>
+  <div class="page-shell">
+    <header id="site-header" class="site-header hidden">
+      <div class="header-container">
+        <a href="#home" class="brand-pill" aria-label="GDG-HUST Operation">
+          <img
+            src="assets/brand.svg"
+            alt="Google Developer Groups On Campus · Hanoi University of Science and Technology"
+            class="brand-img"
+          />
+          <span class="op-tag">OPERATION</span>
+        </a>
 
-      <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng"></nav>
+        <nav id="nav-desktop" class="nav-desktop" aria-label="Điều hướng"></nav>
 
-      <div class="header-actions">
-        <div class="notif-wrap">
+        <div class="header-actions">
+          <div class="notif-wrap">
+            <button
+              id="notif-bell-btn"
+              class="bell-btn"
+              type="button"
+              aria-label="Thông báo"
+              aria-expanded="false"
+            >
+              <img src="assets/club/mail.png" alt="" class="px-art bell-px" />
+              <span id="notif-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notif-popover" class="popover-panel hidden" role="dialog" aria-label="Thông báo"></div>
+          </div>
+
+          <div class="profile-wrap">
+            <button
+              id="profile-menu-btn"
+              class="profile-trigger"
+              type="button"
+              aria-expanded="false"
+              aria-haspopup="menu"
+            ></button>
+            <div id="profile-popover" class="popover-panel profile-popover hidden" role="menu"></div>
+          </div>
+
           <button
-            id="notif-bell-btn"
-            class="icon-btn"
-            type="button"
-            aria-label="Thông báo"
-            aria-expanded="false"
-          >
-            <span id="notif-bell-icon"></span>
-            <span id="notif-badge" class="notif-badge hidden">0</span>
-          </button>
-          <div id="notif-popover" class="popover-panel hidden" role="dialog" aria-label="Thông báo"></div>
-        </div>
-
-        <div class="profile-wrap">
-          <button
-            id="profile-menu-btn"
-            class="profile-trigger"
+            id="mobile-menu-btn"
+            class="icon-btn menu-toggle"
             type="button"
             aria-expanded="false"
-            aria-haspopup="menu"
+            aria-label="Menu"
           ></button>
-          <div id="profile-popover" class="popover-panel profile-popover hidden" role="menu"></div>
         </div>
-
-        <button
-          id="mobile-menu-btn"
-          class="icon-btn menu-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-label="Menu"
-        ></button>
       </div>
-    </div>
 
-    <div id="mobile-drawer" class="mobile-drawer hidden"></div>
-  </header>
+      <div id="mobile-drawer" class="mobile-drawer hidden"></div>
+    </header>
 
-  <main id="app" class="app-shell" tabindex="-1"></main>
+    <main id="app" class="app-shell" tabindex="-1"></main>
 
-  <footer id="site-footer" class="site-footer hidden">
-    <div class="footer-inner">
-      <span class="footer-brand-text">GDG on Campus · HUST Operation</span>
-      <div class="footer-links">
-        <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
-        <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
-        <button id="reset-demo-btn" type="button" class="text-link-btn">Đặt lại dữ liệu gốc</button>
+    <footer id="site-footer" class="site-footer hidden">
+      <div class="footer-inner">
+        <span class="footer-brand-text">GDG on Campus · HUST Operation</span>
+        <div class="footer-links">
+          <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
+          <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <button id="reset-demo-btn" type="button" class="text-link-btn">Đặt lại dữ liệu gốc</button>
+        </div>
       </div>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
   <dialog id="modal" class="modal-dialog" aria-labelledby="modal-title">
     <form id="modal-form" class="modal-form" novalidate></form>

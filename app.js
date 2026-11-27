@@ -22,7 +22,7 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v8";
+  const STORAGE_KEY = "gdg-hust-ope-v9";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
@@ -203,12 +203,6 @@
       default:
         return "badge-neutral";
     }
-  }
-
-  function priorityBadgeClass(priority) {
-    if (priority === "Cao") return "badge-red";
-    if (priority === "Thấp") return "badge-neutral";
-    return "badge-yellow";
   }
 
   function teamBadgeClass(teamCode) {
@@ -466,7 +460,7 @@
     };
   }
 
-  // ---------- Modal System (Unified 1 Close X + Clean Footer) ----------
+  // ---------- Modal System (4-Color Ribbon + 1 Close X + Tactile Footer) ----------
   const modal = document.getElementById("modal");
   const modalForm = document.getElementById("modal-form");
 
@@ -480,9 +474,15 @@
         `;
 
     modalForm.innerHTML = `
+      <div class="modal-ribbon" aria-hidden="true">
+        <span class="seg-blue"></span>
+        <span class="seg-red"></span>
+        <span class="seg-yellow"></span>
+        <span class="seg-green"></span>
+      </div>
       <div class="modal-head">
         <h2 id="modal-title" class="modal-title">${esc(title)}</h2>
-        <button type="button" class="icon-btn js-close-modal" style="border:0;" aria-label="Đóng">${ICONS.close}</button>
+        <button type="button" class="icon-btn js-close-modal" aria-label="Đóng">${ICONS.close}</button>
       </div>
       <div class="modal-body">${bodyHtml}</div>
       <div class="modal-foot">${footHtml}</div>
@@ -501,10 +501,10 @@
       "Đã tạo thông báo nhắc việc",
       `
         <div class="form-stack">
-          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-md);background:var(--g-blue-soft);border:1px solid var(--g-blue-border);">
-            <img src="assets/club/mail.png" alt="" class="px-art" style="height:34px;width:auto;" />
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--g-blue-soft);border:1.5px solid var(--ink);">
+            <img src="assets/club/mail.png" alt="" class="px-art" style="height:36px;width:auto;" />
             <div style="font-size:13px;">
-              <strong style="display:block;color:var(--g-blue-ink);">Đã gửi vào chuông thông báo hệ thống</strong>
+              <strong style="display:block;color:var(--g-blue-ink);">Đã đẩy thông báo tới tài khoản người nhận</strong>
               <span style="color:var(--ink-secondary);">${esc(dispatchInfo.recipients.map((r) => `${r.name} (${r.email || "chưa có Gmail"})`).join(", "))}</span>
             </div>
           </div>
@@ -532,7 +532,7 @@
         }
       },
       `
-        <button type="button" id="copy-reminder-btn" class="btn">${ICONS.copy}<span>Copy nội dung</span></button>
+        <button type="button" id="copy-reminder-btn" class="btn btn-subtle">${ICONS.copy}<span>Copy nội dung</span></button>
         <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">${ICONS.mail}<span>Mở Gmail gửi</span></a>
       `
     );
@@ -555,10 +555,10 @@
   const filters = {
     route: "home",
     taskQuery: "",
-    taskStatus: "all", // "all" | "open" | "issues" | "soon" | "done"
+    taskStatus: "all",
     taskTeam: "all",
     taskScope: "all",
-    taskViewMode: "cards", // "cards" | "kanban"
+    taskViewMode: "cards",
     eventQuery: "",
     eventMonth: "all",
     eventStatus: "all",
@@ -594,10 +594,7 @@
       return { route: "home", sub: "" };
     }
     if (base === "issues") {
-      if (me.role === "admin") {
-        return { route: "tasks", sub: "issues" };
-      }
-      return { route: "home", sub: "" };
+      return me.role === "admin" ? { route: "tasks", sub: "issues" } : { route: "home", sub: "" };
     }
     if (["tasks", "people"].includes(base)) {
       return me.role === "admin" ? { route: base, sub } : { route: "home", sub: "" };
@@ -614,16 +611,16 @@
     return { route: "home", sub: "" };
   }
 
-  // ---------- Single-Row Header, Notifications & Consolidated Profile Menu ----------
+  // ---------- Header & Consolidated Profile Dropdown ----------
   function getNavItems(me, issueCount) {
     if (me.role === "admin") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
         { route: "events", href: "#events", label: "Sự kiện" },
         { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount },
-        { route: "HR", href: "#HR", label: "HR", dot: "dot-green" },
-        { route: "PR", href: "#PR", label: "PR", dot: "dot-red" },
-        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue" },
+        { route: "HR", href: "#HR", label: "HR", dot: "dot-green", dept: "HR" },
+        { route: "PR", href: "#PR", label: "PR", dot: "dot-red", dept: "PR" },
+        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", dept: "Event" },
         { route: "people", href: "#people", label: "Thành viên" },
       ];
     }
@@ -631,7 +628,7 @@
     if (me.team === "HR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green" },
+        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", dept: "HR" },
         { route: "mine", href: "#mine", label: "Việc của tôi" },
         { route: "events", href: "#events", label: "Sự kiện" },
       ];
@@ -640,8 +637,8 @@
     if (me.team === "PR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan" },
-        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red" },
-        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp" },
+        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", dept: "PR" },
+        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", dept: "PR" },
         { route: "mine", href: "#mine", label: "Việc của tôi" },
         { route: "events", href: "#events", label: "Sự kiện" },
       ];
@@ -649,7 +646,7 @@
 
     return [
       { route: "home", href: "#home", label: "Tổng quan" },
-      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue" },
+      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", dept: "Event" },
       { route: "mine", href: "#mine", label: "Việc của tôi" },
       { route: "events", href: "#events", label: "Sự kiện" },
     ];
@@ -661,12 +658,13 @@
       if (item.route === "HR") isActive = filters.hrTab === item.subMatch;
       if (item.route === "PR") isActive = filters.prTab === item.subMatch;
     }
+    const activeCls = isActive ? (item.dept ? `is-active-${item.dept}` : "is-active") : "";
     const dotHtml = item.dot ? `<span class="nav-dot ${item.dot}" aria-hidden="true"></span>` : "";
     const badgeHtml =
       typeof item.badge === "number" && item.badge > 0
         ? `<span class="nav-count">${item.badge}</span>`
         : "";
-    return `<a href="${esc(item.href)}" class="nav-tab ${isActive ? "is-active" : ""}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
+    return `<a href="${esc(item.href)}" class="nav-tab ${activeCls}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
   }
 
   function renderNotificationsPopover(me) {
@@ -681,7 +679,7 @@
     popEl.innerHTML = `
       <div class="popover-head">
         <span>${me.role === "admin" ? "Nhật ký nhắc việc" : "Thông báo của bạn"}</span>
-        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đánh dấu đã đọc</button>` : ""}
+        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đã đọc hết</button>` : ""}
       </div>
       <div class="notif-list">
         ${
@@ -724,7 +722,7 @@
     `;
 
     pop.innerHTML = `
-      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:grid;gap:3px;">
+      <div style="padding:12px 14px;border-bottom:1.4px solid var(--border);background:#faf6ee;display:grid;gap:3px;">
         <strong style="font-size:13.5px;line-height:1.3;">${esc(me.name)}</strong>
         <span style="font-size:12px;color:var(--ink-muted);word-break:break-all;">${esc(me.email || "")}</span>
         <div style="margin-top:4px;"><span class="badge ${me.role === "admin" ? "badge-yellow" : teamBadgeClass(me.team)}">${esc(roleLabel)}</span></div>
@@ -807,7 +805,7 @@
     renderProfilePopover(me);
   }
 
-  // ---------- Clean Studio Login View ----------
+  // ---------- Tactile Login View with GDG·HUST Doodle Keycaps ----------
   function renderLoginView() {
     renderHeader(null, "login");
     let showLocalPicker = false;
@@ -820,13 +818,13 @@
         ? `
           <div class="local-switcher">
             <button id="btn-local-picker" type="button" class="btn btn-subtle btn-sm" style="width:100%;justify-content:space-between;">
-              <span>Chuyển nhanh trên Localhost (${registeredOp.length})</span>
+              <span>Localhost: Chuyển nhanh ${registeredOp.length} tài khoản</span>
               <span>${showLocalPicker ? "Thu gọn" : "Mở"}</span>
             </button>
             <div class="${showLocalPicker ? "" : "hidden"}">
-              <div class="search-field" style="width:100%;margin-top:8px;">
+              <div class="search-field" style="width:100%;margin-top:9px;">
                 <span class="search-field-icon">${ICONS.search}</span>
-                <input id="chooser-search" type="search" placeholder="Lọc nhanh tài khoản..." style="height:32px;font-size:12.5px;" />
+                <input id="chooser-search" type="search" placeholder="Lọc nhanh tên hoặc Gmail..." />
               </div>
               <div id="chooser-list" class="chooser-list"></div>
             </div>
@@ -838,17 +836,20 @@
         <div class="login-shell">
           <section class="login-box" aria-labelledby="login-heading">
             <div class="login-head">
-              <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:26px;width:auto;" />
+              <div class="login-brand-capsule">
+                <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" />
+              </div>
               ${ART.loginClubScene()}
+              ${ART.loginDoodleBadge()}
               <div>
-                <h1 id="login-heading" class="login-title">Đăng nhập Operation</h1>
-                <p class="login-sub">Dành cho Admin & Thành viên Operation Gen 6</p>
+                <h1 id="login-heading" class="login-title">Đăng nhập GDG-HUST Operation</h1>
+                <p class="login-sub">Nhập Gmail CLB đã đăng ký và mật khẩu cá nhân</p>
               </div>
             </div>
 
             <form id="secure-login-form" class="form-stack" novalidate>
               <div class="field">
-                <label for="login-gmail-input">Gmail CLB</label>
+                <label for="login-gmail-input">Gmail thành viên Operation</label>
                 <input
                   id="login-gmail-input"
                   name="email"
@@ -860,14 +861,14 @@
               </div>
 
               <div class="field">
-                <label for="login-password-input">Mật khẩu</label>
+                <label for="login-password-input">Mật khẩu bảo mật</label>
                 <div class="pw-wrap">
                   <input
                     id="login-password-input"
                     name="password"
                     type="password"
                     autocomplete="current-password"
-                    placeholder="Nhập mật khẩu"
+                    placeholder="Nhập mật khẩu của bạn..."
                     required
                   />
                   <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
@@ -876,9 +877,10 @@
 
               <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:14px;margin-top:2px;">
+              <button type="submit" class="btn btn-primary" style="width:100%;height:44px;font-size:14.5px;margin-top:4px;">
                 ${ART.googleGIcon()}
-                <span>Đăng nhập</span>
+                <span>Đăng nhập vào Operation</span>
+                ${ICONS.arrowRight}
               </button>
             </form>
 
@@ -902,7 +904,7 @@
         const errBox = document.getElementById("login-error");
 
         if (!emailVal || !pwVal) {
-          errBox.textContent = "Nhập đầy đủ Gmail và mật khẩu.";
+          errBox.textContent = "Vui lòng nhập đầy đủ Gmail và mật khẩu.";
           errBox.classList.remove("hidden");
           return;
         }
@@ -911,7 +913,7 @@
         const inputHash = await hashPassword(pwVal);
 
         if (!found || !found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Gmail hoặc mật khẩu không đúng.";
+          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác.";
           errBox.classList.remove("hidden");
           pwInput.focus();
           return;
@@ -925,7 +927,7 @@
 
         sessionStorage.setItem(STORAGE_KEY, found.id);
         window.location.hash = "#home";
-        showToast(`Xin chào ${getShortName(found.name)}`);
+        showToast(`Chào mừng ${getShortName(found.name)}!`);
         renderApp();
       });
 
@@ -948,7 +950,7 @@
                 (p) => `
                 <button type="button" class="chooser-row js-pick-local" data-id="${esc(p.id)}">
                   <div style="min-width:0;">
-                    <div style="font-weight:600;color:var(--ink);">${esc(p.name)}</div>
+                    <div style="font-weight:700;color:var(--ink);">${esc(p.name)}</div>
                     <div style="font-size:11.5px;color:var(--ink-muted);">${esc(p.email)}</div>
                   </div>
                   <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">
@@ -983,7 +985,7 @@
     const account = state.people.find((p) => p.id === me.id);
     if (!account) return;
     openModal(
-      "Đổi mật khẩu",
+      "Đổi mật khẩu cá nhân",
       `
         <div class="form-stack">
           <div style="font-size:13px;color:var(--ink-secondary);">${esc(account.name)} · <strong>${esc(account.email)}</strong></div>
@@ -1002,7 +1004,7 @@
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
-      "Cập nhật",
+      "Lưu mật khẩu",
       (mForm, mDialog) => {
         mForm.onsubmit = async (e) => {
           e.preventDefault();
@@ -1065,7 +1067,7 @@
     );
   }
 
-  // ---------- Home View (#home) — Minimal, Editorial, Zero Duplicate Buttons ----------
+  // ---------- Home View (#home) — Creative Notebook Concept + Strict 1-CTA Discipline ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
     const myTasks = state.tasks.filter(
@@ -1084,95 +1086,97 @@
       const issueTasks = state.tasks.filter((t) => getTaskFlags(t).length > 0);
       const lockedCount = state.events.filter((ev) => ev.lockedForMembers).length;
       const nextEvent = upcomingEvents[0];
+      const confirmedPartners = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
 
       const deptCardsHtml = ["HR", "PR", "Event"]
         .map((code) => {
           const team = TEAMS[code];
           const openCount = state.tasks.filter((t) => t.team === code && isOpenTask(t)).length;
-          const statText =
+          const statChip =
             code === "HR"
-              ? `${state.clubRoster.length} thành viên · ${openCount} việc mở`
+              ? `${state.clubRoster.length} TV · ${openCount} việc`
               : code === "PR"
-              ? `${state.prPartners.length} đối tác · ${state.meetings.length} biên bản`
-              : `${upcomingEvents.length} sự kiện sắp tới · ${openCount} việc mở`;
+              ? `${state.prPartners.length} đối tác · ${state.meetings.length} họp`
+              : `${upcomingEvents.length} sự kiện · ${openCount} việc`;
           return `
-            <a href="#${esc(code)}" class="dept-studio-card dept-studio-${esc(code)}">
-              <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                <span class="dept-mark">${esc(team.letter)}</span>
-                <div style="min-width:0;">
-                  <div style="font-weight:700;font-size:14.5px;">${esc(team.label)}</div>
-                  <div style="font-size:12.5px;color:var(--ink-secondary);">${esc(statText)}</div>
+            <a href="#${esc(code)}" class="dept-block dept-${esc(code)}">
+              <div>
+                <div class="dept-top-row">
+                  <span class="dept-letter">${esc(team.letter)}</span>
+                  <span class="dept-pill">${esc(team.label)}</span>
                 </div>
+                <h3 class="dept-name">${esc(team.tagline)}</h3>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                ${ART.deptArt[code] || ""}
-                <span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>
+              <div class="dept-art-wrap">${ART.deptArt[code] || ""}</div>
+              <div class="dept-foot">
+                <span class="dept-stats">${esc(statChip)}</span>
+                <span>${ICONS.arrowRight}</span>
               </div>
             </a>`;
         })
         .join("");
 
       appEl.innerHTML = `
-        <section class="welcome-strip" aria-label="Tổng quan">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card" aria-label="Tổng quan">
+          <div class="hero-left">
+            <div class="role-pill">
               <span class="nav-dot dot-blue" aria-hidden="true"></span>
               <span>Trưởng ban Operation · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Điều phối nhịp HK1, phân quyền dữ liệu và theo dõi 3 mảng chuyên môn.</p>
+            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row" aria-label="Chỉ số nhanh">
-          <a href="#tasks" class="metric-tile">
-            <div class="metric-top">
-              <span>Việc đang mở</span>
-              <span class="metric-icon mi-blue">${ICONS.grid}</span>
+        <section class="kpi-grid-4" aria-label="Chỉ số nhanh">
+          <a href="#tasks" class="kpi-card kpi-blue">
+            <div>
+              <div class="kpi-number">${openAll.length}</div>
+              <div class="kpi-label">Việc đang mở</div>
+              <div class="kpi-hint">HR · PR · Event</div>
             </div>
-            <div class="metric-val">${openAll.length}</div>
+            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
           </a>
 
-          <a href="#tasks/issues" class="metric-tile">
-            <div class="metric-top">
-              <span>Cần xử lý</span>
-              <span class="metric-icon mi-red">${ICONS.alertCircle}</span>
+          <a href="#tasks/issues" class="kpi-card kpi-red">
+            <div>
+              <div class="kpi-number">${issueTasks.length}</div>
+              <div class="kpi-label">Cần xử lý</div>
+              <div class="kpi-hint">Thiếu hạn / bị chặn</div>
             </div>
-            <div class="metric-val">${issueTasks.length}</div>
+            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
           </a>
 
-          <a href="#events" class="metric-tile">
-            <div class="metric-top">
-              <span>Sự kiện khóa TV</span>
-              <span class="metric-icon mi-yellow">${ICONS.lock}</span>
+          <a href="#events" class="kpi-card kpi-yellow">
+            <div>
+              <div class="kpi-number">${lockedCount}/${state.events.length}</div>
+              <div class="kpi-label">Sự kiện khóa TV</div>
+              <div class="kpi-hint">Kiểm soát truy cập</div>
             </div>
-            <div class="metric-val">${lockedCount}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.events.length}</span></div>
+            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
 
-          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
-            <div class="metric-top">
-              <span>Sự kiện kế tiếp</span>
-              <span class="metric-icon mi-green">${ICONS.calendar}</span>
-            </div>
+          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-green">
             <div style="min-width:0;">
-              <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-              ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
+              <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+              <div class="kpi-label">Sự kiện kế tiếp</div>
+              <div class="kpi-hint">${esc(nextEvent ? formatDateVN(nextEvent.date) : "")}</div>
             </div>
+            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Sự kiện sắp tới</h2>
-              <a href="#events" class="text-link-btn">Tất cả (${state.events.length})</a>
+              <a href="#events" class="text-link-btn">Tất cả (${state.events.length}) →</a>
             </div>
             <div class="clean-list">
               ${upcomingEvents
-                .slice(0, 5)
+                .slice(0, 4)
                 .map(
                   (ev) => `
                   <a href="#event/${esc(ev.id)}/timeline" class="list-row">
@@ -1189,12 +1193,37 @@
             </div>
           </div>
 
-          <div class="surface-card">
-            <div class="card-header">
-              <h2 class="card-title">Không gian chuyên môn</h2>
+          <aside class="sticky-note" aria-label="Ghi chú trạng thái">
+            <div>
+              <div class="sticky-tape" aria-hidden="true"></div>
+              <div class="sticky-head">OPERATION NOTEBOOK</div>
+              <ul class="sticky-list">
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${lockedCount}</strong> sự kiện hoàn thành đang khóa thành viên</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${state.clubRoster.length}</strong> thành viên trên HR KeepTrack</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${confirmedPartners}/${state.prPartners.length}</strong> BGK & Mentor đã xác nhận</span>
+                </li>
+                <li>
+                  <span class="sticky-check">${ICONS.checkSquare}</span>
+                  <span><strong>${state.people.length}</strong> tài khoản Operation đang hoạt động</span>
+                </li>
+              </ul>
             </div>
-            <div class="dept-stack">${deptCardsHtml}</div>
+          </aside>
+        </section>
+
+        <section>
+          <div class="section-label-bar">
+            <h2 class="section-heading">Không gian chuyên môn</h2>
           </div>
+          <div class="dept-trio">${deptCardsHtml}</div>
         </section>
       `;
       bindActionButtons(me);
@@ -1204,7 +1233,7 @@
     // 2. MEMBER HOME (HR / PR / Event Gen 6)
     const myTasksHtml =
       myTasks.length === 0
-        ? `<div class="empty-box">${ART.allClearArt()}<span>Bạn không có đầu việc tồn đọng</span></div>`
+        ? `<div class="empty-box">${ART.allClearArt()}<span>Chưa có đầu việc mới đang chờ</span></div>`
         : `<div class="clean-list">
             ${myTasks
               .slice(0, 5)
@@ -1238,44 +1267,43 @@
         : 0;
 
       appEl.innerHTML = `
-        <section class="welcome-strip">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card">
+          <div class="hero-left">
+            <div class="role-pill" style="background:var(--g-green-soft);color:var(--g-green-ink);">
               <span class="nav-dot dot-green"></span>
               <span>Mảng HR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Theo dõi KeepTrack ${totalMembers} thành viên CLB và đầu việc HR của bạn.</p>
+            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở KeepTrack</span>${ICONS.arrowRight}</a>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row">
-          <a href="#mine" class="metric-tile">
-            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-            <div class="metric-val">${myTasks.length}</div>
+        <section class="kpi-grid-4">
+          <a href="#mine" class="kpi-card kpi-blue">
+            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#mine/soon" class="metric-tile">
-            <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
-            <div class="metric-val">${mySoonTasks.length}</div>
+          <a href="#mine/soon" class="kpi-card kpi-yellow">
+            <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#HR/keeptrack" class="metric-tile">
-            <div class="metric-top"><span>${esc(latestCol ? latestCol.label : "KeepTrack")}</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
-            <div class="metric-val">${latestPct}%</div>
+          <a href="#HR/keeptrack" class="kpi-card kpi-green">
+            <div><div class="kpi-number">${latestPct}%</div><div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/library-green.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#HR/keeptrack" class="metric-tile">
-            <div class="metric-top"><span>${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</span><span class="metric-icon mi-red">${ICONS.users}</span></div>
-            <div class="metric-val">${shirtDone}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${totalMembers}</span></div>
+          <a href="#HR/keeptrack" class="kpi-card kpi-red">
+            <div><div class="kpi-number">${shirtDone}/${totalMembers}</div><div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
-              <h2 class="card-title">Tiến độ KeepTrack</h2>
-              <a href="#HR/keeptrack" class="text-link-btn">Mở bảng</a>
+              <h2 class="card-title">Các cột KeepTrack</h2>
+              <a href="#HR/keeptrack" class="text-link-btn">Tick nhanh →</a>
             </div>
             <div class="clean-list">
               ${cols
@@ -1301,7 +1329,7 @@
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả</a>
+              <a href="#mine" class="text-link-btn">Tất cả →</a>
             </div>
             ${myTasksHtml}
           </div>
@@ -1317,44 +1345,43 @@
       const visibleMeetings = state.meetings.filter((m) => !m.lockedForMembers);
 
       appEl.innerHTML = `
-        <section class="welcome-strip">
-          <div>
-            <div class="welcome-role">
+        <section class="hero-card">
+          <div class="hero-left">
+            <div class="role-pill" style="background:var(--g-red-soft);color:var(--g-red-ink);">
               <span class="nav-dot dot-red"></span>
               <span>Mảng PR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
+            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+            <p class="hero-desc">Quản lý mời BGK · Mentor từng sự kiện và lưu biên bản họp CLB.</p>
+            <a href="#PR/partners" class="btn btn-primary"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>
           </div>
-          <div class="welcome-right">
-            ${ART.heroMascotCluster()}
-            <a href="#PR/partners" class="btn btn-primary"><span>BGK & Mentor</span>${ICONS.arrowRight}</a>
-          </div>
+          ${ART.heroClubShowcase()}
         </section>
 
-        <section class="metrics-row">
-          <a href="#mine" class="metric-tile">
-            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-            <div class="metric-val">${myTasks.length}</div>
+        <section class="kpi-grid-4">
+          <a href="#mine" class="kpi-card kpi-blue">
+            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#PR/partners" class="metric-tile">
-            <div class="metric-top"><span>Đối tác xác nhận</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
-            <div class="metric-val">${confirmedPr}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.prPartners.length}</span></div>
+          <a href="#PR/partners" class="kpi-card kpi-green">
+            <div><div class="kpi-number">${confirmedPr}/${state.prPartners.length}</div><div class="kpi-label">Đối tác xác nhận</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/mail.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#PR/meetings" class="metric-tile">
-            <div class="metric-top"><span>Biên bản họp</span><span class="metric-icon mi-yellow">${ICONS.copy}</span></div>
-            <div class="metric-val">${visibleMeetings.length}</div>
+          <a href="#PR/meetings" class="kpi-card kpi-yellow">
+            <div><div class="kpi-number">${visibleMeetings.length}</div><div class="kpi-label">Biên bản họp</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
           </a>
-          <a href="#events" class="metric-tile">
-            <div class="metric-top"><span>Sự kiện sắp tới</span><span class="metric-icon mi-red">${ICONS.calendar}</span></div>
-            <div class="metric-val">${unlockedUpcoming.length}</div>
+          <a href="#events" class="kpi-card kpi-red">
+            <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện sắp tới</div></div>
+            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="home-columns">
+        <section class="pulse-grid">
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">BGK & Mentor đang chờ</h2>
-              <a href="#PR/partners" class="text-link-btn">Mở Sheet</a>
+              <a href="#PR/partners" class="text-link-btn">Mở Sheet →</a>
             </div>
             <div class="clean-list">
               ${
@@ -1382,7 +1409,7 @@
           <div class="surface-card">
             <div class="card-header">
               <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả</a>
+              <a href="#mine" class="text-link-btn">Tất cả →</a>
             </div>
             ${myTasksHtml}
           </div>
@@ -1395,47 +1422,46 @@
     // EVENT MEMBER HOME
     const nextEvent = unlockedUpcoming[0];
     appEl.innerHTML = `
-      <section class="welcome-strip">
-        <div>
-          <div class="welcome-role">
+      <section class="hero-card">
+        <div class="hero-left">
+          <div class="role-pill" style="background:var(--g-blue-soft);color:var(--g-blue-ink);">
             <span class="nav-dot dot-blue"></span>
             <span>Mảng Event · Gen ${esc(me.gen)}</span>
           </div>
-          <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
-        </div>
-        <div class="welcome-right">
-          ${ART.heroMascotCluster()}
+          <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+          <p class="hero-desc">Theo dõi Timeline, Dự trù tài chính, Rủi ro và Checklist từng sự kiện.</p>
           <a href="#Event/workspaces" class="btn btn-primary"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
         </div>
+        ${ART.heroClubShowcase()}
       </section>
 
-      <section class="metrics-row">
-        <a href="#mine" class="metric-tile">
-          <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
-          <div class="metric-val">${myTasks.length}</div>
+      <section class="kpi-grid-4">
+        <a href="#mine" class="kpi-card kpi-blue">
+          <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
         </a>
-        <a href="#mine/soon" class="metric-tile">
-          <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
-          <div class="metric-val">${mySoonTasks.length}</div>
+        <a href="#mine/soon" class="kpi-card kpi-yellow">
+          <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
         </a>
-        <a href="#Event/workspaces" class="metric-tile">
-          <div class="metric-top"><span>Sự kiện đang mở</span><span class="metric-icon mi-green">${ICONS.calendar}</span></div>
-          <div class="metric-val">${unlockedUpcoming.length}</div>
+        <a href="#Event/workspaces" class="kpi-card kpi-green">
+          <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện đang mở</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
         </a>
-        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
-          <div class="metric-top"><span>Sự kiện kế tiếp</span><span class="metric-icon mi-red">${ICONS.clock}</span></div>
+        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-red">
           <div style="min-width:0;">
-            <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-            ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
+            <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+            <div class="kpi-label">Sự kiện kế tiếp</div>
           </div>
+          <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
         </a>
       </section>
 
-      <section class="home-columns">
+      <section class="pulse-grid">
         <div class="surface-card">
           <div class="card-header">
             <h2 class="card-title">Mini-Sheet sự kiện sắp tới</h2>
-            <a href="#Event/workspaces" class="text-link-btn">Tất cả</a>
+            <a href="#Event/workspaces" class="text-link-btn">Tất cả →</a>
           </div>
           <div class="clean-list">
             ${unlockedUpcoming
@@ -1462,7 +1488,7 @@
         <div class="surface-card">
           <div class="card-header">
             <h2 class="card-title">Việc của tôi</h2>
-            <a href="#mine" class="text-link-btn">Tất cả</a>
+            <a href="#mine" class="text-link-btn">Tất cả →</a>
           </div>
           ${myTasksHtml}
         </div>
@@ -1471,7 +1497,7 @@
     bindActionButtons(me);
   }
 
-  // ---------- Task Card & Kanban (Whole Card = Open; Subtle Mail Icon = Nudge) ----------
+  // ---------- Task Card & Kanban (Whole Card Clickable; Subtle Mail Icon = Nudge) ----------
   function renderTaskCard(task, me) {
     const flags = getTaskFlags(task);
     const displayStatus = me.role === "member" ? getMemberEffectiveStatus(task, me) : task.status;
@@ -1479,7 +1505,7 @@
     const linkedEv = task.eventId ? state.events.find((e) => e.id === task.eventId) : null;
     const left = daysLeft(task.due);
 
-    let dueText = "Chưa gán hạn";
+    let dueText = "Chưa chốt hạn";
     let dueDanger = false;
     if (task.due) {
       if (left !== null && left < 0 && isOpenTask(task)) {
@@ -1502,7 +1528,7 @@
     } else if (ownerObj) {
       assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(getInitials(ownerObj.name))}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">${esc(getShortName(ownerObj.name))}</span></span>`;
     } else {
-      assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:500;">Chưa gán người</span>`;
+      assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:700;">Chưa gán người</span>`;
     }
 
     const canEdit = me.role === "admin" || isAssignedTo(task, me);
@@ -1527,17 +1553,17 @@
 
           <h3 class="task-item-title">${esc(task.title)}</h3>
           ${task.detail ? `<p class="task-item-desc">${esc(task.detail)}</p>` : ""}
-          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue);font-weight:500;">${esc(linkedEv.name)}</div>` : ""}
+          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue-ink);font-weight:700;">${esc(linkedEv.name)}</div>` : ""}
           ${teamBarHtml}
         </div>
 
         <div class="task-item-foot">
           ${assigneeHtml}
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:600;" : "color:var(--ink-muted);"}">${esc(dueText)}</span>
+          <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
+            <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:700;" : "font-weight:600;color:var(--ink-muted);"}">${esc(dueText)}</span>
             ${
               canNudge
-                ? `<button type="button" class="icon-btn js-nudge-task" style="width:28px;height:28px;" data-task-id="${esc(task.id)}" title="Nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
+                ? `<button type="button" class="icon-btn js-nudge-task" style="width:30px;height:30px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
                 : ""
             }
           </div>
@@ -1674,7 +1700,7 @@
         resultsEl.innerHTML = `
           <div class="surface-card empty-box">
             ${filters.taskStatus === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
-            <span>${filters.taskStatus === "issues" && !q ? "Mọi đầu việc đều đã đủ người phụ trách và đúng tiến độ" : "Không có công việc phù hợp"}</span>
+            <span>${filters.taskStatus === "issues" && !q ? "Mọi đầu việc đều ổn định và đúng hạn" : "Không tìm thấy công việc phù hợp"}</span>
           </div>
         `;
       } else if (route === "tasks" && filters.taskViewMode === "kanban") {
@@ -1687,8 +1713,8 @@
                 return `
                   <div class="kanban-col">
                     <div class="kanban-head">
-                      <span>${esc(colStatus)}</span>
-                      <span class="badge badge-neutral">${items.length}</span>
+                      <span class="badge ${badgeClass(colStatus)}">${esc(colStatus)}</span>
+                      <span style="font-size:12px;">${items.length}</span>
                     </div>
                     ${items.map((t) => renderTaskCard(t, me)).join("")}
                   </div>
@@ -1759,19 +1785,19 @@
 
     if (route === "HR") {
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-green-border);color:var(--g-green-ink);background:var(--g-green-soft);">H</span>
-            <div>
-              <h1 class="page-title">Mảng HR</h1>
-              <div class="page-meta-inline">KeepTrack 117 thành viên & gắn kết CLB</div>
-            </div>
+        <section class="team-banner team-banner-HR">
+          <div>
+            <h1 class="page-title">Mảng HR · KeepTrack CLB</h1>
+            <div class="page-meta-inline">Theo dõi tương tác, điểm danh và đóng phí của ${state.clubRoster.length} thành viên</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="assets/club/library-green.png" alt="" class="px-art" style="height:56px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
-          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">KeepTrack (${state.clubRoster.length})</button>
+          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">Bảng KeepTrack (${state.clubRoster.length})</button>
           <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc HR</button>
         </nav>
 
@@ -1794,16 +1820,16 @@
 
     if (route === "PR") {
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-red-border);color:var(--g-red-ink);background:var(--g-red-soft);">P</span>
-            <div>
-              <h1 class="page-title">Mảng PR</h1>
-              <div class="page-meta-inline">BGK · Mentor · Khách mời & Biên bản họp CLB</div>
-            </div>
+        <section class="team-banner team-banner-PR">
+          <div>
+            <h1 class="page-title">Mảng PR · Đối tác & Biên bản họp</h1>
+            <div class="page-meta-inline">Quản lý BGK, Mentor, Khách mời và lịch sử cuộc họp CLB</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="assets/club/mail.png" alt="" class="px-art" style="height:52px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
           <button type="button" class="u-tab js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">BGK · Mentor · Khách mời (${state.prPartners.length})</button>
@@ -1832,16 +1858,16 @@
     if (route === "Event") {
       const upcoming = getUpcomingEvents().filter((ev) => me.role === "admin" || !ev.lockedForMembers);
       appEl.innerHTML = `
-        <div class="page-bar">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="dept-mark" style="border:1px solid var(--g-blue-border);color:var(--g-blue-ink);background:var(--g-blue-soft);">E</span>
-            <div>
-              <h1 class="page-title">Mảng Event</h1>
-              <div class="page-meta-inline">Mini-Sheet từng sự kiện & điều phối hậu cần</div>
-            </div>
+        <section class="team-banner team-banner-Event">
+          <div>
+            <h1 class="page-title">Mảng Event · Mini-Sheet Sự kiện</h1>
+            <div class="page-meta-inline">Timeline, Dự trù tài chính, Rủi ro và Checklist từng chương trình</div>
           </div>
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
-        </div>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:56px;width:auto;" />
+            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
+          </div>
+        </section>
 
         <nav class="underline-tabs">
           <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Mini-Sheet Sự kiện (${upcoming.length})</button>
@@ -1878,8 +1904,8 @@
                       ${ev.note ? `<p class="task-item-desc">${esc(ev.note)}</p>` : ""}
                     </div>
                     <div class="task-item-foot">
-                      <span>${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
-                      <span style="color:var(--g-blue);display:flex;">${ICONS.arrowRight}</span>
+                      <span style="font-weight:600;">${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
+                      <span style="color:var(--g-blue-ink);display:flex;">${ICONS.arrowRight}</span>
                     </div>
                   </a>`;
               })
@@ -1899,10 +1925,10 @@
       ? `
         <aside class="scratchpad">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:13.5px;">Ghi chú cá nhân</strong>
-            <span style="font-size:12px;color:var(--ink-muted);">Tự động lưu trên trình duyệt</span>
+            <strong style="font-size:14px;">Sổ tay nháp của ${esc(getShortName(me.name))}</strong>
+            <span style="font-size:12px;color:var(--ink-secondary);">Tự lưu riêng trên trình duyệt</span>
           </div>
-          <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc danh sách việc riêng của bạn...">${esc(
+          <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc đầu việc cá nhân...">${esc(
             (state.personalNotes && state.personalNotes[me.id]) || ""
           )}</textarea>
         </aside>
@@ -1911,8 +1937,8 @@
 
     appEl.innerHTML = `
       <div class="page-bar">
-        <h1 class="page-title">${isMine ? "Việc của tôi" : "Công việc"}</h1>
-        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>` : ""}
+        <h1 class="page-title">${isMine ? "Việc của tôi" : "Công việc Operation"}</h1>
+        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>` : ""}
       </div>
       <div id="task-page-body"></div>
       ${personalScratchpad}
@@ -1940,10 +1966,10 @@
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
       <div class="page-bar">
-        <h1 class="page-title">Sự kiện Học kỳ 1</h1>
+        <h1 class="page-title">Lịch sự kiện Học kỳ 1</h1>
         ${
           me.role === "admin"
-            ? `<div style="display:flex;align-items:center;gap:8px;">
+            ? `<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
                 <button type="button" id="lock-completed-events-btn" class="btn btn-subtle">${ICONS.lock}<span>Khóa sự kiện đã xong</span></button>
                 <button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Thêm sự kiện</span></button>
               </div>`
@@ -1955,7 +1981,7 @@
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện..." />
+            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện theo tên hoặc giai đoạn..." />
             <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
@@ -2014,7 +2040,7 @@
         .map(
           ([monthTitle, evs]) => `
           <div class="month-section">
-            <h2 class="month-label">${esc(monthTitle)}</h2>
+            <div class="month-label">${esc(monthTitle)}</div>
             <div class="surface-card">
               <div class="clean-list">
                 ${evs
@@ -2025,7 +2051,7 @@
                       <div class="list-row ${blockedForMe ? "is-disabled" : "js-open-ev"}" ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}" role="link" tabindex="0"`}>
                         <div class="row-left">
                           <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <div style="min-width:0;">
+                          <div style="min-width:0;flex:1;">
                             <div class="row-title">${esc(ev.name)}</div>
                             ${ev.phase ? `<div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.phase)}</div>` : ""}
                           </div>
@@ -2036,10 +2062,10 @@
                           <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                           ${
                             me.role === "admin"
-                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
-                                 <button type="button" class="icon-btn js-edit-event" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
+                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
+                                 <button type="button" class="icon-btn js-edit-event" style="width:32px;height:32px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
                               : !blockedForMe
-                              ? `<span style="color:var(--ink-muted);display:flex;">${ICONS.arrowRight}</span>`
+                              ? `<span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>`
                               : ""
                           }
                         </div>
@@ -2141,16 +2167,16 @@
       <section class="access-strip" aria-label="Quyền dữ liệu">
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Sự kiện khóa thành viên</div>
-            <div style="font-size:12px;color:var(--ink-muted);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
+            <div style="font-weight:700;font-size:13.5px;">Sự kiện khóa thành viên</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
           </div>
           <a href="#events" class="btn btn-sm">Quản lý</a>
         </div>
 
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Bảng HR KeepTrack</div>
-            <div style="font-size:12px;color:var(--ink-muted);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
+            <div style="font-weight:700;font-size:13.5px;">Bảng HR KeepTrack</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
           </div>
           <button type="button" id="toggle-hr-ro" class="btn btn-sm ${hrLocked ? "btn-danger-soft" : ""}">
             ${hrLocked ? ICONS.lock : ICONS.unlock}
@@ -2160,8 +2186,8 @@
 
         <div class="access-card">
           <div>
-            <div style="font-weight:600;font-size:13.5px;">Sheet PR & Biên bản</div>
-            <div style="font-size:12px;color:var(--ink-muted);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
+            <div style="font-weight:700;font-size:13.5px;">Sheet PR & Biên bản</div>
+            <div style="font-size:12px;color:var(--ink-secondary);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
           </div>
           <button type="button" id="toggle-pr-ro" class="btn btn-sm ${prLocked ? "btn-danger-soft" : ""}">
             ${prLocked ? ICONS.lock : ICONS.unlock}
@@ -2238,18 +2264,18 @@
                     <div style="display:flex;align-items:center;gap:11px;">
                       <span class="avatar-circle" style="width:36px;height:36px;"><span class="avatar-inner" style="font-size:12px;">${esc(getInitials(p.name))}</span></span>
                       <div style="min-width:0;">
-                        <div style="font-weight:700;font-size:14px;">${esc(p.name)}</div>
+                        <div style="font-weight:700;font-size:14.5px;">${esc(p.name)}</div>
                         <div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.email || "Chưa có Gmail")}</div>
                       </div>
                     </div>
 
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px solid var(--bg-subtle);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px dashed var(--border);">
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">${p.role === "admin" ? "Admin" : esc(p.team)}</span>
                         <span class="badge ${p.active ? "badge-green" : "badge-red"}">${p.active ? "Hoạt động" : "Đã khóa"}</span>
                         ${p.canEditSheets === false ? `<span class="badge badge-neutral">Chỉ xem</span>` : ""}
                       </div>
-                      <span style="font-size:12px;color:var(--ink-muted);">${openLoad} việc</span>
+                      <span style="font-size:12px;font-weight:700;color:var(--ink-secondary);">${openLoad} việc</span>
                     </div>
                   </article>`;
               })
@@ -2532,7 +2558,7 @@
       "Cập nhật tiến độ",
       `
         <div class="form-stack">
-          <div style="padding:12px 14px;border-radius:var(--radius-md);background:#faf9f6;border:1px solid var(--border);">
+          <div style="padding:12px 14px;border-radius:14px;background:#faf6ee;border:1.5px solid var(--border-strong);">
             <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
             <div style="font-weight:700;font-size:15px;margin-top:6px;">${esc(task.title)}</div>
             ${task.detail ? `<p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">${esc(task.detail)}</p>` : ""}
@@ -2880,7 +2906,6 @@
   }
 
   // Static Header Icons & Global Popover Listeners
-  document.getElementById("notif-bell-icon").innerHTML = ICONS.bell;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {
