@@ -4,10 +4,9 @@
   const DATA = window.GDG_DATA;
   const ART = window.GDG_ART;
   const SHEETS = window.GDG_SHEETS;
+  const { ICONS } = ART;
 
   const {
-    ROADMAP_URL,
-    MEMBER_SHEET_URL,
     TASK_STATUSES,
     TASK_PRIORITIES,
     EVENT_STATUSES,
@@ -23,13 +22,13 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v7";
+  const STORAGE_KEY = "gdg-hust-ope-v8";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const SHEET_URL_RE = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//;
 
-  // Salted SHA-256 password hashing (Web Crypto + pure-JS fallback)
+  // ---------- Salted SHA-256 Password Hashing ----------
   function sha256PureJs(ascii) {
     function rightRotate(value, amount) {
       return (value >>> amount) | (value << (32 - amount));
@@ -151,16 +150,23 @@
   }
 
   function formatDateVN(iso) {
-    if (!iso) return "Chưa có";
+    if (!iso) return "Chưa chốt";
     const parts = iso.split("-");
     if (parts.length !== 3) return iso;
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
 
+  function formatShortDateVN(iso) {
+    if (!iso) return "Chưa chốt";
+    const parts = iso.split("-");
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}`;
+  }
+
   function formatRangeVN(startIso, endIso) {
-    if (!startIso) return "Chưa chốt ngày";
+    if (!startIso) return "Chưa chốt";
     if (!endIso || endIso === startIso) return formatDateVN(startIso);
-    return `${formatDateVN(startIso)} – ${formatDateVN(endIso)}`;
+    return `${formatShortDateVN(startIso)} – ${formatDateVN(endIso)}`;
   }
 
   function getInitials(fullName) {
@@ -170,40 +176,46 @@
     return (words[words.length - 2].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
   }
 
-  function statusTone(status) {
+  function getShortName(fullName) {
+    const words = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 2) return words.join(" ");
+    return words.slice(-2).join(" ");
+  }
+
+  function badgeClass(status) {
     switch (status) {
       case "Hoàn thành":
       case "Đã xác nhận":
-        return "pill-green";
+        return "badge-green";
       case "Đang làm":
       case "Đang chuẩn bị":
       case "Theo kế hoạch":
-        return "pill-blue";
+        return "badge-blue";
       case "Bị chặn":
       case "Hủy":
       case "Từ chối":
-        return "pill-red";
+        return "badge-red";
       case "Chờ chốt ngày":
       case "Dự kiến":
       case "Tạm dừng":
       case "Đang trao đổi":
-        return "pill-yellow";
+        return "badge-yellow";
       default:
-        return "pill-neutral";
+        return "badge-neutral";
     }
   }
 
-  function priorityTone(priority) {
-    if (priority === "Cao") return "pill-red";
-    if (priority === "Thấp") return "pill-neutral";
-    return "pill-yellow";
+  function priorityBadgeClass(priority) {
+    if (priority === "Cao") return "badge-red";
+    if (priority === "Thấp") return "badge-neutral";
+    return "badge-yellow";
   }
 
-  function teamPillClass(teamCode) {
-    if (teamCode === "HR") return "pill-green";
-    if (teamCode === "PR") return "pill-red";
-    if (teamCode === "Event") return "pill-blue";
-    return "pill-neutral";
+  function teamBadgeClass(teamCode) {
+    if (teamCode === "HR") return "badge-green";
+    if (teamCode === "PR") return "badge-red";
+    if (teamCode === "Event") return "badge-blue";
+    return "badge-neutral";
   }
 
   // ---------- Persistence ----------
@@ -250,6 +262,7 @@
       }
       if (!parsed.accessControl) parsed.accessControl = { hrKeepTrackReadOnly: false, prSheetReadOnly: false };
       if (!parsed.personalNotes) parsed.personalNotes = {};
+      if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       return parsed;
     } catch (_err) {
       return createSeedState();
@@ -262,11 +275,11 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_err) {
-      // ignore quota
+      // ignore storage quota
     }
   }
 
-  // ---------- People & Auth Lookups (Strict: 2 Operation Admins + Operation Gen 6 Members) ----------
+  // ---------- People & Auth ----------
   function getPersonById(id) {
     return state.people.find((p) => p.id === id) || null;
   }
@@ -279,9 +292,6 @@
   function findAccountByEmail(emailInput) {
     const clean = String(emailInput || "").trim().toLowerCase();
     if (!clean) return null;
-    if (clean === "admin@example.com") {
-      return state.people.find((p) => p.id === "NS-01") || null;
-    }
     return state.people.find((p) => (p.email || "").toLowerCase() === clean) || null;
   }
 
@@ -296,7 +306,7 @@
     return person;
   }
 
-  // ---------- Task & Notification Helpers ----------
+  // ---------- Domain Helpers ----------
   function isOpenTask(task) {
     return task.status !== "Hoàn thành" && task.status !== "Hủy";
   }
@@ -359,9 +369,7 @@
   }
 
   function getMyNotifications(me) {
-    if (me.role === "admin") {
-      return state.notifications.slice(0, 20);
-    }
+    if (me.role === "admin") return state.notifications.slice(0, 20);
     return state.notifications.filter(
       (n) =>
         n.recipientId === me.id ||
@@ -402,18 +410,18 @@
 
     const dueStr = task.due ? formatDateVN(task.due) : "Chưa chốt hạn";
     const subject = isNudge
-      ? `[GDG-HUST Operation] ⏰ Nhắc việc từ ${senderTitle}: ${task.title}`
-      : `[GDG-HUST Operation] 🔔 ${senderTitle} vừa giao bạn công việc mới!`;
+      ? `[GDG-HUST Operation] Nhắc việc từ ${senderTitle}: ${task.title}`
+      : `[GDG-HUST Operation] ${senderTitle} vừa giao bạn công việc mới`;
 
     const bodyText =
       `Chào ${recipients.map((r) => r.name).join(", ")},\n\n` +
-      `${senderTitle} (${me.name}) vừa ${isNudge ? "gửi nhắc nhở về công việc" : "giao bạn công việc mới"} trên GDG-HUST Operation:\n` +
-      `• Tên việc: ${task.title}\n` +
-      `• Mảng: ${task.team} · Ưu tiên: ${task.priority || "Trung bình"}\n` +
-      `• Hạn hoàn thành: ${dueStr}\n` +
-      (task.detail ? `• Chi tiết / Đầu ra: ${task.detail}\n` : "") +
-      `\n👉 Vào check và cập nhật tiến độ ngay tại: ${window.location.origin}/#mine\n\n` +
-      `Thân mến,\nGDG on Campus · HUST Operation`;
+      `${senderTitle} (${me.name}) vừa ${isNudge ? "nhắc tiến độ công việc" : "giao công việc mới"} trên GDG-HUST Operation:\n` +
+      `- Công việc: ${task.title}\n` +
+      `- Mảng: ${task.team} · Ưu tiên: ${task.priority || "Trung bình"}\n` +
+      `- Hạn hoàn thành: ${dueStr}\n` +
+      (task.detail ? `- Đầu ra: ${task.detail}\n` : "") +
+      `\nKiểm tra & cập nhật tiến độ tại: ${window.location.origin}${window.location.pathname}#mine\n\n` +
+      `GDG on Campus · HUST Operation`;
 
     const nowIso = new Date().toISOString();
     recipients.forEach((rec) => {
@@ -428,18 +436,17 @@
         taskId: task.id,
         taskTitle: task.title,
         message: `${senderTitle} (${me.name}) ${
-          isNudge ? "nhắc bạn kiểm tra công việc" : "vừa giao bạn công việc mới"
-        }: "${task.title}"${task.due ? ` (Hạn ${dueStr})` : ""} — Vào check ngay!`,
+          isNudge ? "nhắc công việc" : "vừa giao việc mới"
+        }: "${task.title}"${task.due ? ` · Hạn ${dueStr}` : ""}`,
         createdAt: nowIso,
         read: false,
-        emailSentVia: state.settings.emailWebhookUrl ? "Webhook tự động + Trong app" : "Trong app + Gmail soạn sẵn",
+        emailSentVia: state.settings.emailWebhookUrl ? "Webhook + Trong app" : "Trong app + Gmail",
       });
     });
 
     task.lastNudgedAt = nowIso;
     saveState();
 
-    // Optional real background webhook (Apps Script / EmailJS / Make) if configured
     const emails = recipients.map((r) => r.email).filter(Boolean).join(",");
     if (state.settings.emailWebhookUrl && emails) {
       fetch(state.settings.emailWebhookUrl, {
@@ -459,54 +466,75 @@
     };
   }
 
+  // ---------- Modal System (Unified 1 Close X + Clean Footer) ----------
+  const modal = document.getElementById("modal");
+  const modalForm = document.getElementById("modal-form");
+
+  function openModal(title, bodyHtml, submitLabel, onMount, customFootHtml) {
+    const footHtml =
+      customFootHtml !== undefined
+        ? customFootHtml
+        : `
+          <button type="button" class="btn js-close-modal">Hủy</button>
+          ${submitLabel ? `<button type="submit" class="btn btn-primary">${esc(submitLabel)}</button>` : ""}
+        `;
+
+    modalForm.innerHTML = `
+      <div class="modal-head">
+        <h2 id="modal-title" class="modal-title">${esc(title)}</h2>
+        <button type="button" class="icon-btn js-close-modal" style="border:0;" aria-label="Đóng">${ICONS.close}</button>
+      </div>
+      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-foot">${footHtml}</div>
+    `;
+    modalForm.onsubmit = null;
+    modal.showModal();
+    modalForm.querySelectorAll(".js-close-modal").forEach((btn) => {
+      btn.addEventListener("click", () => modal.close());
+    });
+    if (onMount) onMount(modalForm, modal);
+  }
+
   function showEmailDispatchModal(dispatchInfo) {
     if (!dispatchInfo) return;
     openModal(
+      "Đã tạo thông báo nhắc việc",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">✉️ Đã gửi thông báo nhắc việc!</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
-          <div class="reminder-preview-box">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <img src="assets/club/mail.png" alt="" class="px-art" style="height:36px;" />
-              <div>
-                <strong>Đã đẩy thông báo 🔔 tới tài khoản của:</strong>
-                <div>${esc(dispatchInfo.recipients.map((r) => `${r.name} (${r.email || "chưa có Gmail"})`).join(", "))}</div>
-              </div>
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-md);background:var(--g-blue-soft);border:1px solid var(--g-blue-border);">
+            <img src="assets/club/mail.png" alt="" class="px-art" style="height:34px;width:auto;" />
+            <div style="font-size:13px;">
+              <strong style="display:block;color:var(--g-blue-ink);">Đã gửi vào chuông thông báo hệ thống</strong>
+              <span style="color:var(--ink-secondary);">${esc(dispatchInfo.recipients.map((r) => `${r.name} (${r.email || "chưa có Gmail"})`).join(", "))}</span>
             </div>
           </div>
-
           <div class="field">
-            <label>Tiêu đề Email thông báo</label>
+            <label>Tiêu đề</label>
             <input readonly value="${esc(dispatchInfo.subject)}" />
           </div>
           <div class="field">
-            <label>Nội dung nhắc nhở (để gửi Gmail / Messenger)</label>
-            <textarea readonly rows="6">${esc(dispatchInfo.bodyText)}</textarea>
+            <label>Nội dung nhắc việc</label>
+            <textarea readonly rows="5">${esc(dispatchInfo.bodyText)}</textarea>
           </div>
         </div>
-        <div class="modal-foot">
-          <button type="button" id="copy-reminder-btn" class="btn btn-yellow">Copy nội dung nhắc</button>
-          <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-            Mở Gmail gửi ngay ↗
-          </a>
-          <button type="button" class="btn btn-soft js-close-modal">Xong</button>
-        </div>
       `,
+      null,
       () => {
         const copyBtn = document.getElementById("copy-reminder-btn");
         if (copyBtn) {
           copyBtn.addEventListener("click", () => {
             if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(`${dispatchInfo.subject}\n\n${dispatchInfo.bodyText}`).then(() => {
-                showToast("Đã copy nội dung nhắc việc!");
+                showToast("Đã copy nội dung nhắc việc");
               });
             }
           });
         }
-      }
+      },
+      `
+        <button type="button" id="copy-reminder-btn" class="btn">${ICONS.copy}<span>Copy nội dung</span></button>
+        <a href="${esc(dispatchInfo.gmailUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">${ICONS.mail}<span>Mở Gmail gửi</span></a>
+      `
     );
   }
 
@@ -520,14 +548,14 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       el.classList.remove("is-visible");
-    }, 4000);
+    }, 3500);
   }
 
   // ---------- Router & Filter State ----------
   const filters = {
     route: "home",
     taskQuery: "",
-    taskStatus: "all",
+    taskStatus: "all", // "all" | "open" | "issues" | "soon" | "done"
     taskTeam: "all",
     taskScope: "all",
     taskViewMode: "cards", // "cards" | "kanban"
@@ -536,14 +564,15 @@
     eventStatus: "all",
     peopleQuery: "",
     peopleTeam: "all",
-    peopleTab: "operation", // "operation" | "all"
-    hrTab: "keeptrack", // "keeptrack" | "tasks"
-    prTab: "partners", // "partners" | "meetings" | "tasks"
-    eventTeamTab: "workspaces", // "workspaces" | "tasks"
+    peopleTab: "operation",
+    hrTab: "keeptrack",
+    prTab: "partners",
+    eventTeamTab: "workspaces",
   };
 
   let mobileMenuOpen = false;
   let notifOpen = false;
+  let profileOpen = false;
 
   function parseRoute(me) {
     const rawHash = (window.location.hash || "#home").replace(/^#/, "");
@@ -558,15 +587,20 @@
     if (base === "mine") return { route: "mine", sub };
     if (["home", "events"].includes(base)) return { route: base, sub: "" };
     if (base === "meetings") {
-      // Meetings belong to PR (and Admin)
       if (me.role === "admin" || me.team === "PR") {
         filters.prTab = "meetings";
         return { route: "PR", sub: "meetings" };
       }
       return { route: "home", sub: "" };
     }
-    if (["tasks", "issues", "people"].includes(base)) {
-      return me.role === "admin" ? { route: base, sub: "" } : { route: "home", sub: "" };
+    if (base === "issues") {
+      if (me.role === "admin") {
+        return { route: "tasks", sub: "issues" };
+      }
+      return { route: "home", sub: "" };
+    }
+    if (["tasks", "people"].includes(base)) {
+      return me.role === "admin" ? { route: base, sub } : { route: "home", sub: "" };
     }
     if (["HR", "PR", "Event"].includes(base)) {
       if (me.role === "admin" || me.team === base) {
@@ -580,76 +614,59 @@
     return { route: "home", sub: "" };
   }
 
-  // ---------- Header & Notifications Bell (Personalized Chung vs Riêng) ----------
+  // ---------- Single-Row Header, Notifications & Consolidated Profile Menu ----------
   function getNavItems(me, issueCount) {
     if (me.role === "admin") {
-      return {
-        primary: [
-          { route: "home", href: "#home", label: "Tổng quan" },
-          { route: "events", href: "#events", label: "Sự kiện" },
-          { route: "tasks", href: "#tasks", label: "Giao việc" },
-          { route: "issues", href: "#issues", label: "Cần xử lý", badge: issueCount },
-          { route: "people", href: "#people", label: "Phân quyền & Nhân sự" },
-        ],
-        depts: [
-          { route: "HR", href: "#HR", label: "HR", dot: "dot-green" },
-          { route: "PR", href: "#PR", label: "PR", dot: "dot-red" },
-          { route: "Event", href: "#Event", label: "Event", dot: "dot-blue" },
-        ],
-      };
+      return [
+        { route: "home", href: "#home", label: "Tổng quan" },
+        { route: "events", href: "#events", label: "Sự kiện" },
+        { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount },
+        { route: "HR", href: "#HR", label: "HR", dot: "dot-green" },
+        { route: "PR", href: "#PR", label: "PR", dot: "dot-red" },
+        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue" },
+        { route: "people", href: "#people", label: "Thành viên" },
+      ];
     }
 
     if (me.team === "HR") {
-      return {
-        primary: [
-          { route: "home", href: "#home", label: "Tổng quan HR" },
-          { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack 117 TV" },
-          { route: "mine", href: "#mine", label: "Việc HR của tôi" },
-          { route: "events", href: "#events", label: "Lịch sự kiện" },
-        ],
-        depts: [],
-      };
+      return [
+        { route: "home", href: "#home", label: "Tổng quan" },
+        { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green" },
+        { route: "mine", href: "#mine", label: "Việc của tôi" },
+        { route: "events", href: "#events", label: "Sự kiện" },
+      ];
     }
 
     if (me.team === "PR") {
-      return {
-        primary: [
-          { route: "home", href: "#home", label: "Tổng quan PR" },
-          { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor" },
-          { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp CLB" },
-          { route: "mine", href: "#mine", label: "Việc PR của tôi" },
-          { route: "events", href: "#events", label: "Lịch sự kiện" },
-        ],
-        depts: [],
-      };
+      return [
+        { route: "home", href: "#home", label: "Tổng quan" },
+        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red" },
+        { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp" },
+        { route: "mine", href: "#mine", label: "Việc của tôi" },
+        { route: "events", href: "#events", label: "Sự kiện" },
+      ];
     }
 
-    // Event Gen 6 member
-    return {
-      primary: [
-        { route: "home", href: "#home", label: "Tổng quan Event" },
-        { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet Sự kiện" },
-        { route: "mine", href: "#mine", label: "Việc Event của tôi" },
-        { route: "events", href: "#events", label: "Lịch sự kiện" },
-      ],
-      depts: [],
-    };
+    return [
+      { route: "home", href: "#home", label: "Tổng quan" },
+      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue" },
+      { route: "mine", href: "#mine", label: "Việc của tôi" },
+      { route: "events", href: "#events", label: "Sự kiện" },
+    ];
   }
 
-  function renderNavPill(item, activeRoute, isDept) {
+  function renderNavTab(item, activeRoute) {
     let isActive = item.route === activeRoute || (item.route === "events" && activeRoute === "event");
     if (item.subMatch && activeRoute === item.route) {
       if (item.route === "HR") isActive = filters.hrTab === item.subMatch;
       if (item.route === "PR") isActive = filters.prTab === item.subMatch;
     }
-    const deptClass = isDept ? `is-dept ${isActive ? `is-active-${item.route}` : ""}` : "";
-    const activeClass = isActive ? "is-active" : "";
     const dotHtml = item.dot ? `<span class="nav-dot ${item.dot}" aria-hidden="true"></span>` : "";
     const badgeHtml =
       typeof item.badge === "number" && item.badge > 0
-        ? `<span class="nav-badge">${item.badge}</span>`
+        ? `<span class="nav-count">${item.badge}</span>`
         : "";
-    return `<a href="${esc(item.href || "#" + item.route)}" class="nav-pill ${activeClass} ${deptClass}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
+    return `<a href="${esc(item.href)}" class="nav-tab ${isActive ? "is-active" : ""}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
   }
 
   function renderNotificationsPopover(me) {
@@ -662,24 +679,21 @@
     badgeEl.classList.toggle("hidden", unread === 0);
 
     popEl.innerHTML = `
-      <div class="notif-head">
-        <span>🔔 ${me.role === "admin" ? "Nhật ký nhắc việc đã gửi" : "Thông báo nhắc việc của bạn"}</span>
-        ${unread > 0 ? `<button type="button" id="mark-all-read" class="btn btn-soft btn-xs">Đã đọc hết</button>` : ""}
+      <div class="popover-head">
+        <span>${me.role === "admin" ? "Nhật ký nhắc việc" : "Thông báo của bạn"}</span>
+        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đánh dấu đã đọc</button>` : ""}
       </div>
       <div class="notif-list">
         ${
           list.length === 0
-            ? `<div class="notif-item" style="color:var(--ink-muted);text-align:center;">Chưa có thông báo mới nào.</div>`
+            ? `<div class="notif-item" style="color:var(--ink-muted);text-align:center;padding:22px 14px;">Chưa có thông báo mới</div>`
             : list
                 .slice(0, 12)
                 .map(
                   (n) => `
                   <div class="notif-item ${n.read ? "" : "is-unread"}">
                     <div>${esc(n.message)}</div>
-                    <div class="notif-meta">
-                      <span>${n.recipientEmail ? `To: ${esc(n.recipientEmail)}` : ""}</span>
-                      <span>${esc(n.emailSentVia || "")}</span>
-                    </div>
+                    <div class="notif-meta">${n.recipientEmail ? `${esc(n.recipientEmail)} · ` : ""}${esc(n.emailSentVia || "")}</div>
                   </div>`
                 )
                 .join("")
@@ -699,6 +713,64 @@
     }
   }
 
+  function renderProfilePopover(me) {
+    const trigger = document.getElementById("profile-menu-btn");
+    const pop = document.getElementById("profile-popover");
+    const roleLabel = me.role === "admin" ? "Admin Operation" : `Mảng ${me.team} · Gen ${me.gen}`;
+
+    trigger.innerHTML = `
+      <span class="avatar-circle"><span class="avatar-inner">${esc(getInitials(me.name))}</span></span>
+      <span class="profile-short-name">${esc(getShortName(me.name))}</span>
+    `;
+
+    pop.innerHTML = `
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:grid;gap:3px;">
+        <strong style="font-size:13.5px;line-height:1.3;">${esc(me.name)}</strong>
+        <span style="font-size:12px;color:var(--ink-muted);word-break:break-all;">${esc(me.email || "")}</span>
+        <div style="margin-top:4px;"><span class="badge ${me.role === "admin" ? "badge-yellow" : teamBadgeClass(me.team)}">${esc(roleLabel)}</span></div>
+      </div>
+      <div class="menu-list">
+        <button type="button" id="menu-change-pw" class="menu-item" role="menuitem">
+          ${ICONS.key}<span>Đổi mật khẩu</span>
+        </button>
+        ${
+          me.role === "admin"
+            ? `<button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
+                 ${ICONS.settings}<span>Cấu hình OAuth & Mail</span>
+               </button>`
+            : ""
+        }
+        <button type="button" id="menu-logout" class="menu-item is-danger" role="menuitem">
+          ${ICONS.logOut}<span>Đăng xuất</span>
+        </button>
+      </div>
+    `;
+
+    document.getElementById("menu-change-pw").addEventListener("click", () => {
+      profileOpen = false;
+      pop.classList.add("hidden");
+      showChangePasswordModal(me);
+    });
+
+    const cfgBtn = document.getElementById("menu-oauth-cfg");
+    if (cfgBtn) {
+      cfgBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        showIntegrationSettingsModal();
+      });
+    }
+
+    document.getElementById("menu-logout").addEventListener("click", () => {
+      sessionStorage.removeItem(STORAGE_KEY);
+      profileOpen = false;
+      notifOpen = false;
+      mobileMenuOpen = false;
+      pop.classList.add("hidden");
+      renderApp();
+    });
+  }
+
   function renderHeader(me, activeRoute) {
     const header = document.getElementById("site-header");
     const footer = document.getElementById("site-footer");
@@ -714,64 +786,17 @@
     const issueCount =
       me.role === "admin" ? state.tasks.filter((t) => getTaskFlags(t).length > 0).length : 0;
 
-    const { primary, depts } = getNavItems(me, issueCount);
-    const desktopNav = document.getElementById("nav-desktop");
-    desktopNav.innerHTML =
-      `<div class="nav-primary-group">${primary.map((it) => renderNavPill(it, activeRoute, false)).join("")}</div>` +
-      `<div class="nav-dept-group">${depts.map((it) => renderNavPill(it, activeRoute, true)).join("")}</div>`;
-
-    const quickNav = document.getElementById("mobile-quick-nav");
-    quickNav.innerHTML = [...primary, ...depts]
-      .map((it) => renderNavPill(it, activeRoute, depts.includes(it)))
+    const navItems = getNavItems(me, issueCount);
+    document.getElementById("nav-desktop").innerHTML = navItems
+      .map((it) => renderNavTab(it, activeRoute))
       .join("");
 
-    const userPill = document.getElementById("user-pill");
-    const roleLabel = me.title || (me.role === "admin" ? "Quản trị Operation" : `Mảng ${me.team}`);
-    userPill.innerHTML = `
-      <div class="avatar-ring" title="${esc(me.name)} (${esc(me.email)})">
-        <div class="avatar-core">${esc(getInitials(me.name))}</div>
-      </div>
-      <div class="user-meta">
-        <span class="user-name-short">${esc(me.name)}</span>
-        <span class="user-role-mini">${esc(roleLabel)}</span>
-      </div>
-      <button id="change-pw-desktop-btn" type="button" class="btn btn-ghost btn-sm" title="Đổi mật khẩu cá nhân">🔑 Đổi MK</button>
-      <button id="logout-desktop-btn" type="button" class="btn btn-soft btn-sm">Đăng xuất</button>
-    `;
-
     const drawer = document.getElementById("mobile-drawer");
-    drawer.innerHTML =
-      [...primary, ...depts]
-        .map((it) => renderNavPill(it, activeRoute, depts.includes(it)))
-        .join("") +
-      `<div class="mobile-drawer-footer">
-        <span class="user-role-mini">${esc(me.name)} · ${esc(me.email || roleLabel)}</span>
-        <div style="display:flex;gap:6px;">
-          <button id="change-pw-mobile-btn" type="button" class="btn btn-ghost btn-sm">🔑 Đổi MK</button>
-          <button id="logout-mobile-btn" type="button" class="btn btn-soft btn-sm">Đăng xuất</button>
-        </div>
-      </div>`;
-
+    drawer.innerHTML = navItems.map((it) => renderNavTab(it, activeRoute)).join("");
     drawer.classList.toggle("hidden", !mobileMenuOpen);
     document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", mobileMenuOpen ? "true" : "false");
 
-    const logoutHandler = () => {
-      sessionStorage.removeItem(STORAGE_KEY);
-      mobileMenuOpen = false;
-      notifOpen = false;
-      renderApp();
-    };
-    const dBtn = document.getElementById("logout-desktop-btn");
-    const mBtn = document.getElementById("logout-mobile-btn");
-    if (dBtn) dBtn.onclick = logoutHandler;
-    if (mBtn) mBtn.onclick = logoutHandler;
-
-    const cpwD = document.getElementById("change-pw-desktop-btn");
-    const cpwM = document.getElementById("change-pw-mobile-btn");
-    if (cpwD) cpwD.onclick = () => showChangePasswordModal(me);
-    if (cpwM) cpwM.onclick = () => showChangePasswordModal(me);
-
-    drawer.querySelectorAll("a.nav-pill").forEach((link) => {
+    drawer.querySelectorAll("a.nav-tab").forEach((link) => {
       link.addEventListener("click", () => {
         mobileMenuOpen = false;
         drawer.classList.add("hidden");
@@ -779,27 +804,29 @@
     });
 
     renderNotificationsPopover(me);
+    renderProfilePopover(me);
   }
 
-  // ---------- Secure Login View (Gmail + Password; Quick-Picker ONLY on Localhost) ----------
+  // ---------- Clean Studio Login View ----------
   function renderLoginView() {
     renderHeader(null, "login");
     let showLocalPicker = false;
-
     const appEl = document.getElementById("app");
+
     function drawLogin() {
       const registeredOp = state.people.filter((p) => p.active);
 
       const localDevSection = IS_LOCAL_DEV
         ? `
-          <div style="margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--border-soft);">
-            <button id="btn-local-picker" type="button" class="btn btn-yellow btn-sm" style="width:100%;">
-              🛠️ Chế độ Localhost của bạn: Chuyển nhanh ${registeredOp.length} tài khoản ${showLocalPicker ? "▲" : "▼"}
+          <div class="local-switcher">
+            <button id="btn-local-picker" type="button" class="btn btn-subtle btn-sm" style="width:100%;justify-content:space-between;">
+              <span>Chuyển nhanh trên Localhost (${registeredOp.length})</span>
+              <span>${showLocalPicker ? "Thu gọn" : "Mở"}</span>
             </button>
-            <div id="local-chooser-box" class="account-chooser ${showLocalPicker ? "" : "hidden"}">
-              <div class="chooser-head">
-                <span>Chỉ hiển thị trên localhost / 127.0.0.1</span>
-                <input id="chooser-search" type="search" placeholder="Lọc tên..." style="padding:4px 9px;border-radius:8px;border:1.2px solid var(--ink);font-size:12px;width:135px;background:#fff;" />
+            <div class="${showLocalPicker ? "" : "hidden"}">
+              <div class="search-field" style="width:100%;margin-top:8px;">
+                <span class="search-field-icon">${ICONS.search}</span>
+                <input id="chooser-search" type="search" placeholder="Lọc nhanh tài khoản..." style="height:32px;font-size:12.5px;" />
               </div>
               <div id="chooser-list" class="chooser-list"></div>
             </div>
@@ -808,23 +835,20 @@
         : "";
 
       appEl.innerHTML = `
-        <div class="login-wrap">
-          <section class="login-card" aria-labelledby="login-heading">
-            <div class="login-brand-wrap">
-              <div class="login-brand-capsule">
-                <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" />
-              </div>
+        <div class="login-shell">
+          <section class="login-box" aria-labelledby="login-heading">
+            <div class="login-head">
+              <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:26px;width:auto;" />
               ${ART.loginClubScene()}
-              ${ART.loginDoodleBadge()}
               <div>
-                <h1 id="login-heading" class="section-title" style="margin-bottom:4px;">Đăng nhập GDG-HUST Operation</h1>
-                <p class="section-sub">Nhập đúng <strong>Gmail CLB đã đăng ký</strong> và <strong>mật khẩu cá nhân</strong> của bạn để truy cập.</p>
+                <h1 id="login-heading" class="login-title">Đăng nhập Operation</h1>
+                <p class="login-sub">Dành cho Admin & Thành viên Operation Gen 6</p>
               </div>
             </div>
 
             <form id="secure-login-form" class="form-stack" novalidate>
               <div class="field">
-                <label for="login-gmail-input">Gmail thành viên Operation *</label>
+                <label for="login-gmail-input">Gmail CLB</label>
                 <input
                   id="login-gmail-input"
                   name="email"
@@ -836,26 +860,25 @@
               </div>
 
               <div class="field">
-                <label for="login-password-input">Mật khẩu bảo mật *</label>
-                <div style="display:flex;gap:8px;">
+                <label for="login-password-input">Mật khẩu</label>
+                <div class="pw-wrap">
                   <input
                     id="login-password-input"
                     name="password"
                     type="password"
                     autocomplete="current-password"
-                    placeholder="Nhập mật khẩu của bạn..."
-                    style="flex:1;"
+                    placeholder="Nhập mật khẩu"
                     required
                   />
-                  <button id="toggle-login-pw" type="button" class="btn btn-soft btn-sm" aria-label="Hiện hoặc ẩn mật khẩu">Hiện</button>
+                  <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
                 </div>
               </div>
 
               <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <button type="submit" class="btn btn-primary" style="width:100%;padding:12px 18px;font-size:15px;">
+              <button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:14px;margin-top:2px;">
                 ${ART.googleGIcon()}
-                <span>Đăng nhập vào Operation →</span>
+                <span>Đăng nhập</span>
               </button>
             </form>
 
@@ -869,7 +892,7 @@
       togglePwBtn.addEventListener("click", () => {
         const isText = pwInput.type === "text";
         pwInput.type = isText ? "password" : "text";
-        togglePwBtn.textContent = isText ? "Hiện" : "Ẩn";
+        togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
       });
 
       document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
@@ -879,7 +902,7 @@
         const errBox = document.getElementById("login-error");
 
         if (!emailVal || !pwVal) {
-          errBox.textContent = "Vui lòng nhập đầy đủ Gmail và mật khẩu.";
+          errBox.textContent = "Nhập đầy đủ Gmail và mật khẩu.";
           errBox.classList.remove("hidden");
           return;
         }
@@ -888,27 +911,26 @@
         const inputHash = await hashPassword(pwVal);
 
         if (!found || !found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác, hoặc tài khoản không thuộc Ban Operation Gen 6.";
+          errBox.textContent = "Gmail hoặc mật khẩu không đúng.";
           errBox.classList.remove("hidden");
           pwInput.focus();
           return;
         }
 
         if (!found.active) {
-          errBox.textContent = "Tài khoản của bạn hiện đang bị Trưởng ban Operation khóa đăng nhập.";
+          errBox.textContent = "Tài khoản đang tạm khóa truy cập.";
           errBox.classList.remove("hidden");
           return;
         }
 
         sessionStorage.setItem(STORAGE_KEY, found.id);
         window.location.hash = "#home";
-        showToast(`Chào mừng ${found.name} quay lại!`);
+        showToast(`Xin chào ${getShortName(found.name)}`);
         renderApp();
       });
 
       if (IS_LOCAL_DEV) {
-        const localBtn = document.getElementById("btn-local-picker");
-        localBtn.addEventListener("click", () => {
+        document.getElementById("btn-local-picker").addEventListener("click", () => {
           showLocalPicker = !showLocalPicker;
           drawLogin();
         });
@@ -919,22 +941,17 @@
             const listEl = document.getElementById("chooser-list");
             const matched = registeredOp.filter((p) => {
               if (!q) return true;
-              return [p.name, p.email, p.team, p.title].map(normText).join(" ").includes(q);
+              return [p.name, p.email, p.team].map(normText).join(" ").includes(q);
             });
             listEl.innerHTML = matched
               .map(
                 (p) => `
-                <button type="button" class="chooser-item js-pick-local" data-id="${esc(p.id)}">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <div class="avatar-ring" style="width:30px;height:30px;">
-                      <div class="avatar-core" style="font-size:11px;">${esc(getInitials(p.name))}</div>
-                    </div>
-                    <div style="min-width:0;">
-                      <div style="font-weight:700;font-size:13px;">${esc(p.name)}</div>
-                      <div class="person-sub">${esc(p.email)}</div>
-                    </div>
+                <button type="button" class="chooser-row js-pick-local" data-id="${esc(p.id)}">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;color:var(--ink);">${esc(p.name)}</div>
+                    <div style="font-size:11.5px;color:var(--ink-muted);">${esc(p.email)}</div>
                   </div>
-                  <span class="pill ${p.role === "admin" ? "pill-yellow" : teamPillClass(p.team)}">
+                  <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">
                     ${p.role === "admin" ? "Admin" : esc(p.team)}
                   </span>
                 </button>`
@@ -947,7 +964,7 @@
                 if (!person) return;
                 sessionStorage.setItem(STORAGE_KEY, person.id);
                 window.location.hash = "#home";
-                showToast(`[Localhost] Đã chuyển sang tài khoản: ${person.name}`);
+                showToast(`Đã chuyển sang ${person.name}`);
                 renderApp();
               });
             });
@@ -966,32 +983,26 @@
     const account = state.people.find((p) => p.id === me.id);
     if (!account) return;
     openModal(
+      "Đổi mật khẩu",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">🔑 Đổi mật khẩu cá nhân</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
-          <p class="section-sub" style="margin:0;">Tài khoản: <strong>${esc(account.name)}</strong> (${esc(account.email)})</p>
+          <div style="font-size:13px;color:var(--ink-secondary);">${esc(account.name)} · <strong>${esc(account.email)}</strong></div>
           <div class="field">
             <label for="f-old-pw">Mật khẩu hiện tại *</label>
-            <input id="f-old-pw" type="password" required placeholder="Nhập mật khẩu hiện tại..." />
+            <input id="f-old-pw" type="password" required />
           </div>
           <div class="field">
             <label for="f-new-pw">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
-            <input id="f-new-pw" type="password" required placeholder="Nhập mật khẩu mới..." />
+            <input id="f-new-pw" type="password" required />
           </div>
           <div class="field">
-            <label for="f-confirm-pw">Nhập lại mật khẩu mới *</label>
-            <input id="f-confirm-pw" type="password" required placeholder="Xác nhận mật khẩu mới..." />
+            <label for="f-confirm-pw">Xác nhận mật khẩu mới *</label>
+            <input id="f-confirm-pw" type="password" required />
           </div>
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu mật khẩu mới</button>
-        </div>
       `,
+      "Cập nhật",
       (mForm, mDialog) => {
         mForm.onsubmit = async (e) => {
           e.preventDefault();
@@ -1012,14 +1023,14 @@
             return;
           }
           if (newPw !== cfPw) {
-            errEl.textContent = "Mật khẩu xác nhận chưa khớp.";
+            errEl.textContent = "Mật khẩu xác nhận không khớp.";
             errEl.classList.remove("hidden");
             return;
           }
           account.passwordHash = await hashPassword(newPw);
           saveState();
           mDialog.close();
-          showToast("🔑 Đã cập nhật mật khẩu mới thành công!");
+          showToast("Đã cập nhật mật khẩu");
         };
       }
     );
@@ -1027,43 +1038,34 @@
 
   function showIntegrationSettingsModal() {
     openModal(
+      "Cấu hình OAuth & Email tự động",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">⚙️ Cấu hình Google OAuth & Gửi Email tự động</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
-          <p class="section-sub" style="margin:0;">
-            Trên môi trường chạy thử hiện tại, bạn có thể đăng nhập bằng danh sách Gmail đã đăng ký và mở Gmail soạn sẵn 1 chạm. Khi deploy lên domain thật của CLB, dán 2 thông tin sau để bật OAuth & gửi mail nền tự động:
-          </p>
           <div class="field">
-            <label for="f-cfg-gid">Google OAuth 2.0 Client ID (Google Identity Services)</label>
+            <label for="f-cfg-gid">Google OAuth 2.0 Client ID</label>
             <input id="f-cfg-gid" value="${esc(state.settings.googleClientId || "")}" placeholder="xxxx.apps.googleusercontent.com" />
           </div>
           <div class="field">
-            <label for="f-cfg-hook">Webhook URL gửi mail tự động (Google Apps Script / Make / Zapier)</label>
+            <label for="f-cfg-hook">Webhook gửi Email (Apps Script / Make)</label>
             <input id="f-cfg-hook" type="url" value="${esc(state.settings.emailWebhookUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" />
           </div>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Đóng</button>
-          <button type="submit" class="btn btn-primary">Lưu cấu hình</button>
-        </div>
       `,
-      (modalForm, modal) => {
-        modalForm.onsubmit = (e) => {
+      "Lưu cấu hình",
+      (mForm, mDialog) => {
+        mForm.onsubmit = (e) => {
           e.preventDefault();
           state.settings.googleClientId = document.getElementById("f-cfg-gid").value.trim();
           state.settings.emailWebhookUrl = document.getElementById("f-cfg-hook").value.trim();
           saveState();
-          modal.close();
-          showToast("Đã lưu cấu hình tích hợp Google!");
+          mDialog.close();
+          showToast("Đã lưu cấu hình");
         };
       }
     );
   }
 
-  // ---------- Personalized Home Overview (#home) ----------
+  // ---------- Home View (#home) — Minimal, Editorial, Zero Duplicate Buttons ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
     const myTasks = state.tasks.filter(
@@ -1076,157 +1078,152 @@
     const upcomingEvents = getUpcomingEvents();
     const unlockedUpcoming = upcomingEvents.filter((ev) => !ev.lockedForMembers);
 
-    // 1. ADMIN OVERVIEW
+    // 1. ADMIN HOME
     if (me.role === "admin") {
       const openAll = state.tasks.filter(isOpenTask);
       const issueTasks = state.tasks.filter((t) => getTaskFlags(t).length > 0);
       const lockedCount = state.events.filter((ev) => ev.lockedForMembers).length;
       const nextEvent = upcomingEvents[0];
-      const nextEvDays = nextEvent && nextEvent.date ? daysLeft(nextEvent.date) : null;
-      const nextEvSub = nextEvent
-        ? `${formatDateVN(nextEvent.date)}${nextEvDays !== null && nextEvDays >= 0 ? ` · còn ${nextEvDays} ngày` : ""}`
-        : "Chưa có sự kiện";
 
       const deptCardsHtml = ["HR", "PR", "Event"]
         .map((code) => {
           const team = TEAMS[code];
           const openCount = state.tasks.filter((t) => t.team === code && isOpenTask(t)).length;
-          const badgeExtra =
+          const statText =
             code === "HR"
-              ? `${state.clubRoster.length} thành viên KeepTrack`
+              ? `${state.clubRoster.length} thành viên · ${openCount} việc mở`
               : code === "PR"
-              ? `${state.prPartners.length} BGK/Mentor · ${state.meetings.length} họp`
-              : `${upcomingEvents.length} sự kiện sắp tới`;
+              ? `${state.prPartners.length} đối tác · ${state.meetings.length} biên bản`
+              : `${upcomingEvents.length} sự kiện sắp tới · ${openCount} việc mở`;
           return `
-            <a href="#${esc(code)}" class="dept-block dept-${esc(code)}">
-              <div>
-                <div class="dept-top-row">
-                  <span class="dept-letter">${esc(team.letter)}</span>
-                  <span class="dept-pill">${esc(team.label)}</span>
+            <a href="#${esc(code)}" class="dept-studio-card dept-studio-${esc(code)}">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                <span class="dept-mark">${esc(team.letter)}</span>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;font-size:14.5px;">${esc(team.label)}</div>
+                  <div style="font-size:12.5px;color:var(--ink-secondary);">${esc(statText)}</div>
                 </div>
-                <h3 class="dept-name">${esc(team.tagline)}</h3>
-                <p class="dept-desc">${esc(team.desc)}</p>
               </div>
-              <div class="dept-art-wrap">${ART.deptArt[code] || ""}</div>
-              <div class="dept-foot">
-                <span class="dept-stats">${badgeExtra} · ${openCount} việc</span>
-                <span>Mở chi tiết →</span>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+                ${ART.deptArt[code] || ""}
+                <span style="color:var(--ink-secondary);display:flex;">${ICONS.arrowRight}</span>
               </div>
             </a>`;
         })
         .join("");
 
       appEl.innerHTML = `
-        <section class="hero-card" aria-label="Tổng quan điều hành">
-          <div class="hero-left">
-            <div class="role-pill">
+        <section class="welcome-strip" aria-label="Tổng quan">
+          <div>
+            <div class="welcome-role">
               <span class="nav-dot dot-blue" aria-hidden="true"></span>
-              <span>Trưởng ban Operation (Admin) · Gen ${esc(me.gen)}</span>
+              <span>Trưởng ban Operation · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="hero-title">Chào ${esc(me.name)}!</h1>
-            <p class="hero-desc">
-              Nắm nhanh tổng quan toàn ban Operation Gen 6, kiểm soát quyền truy cập dữ liệu và đi sâu vào từng mảng khi cần.
-            </p>
-            <div class="hero-cta-row">
-              <button type="button" class="btn btn-primary js-add-task">+ Giao việc & Nhắc mail</button>
-              <a href="#issues" class="btn btn-yellow">Xử lý ${issueTasks.length} việc gấp →</a>
-              <a href="#people" class="btn btn-soft">🔒 Phân quyền & Khóa dữ liệu</a>
-            </div>
+            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
           </div>
-          ${ART.heroClubShowcase()}
+          <div class="welcome-right">
+            ${ART.heroMascotCluster()}
+            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>
+          </div>
         </section>
 
-        <section class="kpi-grid-4" aria-label="Chỉ số điều hành nhanh">
-          <a href="#tasks" class="kpi-card kpi-blue">
-            <div>
-              <div class="kpi-number">${openAll.length}</div>
-              <div class="kpi-label">Việc đang mở</div>
-              <div class="kpi-hint">Trên cả 3 mảng HR · PR · Event</div>
+        <section class="metrics-row" aria-label="Chỉ số nhanh">
+          <a href="#tasks" class="metric-tile">
+            <div class="metric-top">
+              <span>Việc đang mở</span>
+              <span class="metric-icon mi-blue">${ICONS.grid}</span>
             </div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+            <div class="metric-val">${openAll.length}</div>
           </a>
 
-          <a href="#issues" class="kpi-card kpi-red">
-            <div>
-              <div class="kpi-number">${issueTasks.length}</div>
-              <div class="kpi-label">Cần xử lý</div>
-              <div class="kpi-hint">Thiếu hạn / quá hạn / bị chặn</div>
+          <a href="#tasks/issues" class="metric-tile">
+            <div class="metric-top">
+              <span>Cần xử lý</span>
+              <span class="metric-icon mi-red">${ICONS.alertCircle}</span>
             </div>
-            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
+            <div class="metric-val">${issueTasks.length}</div>
           </a>
 
-          <a href="#events" class="kpi-card kpi-yellow">
-            <div>
-              <div class="kpi-number">${lockedCount}/${state.events.length}</div>
-              <div class="kpi-label">Sự kiện đang khóa TV</div>
-              <div class="kpi-hint">Bấm để khóa / mở quyền xem</div>
+          <a href="#events" class="metric-tile">
+            <div class="metric-top">
+              <span>Sự kiện khóa TV</span>
+              <span class="metric-icon mi-yellow">${ICONS.lock}</span>
             </div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+            <div class="metric-val">${lockedCount}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.events.length}</span></div>
           </a>
 
-          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-green">
+          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
+            <div class="metric-top">
+              <span>Sự kiện kế tiếp</span>
+              <span class="metric-icon mi-green">${ICONS.calendar}</span>
+            </div>
             <div style="min-width:0;">
-              <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Hết sự kiện")}</div>
-              <div class="kpi-label">Sự kiện gần nhất</div>
-              <div class="kpi-hint">${esc(nextEvSub)} · Mở Mini-Sheet</div>
+              <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+              ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
             </div>
-            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
           </a>
         </section>
 
-        <section class="pulse-grid">
-          <div class="cozy-panel">
-            <div class="section-head" style="margin-bottom:10px;">
-              <div>
-                <h2 class="section-title" style="font-size:18px;">📅 3 sự kiện sắp tới</h2>
-                <p class="section-sub" style="font-size:12.5px;">Bấm trực tiếp để mở Mini-Sheet Timeline · Tài chính · Rủi ro.</p>
-              </div>
-              <a href="#events" class="btn btn-soft btn-xs">Quản lý lịch (${state.events.length}) →</a>
+        <section class="home-columns">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">Sự kiện sắp tới</h2>
+              <a href="#events" class="text-link-btn">Tất cả (${state.events.length})</a>
             </div>
-            <div class="mini-event-list">
+            <div class="clean-list">
               ${upcomingEvents
-                .slice(0, 3)
+                .slice(0, 5)
                 .map(
                   (ev) => `
-                  <a href="#event/${esc(ev.id)}/timeline" class="mini-event-item">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                      <span class="mini-date-chip">${esc(formatDateVN(ev.date))}</span>
-                      <strong style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.name)}</strong>
+                  <a href="#event/${esc(ev.id)}/timeline" class="list-row">
+                    <div class="row-left">
+                      <span class="date-tag">${esc(formatShortDateVN(ev.date))}</span>
+                      <span class="row-title">${esc(ev.name)}</span>
                     </div>
-                    <span class="pill ${statusTone(ev.status)}">${esc(ev.status)}</span>
+                    <div class="row-right">
+                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                    </div>
                   </a>`
                 )
                 .join("")}
             </div>
           </div>
 
-          <aside class="sticky-note">
-            <div class="sticky-tape" aria-hidden="true"></div>
-            <div class="sticky-head">🔒 Kiểm soát quyền & Nhịp ban</div>
-            <ul class="sticky-list">
-              <li><span>🛡️</span><span><strong>${lockedCount}</strong> sự kiện đã hoàn thành đang khóa với thành viên Gen 6.</span></li>
-              <li><span>👥</span><span><strong>10</strong> thành viên Gen 6 hoạt động theo đúng không gian mảng riêng.</span></li>
-              <li><span>🔔</span><span><strong>${state.notifications.length}</strong> thông báo nhắc việc đã ghi nhận trong nhật ký.</span></li>
-            </ul>
-            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="#people" class="btn btn-soft btn-xs">Quản trị phân quyền →</a>
-              <a href="#events" class="btn btn-soft btn-xs">Khóa / Mở sự kiện →</a>
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">Không gian chuyên môn</h2>
             </div>
-          </aside>
-        </section>
-
-        <section class="section-block">
-          <div class="section-head">
-            <h2 class="section-title" style="font-size:20px;">3 Không gian chuyên môn (Tách biệt theo mảng)</h2>
+            <div class="dept-stack">${deptCardsHtml}</div>
           </div>
-          <div class="dept-trio">${deptCardsHtml}</div>
         </section>
       `;
       bindActionButtons(me);
       return;
     }
 
-    // 2. PERSONALIZED HR GEN 6 HOME
+    // 2. MEMBER HOME (HR / PR / Event Gen 6)
+    const myTasksHtml =
+      myTasks.length === 0
+        ? `<div class="empty-box">${ART.allClearArt()}<span>Bạn không có đầu việc tồn đọng</span></div>`
+        : `<div class="clean-list">
+            ${myTasks
+              .slice(0, 5)
+              .map((t) => {
+                const st = getMemberEffectiveStatus(t, me);
+                return `
+                  <div class="list-row js-edit-task" data-task-id="${esc(t.id)}" role="button" tabindex="0">
+                    <div class="row-left">
+                      ${t.due ? `<span class="date-tag">${esc(formatShortDateVN(t.due))}</span>` : ""}
+                      <span class="row-title">${esc(t.title)}</span>
+                    </div>
+                    <div class="row-right">
+                      <span class="badge ${badgeClass(st)}">${esc(st)}</span>
+                    </div>
+                  </div>`;
+              })
+              .join("")}
+          </div>`;
+
     if (me.team === "HR") {
       const cols = state.hrTracker.columns || [];
       const totalMembers = state.clubRoster.length;
@@ -1241,108 +1238,72 @@
         : 0;
 
       appEl.innerHTML = `
-        <section class="hero-card hero-HR">
-          <div class="hero-left">
-            <div class="role-pill" style="background:var(--g-green-soft);color:var(--g-green-ink);">
-              <span class="nav-dot dot-green" aria-hidden="true"></span>
-              <span>Không gian cá nhân · Mảng HR · Gen 6</span>
+        <section class="welcome-strip">
+          <div>
+            <div class="welcome-role">
+              <span class="nav-dot dot-green"></span>
+              <span>Mảng HR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="hero-title">Chào ${esc(me.name)}!</h1>
-            <p class="hero-desc">
-              Góc làm việc riêng cho mảng HR: theo dõi nhanh tỷ lệ tương tác bài đăng, điểm danh họp, tiền áo của ${totalMembers} thành viên CLB và đầu việc HR của riêng bạn.
-            </p>
-            <div class="hero-cta-row">
-              <a href="#HR/keeptrack" class="btn btn-primary">📊 Mở Bảng KeepTrack 117 TV →</a>
-              <a href="#mine" class="btn btn-yellow">Việc HR của tôi (${myTasks.length})</a>
-            </div>
+            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
           </div>
-          ${ART.heroClubShowcase()}
+          <div class="welcome-right">
+            ${ART.heroMascotCluster()}
+            <a href="#HR/keeptrack" class="btn btn-primary"><span>Mở KeepTrack</span>${ICONS.arrowRight}</a>
+          </div>
         </section>
 
-        <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-blue">
-            <div>
-              <div class="kpi-number">${myTasks.length}</div>
-              <div class="kpi-label">Việc HR của tôi</div>
-              <div class="kpi-hint">Công việc được giao riêng</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+        <section class="metrics-row">
+          <a href="#mine" class="metric-tile">
+            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
+            <div class="metric-val">${myTasks.length}</div>
           </a>
-
-          <a href="#mine/soon" class="kpi-card kpi-yellow">
-            <div>
-              <div class="kpi-number">${mySoonTasks.length}</div>
-              <div class="kpi-label">Hạn trong 3 ngày</div>
-              <div class="kpi-hint">Ưu tiên xử lý sớm</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
+          <a href="#mine/soon" class="metric-tile">
+            <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
+            <div class="metric-val">${mySoonTasks.length}</div>
           </a>
-
-          <a href="#HR/keeptrack" class="kpi-card kpi-green">
-            <div>
-              <div class="kpi-number">${latestPct}%</div>
-              <div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div>
-              <div class="kpi-hint">${latestDone}/${totalMembers} thành viên đã tick</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/library-green.png" alt="" class="px-art" /></div>
+          <a href="#HR/keeptrack" class="metric-tile">
+            <div class="metric-top"><span>${esc(latestCol ? latestCol.label : "KeepTrack")}</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
+            <div class="metric-val">${latestPct}%</div>
           </a>
-
-          <a href="#HR/keeptrack" class="kpi-card kpi-red">
-            <div>
-              <div class="kpi-number">${shirtDone}/${totalMembers}</div>
-              <div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div>
-              <div class="kpi-hint">Còn ${totalMembers - shirtDone} bạn chưa tick</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+          <a href="#HR/keeptrack" class="metric-tile">
+            <div class="metric-top"><span>${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</span><span class="metric-icon mi-red">${ICONS.users}</span></div>
+            <div class="metric-val">${shirtDone}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${totalMembers}</span></div>
           </a>
         </section>
 
-        <section class="pulse-grid">
-          <div class="cozy-panel">
-            <div class="section-head" style="margin-bottom:10px;">
-              <div>
-                <h2 class="section-title" style="font-size:18px;">📊 Tiến độ các cột KeepTrack hiện tại</h2>
-                <p class="section-sub" style="font-size:12.5px;">Nhấn vào bảng KeepTrack để tick nhanh và copy danh sách nhắc tên.</p>
-              </div>
-              <a href="#HR/keeptrack" class="btn btn-green btn-xs">Tick ngay →</a>
+        <section class="home-columns">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">Tiến độ KeepTrack</h2>
+              <a href="#HR/keeptrack" class="text-link-btn">Mở bảng</a>
             </div>
-            <div class="mini-event-list">
+            <div class="clean-list">
               ${cols
                 .map((c) => {
                   const done = state.clubRoster.filter((m) => state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][c.id]).length;
                   const pct = totalMembers ? Math.round((done / totalMembers) * 100) : 0;
                   return `
-                    <a href="#HR/keeptrack" class="mini-event-item">
-                      <div>
-                        <strong>${esc(c.label)}</strong> ${c.locked ? `<span class="lock-badge">🔒 Đã khóa</span>` : ""}
-                        <div class="person-sub">${done}/${totalMembers} thành viên (${pct}%)</div>
+                    <a href="#HR/keeptrack" class="list-row">
+                      <div class="row-left">
+                        <span class="row-title">${esc(c.label)}</span>
+                        ${c.locked ? `<span class="badge badge-neutral">${ICONS.lock}<span>Khóa</span></span>` : ""}
                       </div>
-                      <span class="pill ${pct >= 75 ? "pill-green" : "pill-yellow"}">${pct}%</span>
+                      <div class="row-right">
+                        <span style="font-size:12.5px;color:var(--ink-muted);">${done}/${totalMembers}</span>
+                        <span class="badge ${pct >= 75 ? "badge-green" : "badge-yellow"}">${pct}%</span>
+                      </div>
                     </a>`;
                 })
                 .join("")}
             </div>
           </div>
 
-          <div class="cozy-panel">
-            <div class="section-head" style="margin-bottom:10px;">
-              <h2 class="section-title" style="font-size:18px;">📋 Việc HR giao cho bạn</h2>
-              <a href="#mine" class="btn btn-soft btn-xs">Tất cả →</a>
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">Việc của tôi</h2>
+              <a href="#mine" class="text-link-btn">Tất cả</a>
             </div>
-            ${
-              myTasks.length === 0
-                ? `<div class="empty-state">${ART.emptyStateArt()}<p class="empty-state-desc">Hiện bạn chưa có việc HR mới đang chờ.</p></div>`
-                : `<div class="mini-event-list">${myTasks
-                    .slice(0, 3)
-                    .map(
-                      (t) => `
-                      <a href="#mine" class="mini-event-item">
-                        <div><strong>${esc(t.title)}</strong><div class="person-sub">Hạn: ${t.due ? esc(formatDateVN(t.due)) : "Chưa có"}</div></div>
-                        <span class="pill ${statusTone(getMemberEffectiveStatus(t, me))}">${esc(getMemberEffectiveStatus(t, me))}</span>
-                      </a>`
-                    )
-                    .join("")}</div>`
-            }
+            ${myTasksHtml}
           </div>
         </section>
       `;
@@ -1350,368 +1311,311 @@
       return;
     }
 
-    // 3. PERSONALIZED PR GEN 6 HOME
     if (me.team === "PR") {
       const confirmedPr = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
       const pendingPr = state.prPartners.filter((p) => p.status !== "Đã xác nhận" && p.status !== "Từ chối");
       const visibleMeetings = state.meetings.filter((m) => !m.lockedForMembers);
 
       appEl.innerHTML = `
-        <section class="hero-card hero-PR">
-          <div class="hero-left">
-            <div class="role-pill" style="background:var(--g-red-soft);color:var(--g-red-ink);">
-              <span class="nav-dot dot-red" aria-hidden="true"></span>
-              <span>Không gian cá nhân · Mảng PR · Gen 6</span>
+        <section class="welcome-strip">
+          <div>
+            <div class="welcome-role">
+              <span class="nav-dot dot-red"></span>
+              <span>Mảng PR · Gen ${esc(me.gen)}</span>
             </div>
-            <h1 class="hero-title">Chào ${esc(me.name)}!</h1>
-            <p class="hero-desc">
-              Góc làm việc riêng cho mảng PR: theo dõi tiến độ mời BGK · Mentor · Khách mời theo từng sự kiện và lưu biên bản + báo cáo sau các cuộc họp CLB.
-            </p>
-            <div class="hero-cta-row">
-              <a href="#PR/partners" class="btn btn-primary">🤝 Sheet BGK & Mentor →</a>
-              <a href="#PR/meetings" class="btn btn-yellow">📝 Biên bản họp CLB (${visibleMeetings.length})</a>
-            </div>
+            <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
           </div>
-          ${ART.heroClubShowcase()}
+          <div class="welcome-right">
+            ${ART.heroMascotCluster()}
+            <a href="#PR/partners" class="btn btn-primary"><span>BGK & Mentor</span>${ICONS.arrowRight}</a>
+          </div>
         </section>
 
-        <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-blue">
-            <div>
-              <div class="kpi-number">${myTasks.length}</div>
-              <div class="kpi-label">Việc PR của tôi</div>
-              <div class="kpi-hint">Công việc phụ trách / hỗ trợ</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+        <section class="metrics-row">
+          <a href="#mine" class="metric-tile">
+            <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
+            <div class="metric-val">${myTasks.length}</div>
           </a>
-
-          <a href="#PR/partners" class="kpi-card kpi-green">
-            <div>
-              <div class="kpi-number">${confirmedPr}/${state.prPartners.length}</div>
-              <div class="kpi-label">BGK & Mentor xác nhận</div>
-              <div class="kpi-hint">Còn ${pendingPr.length} đầu mối đang chờ</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/mail.png" alt="" class="px-art" /></div>
+          <a href="#PR/partners" class="metric-tile">
+            <div class="metric-top"><span>Đối tác xác nhận</span><span class="metric-icon mi-green">${ICONS.checkCircle}</span></div>
+            <div class="metric-val">${confirmedPr}<span style="font-size:16px;color:var(--ink-muted);font-weight:500;">/${state.prPartners.length}</span></div>
           </a>
-
-          <a href="#PR/meetings" class="kpi-card kpi-yellow">
-            <div>
-              <div class="kpi-number">${visibleMeetings.length}</div>
-              <div class="kpi-label">Biên bản họp CLB</div>
-              <div class="kpi-hint">Phần lưu trữ riêng của PR</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+          <a href="#PR/meetings" class="metric-tile">
+            <div class="metric-top"><span>Biên bản họp</span><span class="metric-icon mi-yellow">${ICONS.copy}</span></div>
+            <div class="metric-val">${visibleMeetings.length}</div>
           </a>
-
-          <a href="#events" class="kpi-card kpi-red">
-            <div>
-              <div class="kpi-number">${unlockedUpcoming.length}</div>
-              <div class="kpi-label">Sự kiện sắp diễn ra</div>
-              <div class="kpi-hint">Bấm để đối chiếu lịch mời</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
+          <a href="#events" class="metric-tile">
+            <div class="metric-top"><span>Sự kiện sắp tới</span><span class="metric-icon mi-red">${ICONS.calendar}</span></div>
+            <div class="metric-val">${unlockedUpcoming.length}</div>
           </a>
         </section>
 
-        <section class="pulse-grid">
-          <div class="cozy-panel">
-            <div class="section-head" style="margin-bottom:10px;">
-              <div>
-                <h2 class="section-title" style="font-size:18px;">🤝 Đầu mối BGK · Mentor đang cần theo dõi</h2>
-              </div>
-              <a href="#PR/partners" class="btn btn-red btn-xs">Mở Sheet PR →</a>
+        <section class="home-columns">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">BGK & Mentor đang chờ</h2>
+              <a href="#PR/partners" class="text-link-btn">Mở Sheet</a>
             </div>
-            <div class="mini-event-list">
-              ${pendingPr
-                .slice(0, 4)
-                .map((p) => {
-                  const ev = state.events.find((e) => e.id === p.eventId);
-                  return `
-                    <a href="#PR/partners" class="mini-event-item">
-                      <div>
-                        <strong>${esc(p.name)}</strong> <span class="person-sub">(${esc(p.role)})</span>
-                        <div class="person-sub">Sự kiện: ${esc(ev ? ev.name : p.eventId)}</div>
-                      </div>
-                      <span class="pill ${statusTone(p.status)}">${esc(p.status)}</span>
-                    </a>`;
-                })
-                .join("") || `<div class="person-sub">Tất cả đối tác đã xác nhận!</div>`}
+            <div class="clean-list">
+              ${
+                pendingPr.length === 0
+                  ? `<div class="empty-box"><span>Tất cả khách mời đã xác nhận</span></div>`
+                  : pendingPr
+                      .slice(0, 5)
+                      .map(
+                        (p) => `
+                        <a href="#PR/partners" class="list-row">
+                          <div class="row-left">
+                            <span class="badge badge-red">${esc(p.role)}</span>
+                            <span class="row-title">${esc(p.name)}</span>
+                          </div>
+                          <div class="row-right">
+                            <span class="badge ${badgeClass(p.status)}">${esc(p.status)}</span>
+                          </div>
+                        </a>`
+                      )
+                      .join("")
+              }
             </div>
           </div>
 
-          <aside class="sticky-note">
-            <div class="sticky-tape" aria-hidden="true"></div>
-            <div class="sticky-head">📝 Biên bản họp gần nhất (PR phụ trách)</div>
-            <ul class="sticky-list">
-              ${visibleMeetings
-                .slice(0, 2)
-                .map(
-                  (mt) => `
-                  <li>
-                    <span>📅</span>
-                    <span><strong>${esc(formatDateVN(mt.date))}</strong> · ${esc(mt.title)}</span>
-                  </li>`
-                )
-                .join("")}
-            </ul>
-            <div style="margin-top:12px;">
-              <a href="#PR/meetings" class="btn btn-soft btn-xs">Mở lưu trữ biên bản họp →</a>
+          <div class="surface-card">
+            <div class="card-header">
+              <h2 class="card-title">Việc của tôi</h2>
+              <a href="#mine" class="text-link-btn">Tất cả</a>
             </div>
-          </aside>
+            ${myTasksHtml}
+          </div>
         </section>
       `;
       bindActionButtons(me);
       return;
     }
 
-    // 4. PERSONALIZED EVENT GEN 6 HOME
+    // EVENT MEMBER HOME
     const nextEvent = unlockedUpcoming[0];
-    const nextEvDays = nextEvent && nextEvent.date ? daysLeft(nextEvent.date) : null;
     appEl.innerHTML = `
-      <section class="hero-card hero-Event">
-        <div class="hero-left">
-          <div class="role-pill" style="background:var(--g-blue-soft);color:var(--g-blue-ink);">
-            <span class="nav-dot dot-blue" aria-hidden="true"></span>
-            <span>Không gian cá nhân · Mảng Event · Gen 6</span>
+      <section class="welcome-strip">
+        <div>
+          <div class="welcome-role">
+            <span class="nav-dot dot-blue"></span>
+            <span>Mảng Event · Gen ${esc(me.gen)}</span>
           </div>
-          <h1 class="hero-title">Chào ${esc(me.name)}!</h1>
-          <p class="hero-desc">
-            Góc làm việc riêng cho mảng Event: theo dõi sự kiện sắp tới, mở nhanh Mini-Sheet Timeline · Dự trù tài chính · Rủi ro · Checklist hậu cần.
-          </p>
-          <div class="hero-cta-row">
-            <a href="#Event/workspaces" class="btn btn-primary">📊 Mở Mini-Sheet Sự kiện →</a>
-            <a href="#mine" class="btn btn-yellow">Việc Event của tôi (${myTasks.length})</a>
-          </div>
+          <h1 class="welcome-title">Chào ${esc(getShortName(me.name))}</h1>
         </div>
-        ${ART.heroClubShowcase()}
+        <div class="welcome-right">
+          ${ART.heroMascotCluster()}
+          <a href="#Event/workspaces" class="btn btn-primary"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
+        </div>
       </section>
 
-      <section class="kpi-grid-4">
-        <a href="#mine" class="kpi-card kpi-blue">
-          <div>
-            <div class="kpi-number">${myTasks.length}</div>
-            <div class="kpi-label">Việc Event của tôi</div>
-            <div class="kpi-hint">Công việc hậu cần & chạy chương trình</div>
-          </div>
-          <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+      <section class="metrics-row">
+        <a href="#mine" class="metric-tile">
+          <div class="metric-top"><span>Việc của tôi</span><span class="metric-icon mi-blue">${ICONS.grid}</span></div>
+          <div class="metric-val">${myTasks.length}</div>
         </a>
-
-        <a href="#mine/soon" class="kpi-card kpi-yellow">
-          <div>
-            <div class="kpi-number">${mySoonTasks.length}</div>
-            <div class="kpi-label">Hạn trong 3 ngày</div>
-            <div class="kpi-hint">Cần hoàn thiện sớm</div>
-          </div>
-          <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
+        <a href="#mine/soon" class="metric-tile">
+          <div class="metric-top"><span>Sắp tới hạn</span><span class="metric-icon mi-yellow">${ICONS.clock}</span></div>
+          <div class="metric-val">${mySoonTasks.length}</div>
         </a>
-
-        <a href="#Event/workspaces" class="kpi-card kpi-green">
-          <div>
-            <div class="kpi-number">${unlockedUpcoming.length}</div>
-            <div class="kpi-label">Sự kiện đang mở</div>
-            <div class="kpi-hint">Có sẵn Mini-Sheet để chạy</div>
-          </div>
-          <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
+        <a href="#Event/workspaces" class="metric-tile">
+          <div class="metric-top"><span>Sự kiện đang mở</span><span class="metric-icon mi-green">${ICONS.calendar}</span></div>
+          <div class="metric-val">${unlockedUpcoming.length}</div>
         </a>
-
-        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-red">
+        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="metric-tile">
+          <div class="metric-top"><span>Sự kiện kế tiếp</span><span class="metric-icon mi-red">${ICONS.clock}</span></div>
           <div style="min-width:0;">
-            <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Hết sự kiện")}</div>
-            <div class="kpi-label">Sự kiện kế tiếp</div>
-            <div class="kpi-hint">${nextEvent ? `${formatDateVN(nextEvent.date)}${nextEvDays !== null && nextEvDays >= 0 ? ` · còn ${nextEvDays} ngày` : ""}` : ""}</div>
+            <div class="metric-val-sm">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
+            ${nextEvent ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(formatDateVN(nextEvent.date))}</div>` : ""}
           </div>
-          <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
         </a>
       </section>
 
-      <section class="cozy-panel">
-        <div class="section-head" style="margin-bottom:10px;">
-          <div>
-            <h2 class="section-title" style="font-size:18px;">📅 Mini-Sheet các sự kiện sắp tới</h2>
-            <p class="section-sub" style="font-size:12.5px;">Bấm vào sự kiện để chỉnh sửa Timeline, Dự trù tài chính, Rủi ro & Checklist.</p>
+      <section class="home-columns">
+        <div class="surface-card">
+          <div class="card-header">
+            <h2 class="card-title">Mini-Sheet sự kiện sắp tới</h2>
+            <a href="#Event/workspaces" class="text-link-btn">Tất cả</a>
           </div>
-          <a href="#Event/workspaces" class="btn btn-soft btn-xs">Xem tất cả →</a>
-        </div>
-        <div class="mini-event-list">
-          ${unlockedUpcoming
-            .slice(0, 4)
-            .map((ev) => {
-              const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-              const ckDone = wb.checklist.filter((c) => c.done).length;
-              return `
-                <a href="#event/${esc(ev.id)}/timeline" class="mini-event-item">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="mini-date-chip">${esc(formatDateVN(ev.date))}</span>
-                    <div>
-                      <strong style="font-size:14px;">${esc(ev.name)}</strong>
-                      <div class="person-sub">Checklist: ${ckDone}/${wb.checklist.length} · ${wb.timeline.length} mốc</div>
+          <div class="clean-list">
+            ${unlockedUpcoming
+              .slice(0, 5)
+              .map((ev) => {
+                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
+                const ckDone = wb.checklist.filter((c) => c.done).length;
+                return `
+                  <a href="#event/${esc(ev.id)}/timeline" class="list-row">
+                    <div class="row-left">
+                      <span class="date-tag">${esc(formatShortDateVN(ev.date))}</span>
+                      <span class="row-title">${esc(ev.name)}</span>
                     </div>
-                  </div>
-                  <span class="pill ${statusTone(ev.status)}">${esc(ev.status)}</span>
-                </a>`;
-            })
-            .join("")}
+                    <div class="row-right">
+                      <span style="font-size:12px;color:var(--ink-muted);">${ckDone}/${wb.checklist.length} mục</span>
+                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                    </div>
+                  </a>`;
+              })
+              .join("")}
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-header">
+            <h2 class="card-title">Việc của tôi</h2>
+            <a href="#mine" class="text-link-btn">Tất cả</a>
+          </div>
+          ${myTasksHtml}
         </div>
       </section>
     `;
     bindActionButtons(me);
   }
 
-  // ---------- Task Card & Kanban Renderer ----------
+  // ---------- Task Card & Kanban (Whole Card = Open; Subtle Mail Icon = Nudge) ----------
   function renderTaskCard(task, me) {
     const flags = getTaskFlags(task);
     const displayStatus = me.role === "member" ? getMemberEffectiveStatus(task, me) : task.status;
     const ownerObj = getPersonById(task.owner);
-    const supportName = getPersonName(task.support);
     const linkedEv = task.eventId ? state.events.find((e) => e.id === task.eventId) : null;
     const left = daysLeft(task.due);
 
-    let dueLabel = "Chưa có hạn";
+    let dueText = "Chưa gán hạn";
+    let dueDanger = false;
     if (task.due) {
-      if (left === 0) dueLabel = `${formatDateVN(task.due)} (Hôm nay)`;
-      else if (left > 0) dueLabel = `${formatDateVN(task.due)} (Còn ${left} ngày)`;
-      else dueLabel = `${formatDateVN(task.due)} (Trễ ${Math.abs(left)} ngày)`;
+      if (left !== null && left < 0 && isOpenTask(task)) {
+        dueText = `Trễ ${Math.abs(left)} ngày`;
+        dueDanger = true;
+      } else if (left === 0 && isOpenTask(task)) {
+        dueText = "Hôm nay";
+      } else {
+        dueText = formatShortDateVN(task.due);
+      }
     }
 
-    let assignHtml = "";
+    let assigneeHtml = "";
+    let teamBarHtml = "";
     if (task.audience === "team") {
       const { done, total } = getTeamCompletion(task);
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-      assignHtml = `
-        <div class="team-progress-wrap">
-          <div class="team-progress-label">
-            <span>👥 Giao cả mảng ${esc(task.team)}</span>
-            <strong>${done}/${total} đã xong</strong>
-          </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        </div>
-      `;
+      assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(task.team.charAt(0))}</span><span>Cả mảng ${esc(task.team)} (${done}/${total})</span></span>`;
+      teamBarHtml = `<div class="progress-mini"><div class="progress-mini-bar" style="width:${pct}%"></div></div>`;
+    } else if (ownerObj) {
+      assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(getInitials(ownerObj.name))}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">${esc(getShortName(ownerObj.name))}</span></span>`;
     } else {
-      assignHtml = `
-        <div class="task-meta">
-          <span>👤 <strong>${ownerObj ? esc(ownerObj.name) : "Chưa gán"}</strong></span>
-          ${supportName ? `<span>🤝 ${esc(supportName)}</span>` : ""}
-          <span>📅 <strong>${esc(dueLabel)}</strong></span>
-        </div>
-      `;
+      assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:500;">Chưa gán người</span>`;
     }
 
-    const canAdminEdit = me.role === "admin";
-    const canMemberUpdate = me.role === "member" && isAssignedTo(task, me);
+    const canEdit = me.role === "admin" || isAssignedTo(task, me);
+    const canNudge = me.role === "admin" && isOpenTask(task);
 
     return `
-      <article class="task-card">
+      <article class="task-item ${canEdit ? "js-edit-task" : ""}" data-task-id="${esc(task.id)}" ${canEdit ? 'role="button" tabindex="0"' : ""}>
         <div>
-          <div class="task-card-top">
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <span class="pill ${teamPillClass(task.team)}">${esc(task.team)}</span>
-              <span class="pill ${priorityTone(task.priority || "Trung bình")}">${esc(task.priority || "Trung bình")}</span>
+          <div class="task-item-head">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
+              ${
+                task.priority === "Cao"
+                  ? `<span class="badge badge-red">Ưu tiên cao</span>`
+                  : flags.includes("Thiếu hạn") || flags.includes("Thiếu người")
+                  ? `<span class="badge badge-yellow">${esc(flags[0])}</span>`
+                  : ""
+              }
             </div>
-            <span class="pill ${statusTone(displayStatus)}">${esc(displayStatus)}</span>
+            <span class="badge ${badgeClass(displayStatus)}">${esc(displayStatus)}</span>
           </div>
-          <h3 class="task-title">${esc(task.title)}</h3>
-          ${task.detail ? `<p class="task-detail">${esc(task.detail)}</p>` : ""}
-          ${
-            linkedEv
-              ? `<div style="margin-top:6px;"><a href="#event/${esc(linkedEv.id)}/timeline" class="pill pill-blue" style="font-size:11px;">📅 ${esc(linkedEv.name)} ↗</a></div>`
-              : ""
-          }
+
+          <h3 class="task-item-title">${esc(task.title)}</h3>
+          ${task.detail ? `<p class="task-item-desc">${esc(task.detail)}</p>` : ""}
+          ${linkedEv ? `<div style="margin-top:7px;font-size:12px;color:var(--g-blue);font-weight:500;">${esc(linkedEv.name)}</div>` : ""}
+          ${teamBarHtml}
         </div>
 
-        <div style="display:grid;gap:9px;">
-          ${assignHtml}
-          ${task.audience === "team" ? `<div class="task-meta"><span>📅 Hạn: <strong>${esc(dueLabel)}</strong></span></div>` : ""}
-          ${
-            flags.length > 0
-              ? `<div class="task-flags">${flags
-                  .map((f) => `<span class="pill ${f === "Quá hạn" || f === "Bị chặn" ? "pill-red" : "pill-yellow"}">⚠ ${esc(f)}</span>`)
-                  .join("")}</div>`
-              : ""
-          }
-          <div class="task-foot">
-            <span class="person-sub">${esc(task.id)}${ownerObj && ownerObj.email ? " · " + esc(ownerObj.email) : ""}</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${
-                canAdminEdit && isOpenTask(task)
-                  ? `<button type="button" class="btn btn-yellow btn-xs js-nudge-task" data-task-id="${esc(task.id)}" title="Gửi thông báo & mail nhắc việc">🔔 Nhắc</button>`
-                  : ""
-              }
-              ${
-                canAdminEdit || canMemberUpdate
-                  ? `<button type="button" class="btn btn-soft btn-xs js-edit-task" data-task-id="${esc(task.id)}">${
-                      canAdminEdit ? (flags.length > 0 ? "Sửa phân công" : "Sửa") : "Cập nhật tiến độ"
-                    }</button>`
-                  : ""
-              }
-            </div>
+        <div class="task-item-foot">
+          ${assigneeHtml}
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <span style="${dueDanger ? "color:var(--g-red-ink);font-weight:600;" : "color:var(--ink-muted);"}">${esc(dueText)}</span>
+            ${
+              canNudge
+                ? `<button type="button" class="icon-btn js-nudge-task" style="width:28px;height:28px;" data-task-id="${esc(task.id)}" title="Nhắc việc qua thông báo & Gmail">${ICONS.mail}</button>`
+                : ""
+            }
           </div>
         </div>
       </article>
     `;
   }
 
-  // ---------- Task Views + Dedicated HR / PR / Event Workspaces ----------
   function renderTaskSectionInto(me, route, mountEl) {
     const isTeamRoute = ["HR", "PR", "Event"].includes(route);
     const scopeMembers = isTeamRoute ? getTeamMembers(route, true) : [];
+    const issueCount =
+      me.role === "admin" ? state.tasks.filter((t) => getTaskFlags(t).length > 0).length : 0;
 
     const statusOptions = [
       { id: "all", label: "Tất cả" },
       { id: "open", label: "Đang mở" },
-      { id: "soon", label: "Hạn trong 3 ngày" },
+      ...(me.role === "admin" && route === "tasks"
+        ? [{ id: "issues", label: `Cần xử lý (${issueCount})` }]
+        : []),
+      { id: "soon", label: "Sắp tới hạn" },
       { id: "done", label: "Hoàn thành" },
     ];
 
     mountEl.innerHTML = `
-      <section class="search-toolbar" aria-label="Tìm kiếm và lọc công việc">
-        <div class="google-search-row">
-          <div class="google-search-box">
+      <div class="filter-bar">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
+          <div class="search-field">
+            <span class="search-field-icon">${ICONS.search}</span>
             <input
               id="task-search-input"
               type="search"
               value="${esc(filters.taskQuery)}"
-              placeholder="Tìm theo tên việc, người phụ trách, sự kiện..."
+              placeholder="Tìm công việc, người phụ trách..."
             />
-            <button id="task-clear-btn" type="button" class="google-clear-btn ${filters.taskQuery ? "" : "hidden"}">✕</button>
-            <button id="task-search-btn" type="button" class="google-search-cap" aria-label="Tìm">🔍</button>
+            <button id="task-clear-btn" type="button" class="search-clear ${filters.taskQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
+
+          <div class="segmented" role="tablist">
+            ${statusOptions
+              .map(
+                (opt) =>
+                  `<button type="button" class="seg-btn js-status-seg ${filters.taskStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`
+              )
+              .join("")}
+          </div>
+
+          ${
+            route === "tasks"
+              ? `<select id="task-team-select" class="select-clean">
+                  <option value="all" ${filters.taskTeam === "all" ? "selected" : ""}>Tất cả mảng</option>
+                  <option value="HR" ${filters.taskTeam === "HR" ? "selected" : ""}>Mảng HR</option>
+                  <option value="PR" ${filters.taskTeam === "PR" ? "selected" : ""}>Mảng PR</option>
+                  <option value="Event" ${filters.taskTeam === "Event" ? "selected" : ""}>Mảng Event</option>
+                </select>`
+              : ""
+          }
+
           ${
             isTeamRoute
-              ? `<select id="task-scope-select" class="select-pill">
-                  <option value="all" ${filters.taskScope === "all" ? "selected" : ""}>Mọi công việc</option>
+              ? `<select id="task-scope-select" class="select-clean">
+                  <option value="all" ${filters.taskScope === "all" ? "selected" : ""}>Mọi phân công</option>
                   <option value="team" ${filters.taskScope === "team" ? "selected" : ""}>Giao cả mảng</option>
                   ${scopeMembers.map((m) => `<option value="${esc(m.id)}" ${filters.taskScope === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
                 </select>`
               : ""
           }
-          ${
-            route === "tasks"
-              ? `<div style="display:flex;gap:5px;">
-                  <button type="button" class="chip-btn js-view-mode ${filters.taskViewMode === "cards" ? "is-active" : ""}" data-mode="cards">▦ Lưới thẻ</button>
-                  <button type="button" class="chip-btn js-view-mode ${filters.taskViewMode === "kanban" ? "is-active" : ""}" data-mode="kanban">⫼ Bảng Kanban</button>
-                </div>`
-              : ""
-          }
         </div>
 
-        <div class="filter-pills-row">
-          <div class="filter-group">
-            ${statusOptions
-              .map((opt) => `<button type="button" class="chip-btn js-status-chip ${filters.taskStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`)
-              .join("")}
-          </div>
-          ${
-            route === "tasks" || route === "issues"
-              ? `<div class="filter-group">
-                  ${["all", "HR", "PR", "Event"]
-                    .map((t) => `<button type="button" class="chip-btn js-team-chip ${filters.taskTeam === t ? "is-active" : ""}" data-team="${esc(t)}">${t === "all" ? "Tất cả mảng" : `Mảng ${t}`}</button>`)
-                    .join("")}
-                </div>`
-              : ""
-          }
-          <span id="task-result-count" class="result-count"></span>
-        </div>
-      </section>
+        ${
+          route === "tasks"
+            ? `<div class="segmented" aria-label="Chế độ hiển thị">
+                <button type="button" class="seg-btn js-view-mode ${filters.taskViewMode === "cards" ? "is-active" : ""}" data-mode="cards">${ICONS.grid}<span>Danh sách</span></button>
+                <button type="button" class="seg-btn js-view-mode ${filters.taskViewMode === "kanban" ? "is-active" : ""}" data-mode="kanban">${ICONS.kanban}<span>Kanban</span></button>
+              </div>`
+            : ""
+        }
+      </div>
 
       <section id="task-results" aria-live="polite"></section>
     `;
@@ -1722,13 +1626,11 @@
 
       if (route === "mine") {
         list = list.filter((t) => isAssignedTo(t, me) && (me.role === "admin" || t.team === me.team));
-      } else if (route === "issues") {
-        list = list.filter((t) => getTaskFlags(t).length > 0);
       } else if (isTeamRoute) {
         list = list.filter((t) => t.team === route);
       }
 
-      if ((route === "tasks" || route === "issues") && filters.taskTeam !== "all") {
+      if (route === "tasks" && filters.taskTeam !== "all") {
         list = list.filter((t) => t.team === filters.taskTeam);
       }
       if (isTeamRoute && filters.taskScope !== "all") {
@@ -1741,6 +1643,8 @@
           const st = me.role === "member" ? getMemberEffectiveStatus(t, me) : t.status;
           return st !== "Hoàn thành" && st !== "Hủy";
         });
+      } else if (filters.taskStatus === "issues") {
+        list = list.filter((t) => getTaskFlags(t).length > 0);
       } else if (filters.taskStatus === "soon") {
         list = list.filter((t) => {
           const left = daysLeft(t.due);
@@ -1756,25 +1660,21 @@
       if (q) {
         list = list.filter((t) => {
           const ev = t.eventId ? state.events.find((e) => e.id === t.eventId) : null;
-          const hay = [t.title, t.detail, t.team, getPersonName(t.owner), getPersonName(t.support), ev ? ev.name : ""]
+          return [t.title, t.detail, t.team, getPersonName(t.owner), getPersonName(t.support), ev ? ev.name : ""]
             .map(normText)
-            .join(" ");
-          return hay.includes(q);
+            .join(" ")
+            .includes(q);
         });
       }
-
-      const countEl = document.getElementById("task-result-count");
-      if (countEl) countEl.textContent = `Hiển thị ${list.length} công việc`;
 
       const resultsEl = document.getElementById("task-results");
       if (!resultsEl) return;
 
       if (list.length === 0) {
         resultsEl.innerHTML = `
-          <div class="cozy-panel empty-state">
-            ${route === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
-            <h3 class="empty-state-title">${route === "issues" && !q ? "Mọi đầu việc đều đang ổn định!" : "Không có công việc phù hợp"}</h3>
-            <p class="empty-state-desc">${route === "issues" && !q ? "Không có việc nào thiếu hạn, quá hạn hay bị chặn." : "Thử đổi bộ lọc hoặc giao việc mới nhé."}</p>
+          <div class="surface-card empty-box">
+            ${filters.taskStatus === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
+            <span>${filters.taskStatus === "issues" && !q ? "Mọi đầu việc đều đã đủ người phụ trách và đúng tiến độ" : "Không có công việc phù hợp"}</span>
           </div>
         `;
       } else if (route === "tasks" && filters.taskViewMode === "kanban") {
@@ -1786,9 +1686,9 @@
                 const items = list.filter((t) => t.status === colStatus);
                 return `
                   <div class="kanban-col">
-                    <div class="kanban-col-head">
-                      <span class="pill ${statusTone(colStatus)}">${esc(colStatus)}</span>
-                      <span>${items.length}</span>
+                    <div class="kanban-head">
+                      <span>${esc(colStatus)}</span>
+                      <span class="badge badge-neutral">${items.length}</span>
                     </div>
                     ${items.map((t) => renderTaskCard(t, me)).join("")}
                   </div>
@@ -1817,6 +1717,14 @@
       clearBtn.classList.add("hidden");
       updateTaskResults();
     });
+
+    const teamSel = document.getElementById("task-team-select");
+    if (teamSel) {
+      teamSel.addEventListener("change", () => {
+        filters.taskTeam = teamSel.value;
+        updateTaskResults();
+      });
+    }
     const scopeSel = document.getElementById("task-scope-select");
     if (scopeSel) {
       scopeSel.addEventListener("change", () => {
@@ -1824,20 +1732,15 @@
         updateTaskResults();
       });
     }
-    mountEl.querySelectorAll(".js-status-chip").forEach((btn) => {
+
+    mountEl.querySelectorAll(".js-status-seg").forEach((btn) => {
       btn.addEventListener("click", () => {
         filters.taskStatus = btn.dataset.status;
-        mountEl.querySelectorAll(".js-status-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+        mountEl.querySelectorAll(".js-status-seg").forEach((b) => b.classList.toggle("is-active", b === btn));
         updateTaskResults();
       });
     });
-    mountEl.querySelectorAll(".js-team-chip").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        filters.taskTeam = btn.dataset.team;
-        mountEl.querySelectorAll(".js-team-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
-        updateTaskResults();
-      });
-    });
+
     mountEl.querySelectorAll(".js-view-mode").forEach((btn) => {
       btn.addEventListener("click", () => {
         filters.taskViewMode = btn.dataset.mode;
@@ -1849,28 +1752,28 @@
     updateTaskResults();
   }
 
+  // ---------- Department & Task Pages ----------
   function renderTaskOrDeptPage(me, route) {
     const appEl = document.getElementById("app");
     const ctx = buildSheetContext(me);
 
     if (route === "HR") {
       appEl.innerHTML = `
-        <section class="team-banner team-banner-HR">
-          <div>
-            <span class="section-kicker">Không gian Mảng HR</span>
-            <h1 class="section-title">Mảng HR · KeepTrack 117 Thành viên & Nhân sự</h1>
-            <p class="section-sub">${esc(TEAMS.HR.desc)}</p>
+        <div class="page-bar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="dept-mark" style="border:1px solid var(--g-green-border);color:var(--g-green-ink);background:var(--g-green-soft);">H</span>
+            <div>
+              <h1 class="page-title">Mảng HR</h1>
+              <div class="page-meta-inline">KeepTrack 117 thành viên & gắn kết CLB</div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:14px;">
-            ${ART.deptArt.HR}
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">+ Giao việc HR</button>` : ""}
-          </div>
-        </section>
-
-        <div class="subtabs">
-          <button type="button" class="subtab-btn js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">📊 Bảng KeepTrack toàn CLB (${state.clubRoster.length})</button>
-          <button type="button" class="subtab-btn js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">📋 Công việc mảng HR</button>
+          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
         </div>
+
+        <nav class="underline-tabs">
+          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">KeepTrack (${state.clubRoster.length})</button>
+          <button type="button" class="u-tab js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc HR</button>
+        </nav>
 
         <div id="hr-tab-body"></div>
       `;
@@ -1891,23 +1794,22 @@
 
     if (route === "PR") {
       appEl.innerHTML = `
-        <section class="team-banner team-banner-PR">
-          <div>
-            <span class="section-kicker">Không gian Mảng PR</span>
-            <h1 class="section-title">Mảng PR · BGK, Mentor & Lịch sử Cuộc họp CLB</h1>
-            <p class="section-sub">${esc(TEAMS.PR.desc)}</p>
+        <div class="page-bar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="dept-mark" style="border:1px solid var(--g-red-border);color:var(--g-red-ink);background:var(--g-red-soft);">P</span>
+            <div>
+              <h1 class="page-title">Mảng PR</h1>
+              <div class="page-meta-inline">BGK · Mentor · Khách mời & Biên bản họp CLB</div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:14px;">
-            ${ART.deptArt.PR}
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">+ Giao việc PR</button>` : ""}
-          </div>
-        </section>
-
-        <div class="subtabs">
-          <button type="button" class="subtab-btn js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">🤝 Sheet BGK · Mentor · Khách mời (${state.prPartners.length})</button>
-          <button type="button" class="subtab-btn js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">📝 Lịch sử & Báo cáo Họp CLB (${state.meetings.length})</button>
-          <button type="button" class="subtab-btn js-pr-tab ${filters.prTab === "tasks" ? "is-active" : ""}" data-tab="tasks">📋 Công việc mảng PR</button>
+          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
         </div>
+
+        <nav class="underline-tabs">
+          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">BGK · Mentor · Khách mời (${state.prPartners.length})</button>
+          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Biên bản họp (${state.meetings.length})</button>
+          <button type="button" class="u-tab js-pr-tab ${filters.prTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc PR</button>
+        </nav>
 
         <div id="pr-tab-body"></div>
       `;
@@ -1928,24 +1830,23 @@
     }
 
     if (route === "Event") {
-      const upcoming = getUpcomingEvents();
+      const upcoming = getUpcomingEvents().filter((ev) => me.role === "admin" || !ev.lockedForMembers);
       appEl.innerHTML = `
-        <section class="team-banner team-banner-Event">
-          <div>
-            <span class="section-kicker">Không gian Mảng Event</span>
-            <h1 class="section-title">Mảng Event · Mini-Sheet từng Sự kiện & Hậu cần</h1>
-            <p class="section-sub">${esc(TEAMS.Event.desc)}</p>
+        <div class="page-bar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="dept-mark" style="border:1px solid var(--g-blue-border);color:var(--g-blue-ink);background:var(--g-blue-soft);">E</span>
+            <div>
+              <h1 class="page-title">Mảng Event</h1>
+              <div class="page-meta-inline">Mini-Sheet từng sự kiện & điều phối hậu cần</div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:14px;">
-            ${ART.deptArt.Event}
-            ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">+ Giao việc Event</button>` : ""}
-          </div>
-        </section>
-
-        <div class="subtabs">
-          <button type="button" class="subtab-btn js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">📊 Mini-Sheet Sự kiện sắp tới (${upcoming.length})</button>
-          <button type="button" class="subtab-btn js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">📋 Công việc mảng Event</button>
+          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
         </div>
+
+        <nav class="underline-tabs">
+          <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Mini-Sheet Sự kiện (${upcoming.length})</button>
+          <button type="button" class="u-tab js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Event</button>
+        </nav>
 
         <div id="event-tab-body"></div>
       `;
@@ -1967,26 +1868,20 @@
                 const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
                 const doneCk = wb.checklist.filter((c) => c.done).length;
                 return `
-                  <article class="task-card">
+                  <a href="#event/${esc(ev.id)}/timeline" class="task-item">
                     <div>
-                      <div class="task-card-top">
-                        <span class="mini-date-chip">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                        <span class="pill ${statusTone(ev.status)}">${esc(ev.status)}</span>
+                      <div class="task-item-head">
+                        <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                        <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                       </div>
-                      <h3 class="task-title">${esc(ev.name)}</h3>
-                      ${ev.note ? `<div class="timeline-note">📌 ${esc(ev.note)}</div>` : ""}
+                      <h3 class="task-item-title">${esc(ev.name)}</h3>
+                      ${ev.note ? `<p class="task-item-desc">${esc(ev.note)}</p>` : ""}
                     </div>
-                    <div style="display:grid;gap:10px;">
-                      <div class="task-meta">
-                        <span>📅 ${wb.timeline.length} mốc</span>
-                        <span>💰 ${est.toLocaleString("vi-VN")} đ</span>
-                        <span>✅ ${doneCk}/${wb.checklist.length} checklist</span>
-                      </div>
-                      <div class="task-foot">
-                        <a href="#event/${esc(ev.id)}/timeline" class="btn btn-primary btn-sm" style="width:100%;">Mở Mini-Sheet Sự kiện →</a>
-                      </div>
+                    <div class="task-item-foot">
+                      <span>${wb.timeline.length} mốc · ${doneCk}/${wb.checklist.length} mục · ${(est / 1000000).toFixed(1)}M đ</span>
+                      <span style="color:var(--g-blue);display:flex;">${ICONS.arrowRight}</span>
                     </div>
-                  </article>`;
+                  </a>`;
               })
               .join("")}
           </div>
@@ -1998,53 +1893,26 @@
       return;
     }
 
-    const metaMap = {
-      mine: {
-        kicker: me.role === "admin" ? "Cá nhân" : `Mảng ${me.team} · Gen 6`,
-        title: me.role === "admin" ? "Việc của tôi" : `Việc ${me.team} của tôi`,
-        desc:
-          me.role === "admin"
-            ? `Đầu việc gắn trực tiếp với ${me.name}.`
-            : `Chỉ hiển thị các đầu việc mảng ${me.team} giao riêng cho ${me.name} (${me.email}) hoặc giao cả mảng ${me.team}.`,
-      },
-      tasks: { kicker: "Điều phối tổng", title: "Giao việc & Theo dõi", desc: "Chuyển đổi giữa Lưới thẻ và Bảng Kanban, bấm 🔔 để gửi nhắc nhở ngay." },
-      issues: { kicker: "Cần chú ý", title: "Việc cần xử lý", desc: "Tổng hợp các việc thiếu người, thiếu hạn, quá hạn hoặc đang bị chặn." },
-    };
-    const meta = metaMap[route];
-
-    const quickToolBtn =
-      route === "mine" && me.team === "HR"
-        ? `<a href="#HR/keeptrack" class="btn btn-green btn-sm">📊 Mở nhanh Bảng KeepTrack 117 TV →</a>`
-        : route === "mine" && me.team === "PR"
-        ? `<a href="#PR/partners" class="btn btn-red btn-sm">🤝 Sheet BGK & Mentor →</a><a href="#PR/meetings" class="btn btn-yellow btn-sm">📝 Biên bản họp →</a>`
-        : route === "mine" && me.team === "Event"
-        ? `<a href="#Event/workspaces" class="btn btn-primary btn-sm">📊 Mở Mini-Sheet Sự kiện →</a>`
-        : "";
-
-    const personalScratchpad =
-      route === "mine"
-        ? `
-          <aside class="scratchpad-box">
-            <strong>📌 Ghi chú nháp cá nhân của ${esc(me.name)}</strong>
-            <span class="person-sub" style="margin-left:8px;">(Chỉ tài khoản của bạn thấy · tự lưu trên trình duyệt)</span>
-            <textarea id="personal-note-input" placeholder="Ghi nhanh to-do lặt vặt, tên bạn cần nhắn tin nhắc, hoặc ý tưởng của riêng bạn...">${esc(
-              (state.personalNotes && state.personalNotes[me.id]) || ""
-            )}</textarea>
-          </aside>
-        `
-        : "";
+    // #tasks or #mine
+    const isMine = route === "mine";
+    const personalScratchpad = isMine
+      ? `
+        <aside class="scratchpad">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:13.5px;">Ghi chú cá nhân</strong>
+            <span style="font-size:12px;color:var(--ink-muted);">Tự động lưu trên trình duyệt</span>
+          </div>
+          <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú hoặc danh sách việc riêng của bạn...">${esc(
+            (state.personalNotes && state.personalNotes[me.id]) || ""
+          )}</textarea>
+        </aside>
+      `
+      : "";
 
     appEl.innerHTML = `
-      <div class="section-head" style="margin-bottom:16px;">
-        <div>
-          <span class="section-kicker">${esc(meta.kicker)}</span>
-          <h1 class="section-title">${esc(meta.title)}</h1>
-          <p class="section-sub">${esc(meta.desc)}</p>
-        </div>
-        <div class="section-actions">
-          ${quickToolBtn}
-          ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">+ Giao việc & Nhắc mail</button>` : ""}
-        </div>
+      <div class="page-bar">
+        <h1 class="page-title">${isMine ? "Việc của tôi" : "Công việc"}</h1>
+        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc</span></button>` : ""}
       </div>
       <div id="task-page-body"></div>
       ${personalScratchpad}
@@ -2063,23 +1931,7 @@
     bindActionButtons(me);
   }
 
-  // ---------- Meetings Standalone Page (#meetings) ----------
-  function renderMeetingsPage(me) {
-    const appEl = document.getElementById("app");
-    appEl.innerHTML = `
-      <div class="section-head" style="margin-bottom:16px;">
-        <div>
-          <span class="section-kicker">Biên bản & Báo cáo CLB</span>
-          <h1 class="section-title">Lịch sử Cuộc họp CLB</h1>
-          <p class="section-sub">PR thư ký ghi lại quyết định sau mỗi cuộc họp, lưu báo cáo và chuyển Action Items thành việc giao ngay.</p>
-        </div>
-      </div>
-      <div id="meetings-mount"></div>
-    `;
-    SHEETS.renderMeetingsPanel(buildSheetContext(me), document.getElementById("meetings-mount"));
-  }
-
-  // ---------- Events Page (#events) ----------
+  // ---------- Events Page (#events) — Whole Row Clickable, Zero Duplicate Open Button ----------
   function renderEventsPage(me) {
     const uniqueMonths = Array.from(
       new Set(state.events.map((e) => (e.date ? e.date.slice(0, 7) : "")).filter(Boolean))
@@ -2087,52 +1939,51 @@
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <div class="section-head" style="margin-bottom:16px;">
-        <div>
-          <span class="section-kicker">Học kỳ 1 · 2026 – 2027</span>
-          <h1 class="section-title">Lịch sự kiện & Mini-Sheet Quản lý</h1>
-          <p class="section-sub">Mỗi sự kiện đều có sẵn Mini-Sheet gồm Timeline, Dự trù tài chính, Rủi ro, Checklist & BGK/Mentor.</p>
-        </div>
-        <div class="section-actions">
-          <a href="${esc(ROADMAP_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Roadmap gốc ↗</a>
-          ${
-            me.role === "admin"
-              ? `<button type="button" id="lock-completed-events-btn" class="btn btn-yellow btn-sm">🔒 Khóa hết sự kiện đã xong</button>
-                 <button type="button" class="btn btn-primary btn-sm js-add-event">+ Thêm sự kiện</button>`
-              : ""
-          }
-        </div>
+      <div class="page-bar">
+        <h1 class="page-title">Sự kiện Học kỳ 1</h1>
+        ${
+          me.role === "admin"
+            ? `<div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" id="lock-completed-events-btn" class="btn btn-subtle">${ICONS.lock}<span>Khóa sự kiện đã xong</span></button>
+                <button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Thêm sự kiện</span></button>
+              </div>`
+            : ""
+        }
       </div>
 
-      <section class="search-toolbar">
-        <div class="google-search-row">
-          <div class="google-search-box">
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện theo tên hoặc giai đoạn..." />
-            <button id="event-clear-btn" type="button" class="google-clear-btn ${filters.eventQuery ? "" : "hidden"}">✕</button>
-            <button type="button" class="google-search-cap" aria-label="Tìm">🔍</button>
+      <div class="filter-bar">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
+          <div class="search-field">
+            <span class="search-field-icon">${ICONS.search}</span>
+            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện..." />
+            <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
-          <select id="event-month-select" class="select-pill">
+
+          <select id="event-month-select" class="select-clean">
             <option value="all" ${filters.eventMonth === "all" ? "selected" : ""}>Cả học kỳ</option>
-            ${uniqueMonths.map((ym) => {
-              const [y, m] = ym.split("-");
-              return `<option value="${esc(ym)}" ${filters.eventMonth === ym ? "selected" : ""}>Tháng ${m}/${y}</option>`;
-            }).join("")}
+            ${uniqueMonths
+              .map((ym) => {
+                const [y, m] = ym.split("-");
+                return `<option value="${esc(ym)}" ${filters.eventMonth === ym ? "selected" : ""}>Tháng ${m}/${y}</option>`;
+              })
+              .join("")}
           </select>
-        </div>
-        <div class="filter-pills-row">
-          <div class="filter-group">
+
+          <div class="segmented">
             ${[
               { id: "all", label: "Tất cả" },
               { id: "upcoming", label: "Sắp tới" },
               { id: "done", label: "Hoàn thành" },
-              { id: "pending", label: "Chờ chốt / Dự kiến" },
+              { id: "pending", label: "Chờ chốt" },
             ]
-              .map((opt) => `<button type="button" class="chip-btn js-event-status-chip ${filters.eventStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`)
+              .map(
+                (opt) =>
+                  `<button type="button" class="seg-btn js-ev-seg ${filters.eventStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`
+              )
               .join("")}
           </div>
-          <span id="event-result-count" class="result-count"></span>
         </div>
-      </section>
+      </div>
 
       <section id="event-results" aria-live="polite"></section>
     `;
@@ -2146,10 +1997,9 @@
       else if (filters.eventStatus === "pending") list = list.filter((e) => e.status === "Chờ chốt ngày" || e.status === "Dự kiến");
       if (q) list = list.filter((e) => [e.name, e.phase, e.type, e.note].map(normText).join(" ").includes(q));
 
-      document.getElementById("event-result-count").textContent = `${list.length} sự kiện`;
       const resultsEl = document.getElementById("event-results");
       if (list.length === 0) {
-        resultsEl.innerHTML = `<div class="cozy-panel empty-state">${ART.emptyStateArt()}<h3 class="empty-state-title">Chưa có sự kiện phù hợp</h3></div>`;
+        resultsEl.innerHTML = `<div class="surface-card empty-box">${ART.emptyStateArt()}<span>Không tìm thấy sự kiện phù hợp</span></div>`;
         return;
       }
 
@@ -2161,65 +2011,68 @@
       });
 
       resultsEl.innerHTML = Array.from(groups.entries())
-        .map(([monthTitle, evs]) => `
-          <div class="month-group">
-            <div class="month-heading">🗓️ ${esc(monthTitle)}</div>
-            <div class="events-list">
-              ${evs
-                .map((ev) => {
-                  const locked = !!ev.lockedForMembers;
-                  const blockedForMe = me.role !== "admin" && (locked || me.canViewEvents === false);
-                  return `
-                  <article class="event-row ${locked ? "is-locked-row" : ""}">
-                    <div class="event-date-box">
-                      <div class="event-date-main">${esc(formatRangeVN(ev.date, ev.endDate))}</div>
-                      <div class="event-type-mini">${esc(ev.type || "Sự kiện")}</div>
-                    </div>
-                    <div>
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                        ${
-                          blockedForMe
-                            ? `<span class="event-body-title">${esc(ev.name)}</span>`
-                            : `<a href="#event/${esc(ev.id)}" class="event-body-title" style="text-decoration:underline;text-decoration-color:var(--g-blue);">${esc(ev.name)}</a>`
-                        }
-                        <span class="pill ${statusTone(ev.status)}">${esc(ev.status)}</span>
-                        ${locked ? `<span class="lock-badge">🔒 Đã khóa với TV</span>` : ""}
-                      </div>
-                      ${ev.phase ? `<div class="event-phase">Giai đoạn: ${esc(ev.phase)}</div>` : ""}
-                      ${ev.note ? `<div class="timeline-note">📌 ${esc(ev.note)}</div>` : ""}
-                    </div>
-                    <div class="event-actions">
-                      ${
-                        blockedForMe
-                          ? `<span class="lock-badge">🔒 Admin đã cấm truy cập</span>`
-                          : `<a href="#event/${esc(ev.id)}" class="btn btn-primary btn-sm">Mở Mini-Sheet →</a>`
-                      }
-                      ${!blockedForMe && ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm">Sheet gốc ↗</a>` : ""}
-                      ${
-                        me.role === "admin"
-                          ? `<button type="button" class="btn ${locked ? "btn-red" : "btn-soft"} btn-sm js-toggle-ev-lock" data-event-id="${esc(ev.id)}">${locked ? "🔒 Mở khóa" : "🔓 Cấm TV"}</button>
-                             <button type="button" class="btn btn-soft btn-sm js-edit-event" data-event-id="${esc(ev.id)}">Sửa</button>`
-                          : ""
-                      }
-                    </div>
-                  </article>`;
-                })
-                .join("")}
+        .map(
+          ([monthTitle, evs]) => `
+          <div class="month-section">
+            <h2 class="month-label">${esc(monthTitle)}</h2>
+            <div class="surface-card">
+              <div class="clean-list">
+                ${evs
+                  .map((ev) => {
+                    const locked = !!ev.lockedForMembers;
+                    const blockedForMe = me.role !== "admin" && (locked || me.canViewEvents === false);
+                    return `
+                      <div class="list-row ${blockedForMe ? "is-disabled" : "js-open-ev"}" ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}" role="link" tabindex="0"`}>
+                        <div class="row-left">
+                          <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                          <div style="min-width:0;">
+                            <div class="row-title">${esc(ev.name)}</div>
+                            ${ev.phase ? `<div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.phase)}</div>` : ""}
+                          </div>
+                        </div>
+
+                        <div class="row-right">
+                          ${locked ? `<span class="badge badge-neutral">${ICONS.lock}<span>Khóa TV</span></span>` : ""}
+                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                          ${
+                            me.role === "admin"
+                              ? `<button type="button" class="icon-btn js-toggle-ev-lock" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">${locked ? ICONS.lock : ICONS.unlock}</button>
+                                 <button type="button" class="icon-btn js-edit-event" style="width:30px;height:30px;" data-event-id="${esc(ev.id)}" title="Chỉnh sửa sự kiện">${ICONS.edit}</button>`
+                              : !blockedForMe
+                              ? `<span style="color:var(--ink-muted);display:flex;">${ICONS.arrowRight}</span>`
+                              : ""
+                          }
+                        </div>
+                      </div>`;
+                  })
+                  .join("")}
+              </div>
             </div>
-          </div>`)
+          </div>`
+        )
         .join("");
 
+      resultsEl.querySelectorAll(".js-open-ev").forEach((row) => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("button, a")) return;
+          window.location.hash = row.dataset.href;
+        });
+        row.addEventListener("keydown", (e) => {
+          if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button, a")) {
+            e.preventDefault();
+            window.location.hash = row.dataset.href;
+          }
+        });
+      });
+
       resultsEl.querySelectorAll(".js-toggle-ev-lock").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const ev = state.events.find((e) => e.id === btn.dataset.eventId);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const ev = state.events.find((item) => item.id === btn.dataset.eventId);
           if (!ev) return;
           ev.lockedForMembers = !ev.lockedForMembers;
           saveState();
-          showToast(
-            ev.lockedForMembers
-              ? `🔒 Đã cấm thành viên truy cập "${ev.name}".`
-              : `🔓 Đã mở lại "${ev.name}" cho thành viên.`
-          );
+          showToast(ev.lockedForMembers ? `Đã khóa "${ev.name}" với thành viên` : `Đã mở "${ev.name}" cho thành viên`);
           updateEventResults();
         });
       });
@@ -2238,7 +2091,7 @@
           }
         });
         saveState();
-        showToast(`🔒 Đã khóa quyền truy cập đối với ${count} sự kiện đã hoàn thành!`);
+        showToast(`Đã khóa ${count} sự kiện hoàn thành`);
         updateEventResults();
       });
     }
@@ -2260,10 +2113,10 @@
       filters.eventMonth = e.target.value;
       updateEventResults();
     });
-    appEl.querySelectorAll(".js-event-status-chip").forEach((btn) => {
+    appEl.querySelectorAll(".js-ev-seg").forEach((btn) => {
       btn.addEventListener("click", () => {
         filters.eventStatus = btn.dataset.status;
-        appEl.querySelectorAll(".js-event-status-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+        appEl.querySelectorAll(".js-ev-seg").forEach((b) => b.classList.toggle("is-active", b === btn));
         updateEventResults();
       });
     });
@@ -2272,7 +2125,7 @@
     updateEventResults();
   }
 
-  // ---------- People & Gmail Accounts Page (#people) ----------
+  // ---------- People & Access Control (#people) ----------
   function renderPeoplePage(me) {
     const lockedEventsCount = state.events.filter((e) => e.lockedForMembers).length;
     const hrLocked = !!(state.accessControl && state.accessControl.hrKeepTrackReadOnly);
@@ -2280,70 +2133,66 @@
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <div class="section-head" style="margin-bottom:16px;">
-        <div>
-          <span class="section-kicker">Quản trị & Kiểm soát truy cập</span>
-          <h1 class="section-title">Phân quyền Dữ liệu & Tài khoản Operation Gen 6</h1>
-          <p class="section-sub">Cấm/mở quyền truy cập sự kiện đã hoàn thành, khóa chỉnh sửa Sheet theo mảng, và quản lý Gmail đăng nhập của 2 Admin + 10 Gen 6.</p>
-        </div>
-        <div class="section-actions">
-          <a href="${esc(MEMBER_SHEET_URL)}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Mở Sheet Danh sách gốc ↗</a>
-          <button type="button" id="add-op-member-btn" class="btn btn-primary btn-sm">+ Thêm thành viên / Gmail</button>
-        </div>
+      <div class="page-bar">
+        <h1 class="page-title">Thành viên & Phân quyền</h1>
+        <button type="button" id="add-op-member-btn" class="btn btn-primary">${ICONS.plus}<span>Thêm tài khoản</span></button>
       </div>
 
-      <section class="access-grid" aria-label="Bảng khóa truy cập nhanh">
-        <div class="access-toggle-card">
+      <section class="access-strip" aria-label="Quyền dữ liệu">
+        <div class="access-card">
           <div>
-            <strong>🔒 Sự kiện đã hoàn thành</strong>
-            <div class="person-sub">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện với thành viên</div>
+            <div style="font-weight:600;font-size:13.5px;">Sự kiện khóa thành viên</div>
+            <div style="font-size:12px;color:var(--ink-muted);">Đang khóa ${lockedEventsCount}/${state.events.length} sự kiện</div>
           </div>
-          <a href="#events" class="btn btn-yellow btn-xs">Chỉnh từng sự kiện →</a>
+          <a href="#events" class="btn btn-sm">Quản lý</a>
         </div>
 
-        <div class="access-toggle-card">
+        <div class="access-card">
           <div>
-            <strong>📊 Bảng HR KeepTrack</strong>
-            <div class="person-sub">${hrLocked ? "🔒 Đang cấm thành viên HR chỉnh sửa" : "🔓 Thành viên HR được tick & chỉnh sửa"}</div>
+            <div style="font-weight:600;font-size:13.5px;">Bảng HR KeepTrack</div>
+            <div style="font-size:12px;color:var(--ink-muted);">${hrLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên HR được sửa"}</div>
           </div>
-          <button type="button" id="toggle-hr-ro" class="btn ${hrLocked ? "btn-red" : "btn-green"} btn-xs">
-            ${hrLocked ? "Mở lại quyền sửa" : "Khóa chỉnh sửa"}
+          <button type="button" id="toggle-hr-ro" class="btn btn-sm ${hrLocked ? "btn-danger-soft" : ""}">
+            ${hrLocked ? ICONS.lock : ICONS.unlock}
+            <span>${hrLocked ? "Mở sửa" : "Khóa sửa"}</span>
           </button>
         </div>
 
-        <div class="access-toggle-card">
+        <div class="access-card">
           <div>
-            <strong>🤝 Sheet PR & Biên bản họp</strong>
-            <div class="person-sub">${prLocked ? "🔒 Đang cấm thành viên PR chỉnh sửa" : "🔓 Thành viên PR được cập nhật & ghi họp"}</div>
+            <div style="font-weight:600;font-size:13.5px;">Sheet PR & Biên bản</div>
+            <div style="font-size:12px;color:var(--ink-muted);">${prLocked ? "Đang khóa chỉnh sửa TV" : "Thành viên PR được sửa"}</div>
           </div>
-          <button type="button" id="toggle-pr-ro" class="btn ${prLocked ? "btn-red" : "btn-green"} btn-xs">
-            ${prLocked ? "Mở lại quyền sửa" : "Khóa chỉnh sửa"}
+          <button type="button" id="toggle-pr-ro" class="btn btn-sm ${prLocked ? "btn-danger-soft" : ""}">
+            ${prLocked ? ICONS.lock : ICONS.unlock}
+            <span>${prLocked ? "Mở sửa" : "Khóa sửa"}</span>
           </button>
         </div>
       </section>
 
-      <div class="subtabs">
-        <button type="button" class="subtab-btn js-ppl-tab ${filters.peopleTab === "operation" ? "is-active" : ""}" data-tab="operation">⚡ Tài khoản truy cập (${state.people.length}: 2 Admin & Gen 6)</button>
-        <button type="button" class="subtab-btn js-ppl-tab ${filters.peopleTab === "all" ? "is-active" : ""}" data-tab="all">🏫 Danh bạ toàn CLB (${state.clubRoster.length} · HR KeepTrack)</button>
-      </div>
+      <nav class="underline-tabs">
+        <button type="button" class="u-tab js-ppl-tab ${filters.peopleTab === "operation" ? "is-active" : ""}" data-tab="operation">Tài khoản Operation (${state.people.length})</button>
+        <button type="button" class="u-tab js-ppl-tab ${filters.peopleTab === "all" ? "is-active" : ""}" data-tab="all">Danh bạ toàn CLB (${state.clubRoster.length})</button>
+      </nav>
 
-      <section class="search-toolbar">
-        <div class="google-search-row">
-          <div class="google-search-box">
-            <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm theo tên, Gmail, MSSV hoặc Ban/Mảng..." />
-            <button id="people-clear-btn" type="button" class="google-clear-btn ${filters.peopleQuery ? "" : "hidden"}">✕</button>
-            <button type="button" class="google-search-cap" aria-label="Tìm">🔍</button>
+      <div class="filter-bar">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
+          <div class="search-field">
+            <span class="search-field-icon">${ICONS.search}</span>
+            <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm tên, Gmail, MSSV..." />
+            <button id="people-clear-btn" type="button" class="search-clear ${filters.peopleQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
-        </div>
-        <div class="filter-pills-row">
-          <div class="filter-group">
+
+          <div class="segmented">
             ${(filters.peopleTab === "operation" ? ["all", "Chung", "HR", "PR", "Event"] : ["all", "Operation", "Developer", "Marcom", "Inno"])
-              .map((t) => `<button type="button" class="chip-btn js-people-team-chip ${filters.peopleTeam === t ? "is-active" : ""}" data-team="${esc(t)}">${t === "all" ? "Tất cả" : t === "Chung" ? "Ban Điều Hành" : t}</button>`)
+              .map(
+                (t) =>
+                  `<button type="button" class="seg-btn js-ppl-seg ${filters.peopleTeam === t ? "is-active" : ""}" data-team="${esc(t)}">${t === "all" ? "Tất cả" : t === "Chung" ? "Admin" : t}</button>`
+              )
               .join("")}
           </div>
-          <span id="people-result-count" class="result-count"></span>
         </div>
-      </section>
+      </div>
 
       <section id="people-results" aria-live="polite"></section>
     `;
@@ -2360,13 +2209,13 @@
     document.getElementById("toggle-hr-ro").addEventListener("click", () => {
       state.accessControl.hrKeepTrackReadOnly = !state.accessControl.hrKeepTrackReadOnly;
       saveState();
-      showToast(state.accessControl.hrKeepTrackReadOnly ? "🔒 Đã khóa chỉnh sửa HR KeepTrack với thành viên." : "🔓 Đã mở quyền chỉnh sửa HR KeepTrack.");
+      showToast(state.accessControl.hrKeepTrackReadOnly ? "Đã khóa sửa HR KeepTrack" : "Đã mở quyền sửa HR KeepTrack");
       renderPeoplePage(me);
     });
     document.getElementById("toggle-pr-ro").addEventListener("click", () => {
       state.accessControl.prSheetReadOnly = !state.accessControl.prSheetReadOnly;
       saveState();
-      showToast(state.accessControl.prSheetReadOnly ? "🔒 Đã khóa chỉnh sửa Sheet PR với thành viên." : "🔓 Đã mở quyền chỉnh sửa Sheet PR.");
+      showToast(state.accessControl.prSheetReadOnly ? "Đã khóa sửa Sheet PR" : "Đã mở quyền sửa Sheet PR");
       renderPeoplePage(me);
     });
 
@@ -2378,7 +2227,6 @@
         let list = state.people;
         if (filters.peopleTeam !== "all") list = list.filter((p) => p.team === filters.peopleTeam);
         if (q) list = list.filter((p) => [p.name, p.email, p.id, p.mssv, p.team, `gen ${p.gen}`].map(normText).join(" ").includes(q));
-        document.getElementById("people-result-count").textContent = `${list.length} tài khoản Operation`;
 
         resultsEl.innerHTML = `
           <div class="people-grid">
@@ -2386,26 +2234,22 @@
               .map((p) => {
                 const openLoad = state.tasks.filter((t) => isOpenTask(t) && (t.owner === p.id || t.support === p.id)).length;
                 return `
-                  <article class="person-card">
-                    <div class="person-head">
-                      <div class="avatar-ring"><div class="avatar-core">${esc(getInitials(p.name))}</div></div>
+                  <article class="person-card js-edit-person" data-person-id="${esc(p.id)}" role="button" tabindex="0">
+                    <div style="display:flex;align-items:center;gap:11px;">
+                      <span class="avatar-circle" style="width:36px;height:36px;"><span class="avatar-inner" style="font-size:12px;">${esc(getInitials(p.name))}</span></span>
                       <div style="min-width:0;">
-                        <h3 class="person-name">${esc(p.name)}</h3>
-                        <div class="person-sub">✉️ ${esc(p.email || "Chưa có Gmail")}</div>
-                        <div class="person-sub">Gen ${esc(p.gen)}${p.khoa ? " · " + esc(p.khoa) : ""}${p.mssv ? " · " + esc(p.mssv) : ""}</div>
+                        <div style="font-weight:700;font-size:14px;">${esc(p.name)}</div>
+                        <div style="font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.email || "Chưa có Gmail")}</div>
                       </div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <span class="pill ${p.role === "admin" ? "pill-yellow" : teamPillClass(p.team)}">${p.role === "admin" ? "Admin Operation" : esc(p.team)}</span>
-                      <span class="pill ${p.active ? "pill-green" : "pill-red"}">${p.active ? "Hoạt động" : "🔒 Đã khóa đăng nhập"}</span>
-                      ${p.canEditSheets === false ? `<span class="lock-badge">🔒 Chỉ xem Sheet</span>` : ""}
-                      ${p.canViewEvents === false ? `<span class="lock-badge">🔒 Cấm mở Event</span>` : ""}
-                      <span class="pill pill-blue">${openLoad} việc mở</span>
-                      ${p.emailPending ? `<span class="pill pill-yellow">Cần cập nhật Gmail</span>` : ""}
-                    </div>
-                    <div class="task-foot">
-                      <span class="person-sub">${esc(p.id)}</span>
-                      <button type="button" class="btn btn-soft btn-xs js-edit-person" data-person-id="${esc(p.id)}">Sửa Gmail / Quyền</button>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:10px;border-top:1px solid var(--bg-subtle);">
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">${p.role === "admin" ? "Admin" : esc(p.team)}</span>
+                        <span class="badge ${p.active ? "badge-green" : "badge-red"}">${p.active ? "Hoạt động" : "Đã khóa"}</span>
+                        ${p.canEditSheets === false ? `<span class="badge badge-neutral">Chỉ xem</span>` : ""}
+                      </div>
+                      <span style="font-size:12px;color:var(--ink-muted);">${openLoad} việc</span>
                     </div>
                   </article>`;
               })
@@ -2415,7 +2259,6 @@
         let list = state.clubRoster;
         if (filters.peopleTeam !== "all") list = list.filter((m) => m.ban === filters.peopleTeam);
         if (q) list = list.filter((m) => [m.name, m.email, m.schoolEmail, m.mssv, m.ban, m.mang, `gen ${m.gen}`].map(normText).join(" ").includes(q));
-        document.getElementById("people-result-count").textContent = `${list.length}/${state.clubRoster.length} thành viên CLB`;
 
         resultsEl.innerHTML = `
           <div class="sheet-card">
@@ -2423,12 +2266,12 @@
               <table class="sheet-table">
                 <thead>
                   <tr>
-                    <th style="width:54px;">STT</th>
+                    <th style="width:52px;">STT</th>
                     <th>Họ và tên</th>
-                    <th>Ban / Mảng</th>
-                    <th>Gen / Khóa</th>
+                    <th>Ban · Mảng</th>
+                    <th>Gen</th>
                     <th>MSSV</th>
-                    <th>Gmail đăng nhập</th>
+                    <th>Gmail</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2438,10 +2281,10 @@
                       <tr>
                         <td>${esc(m.stt)}</td>
                         <td><strong>${esc(m.name)}</strong></td>
-                        <td><span class="pill pill-neutral">${esc(m.ban)}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
-                        <td>Gen ${esc(m.gen)} ${esc(m.khoa)}</td>
+                        <td><span class="badge badge-neutral">${esc(m.ban)}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
+                        <td>G${esc(m.gen)} ${esc(m.khoa || "")}</td>
                         <td>${esc(m.mssv)}</td>
-                        <td>${m.email ? esc(m.email) : `<span class="person-sub">Chưa cập nhật</span>`}</td>
+                        <td style="color:var(--ink-secondary);">${esc(m.email || "—")}</td>
                       </tr>`
                     )
                     .join("")}
@@ -2467,10 +2310,10 @@
       clearBtn.classList.add("hidden");
       updatePeopleResults();
     });
-    appEl.querySelectorAll(".js-people-team-chip").forEach((btn) => {
+    appEl.querySelectorAll(".js-ppl-seg").forEach((btn) => {
       btn.addEventListener("click", () => {
         filters.peopleTeam = btn.dataset.team;
-        appEl.querySelectorAll(".js-people-team-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+        appEl.querySelectorAll(".js-ppl-seg").forEach((b) => b.classList.toggle("is-active", b === btn));
         updatePeopleResults();
       });
     });
@@ -2478,27 +2321,7 @@
     updatePeopleResults();
   }
 
-  // ---------- Modals ----------
-  const modal = document.getElementById("modal");
-  const modalForm = document.getElementById("modal-form");
-
-  function openModal(innerHtml, onMount) {
-    modalForm.innerHTML = `
-      <div class="modal-ribbon" aria-hidden="true">
-        <span class="seg-blue"></span>
-        <span class="seg-red"></span>
-        <span class="seg-yellow"></span>
-        <span class="seg-green"></span>
-      </div>
-      <div class="modal-body">${innerHtml}</div>
-    `;
-    modal.showModal();
-    modalForm.querySelectorAll(".js-close-modal").forEach((btn) => {
-      btn.addEventListener("click", () => modal.close());
-    });
-    if (onMount) onMount(modalForm, modal);
-  }
-
+  // ---------- Form Modals ----------
   function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting) {
     const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
     const task = existing
@@ -2523,24 +2346,20 @@
     );
 
     const memberOptions = (selectedId) =>
-      `<option value="">-- Chưa chọn --</option>` +
+      `<option value="">— Chưa chọn —</option>` +
       selectableMembers
         .map(
           (m) =>
-            `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>[${esc(m.team)} · G${esc(m.gen)}] ${esc(m.name)} (${esc(m.email)})</option>`
+            `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>[${esc(m.team)}] ${esc(m.name)}</option>`
         )
         .join("");
 
     openModal(
+      existing ? "Chỉnh sửa công việc" : "Giao việc mới",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">${existing ? "Chỉnh sửa công việc" : "Giao việc mới & Nhắc mail"}</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
-
         <div class="form-stack">
           <div class="field">
-            <label for="f-task-title">Tên việc *</label>
+            <label for="f-task-title">Tên công việc *</label>
             <input id="f-task-title" required value="${esc(task.title)}" placeholder="VD: Chuẩn bị check-in Onboarding Gen 6" />
           </div>
 
@@ -2552,7 +2371,7 @@
               </select>
             </div>
             <div class="field">
-              <label for="f-task-priority">Mức độ ưu tiên</label>
+              <label for="f-task-priority">Ưu tiên</label>
               <select id="f-task-priority">
                 ${TASK_PRIORITIES.map((pr) => `<option value="${esc(pr)}" ${(task.priority || "Trung bình") === pr ? "selected" : ""}>${esc(pr)}</option>`).join("")}
               </select>
@@ -2567,9 +2386,9 @@
               </select>
             </div>
             <div class="field">
-              <label for="f-task-event">Gắn với sự kiện (tùy chọn)</label>
+              <label for="f-task-event">Sự kiện liên quan</label>
               <select id="f-task-event">
-                <option value="">-- Không gắn sự kiện --</option>
+                <option value="">— Không gắn —</option>
                 ${state.events.map((ev) => `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(ev.name)}</option>`).join("")}
               </select>
             </div>
@@ -2577,21 +2396,21 @@
 
           <div class="form-two-col">
             <div class="field">
-              <label for="f-task-audience">Kiểu giao</label>
+              <label for="f-task-audience">Phân công</label>
               <select id="f-task-audience">
-                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Giao riêng</option>
-                <option value="team" ${task.audience === "team" ? "selected" : ""}>Giao cả mảng</option>
+                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Cá nhân</option>
+                <option value="team" ${task.audience === "team" ? "selected" : ""}>Cả mảng</option>
               </select>
             </div>
             <div class="field">
-              <label for="f-task-due">Deadline</label>
+              <label for="f-task-due">Hạn hoàn thành</label>
               <input id="f-task-due" type="date" value="${esc(task.due)}" />
             </div>
           </div>
 
           <div id="assignment-people" class="form-two-col ${task.audience === "team" ? "hidden" : ""}">
             <div class="field">
-              <label for="f-task-owner">Người phụ trách</label>
+              <label for="f-task-owner">Phụ trách chính</label>
               <select id="f-task-owner">${memberOptions(task.owner)}</select>
             </div>
             <div class="field">
@@ -2601,31 +2420,27 @@
           </div>
 
           <div class="field">
-            <label for="f-task-detail">Đầu ra / Ghi chú</label>
-            <textarea id="f-task-detail" placeholder="Mô tả đầu ra mong muốn...">${esc(task.detail)}</textarea>
+            <label for="f-task-detail">Chi tiết / Đầu ra</label>
+            <textarea id="f-task-detail" placeholder="Mô tả ngắn gọn kết quả cần bàn giao...">${esc(task.detail)}</textarea>
           </div>
 
-          <label class="checkbox-row" style="background:var(--g-blue-soft);border-color:var(--g-blue);">
-            <input id="f-send-notify" type="checkbox" checked />
-            <span><strong>🔔 Gửi thông báo & nhắc Email cho người nhận</strong> ("Trưởng ban Operation vừa giao bạn công việc mới — vào check ngay!")</span>
+          <label class="check-line">
+            <input id="f-send-notify" type="checkbox" ${existing ? "" : "checked"} />
+            <span>Gửi thông báo & mở nhắc việc qua Gmail cho người nhận</span>
           </label>
 
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
-
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu & Gửi nhắc việc</button>
-        </div>
       `,
-      () => {
+      existing ? "Lưu thay đổi" : "Giao việc",
+      (mForm, mDialog) => {
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
         audienceSel.addEventListener("change", () => {
           peopleGroup.classList.toggle("hidden", audienceSel.value === "team");
         });
 
-        modalForm.onsubmit = (e) => {
+        mForm.onsubmit = (e) => {
           e.preventDefault();
           const title = document.getElementById("f-task-title").value.trim();
           const team = document.getElementById("f-task-team").value;
@@ -2641,7 +2456,7 @@
 
           if (!title) {
             const errEl = document.getElementById("form-error");
-            errEl.textContent = "Vui lòng nhập tên công việc.";
+            errEl.textContent = "Nhập tên công việc.";
             errEl.classList.remove("hidden");
             return;
           }
@@ -2650,17 +2465,36 @@
           if (existing) {
             const resetProgress = existing.audience !== audience || existing.team !== team;
             Object.assign(existing, {
-              title, team, priority, status, eventId, audience, due, owner, support, detail,
+              title,
+              team,
+              priority,
+              status,
+              eventId,
+              audience,
+              due,
+              owner,
+              support,
+              detail,
               progress: resetProgress ? {} : existing.progress || {},
             });
           } else {
-            const nextNum = state.tasks.reduce((mx, item) => {
-              const m = /^t(\d+)$/.exec(item.id);
-              return m ? Math.max(mx, Number(m[1])) : mx;
-            }, 0) + 1;
+            const nextNum =
+              state.tasks.reduce((mx, item) => {
+                const m = /^t(\d+)$/.exec(item.id);
+                return m ? Math.max(mx, Number(m[1])) : mx;
+              }, 0) + 1;
             savedTask = {
               id: `t${nextNum}`,
-              title, team, priority, status, eventId, audience, due, owner, support, detail,
+              title,
+              team,
+              priority,
+              status,
+              eventId,
+              audience,
+              due,
+              owner,
+              support,
+              detail,
               progress: {},
               lastNudgedAt: "",
             };
@@ -2671,7 +2505,7 @@
           }
 
           saveState();
-          modal.close();
+          mDialog.close();
           renderApp();
 
           if (sendNotify) {
@@ -2682,7 +2516,7 @@
               return;
             }
           }
-          showToast("Đã lưu công việc!");
+          showToast("Đã lưu công việc");
         };
       }
     );
@@ -2695,31 +2529,25 @@
     const memberStatuses = TASK_STATUSES.slice(0, 4);
 
     openModal(
+      "Cập nhật tiến độ",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">Cập nhật tiến độ</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
-          <div class="cozy-panel" style="padding:14px 16px;">
-            <span class="pill ${teamPillClass(task.team)}" style="margin-bottom:6px;">${esc(task.team)}</span>
-            <div style="font-weight:700;font-size:16px;">${esc(task.title)}</div>
-            ${task.detail ? `<p class="task-detail" style="margin-top:4px;">${esc(task.detail)}</p>` : ""}
+          <div style="padding:12px 14px;border-radius:var(--radius-md);background:#faf9f6;border:1px solid var(--border);">
+            <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
+            <div style="font-weight:700;font-size:15px;margin-top:6px;">${esc(task.title)}</div>
+            ${task.detail ? `<p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">${esc(task.detail)}</p>` : ""}
           </div>
           <div class="field">
-            <label for="f-member-status">Tiến độ của bạn</label>
+            <label for="f-member-status">Trạng thái của bạn</label>
             <select id="f-member-status">
               ${memberStatuses.map((st) => `<option value="${esc(st)}" ${currentStatus === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
             </select>
           </div>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu tiến độ</button>
-        </div>
       `,
-      () => {
-        modalForm.onsubmit = (e) => {
+      "Lưu tiến độ",
+      (mForm, mDialog) => {
+        mForm.onsubmit = (e) => {
           e.preventDefault();
           const nextStatus = document.getElementById("f-member-status").value;
           if (task.audience === "team") {
@@ -2729,8 +2557,8 @@
             task.status = nextStatus;
           }
           saveState();
-          modal.close();
-          showToast("Đã lưu tiến độ của bạn!");
+          mDialog.close();
+          showToast("Đã cập nhật tiến độ");
           renderApp();
         };
       }
@@ -2739,14 +2567,13 @@
 
   function showAdminEventModal(eventId) {
     const existing = eventId ? state.events.find((ev) => ev.id === eventId) : null;
-    const ev = existing ? deepClone(existing) : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "" };
+    const ev = existing
+      ? deepClone(existing)
+      : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "" };
 
     openModal(
+      existing ? "Chỉnh sửa sự kiện" : "Thêm sự kiện mới",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">${existing ? "Chỉnh sửa sự kiện" : "+ Thêm sự kiện mới (tự tạo sẵn Mini-Sheet)"}</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
           <div class="field">
             <label for="f-ev-name">Tên sự kiện *</label>
@@ -2754,11 +2581,11 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-ev-date">Ngày bắt đầu</label>
+              <label for="f-ev-date">Bắt đầu</label>
               <input id="f-ev-date" type="date" value="${esc(ev.date)}" />
             </div>
             <div class="field">
-              <label for="f-ev-end">Ngày kết thúc</label>
+              <label for="f-ev-end">Kết thúc</label>
               <input id="f-ev-end" type="date" value="${esc(ev.endDate)}" />
             </div>
           </div>
@@ -2779,18 +2606,15 @@
             <input id="f-ev-url" type="url" value="${esc(ev.url)}" placeholder="https://docs.google.com/spreadsheets/d/..." />
           </div>
           <div class="field">
-            <label for="f-ev-note">Ghi chú / Lịch trùng</label>
+            <label for="f-ev-note">Ghi chú</label>
             <textarea id="f-ev-note">${esc(ev.note)}</textarea>
           </div>
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu sự kiện</button>
-        </div>
       `,
-      () => {
-        modalForm.onsubmit = (e) => {
+      "Lưu sự kiện",
+      (mForm, mDialog) => {
+        mForm.onsubmit = (e) => {
           e.preventDefault();
           const name = document.getElementById("f-ev-name").value.trim();
           const date = document.getElementById("f-ev-date").value;
@@ -2802,12 +2626,12 @@
           const errEl = document.getElementById("form-error");
 
           if (!name) {
-            errEl.textContent = "Vui lòng nhập tên sự kiện.";
+            errEl.textContent = "Nhập tên sự kiện.";
             errEl.classList.remove("hidden");
             return;
           }
           if (url && !SHEET_URL_RE.test(url)) {
-            errEl.textContent = "Dán link Google Sheet hợp lệ (bắt đầu bằng https://docs.google.com/spreadsheets/d/).";
+            errEl.textContent = "Link Google Sheet không hợp lệ.";
             errEl.classList.remove("hidden");
             return;
           }
@@ -2815,13 +2639,13 @@
           if (existing) {
             Object.assign(existing, { name, date, endDate, status, phase, url, note });
           } else {
-            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, url, note };
+            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, url, note, lockedForMembers: false };
             state.events.push(newEv);
             state.eventWorkbooks[newEv.id] = createDefaultEventWorkbook(newEv);
           }
           saveState();
-          modal.close();
-          showToast("Đã lưu sự kiện và khởi tạo sẵn Mini-Sheet!");
+          mDialog.close();
+          showToast("Đã lưu sự kiện");
           renderApp();
         };
       }
@@ -2830,35 +2654,34 @@
 
   function showAdminPersonModal(personId) {
     const existing = personId ? state.people.find((p) => p.id === personId) : null;
-    const p = existing ? deepClone(existing) : { name: "", email: "", role: "member", team: "Event", gen: 6, mssv: "", khoa: "K71", active: true };
+    const p = existing
+      ? deepClone(existing)
+      : { name: "", email: "", role: "member", team: "Event", gen: 6, mssv: "", khoa: "K71", active: true };
 
     openModal(
+      existing ? "Phân quyền tài khoản" : "Thêm tài khoản Operation",
       `
-        <div class="modal-head">
-          <h2 id="modal-title" class="modal-title">${existing ? "Cập nhật thành viên & Gmail" : "+ Thêm tài khoản thành viên mới"}</h2>
-          <button type="button" class="btn btn-ghost btn-sm js-close-modal">Đóng</button>
-        </div>
         <div class="form-stack">
           <div class="field">
             <label for="f-p-name">Họ và tên *</label>
-            <input id="f-p-name" required value="${esc(p.name)}" placeholder="VD: Nguyễn Văn A" />
+            <input id="f-p-name" required value="${esc(p.name)}" />
           </div>
           <div class="field">
-            <label for="f-p-email">Gmail đăng nhập Google *</label>
-            <input id="f-p-email" type="email" required value="${esc(p.email)}" placeholder="tenban@gmail.com" />
+            <label for="f-p-email">Gmail đăng nhập *</label>
+            <input id="f-p-email" type="email" required value="${esc(p.email)}" />
           </div>
           <div class="form-two-col">
             <div class="field">
               <label for="f-p-team">Mảng</label>
               <select id="f-p-team">
-                ${["Chung", "HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${p.team === tm ? "selected" : ""}>${tm === "Chung" ? "Ban Điều Hành" : tm}</option>`).join("")}
+                ${["Chung", "HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${p.team === tm ? "selected" : ""}>${tm === "Chung" ? "Admin / BĐH" : tm}</option>`).join("")}
               </select>
             </div>
             <div class="field">
-              <label for="f-p-role">Phân quyền</label>
+              <label for="f-p-role">Vai trò</label>
               <select id="f-p-role">
-                <option value="member" ${p.role !== "admin" ? "selected" : ""}>Thành viên (Member)</option>
-                <option value="admin" ${p.role === "admin" ? "selected" : ""}>Quản trị Operation (Admin)</option>
+                <option value="member" ${p.role !== "admin" ? "selected" : ""}>Thành viên</option>
+                <option value="admin" ${p.role === "admin" ? "selected" : ""}>Quản trị (Admin)</option>
               </select>
             </div>
           </div>
@@ -2873,30 +2696,27 @@
             </div>
           </div>
           <div class="field">
-            <label for="f-p-pw">${existing ? "Đặt lại mật khẩu mới (bỏ trống nếu giữ nguyên)" : "Mật khẩu đăng nhập ban đầu *"}</label>
-            <input id="f-p-pw" type="text" placeholder="${existing ? "Nhập mật khẩu mới nếu muốn cấp lại..." : "VD: Ope@2026"}" ${existing ? "" : "required"} />
+            <label for="f-p-pw">${existing ? "Cấp lại mật khẩu (để trống nếu giữ nguyên)" : "Mật khẩu ban đầu *"}</label>
+            <input id="f-p-pw" type="text" placeholder="${existing ? "Nhập mật khẩu mới..." : "VD: Ope@2026"}" ${existing ? "" : "required"} />
           </div>
-          <label class="checkbox-row">
+          <label class="check-line">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
-            <span>Cho phép tài khoản này đăng nhập bằng Gmail</span>
+            <span>Cho phép đăng nhập</span>
           </label>
-          <label class="checkbox-row">
+          <label class="check-line">
             <input id="f-p-edit-sheets" type="checkbox" ${p.canEditSheets !== false ? "checked" : ""} />
-            <span>Cho phép chỉnh sửa dữ liệu trong Sheet mảng & Mini-Sheet sự kiện</span>
+            <span>Cho phép chỉnh sửa dữ liệu Sheet mảng & Mini-Sheet</span>
           </label>
-          <label class="checkbox-row">
+          <label class="check-line">
             <input id="f-p-view-events" type="checkbox" ${p.canViewEvents !== false ? "checked" : ""} />
-            <span>Cho phép truy cập dữ liệu Mini-Sheet các sự kiện đang mở</span>
+            <span>Cho phép xem Mini-Sheet sự kiện đang mở</span>
           </label>
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-soft js-close-modal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu tài khoản & phân quyền</button>
-        </div>
       `,
-      () => {
-        modalForm.onsubmit = async (e) => {
+      "Lưu tài khoản",
+      (mForm, mDialog) => {
+        mForm.onsubmit = async (e) => {
           e.preventDefault();
           const name = document.getElementById("f-p-name").value.trim();
           const email = document.getElementById("f-p-email").value.trim().toLowerCase();
@@ -2904,12 +2724,12 @@
           const err = document.getElementById("form-error");
 
           if (!name || !email) {
-            err.textContent = "Vui lòng nhập đầy đủ Họ tên và Gmail.";
+            err.textContent = "Nhập đầy đủ họ tên và Gmail.";
             err.classList.remove("hidden");
             return;
           }
           if (!existing && (!pwReset || pwReset.length < 4)) {
-            err.textContent = "Vui lòng đặt mật khẩu ban đầu (ít nhất 4 ký tự).";
+            err.textContent = "Mật khẩu cần tối thiểu 4 ký tự.";
             err.classList.remove("hidden");
             return;
           }
@@ -2941,26 +2761,38 @@
             });
           }
           saveState();
-          modal.close();
-          showToast(`Đã lưu tài khoản Google cho ${name}!`);
+          mDialog.close();
+          showToast("Đã lưu tài khoản");
           renderApp();
         };
       }
     );
   }
 
+  // ---------- Delegated Interactive Bindings ----------
   function bindActionButtons(me) {
     document.querySelectorAll(".js-add-task").forEach((btn) => {
       btn.onclick = () => showAdminTaskModal(me, null, btn.dataset.defaultTeam || "HR");
     });
-    document.querySelectorAll(".js-edit-task").forEach((btn) => {
-      btn.onclick = () => {
-        if (me.role === "admin") showAdminTaskModal(me, btn.dataset.taskId);
-        else showMemberTaskModal(me, btn.dataset.taskId);
+
+    document.querySelectorAll(".js-edit-task").forEach((el) => {
+      el.onclick = (e) => {
+        if (e.target.closest(".js-nudge-task, a")) return;
+        if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
+        else showMemberTaskModal(me, el.dataset.taskId);
+      };
+      el.onkeydown = (e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".js-nudge-task, a")) {
+          e.preventDefault();
+          if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
+          else showMemberTaskModal(me, el.dataset.taskId);
+        }
       };
     });
+
     document.querySelectorAll(".js-nudge-task").forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
         const task = state.tasks.find((t) => t.id === btn.dataset.taskId);
         if (!task) return;
         const dispatchInfo = dispatchTaskNotification(me, task, true);
@@ -2968,18 +2800,30 @@
           renderNotificationsPopover(me);
           showEmailDispatchModal(dispatchInfo);
         } else {
-          showToast("Công việc này chưa gán người phụ trách để nhắc!");
+          showToast("Chưa gán người phụ trách để nhắc");
         }
       };
     });
+
     document.querySelectorAll(".js-add-event").forEach((btn) => {
       btn.onclick = () => showAdminEventModal(null);
     });
+
     document.querySelectorAll(".js-edit-event").forEach((btn) => {
-      btn.onclick = () => showAdminEventModal(btn.dataset.eventId);
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        showAdminEventModal(btn.dataset.eventId);
+      };
     });
-    document.querySelectorAll(".js-edit-person").forEach((btn) => {
-      btn.onclick = () => showAdminPersonModal(btn.dataset.personId);
+
+    document.querySelectorAll(".js-edit-person").forEach((el) => {
+      el.onclick = () => showAdminPersonModal(el.dataset.personId);
+      el.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          showAdminPersonModal(el.dataset.personId);
+        }
+      };
     });
   }
 
@@ -2991,7 +2835,7 @@
       normText,
       formatDateVN,
       formatRangeVN,
-      statusTone,
+      badgeClass,
       saveState,
       showToast,
       openModal,
@@ -3013,7 +2857,11 @@
 
     const parsed = parseRoute(me);
     if (parsed.route === "mine" && parsed.sub === "soon") {
+      filters.route = "mine";
       filters.taskStatus = "soon";
+    } else if (parsed.route === "tasks" && parsed.sub === "issues") {
+      filters.route = "tasks";
+      filters.taskStatus = "issues";
     } else if (filters.route !== parsed.route) {
       filters.route = parsed.route;
       filters.taskQuery = "";
@@ -3027,12 +2875,14 @@
     if (parsed.route === "home") renderHomeView(me);
     else if (parsed.route === "event") SHEETS.renderEventWorkspace(buildSheetContext(me), parsed.eventId, parsed.eventTab);
     else if (parsed.route === "events") renderEventsPage(me);
-    else if (parsed.route === "meetings") renderMeetingsPage(me);
     else if (parsed.route === "people") renderPeoplePage(me);
     else renderTaskOrDeptPage(me, parsed.route);
   }
 
-  // Global Header Controls
+  // Static Header Icons & Global Popover Listeners
+  document.getElementById("notif-bell-icon").innerHTML = ICONS.bell;
+  document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
+
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {
     mobileMenuOpen = !mobileMenuOpen;
     document.getElementById("mobile-drawer").classList.toggle("hidden", !mobileMenuOpen);
@@ -3042,8 +2892,21 @@
   document.getElementById("notif-bell-btn").addEventListener("click", (e) => {
     e.stopPropagation();
     notifOpen = !notifOpen;
+    profileOpen = false;
+    document.getElementById("profile-popover").classList.add("hidden");
+    document.getElementById("profile-menu-btn").setAttribute("aria-expanded", "false");
     document.getElementById("notif-popover").classList.toggle("hidden", !notifOpen);
     document.getElementById("notif-bell-btn").setAttribute("aria-expanded", notifOpen ? "true" : "false");
+  });
+
+  document.getElementById("profile-menu-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    profileOpen = !profileOpen;
+    notifOpen = false;
+    document.getElementById("notif-popover").classList.add("hidden");
+    document.getElementById("notif-bell-btn").setAttribute("aria-expanded", "false");
+    document.getElementById("profile-popover").classList.toggle("hidden", !profileOpen);
+    document.getElementById("profile-menu-btn").setAttribute("aria-expanded", profileOpen ? "true" : "false");
   });
 
   document.addEventListener("click", (e) => {
@@ -3052,12 +2915,17 @@
       document.getElementById("notif-popover").classList.add("hidden");
       document.getElementById("notif-bell-btn").setAttribute("aria-expanded", "false");
     }
+    if (profileOpen && !e.target.closest(".profile-wrap")) {
+      profileOpen = false;
+      document.getElementById("profile-popover").classList.add("hidden");
+      document.getElementById("profile-menu-btn").setAttribute("aria-expanded", "false");
+    }
   });
 
   document.getElementById("reset-demo-btn").addEventListener("click", () => {
     state = createSeedState();
     saveState();
-    showToast("Đã khôi phục dữ liệu mẫu ban đầu.");
+    showToast("Đã đặt lại dữ liệu gốc");
     renderApp();
   });
 
