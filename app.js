@@ -292,7 +292,7 @@
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
       wrap.classList.remove("is-saving");
-      txtEl.textContent = text || "Đã lưu vừa xong";
+      txtEl.textContent = text || "Đã lưu";
     }, 280);
   }
 
@@ -302,7 +302,7 @@
     } catch (_err) {
       // ignore storage quota
     }
-    flashSyncStatus("Đã lưu tự động");
+    flashSyncStatus("Đã lưu");
     if (toastMessage) {
       showToast(toastMessage);
     }

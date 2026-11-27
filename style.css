@@ -143,8 +143,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 
 /* (b) Logo sits directly on the white header bar — NO inner border box! */
@@ -1320,7 +1320,7 @@ a {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  min-width: 740px;
+  min-width: 860px;
 }
 .sheet-table th {
   text-align: left;
@@ -1950,6 +1950,7 @@ a {
 /* Responsive */
 @media (max-width: 1080px) {
   .sync-indicator { display: none; }
+  .header-container { flex-wrap: wrap; }
   .nav-desktop {
     order: 3;
     flex-basis: 100%;
