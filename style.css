@@ -7342,6 +7342,14 @@ select {
   padding: 6px 8px;
   vertical-align: middle;
 }
+.task-sheet-table .sheet-inp,
+.task-sheet-table .sheet-sel {
+  width: 100%;
+  box-sizing: border-box;
+}
+.task-sheet-table .js-ts-status {
+  min-width: 112px;
+}
 .tsheet-quick-row {
   background: #FFF9DC !important;
   border-bottom: 2px solid var(--ink);
