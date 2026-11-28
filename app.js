@@ -432,7 +432,13 @@
 
   function getVisibleTasks(me) {
     if (me.role === "admin") return state.tasks;
-    return state.tasks.filter((t) => t.team === me.team || isAssignedTo(t, me));
+    // Strict Member Privacy: Members ONLY see tasks assigned to themselves OR shared team-wide tasks of their own department!
+    return state.tasks.filter(
+      (t) =>
+        t.owner === me.id ||
+        t.support === me.id ||
+        (t.audience === "team" && t.team === me.team)
+    );
   }
 
   function sortEventsChronologically(list) {

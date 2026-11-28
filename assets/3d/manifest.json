@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "dracoDecoderPath": "assets/3d/draco/",
+  "sceneGlb": null,
+  "modular": {
+    "deskPod": null,
+    "character": null,
+    "props": null
+  }
+}
