@@ -1362,22 +1362,15 @@
 
     appEl.innerHTML = `
       <div class="login-shell">
-        <section class="login-box" aria-labelledby="login-heading">
-          ${ART.loginClubScene()}
-          <div class="login-head">
-            <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
+        <section class="login-box" aria-labelledby="login-heading" style="max-width:410px;padding:24px 28px 26px;">
+          <div class="login-head" style="gap:14px;margin-bottom:22px;">
+            <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:20px;width:auto;opacity:0.95;" />
+            ${ART.loginClubScene()}
             ${ART.loginDoodleBadge()}
-            <div>
-              <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
-              <p class="login-sub">Không gian điều phối nội bộ Ban Operation</p>
-            </div>
+            <h1 id="login-heading" class="login-title" style="margin:0;font-size:23px;font-weight:800;letter-spacing:0.01em;">operation</h1>
           </div>
 
-          <div class="form-stack" style="gap:14px;">
-            <div style="padding:12px 14px;background:#FFFDF6;border:1.8px solid var(--ink);border-radius:10px;font-size:13px;line-height:1.5;color:var(--ink-secondary);">
-              Đăng nhập trực tiếp bằng <strong>tài khoản Google</strong> đã được Admin CLB cấp quyền. Hệ thống không mở đăng ký tự do.
-            </div>
-
+          <div class="form-stack" style="gap:12px;">
             <div id="login-error" class="form-alert hidden" role="alert"></div>
 
             <button id="google-login-btn" type="button" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;justify-content:center;gap:10px;">
@@ -1385,17 +1378,10 @@
               <span id="google-login-label">Đăng nhập bằng Google</span>
               ${ICONS.arrowRight}
             </button>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-muted);padding-top:2px;">
-              <span>Chỉ dành cho thành viên trong danh sách phân quyền</span>
-              <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Hướng dẫn</button>
-            </div>
           </div>
         </section>
       </div>
     `;
-
-    document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
 
     const googleBtn = document.getElementById("google-login-btn");
     const googleLabel = document.getElementById("google-login-label");
