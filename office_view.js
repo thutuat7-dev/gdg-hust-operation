@@ -967,20 +967,23 @@
     // ========================================================================
     // ALWAYS-VISIBLE BOTTOM QUICK CHAT, 4 ACTIONS, PRIVATE DM & LIVE MIC BAR
     // ========================================================================
+    let lastBottomDockSig = "";
+    let lastAdminDockSig = "";
+
     function getMySpeechAnchor() {
       const meRecNow = deskRecords.find((r) => r.person.id === me.id) || myRecord;
       if (runtime.meAtOwnDesk && meRecNow) {
         return {
           gx: meRecNow.gx,
           gy: meRecNow.gy,
-          z: (meRecNow.zBase || 0) + 92,
+          z: (meRecNow.zBase || 0) + 100,
         };
       }
       const isSofaSit = runtime.mePose === "sit";
       return {
         gx: runtime.meGx,
         gy: runtime.meGy,
-        z: isSofaSit ? 86 : 92,
+        z: isSofaSit ? 96 : 112,
       };
     }
 
@@ -1099,6 +1102,21 @@
           : { micOn: false, targetPersonId: "", needsAudioUnlock: false, activeSpeakers: [] };
 
       const micActive = Boolean(voiceState.micOn);
+      const peersOnlineKey = peersList.map((r) => `${r.code}:${r.isOnline ? 1 : 0}`).join(",");
+      const nextDockSig = [
+        targetRec ? targetRec.code : "",
+        showAssign ? "1" : "0",
+        micActive ? "1" : "0",
+        voiceState.targetPersonId || "",
+        voiceState.needsAudioUnlock ? "1" : "0",
+        peersOnlineKey,
+      ].join("|");
+
+      if (!options.force && nextDockSig === lastBottomDockSig && miniDock.children.length > 0) {
+        return;
+      }
+      lastBottomDockSig = nextDockSig;
+
       let micBtnLabel = targetPerson ? `Gọi ${targetShort}` : "Bật Mic";
       if (micActive) {
         if (voiceState.targetPersonId) {
@@ -1167,8 +1185,8 @@
               <img src="assets/club/char_stand.png" alt="" class="px-art" style="height:14px;width:auto;" />
               <span>Nhảy</span>
             </button>
-            <button type="button" class="px-md-btn px-md-act" id="md-act-tea" title="Mời trà cả phòng">
-              <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:14px;width:auto;" />
+            <button type="button" class="px-md-btn px-md-act" id="md-act-tea" title="Mời trà & chill nhạc">
+              <img src="assets/club/disk.png" alt="" class="px-art" style="height:14px;width:auto;" />
               <span>Mời trà</span>
             </button>
             <button type="button" class="px-md-btn px-md-act" id="md-act-rush" title="Cổ vũ chạy deadline">
@@ -2375,6 +2393,9 @@
       deskRecords = buildDeskRecords(state, me);
       renderBottomDock({ force: false });
       if (me.role === "admin" && adminDockEl) {
+        const nextAdminSig = deskRecords.map((r) => `${r.code}:${r.isOnline ? 1 : 0}`).join("|");
+        if (nextAdminSig === lastAdminDockSig && adminDockEl.children.length > 0) return;
+        lastAdminDockSig = nextAdminSig;
         adminDockEl.innerHTML = `
           <span class="px-dock-title">Trạng thái bàn:</span>
           ${deskRecords
@@ -3087,7 +3108,7 @@
           const bubbleGx = peer.atOwnDesk === false ? peer.gx : senderRec.gx;
           const bubbleGy = peer.atOwnDesk === false ? peer.gy : senderRec.gy;
           const bubbleZ =
-            peer.atOwnDesk === false ? (isSofaSit ? 86 : 92) : (senderRec.zBase || 0) + 92;
+            peer.atOwnDesk === false ? (isSofaSit ? 96 : 112) : (senderRec.zBase || 0) + 100;
           pushSpeechBubble(
             bubbleGx,
             bubbleGy,
