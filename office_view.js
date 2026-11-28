@@ -1376,6 +1376,9 @@
       else if (mode === "note") renderClubPixelNote();
       else if (mode === "cat_game") renderCatChaseMiniGame();
     }
+    if (window.GDG_OFFICE) {
+      window.GDG_OFFICE.openCorkboard = () => openOverlay("note");
+    }
 
     // 1. CLUB-THEMED ILLUSTRATED PIXEL RELEASE CALENDAR (Inspired by NANATOUR Poster + Club Pixel Kit!)
     function renderClubReleaseCalendar() {

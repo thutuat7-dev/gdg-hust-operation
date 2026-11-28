@@ -1121,7 +1121,7 @@
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
@@ -1135,7 +1135,7 @@
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "Event", href: "#Event/workspaces", label: "Event", dot: "dot-blue", colorKey: "Event" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
@@ -1147,7 +1147,7 @@
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
@@ -1157,7 +1157,7 @@
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
         { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
@@ -1165,7 +1165,7 @@
       { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
       { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
       { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", colorKey: "Event" },
-      { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+      { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
     ];
   }
 
@@ -1925,6 +1925,7 @@
           </div>
           <div class="wf-home-actions">
             <a href="#tasks" class="wf-cta-primary">Mở Bảng Sheet Giao Việc →</a>
+            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
             <a href="#events/docs" class="wf-cta-secondary">Sổ Kho Drive</a>
             <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn</button>
           </div>
@@ -1944,7 +1945,8 @@
             <a href="#mine" class="wf-cta-primary">
               <span>Vào Việc của tôi (${myOpenCount} việc cần làm) →</span>
             </a>
-            <button type="button" class="wf-cta-guide js-open-guide">? Xem hướng dẫn từng bước</button>
+            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
+            <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn từng bước</button>
           </div>
         </section>
       `;
@@ -5361,6 +5363,14 @@
   function bindActionButtons(me) {
     document.querySelectorAll(".js-open-guide").forEach((btn) => {
       btn.onclick = () => showHelpGuideModal(me);
+    });
+
+    document.querySelectorAll(".js-open-corkboard").forEach((btn) => {
+      btn.onclick = () => {
+        if (window.GDG_OFFICE && typeof window.GDG_OFFICE.openCorkboard === "function") {
+          window.GDG_OFFICE.openCorkboard();
+        }
+      };
     });
 
     document.querySelectorAll(".js-add-task").forEach((btn) => {

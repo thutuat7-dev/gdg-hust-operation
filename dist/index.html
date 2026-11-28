@@ -10012,11 +10012,11 @@ a.gw-badge:hover {
         & Realistic Natural Oak Wood + Speckled Cork Task Pinboard
    ========================================================================== */
 
-/* 1. Prominent Header `? Hướng dẫn` Pill Button */
+/* 1. Prominent Header `? Hướng dẫn` Pill Button & Unclipped Desktop Nav */
 #help-btn {
   width: auto !important;
-  padding: 0 11px !important;
-  gap: 5px;
+  padding: 0 10px !important;
+  gap: 4px;
   background: #FFF9DB;
   border-color: #18191C;
   font-size: 12px;
@@ -10028,6 +10028,23 @@ a.gw-badge:hover {
 }
 .help-btn-lbl {
   white-space: nowrap;
+}
+@media (max-width: 1380px) {
+  .brand-img {
+    height: 21px;
+  }
+  .nav-desktop {
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+  .nav-tab {
+    padding: 0 8px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .sync-indicator span:not(.sync-dot) {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
   .help-btn-lbl {
@@ -10134,6 +10151,22 @@ a.gw-badge:hover {
   font-weight: 800;
   text-decoration: none;
 }
+.wf-cta-cork {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1.5px solid #784D18;
+  background: linear-gradient(180deg, #F6DDA9 0%, #E7BE78 100%);
+  color: #3E2206;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wf-cta-cork:hover {
+  background: linear-gradient(180deg, #FCE7BA 0%, #ECC989 100%);
+}
 .wf-cta-guide {
   display: inline-flex;
   align-items: center;
@@ -10181,29 +10214,30 @@ a.gw-badge:hover {
 
 .wf-step-circle {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 1.6px solid #18191C;
+  border: 1.8px solid #18191C;
   background: #FFFFFF;
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   font-weight: 900;
+  line-height: 1;
   color: #18191C;
 }
-.wf-step-pill strong {
+.wf-step-pill > div > strong {
   display: block;
   font-size: 13px;
   font-weight: 900;
   color: #18191C;
   margin-bottom: 2px;
 }
-.wf-step-pill span {
+.wf-step-pill > div > span {
   display: block;
   font-size: 11.5px;
-  line-height: 1.35;
+  line-height: 1.38;
   color: #475569;
 }
 
@@ -10532,16 +10566,16 @@ a.gw-badge:hover {
   background: linear-gradient(90deg, #FEF9C3 0%, #EFF6FF 100%);
   border: 1.6px solid #18191C;
 }
-.guide-welcome-banner strong {
+.guide-welcome-banner > div > strong {
   display: block;
   font-size: 13.5px;
   color: #0F172A;
   margin-bottom: 2px;
 }
-.guide-welcome-banner span {
+.guide-welcome-banner > div > span {
   display: block;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.44;
   color: #334155;
 }
 
@@ -25550,6 +25584,9 @@ This typically indicates that your device does not have a healthy Internet conne
       else if (mode === "note") renderClubPixelNote();
       else if (mode === "cat_game") renderCatChaseMiniGame();
     }
+    if (window.GDG_OFFICE) {
+      window.GDG_OFFICE.openCorkboard = () => openOverlay("note");
+    }
 
     // 1. CLUB-THEMED ILLUSTRATED PIXEL RELEASE CALENDAR (Inspired by NANATOUR Poster + Club Pixel Kit!)
     function renderClubReleaseCalendar() {
@@ -28982,7 +29019,7 @@ This typically indicates that your device does not have a healthy Internet conne
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
@@ -28996,7 +29033,7 @@ This typically indicates that your device does not have a healthy Internet conne
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "Event", href: "#Event/workspaces", label: "Event", dot: "dot-blue", colorKey: "Event" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
@@ -29008,7 +29045,7 @@ This typically indicates that your device does not have a healthy Internet conne
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
@@ -29018,7 +29055,7 @@ This typically indicates that your device does not have a healthy Internet conne
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
         { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
-        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
@@ -29026,7 +29063,7 @@ This typically indicates that your device does not have a healthy Internet conne
       { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
       { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
       { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", colorKey: "Event" },
-      { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
+      { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
     ];
   }
 
@@ -29786,6 +29823,7 @@ This typically indicates that your device does not have a healthy Internet conne
           </div>
           <div class="wf-home-actions">
             <a href="#tasks" class="wf-cta-primary">Mở Bảng Sheet Giao Việc →</a>
+            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
             <a href="#events/docs" class="wf-cta-secondary">Sổ Kho Drive</a>
             <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn</button>
           </div>
@@ -29805,7 +29843,8 @@ This typically indicates that your device does not have a healthy Internet conne
             <a href="#mine" class="wf-cta-primary">
               <span>Vào Việc của tôi (${myOpenCount} việc cần làm) →</span>
             </a>
-            <button type="button" class="wf-cta-guide js-open-guide">? Xem hướng dẫn từng bước</button>
+            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
+            <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn từng bước</button>
           </div>
         </section>
       `;
@@ -33222,6 +33261,14 @@ This typically indicates that your device does not have a healthy Internet conne
   function bindActionButtons(me) {
     document.querySelectorAll(".js-open-guide").forEach((btn) => {
       btn.onclick = () => showHelpGuideModal(me);
+    });
+
+    document.querySelectorAll(".js-open-corkboard").forEach((btn) => {
+      btn.onclick = () => {
+        if (window.GDG_OFFICE && typeof window.GDG_OFFICE.openCorkboard === "function") {
+          window.GDG_OFFICE.openCorkboard();
+        }
+      };
     });
 
     document.querySelectorAll(".js-add-task").forEach((btn) => {
