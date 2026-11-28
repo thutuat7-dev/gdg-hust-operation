@@ -1,75 +1,59 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model — GDG-HUST Operation Workspace (v24)
+// Assumed Data Model — GDG-HUST Operation Workspace (v26)
 // ===============================================================
 //
-// Authentication (Zero-PII Unauthenticated / Anonymous-Blocked):
-//   - All clients MUST sign in via Firebase Email/Password
-//     Authentication (request.auth != null &&
-//     request.auth.token.firebase.sign_in_provider == 'password' &&
-//     request.auth.token.email is string &&
-//     request.auth.token.email.size() >= 5).
-//   - Unauthenticated requests (request.auth == null) AND
-//     Anonymous Auth tokens (sign_in_provider == 'anonymous') are
-//     strictly rejected (403) across all reads and writes.
+// Authentication & Whitelist-Only Access Control (Zero Public Signup):
+//   - Supported providers (`isSignedIn()`):
+//       * Google Sign-In (`sign_in_provider == 'google.com'`)
+//       * Provisioned Email/Password (`sign_in_provider == 'password'`)
+//     Unauthenticated requests and Anonymous Auth are strictly rejected (403).
+//   - Authorization (`isAuthorizedMember()`):
+//       * Root club owners (`isRootOwner()`) OR
+//       * Active allowlisted members (`exists(/op_allowlist/$(myEmail()))`
+//         with `active == true`).
+//     Non-whitelisted Google accounts cannot read or write ANY club data
+//     and cannot list `/op_allowlist` (they may only `get` their own
+//     `/op_allowlist/$(myEmail())` document to check access status).
+//
+// Collection 0: /op_allowlist/{emailId}
+//   Dynamic member & admin email whitelist managed by authorized admins.
+//   Document ID: emailId (lowercase email string, length 5..120)
+//   Fields (all 5 required, no extraneous fields):
+//     - email:     string (required, immutable, lowercase, must equal {emailId})
+//     - personId:  string (required, length 2..40) - mapped club member ID (e.g., NS-01)
+//     - role:      string (required, in ['admin', 'member'])
+//     - active:    bool   (required)
+//     - updatedAt: int    (required, > 0, <= 9999999999999) - epoch ms
 //
 // Collection 1: /op_slices/{sliceId}
-//   Shared club workspace state slices (including clubRoster PII
-//   stored exclusively server-side behind Email/Password Auth).
-//   Deletions are forbidden.
+//   Shared club workspace state slices (including clubRoster PII).
+//   Accessible ONLY to `isAuthorizedMember()`. Deletions are forbidden.
 //   Document ID: sliceId in ['clubRoster', 'people', 'tasks',
 //     'events', 'eventWorkbooks', 'hrTracker', 'prPartners',
 //     'meetings', 'notifications', 'meta']
 //   Fields (all 5 required, no extraneous fields):
 //     - sliceId:   string (required, immutable, must equal {sliceId})
-//     - json:      string (required, length 2..750000) - serialized slice state
-//     - updatedAt: number (required, > 0, <= 9999999999999) - epoch ms
-//     - updatedBy: string (required, length 1..40) - club member ID / actor
-//     - clientId:  string (required, length 1..64) - originating tab/client ID
+//     - json:      string (required, length 2..750000)
+//     - updatedAt: number (required, > 0, <= 9999999999999)
+//     - updatedBy: string (required, length 1..40)
+//     - clientId:  string (required, length 1..64)
 //
 // Collection 2: /op_presence/{personId}
 //   Real-time online presence, 3D pixel-office coordinates, sofa/dance
-//   emotes, live mic indicator, and public/private speech-bubble signals
-//   per club member ID (e.g., NS-01, CLB-01).
-//   Multi-device note: Updates allow taking over presence for personId
-//   provided the caller is Email/Password-authenticated and sets
-//   request.resource.data.uid == request.auth.uid.
-//   Deletions require resource.data.uid == request.auth.uid.
+//   emotes, live mic indicator, and public/private speech-bubble signals.
+//   Accessible ONLY to `isAuthorizedMember()`.
+//   Provider-switch / multi-device note: Updates do NOT lock personId to a
+//   stale `resource.data.uid` (so switching from password login to Google
+//   Sign-In seamlessly updates presence), provided `request.resource.data.uid == request.auth.uid`.
+//   Deletions require `isAuthorizedAdmin()` or `resource.data.uid == request.auth.uid`.
 //   Document ID: personId (string, length 1..40)
-//   Fields (12 core required + 2 v24 fields allowed, no extraneous fields):
-//     - personId:     string (required, immutable, must equal {personId})
-//     - uid:          string (required, must equal request.auth.uid)
-//     - tabId:        string (required, length 1..64)
-//     - online:       bool   (required)
-//     - atOwnDesk:    bool   (required)
-//     - gx:           number (required, range -5..30)
-//     - gy:           number (required, range -5..30)
-//     - pose:         string (required, in ['stand', 'walkA', 'walkB', 'hello', 'hooray', 'sit', 'dance'])
-//     - chatId:       string (required, length 0..64)
-//     - chatText:     string (required, length 0..240)
-//     - chatFromName: string (required, length 0..60)
-//     - chatToId:     string (optional/v24, length 0..40) - private chat recipient ID or ""
-//     - micOn:        bool   (optional/v24) - live WebRTC microphone indicator
-//     - lastSeen:     number (required, > 0, <= 9999999999999) - epoch ms
 //
 // Collection 3: /op_rtc/{signalId}
-//   Ephemeral WebRTC voice signaling documents between online club tabs.
-//   Either Email/Password-authenticated caller or callee tab may clean up
-//   stale signaling documents via delete.
+//   Ephemeral WebRTC voice signaling documents between authorized club tabs.
+//   Accessible ONLY to `isAuthorizedMember()`.
 //   Document ID: signalId (string, length 1..140)
-//   Fields (all 11 required, no extraneous fields):
-//     - signalId:       string (required, immutable, must equal {signalId})
-//     - uid:            string (required, must equal request.auth.uid)
-//     - fromTab:        string (required, length 1..64)
-//     - fromId:         string (required, length 1..40)
-//     - fromName:       string (required, length 0..60)
-//     - toTab:          string (required, length 1..64)
-//     - toId:           string (required, length 0..40)
-//     - kind:           string (required, in ['offer', 'answer', 'hangup'])
-//     - sdp:            string (required, length 0..30000)
-//     - candidatesJson: string (required, length 0..30000)
-//     - updatedAt:      number (required, > 0, <= 9999999999999) - epoch ms
 //
 // ===============================================================
 
@@ -77,25 +61,61 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Helper Functions
+    // Authentication & RBAC Whitelist Helpers
     // ===============================================================
 
-    function isAuthenticated() {
+    function isSignedIn() {
       return request.auth != null &&
+             request.auth.uid != null &&
              'firebase' in request.auth.token &&
-             request.auth.token.firebase.sign_in_provider == 'password' &&
+             (request.auth.token.firebase.sign_in_provider == 'google.com' ||
+              request.auth.token.firebase.sign_in_provider == 'password') &&
              'email' in request.auth.token &&
              request.auth.token.email is string &&
              request.auth.token.email.size() >= 5 &&
              request.auth.token.email.size() <= 254;
     }
 
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isRootOwner() {
+      return isSignedIn() &&
+             (myEmail() in [
+               'thutuat7@gmail.com',
+               'thunguyenmh0424@gmail.com',
+               'gdgoc.hust@gmail.com',
+               'duongninh225@gmail.com'
+             ]);
+    }
+
+    function isAllowlisted() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/op_allowlist/$(myEmail())) &&
+             get(/databases/$(database)/documents/op_allowlist/$(myEmail())).data.active == true;
+    }
+
+    function isAuthorizedMember() {
+      return isRootOwner() || isAllowlisted();
+    }
+
+    function isAuthorizedAdmin() {
+      return isRootOwner() ||
+             (isAllowlisted() &&
+              get(/databases/$(database)/documents/op_allowlist/$(myEmail())).data.role == 'admin');
+    }
+
+    // ===============================================================
+    // Generic Validation Helpers
+    // ===============================================================
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthorizedMember() && request.auth.uid == userId;
     }
 
     function isDocOwner() {
-      return isAuthenticated() &&
+      return isAuthorizedMember() &&
              resource.data.uid is string &&
              request.auth.uid == resource.data.uid;
     }
@@ -132,6 +152,24 @@ service cloud.firestore {
     // ===============================================================
     // Domain Validators (Used in BOTH create and update)
     // ===============================================================
+
+    function isValidAllowlistDoc(data, emailId) {
+      return emailId is string &&
+             emailId.size() >= 5 &&
+             emailId.size() <= 120 &&
+             emailId == emailId.lower() &&
+             hasExactFields(['email', 'personId', 'role', 'active', 'updatedAt']) &&
+             data.email is string &&
+             data.email == emailId &&
+             data.personId is string &&
+             data.personId.size() >= 2 &&
+             data.personId.size() <= 40 &&
+             data.role is string &&
+             data.role in ['admin', 'member'] &&
+             data.active is bool &&
+             data.updatedAt is int &&
+             isValidEpochMs(data.updatedAt);
+    }
 
     function isValidSliceId(sliceId) {
       return sliceId in [
@@ -280,12 +318,30 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
+    // Email whitelist & role directory (managed exclusively by admins)
+    match /op_allowlist/{emailId} {
+      allow get: if isSignedIn() &&
+                    (myEmail() == emailId || isAuthorizedAdmin());
+      allow list: if isAuthorizedAdmin();
+      allow create: if isAuthorizedAdmin() &&
+                       isValidAllowlistDoc(request.resource.data, emailId);
+      allow update: if isAuthorizedAdmin() &&
+                       isValidAllowlistDoc(request.resource.data, emailId) &&
+                       fieldUnchanged('email');
+      allow delete: if isAuthorizedAdmin() &&
+                       !(emailId in [
+                         'thutuat7@gmail.com',
+                         'thunguyenmh0424@gmail.com',
+                         'gdgoc.hust@gmail.com'
+                       ]);
+    }
+
     // Shared club workspace state slices
     match /op_slices/{sliceId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
                        isValidOpSlice(request.resource.data, sliceId);
-      allow update: if isAuthenticated() &&
+      allow update: if isAuthorizedMember() &&
                        isValidOpSlice(request.resource.data, sliceId) &&
                        fieldUnchanged('sliceId');
       allow delete: if false;
@@ -293,24 +349,24 @@ service cloud.firestore {
 
     // Real-time member office presence, emotes, mic indicator & speech-bubble state
     match /op_presence/{personId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
                        isValidOpPresence(request.resource.data, personId);
-      allow update: if isAuthenticated() &&
+      allow update: if isAuthorizedMember() &&
                        isValidOpPresence(request.resource.data, personId) &&
                        fieldUnchanged('personId');
-      allow delete: if isDocOwner();
+      allow delete: if isAuthorizedAdmin() || isDocOwner();
     }
 
-    // Ephemeral WebRTC voice signaling documents between online club tabs
+    // Ephemeral WebRTC voice signaling documents between authorized club tabs
     match /op_rtc/{signalId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
                        isValidOpRtcSignal(request.resource.data, signalId);
-      allow update: if isAuthenticated() &&
+      allow update: if isAuthorizedMember() &&
                        isValidOpRtcSignal(request.resource.data, signalId) &&
                        fieldUnchanged('signalId');
-      allow delete: if isAuthenticated();
+      allow delete: if isAuthorizedMember();
     }
 
     // Default deny for all unmatched paths

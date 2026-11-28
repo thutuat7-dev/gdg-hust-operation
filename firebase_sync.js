@@ -895,6 +895,118 @@
     }
   }
 
+  const ROOT_OWNER_EMAILS = [
+    "thutuat7@gmail.com",
+    "thunguyenmh0424@gmail.com",
+    "gdgoc.hust@gmail.com",
+    "duongninh225@gmail.com",
+  ];
+  const GOOGLE_REDIRECT_KEY = "gdg_hust_google_redirect_v26";
+
+  async function verifyEmailAllowlisted(cleanEmail) {
+    if (!cleanEmail) return false;
+    if (ROOT_OWNER_EMAILS.includes(cleanEmail)) return true;
+    if (!db) return false;
+    try {
+      const snap = await db.collection("op_allowlist").doc(cleanEmail).get();
+      return Boolean(snap && snap.exists && snap.data() && snap.data().active === true);
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  async function finalizeVerifiedUserSession(user) {
+    const cleanEmail = String((user && user.email) || "").trim().toLowerCase();
+    if (!user || !user.uid || !cleanEmail) {
+      return { ok: false, code: "NO_EMAIL" };
+    }
+    const allowed = await verifyEmailAllowlisted(cleanEmail);
+    if (!allowed) {
+      try {
+        await fbAuth.signOut();
+      } catch (_e) {}
+      return { ok: false, code: "NOT_ALLOWLISTED", email: cleanEmail };
+    }
+
+    authUid = user.uid;
+    authEmail = cleanEmail;
+    isReady = true;
+    try {
+      sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify({ email: cleanEmail, uid: authUid }));
+    } catch (_e) {}
+    startRealtimeStreams();
+    await waitForPeopleReady(4500);
+    if (appHooks && typeof appHooks.onCloudConnected === "function") {
+      appHooks.onCloudConnected();
+    }
+    return { ok: true, email: cleanEmail, uid: authUid };
+  }
+
+  async function signInWithGoogle() {
+    if (!initFirebaseCore() || !fbAuth || !window.firebase.auth.GoogleAuthProvider) {
+      return { ok: false, code: "SDK_UNAVAILABLE" };
+    }
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    try {
+      const cred = await fbAuth.signInWithPopup(provider);
+      if (cred && cred.user) {
+        return await finalizeVerifiedUserSession(cred.user);
+      }
+      return { ok: false, code: "CANCELLED" };
+    } catch (err) {
+      const code = String((err && err.code) || "");
+      if (code === "auth/popup-blocked") {
+        try {
+          sessionStorage.setItem(GOOGLE_REDIRECT_KEY, "1");
+        } catch (_e) {}
+        await fbAuth.signInWithRedirect(provider);
+        return { ok: false, code: "REDIRECTING" };
+      }
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        return { ok: false, code: "CANCELLED" };
+      }
+      console.warn("[GDG_CLOUD] Google Sign-In warning:", code, err && err.message ? err.message : err);
+      return { ok: false, code: code || "GOOGLE_AUTH_ERROR" };
+    }
+  }
+
+  async function syncMemberAllowlist(person, previousEmail) {
+    if (!isReady || !db || !authUid || !person || !person.id) return;
+    const cleanEmail = String(person.email || "").trim().toLowerCase();
+    const prevClean = String(previousEmail || "").trim().toLowerCase();
+
+    if (prevClean && prevClean !== cleanEmail && !ROOT_OWNER_EMAILS.includes(prevClean)) {
+      try {
+        await db.collection("op_allowlist").doc(prevClean).delete();
+      } catch (_e) {}
+    }
+
+    if (cleanEmail && cleanEmail.includes("@") && cleanEmail.length >= 5 && cleanEmail.length <= 120) {
+      try {
+        await db.collection("op_allowlist").doc(cleanEmail).set({
+          email: cleanEmail,
+          personId: String(person.id).slice(0, 40),
+          role: person.role === "admin" ? "admin" : "member",
+          active: Boolean(person.active),
+          updatedAt: Date.now(),
+        });
+      } catch (err) {
+        console.warn("[GDG_CLOUD] syncMemberAllowlist warning:", err && err.message ? err.message : err);
+      }
+    }
+  }
+
+  async function syncAllAllowlist(peopleList) {
+    if (!isReady || !db || !authUid || !Array.isArray(peopleList)) return;
+    for (const p of peopleList) {
+      if (p && p.id && p.email) {
+        await syncMemberAllowlist(p, "");
+      }
+    }
+  }
+
   async function sendPasswordResetGmail(email) {
     const cleanEmail = String(email || "").trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes("@")) return { ok: false };
@@ -916,11 +1028,33 @@
       if (handledInitial) return;
       handledInitial = true;
       if (!user || !user.uid || !user.email) return;
-      if (!sessionStorage.getItem(SESSION_AUTH_KEY)) return;
+
+      const fromRedirect = Boolean(sessionStorage.getItem(GOOGLE_REDIRECT_KEY));
+      if (fromRedirect) {
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_KEY);
+        } catch (_e) {}
+      }
+      if (!sessionStorage.getItem(SESSION_AUTH_KEY) && !fromRedirect) return;
+
+      const cleanEmail = user.email.toLowerCase();
+      const allowed = await verifyEmailAllowlisted(cleanEmail);
+      if (!allowed) {
+        try {
+          await fbAuth.signOut();
+        } catch (_e) {}
+        if (appHooks && typeof appHooks.onGoogleAuthRejected === "function") {
+          appHooks.onGoogleAuthRejected(cleanEmail);
+        }
+        return;
+      }
 
       authUid = user.uid;
-      authEmail = user.email.toLowerCase();
+      authEmail = cleanEmail;
       isReady = true;
+      try {
+        sessionStorage.setItem(SESSION_AUTH_KEY, JSON.stringify({ email: cleanEmail, uid: authUid }));
+      } catch (_e) {}
       startRealtimeStreams();
       await waitForPeopleReady(4500);
       if (latestLocalPresence && latestLocalPresence.online) {
@@ -951,11 +1085,14 @@
   window.GDG_CLOUD = {
     CLIENT_ID,
     registerAppHooks,
+    signInWithGoogle,
     signInMember,
     signOutMember,
     changeMemberPassword,
     provisionNewMemberAuth,
     sendPasswordResetGmail,
+    syncMemberAllowlist,
+    syncAllAllowlist,
     pushState,
     publishPresence,
     markOffline,

@@ -2,7 +2,18 @@
   "auth": {
     "providers": {
       "anonymous": false,
-      "emailPassword": true
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "GDG-HUST Operation",
+        "supportEmail": "thutuat7@gmail.com",
+        "authorizedRedirectUris": [
+          "https://gdg-hust-operation.firebaseapp.com/__/auth/handler",
+          "https://gdghust-ope.web.app/__/auth/handler",
+          "https://gdg-hust.web.app/__/auth/handler",
+          "https://gdg-hust-operation.web.app/__/auth/handler",
+          "http://localhost:4173"
+        ]
+      }
     }
   },
   "firestore": {
@@ -12,6 +23,33 @@
     "location": "asia-southeast1"
   },
   "hosting": [
+    {
+      "site": "gdghust-ope",
+      "public": "dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "cleanUrls": true,
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
     {
       "site": "gdg-hust",
       "public": "dist",

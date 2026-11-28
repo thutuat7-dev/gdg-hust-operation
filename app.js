@@ -407,7 +407,13 @@
   function findAccountByEmail(emailInput) {
     const clean = String(emailInput || "").trim().toLowerCase();
     if (!clean) return null;
-    return state.people.find((p) => (p.email || "").toLowerCase() === clean) || null;
+    return (
+      state.people.find(
+        (p) =>
+          (p.email || "").toLowerCase() === clean ||
+          (Array.isArray(p.altEmails) && p.altEmails.some((a) => String(a || "").toLowerCase() === clean))
+      ) || null
+    );
   }
 
   function getCurrentUser() {
@@ -1217,9 +1223,6 @@
                </button>`
             : ""
         }
-        <button type="button" id="menu-change-pw" class="menu-item" role="menuitem">
-          ${ICONS.key}<span>Đổi mật khẩu</span>
-        </button>
         ${
           me.role === "admin"
             ? `<button type="button" id="menu-backup-json" class="menu-item" role="menuitem">
@@ -1227,9 +1230,6 @@
                </button>
                <button type="button" id="menu-restore-json" class="menu-item" role="menuitem">
                  ${ICONS.upload || ICONS.settings}<span>Khôi phục bản sao lưu</span>
-               </button>
-               <button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
-                 ${ICONS.settings}<span>Cấu hình OAuth & Mail</span>
                </button>`
             : ""
         }
@@ -1247,12 +1247,6 @@
         performUndo();
       });
     }
-
-    document.getElementById("menu-change-pw").addEventListener("click", () => {
-      profileOpen = false;
-      pop.classList.add("hidden");
-      showChangePasswordModal(me);
-    });
 
     const bkpBtn = document.getElementById("menu-backup-json");
     if (bkpBtn) {
@@ -1361,7 +1355,7 @@
     renderProfilePopover(me);
   }
 
-  // ---------- Pixel-Framed Login View + Zero-PII Cloud Authentication ----------
+  // ---------- Pixel-Framed Login View: Direct Google Sign-In (Whitelist Only, Zero Public Registration) ----------
   function renderLoginView() {
     renderHeader(null, "login");
     const appEl = document.getElementById("app");
@@ -1375,117 +1369,74 @@
             ${ART.loginDoodleBadge()}
             <div>
               <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
-              <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
+              <p class="login-sub">Không gian điều phối nội bộ Ban Operation</p>
             </div>
           </div>
 
-          <form id="secure-login-form" class="form-stack" novalidate>
-            <div class="field">
-              <label for="login-gmail-input">Gmail thành viên Operation</label>
-              <input
-                id="login-gmail-input"
-                name="email"
-                type="email"
-                autocomplete="username"
-                placeholder="tenban@gmail.com"
-                required
-              />
-            </div>
-
-            <div class="field">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <label for="login-password-input">Mật khẩu</label>
-                <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
-              </div>
-              <div class="pw-wrap">
-                <input
-                  id="login-password-input"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  placeholder="Nhập mật khẩu cá nhân..."
-                  required
-                />
-                <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
-              </div>
+          <div class="form-stack" style="gap:14px;">
+            <div style="padding:12px 14px;background:#FFFDF6;border:1.8px solid var(--ink);border-radius:10px;font-size:13px;line-height:1.5;color:var(--ink-secondary);">
+              Đăng nhập trực tiếp bằng <strong>tài khoản Google</strong> đã được Admin CLB cấp quyền. Hệ thống không mở đăng ký tự do.
             </div>
 
             <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-            <button id="login-submit-btn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
+            <button id="google-login-btn" type="button" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;justify-content:center;gap:10px;">
               ${ART.googleGIcon()}
-              <span id="login-submit-label">Đăng nhập Operation</span>
+              <span id="google-login-label">Đăng nhập bằng Google</span>
               ${ICONS.arrowRight}
             </button>
-          </form>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-muted);padding-top:2px;">
+              <span>Chỉ dành cho thành viên trong danh sách phân quyền</span>
+              <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Hướng dẫn</button>
+            </div>
+          </div>
         </section>
       </div>
     `;
 
     document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
 
-    const pwInput = document.getElementById("login-password-input");
-    const togglePwBtn = document.getElementById("toggle-login-pw");
-    togglePwBtn.addEventListener("click", () => {
-      const isText = pwInput.type === "text";
-      pwInput.type = isText ? "password" : "text";
-      togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
-    });
+    const googleBtn = document.getElementById("google-login-btn");
+    const googleLabel = document.getElementById("google-login-label");
+    const errBox = document.getElementById("login-error");
 
-    document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const emailInput = document.getElementById("login-gmail-input");
-      const emailVal = emailInput.value.trim().toLowerCase();
-      const pwVal = pwInput.value;
-      const errBox = document.getElementById("login-error");
-      const submitBtn = document.getElementById("login-submit-btn");
-      const submitLabel = document.getElementById("login-submit-label");
-
-      if (!emailVal) {
-        errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB.";
-        errBox.classList.remove("hidden");
-        emailInput.focus();
-        return;
-      }
-      if (!pwVal) {
-        errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
-        errBox.classList.remove("hidden");
-        pwInput.focus();
-        return;
-      }
-
+    googleBtn.addEventListener("click", async () => {
       errBox.classList.add("hidden");
-      submitBtn.disabled = true;
-      submitLabel.textContent = "Đang xác thực bảo mật...";
+      googleBtn.disabled = true;
+      googleLabel.textContent = "Đang kết nối Google...";
 
-      const inputHash = await hashPassword(pwVal);
       const authResult =
-        window.GDG_CLOUD && window.GDG_CLOUD.signInMember
-          ? await window.GDG_CLOUD.signInMember(emailVal, pwVal, inputHash)
-          : { ok: false, code: "OFFLINE" };
+        window.GDG_CLOUD && window.GDG_CLOUD.signInWithGoogle
+          ? await window.GDG_CLOUD.signInWithGoogle()
+          : { ok: false, code: "SDK_UNAVAILABLE" };
 
-      submitBtn.disabled = false;
-      submitLabel.textContent = "Đăng nhập Operation";
+      googleBtn.disabled = false;
+      googleLabel.textContent = "Đăng nhập bằng Google";
 
       if (!authResult.ok) {
-        if (authResult.code === "TOO_MANY_ATTEMPTS") {
-          errBox.textContent = "Nhập sai quá nhiều lần liên tiếp: Vui lòng đợi ít phút hoặc bấm 'Cần trợ giúp?' để đặt lại mật khẩu qua Gmail.";
+        if (authResult.code === "CANCELLED" || authResult.code === "REDIRECTING") {
+          return;
+        }
+        if (authResult.code === "NOT_ALLOWLISTED") {
+          errBox.textContent = `Tài khoản Google "${authResult.email || ""}" chưa được cấp quyền truy cập Ban Operation. Vui lòng nhờ Admin CLB thêm Gmail này vào danh sách thành viên!`;
+        } else if (String(authResult.code || "").includes("unauthorized-domain")) {
+          errBox.textContent = "Tên miền hiện tại đang đồng bộ ủy quyền Google OAuth, vui lòng thử lại sau vài giây.";
         } else {
-          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt hoặc bấm 'Cần trợ giúp?' để đặt lại qua Gmail.";
+          errBox.textContent = "Không thể xác thực qua Google lúc này. Hãy cho phép cửa sổ bật lên (Popup) và thử lại.";
         }
         errBox.classList.remove("hidden");
-        pwInput.focus();
         return;
       }
 
-      const found = findAccountByEmail(emailVal);
+      const found = findAccountByEmail(authResult.email);
       if (!found) {
-        errBox.textContent = "Tài khoản chưa có trong danh sách phân quyền Ban Operation: Liên hệ Trưởng ban Operation.";
+        errBox.textContent = `Gmail "${authResult.email}" chưa được gắn với hồ sơ thành viên Operation. Nhờ Admin bấm 'Cấp thẻ tài khoản' cho Gmail này nhé!`;
         errBox.classList.remove("hidden");
         return;
       }
       if (!found.active) {
-        errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
+        errBox.textContent = "Thẻ thành viên của bạn đang tạm khóa. Vui lòng liên hệ Trưởng ban Operation.";
         errBox.classList.remove("hidden");
         return;
       }
@@ -1498,7 +1449,7 @@
         window.GDG_OFFICE.resetOfficeEntrance();
       }
       window.location.hash = "#home";
-      showToast(`Đã đăng nhập: ${found.name}`);
+      showToast(`Xin chào ${found.name}!`);
       renderApp();
     });
   }
@@ -3369,17 +3320,12 @@
               <input id="f-p-mssv" value="${esc(p.mssv || "")}" />
             </div>
           </div>
-          <div class="field">
-            <label for="f-p-pw">${existing ? "Đặt lại mật khẩu qua Gmail" : "Mật khẩu ban đầu (tối thiểu 6 ký tự) *"}</label>
-            ${
-              existing
-                ? `<button type="button" id="btn-admin-send-reset" class="btn btn-subtle btn-sm" style="width:100%;justify-content:center;">Gửi link đặt lại mật khẩu vào ${esc(p.email)}</button>`
-                : `<input id="f-p-pw" type="text" placeholder="VD: Ope@2026" required />`
-            }
+          <div style="padding:10px 12px;background:#EEF6FF;border:1.5px dashed #1967D2;border-radius:8px;font-size:12.5px;color:#0E4A9E;">
+            Thành viên sẽ bấm <strong>Đăng nhập bằng Google</strong> bằng đúng địa chỉ Gmail ở trên để vào thẳng bàn làm việc (không cần mật khẩu).
           </div>
           <label class="check-line">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
-            <span>Cho phép đăng nhập vào hệ thống</span>
+            <span>Cho phép đăng nhập Google vào hệ thống</span>
           </label>
           <label class="check-line">
             <input id="f-p-edit-sheets" type="checkbox" ${p.canEditSheets !== false ? "checked" : ""} />
@@ -3392,51 +3338,32 @@
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
-      "Lưu tài khoản",
+      "Lưu quyền truy cập",
       (mForm, mDialog) => {
-        const sendResetBtn = document.getElementById("btn-admin-send-reset");
-        if (sendResetBtn && existing) {
-          sendResetBtn.onclick = async () => {
-            sendResetBtn.disabled = true;
-            sendResetBtn.textContent = "Đang gửi link qua Gmail...";
-            const r =
-              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
-                ? await window.GDG_CLOUD.sendPasswordResetGmail(existing.email)
-                : { ok: false };
-            sendResetBtn.textContent = r.ok
-              ? `Đã gửi link đặt lại tới ${existing.email}!`
-              : "Chưa gửi được, thử lại sau ít giây";
-          };
-        }
-
         mForm.onsubmit = async (e) => {
           e.preventDefault();
           const name = document.getElementById("f-p-name").value.trim();
           const email = document.getElementById("f-p-email").value.trim().toLowerCase();
-          const pwInp = document.getElementById("f-p-pw");
-          const pwReset = pwInp ? pwInp.value : "";
           const err = document.getElementById("form-error");
 
           if (!name || !email || !email.includes("@")) {
-            err.textContent = "Thông tin chưa hợp lệ: Hãy nhập đầy đủ Họ tên và địa chỉ Gmail đúng định dạng.";
-            err.classList.remove("hidden");
-            return;
-          }
-          if (!existing && (!pwReset || pwReset.length < 6)) {
-            err.textContent = "Mật khẩu ban đầu cần tối thiểu 6 ký tự.";
+            err.textContent = "Thông tin chưa hợp lệ: Hãy nhập đầy đủ Họ tên và địa chỉ Gmail Google đúng định dạng.";
             err.classList.remove("hidden");
             return;
           }
 
-          if (!existing) {
-            const initialHash = await hashPassword(pwReset);
-            if (window.GDG_CLOUD && window.GDG_CLOUD.provisionNewMemberAuth) {
-              await window.GDG_CLOUD.provisionNewMemberAuth(email, initialHash, name);
-            }
+          const duplicate = state.people.find(
+            (item) => item.id !== (existing && existing.id) && (item.email || "").toLowerCase() === email
+          );
+          if (duplicate) {
+            err.textContent = `Gmail ${email} đã được gắn cho ${duplicate.name}.`;
+            err.classList.remove("hidden");
+            return;
           }
 
-          pushUndo(existing ? `Đã cập nhật quyền của ${name}` : `Đã thêm tài khoản ${name}`);
+          pushUndo(existing ? `Đã cập nhật quyền của ${name}` : `Đã cấp quyền Google cho ${name}`);
 
+          const previousEmail = existing ? existing.email : "";
           const payload = {
             name,
             email,
@@ -3450,18 +3377,24 @@
             canViewEvents: document.getElementById("f-p-view-events").checked,
           };
 
+          let savedPerson = existing;
           if (existing) {
             Object.assign(existing, payload);
           } else {
-            state.people.push({
+            savedPerson = {
               id: `OP-${Date.now().toString().slice(-4)}`,
               title: payload.role === "admin" ? "Quản trị Operation" : `Thành viên ${payload.team} · Gen ${payload.gen}`,
               khoa: "K71",
               ...payload,
-            });
+            };
+            state.people.push(savedPerson);
           }
           saveState();
+          if (window.GDG_CLOUD && window.GDG_CLOUD.syncMemberAllowlist) {
+            await window.GDG_CLOUD.syncMemberAllowlist(savedPerson, previousEmail);
+          }
           mDialog.close();
+          showToast(existing ? `Đã cập nhật quyền Google cho ${name}` : `Đã cấp quyền đăng nhập Google cho ${email}!`);
           renderApp();
         };
       }
@@ -3510,6 +3443,9 @@
         } catch (_e) {}
         if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
           window.GDG_CLOUD.pushState(state, me.id, true);
+        }
+        if (window.GDG_CLOUD && window.GDG_CLOUD.syncAllAllowlist) {
+          window.GDG_CLOUD.syncAllAllowlist(state.people);
         }
         showToast("Đã khôi phục & đồng bộ bản sao lưu lên Cloud!");
         renderApp();
@@ -3808,6 +3744,15 @@
           knownUnreadCount = getMyNotifications(found).filter((n) => !n.read).length;
           flashSyncStatus("Đồng bộ Live");
           renderApp();
+        }
+      },
+      onGoogleAuthRejected: (rejectedEmail) => {
+        const errBox = document.getElementById("login-error");
+        if (errBox) {
+          errBox.textContent = `Tài khoản Google "${rejectedEmail}" chưa được Admin cấp quyền vào Ban Operation.`;
+          errBox.classList.remove("hidden");
+        } else {
+          showToast(`Gmail "${rejectedEmail}" chưa có quyền truy cập Ban Operation.`);
         }
       },
       onAfterRemoteBatch: (changedSlices) => {
