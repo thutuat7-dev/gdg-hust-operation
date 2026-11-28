@@ -10029,20 +10029,26 @@ a.gw-badge:hover {
 .help-btn-lbl {
   white-space: nowrap;
 }
-@media (max-width: 1380px) {
+@media (max-width: 1420px) {
+  .header-container {
+    gap: 6px;
+  }
+  .header-actions {
+    gap: 5px;
+  }
   .brand-img {
-    height: 21px;
+    height: 19px;
   }
   .nav-desktop {
-    gap: 3px;
+    gap: 2px;
     flex-wrap: nowrap;
   }
   .nav-tab {
-    padding: 0 8px;
-    font-size: 12.5px;
+    padding: 0 7px;
+    font-size: 12px;
     gap: 4px;
   }
-  .sync-indicator span:not(.sync-dot) {
+  .sync-indicator {
     display: none;
   }
 }
@@ -11127,13 +11133,15 @@ a.gw-badge:hover {
 }
 
 .ev-assign-inline-hint {
-  font-size: 11.8px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #1E293B;
-  background: rgba(255, 255, 255, 0.72);
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px dashed rgba(30, 41, 59, 0.35);
+  background: rgba(255, 255, 255, 0.8) !important;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  border: 1px dashed rgba(30, 41, 59, 0.38) !important;
+  white-space: normal !important;
+  line-height: 1.35;
 }
 
 .wf-ev-filter-row {
@@ -28789,13 +28797,22 @@ This typically indicates that your device does not have a healthy Internet conne
       activeRefs.add(spec.sourceRef);
       const existing = byRef.get(spec.sourceRef);
       const prevIds = existing ? getTaskAssigneeIds(existing) : [];
+      const evDone = Boolean(
+        st.events.find((e) => e && e.id === spec.eventId && e.status === "Hoàn thành")
+      );
+      const effectiveSpecStatus = evDone ? "Hoàn thành" : spec.status;
 
       if (existing) {
+        if (evDone && existing.progress) {
+          Object.keys(existing.progress).forEach((k) => {
+            existing.progress[k] = "Hoàn thành";
+          });
+        }
         Object.assign(existing, {
           title: spec.title,
           team: spec.team,
           priority: spec.priority,
-          status: spec.status,
+          status: effectiveSpecStatus,
           eventId: spec.eventId,
           sourceTab: spec.sourceTab,
           sourceLabel: spec.sourceLabel,
@@ -28818,7 +28835,7 @@ This typically indicates that your device does not have a healthy Internet conne
           title: spec.title,
           team: spec.team,
           priority: spec.priority,
-          status: spec.status,
+          status: effectiveSpecStatus,
           eventId: spec.eventId,
           docUrl: spec.docUrl,
           outputUrl: spec.outputUrl || "",
@@ -32405,10 +32422,19 @@ This typically indicates that your device does not have a healthy Internet conne
         ? baseTasks.filter((t) => t.team === filters.mineTeamFilter)
         : baseTasks;
 
-    // Build list of Events that have tasks for this member (for quick Event Filter Chips!)
+    const curFilter = filters.mineFilter || "todo";
+
+    // Build Event Filter Chips scoped to the active Todo/Done/All tab so completed events don't clutter "Việc cần làm"!
+    const statusPoolForChips =
+      curFilter === "done"
+        ? teamFiltered.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành")
+        : curFilter === "all"
+        ? teamFiltered
+        : teamFiltered.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
+
     const eventCountsMap = new Map();
     let nonEventCount = 0;
-    teamFiltered.forEach((t) => {
+    statusPoolForChips.forEach((t) => {
       if (t.eventId) {
         eventCountsMap.set(t.eventId, (eventCountsMap.get(t.eventId) || 0) + 1);
       } else {
@@ -32420,6 +32446,14 @@ This typically indicates that your device does not have a healthy Internet conne
       eventCountsMap.has(ev.id)
     );
 
+    if (
+      filters.mineEventFilter &&
+      filters.mineEventFilter !== "all" &&
+      ((filters.mineEventFilter === "__general__" && nonEventCount === 0) ||
+        (filters.mineEventFilter !== "__general__" && !eventCountsMap.has(filters.mineEventFilter)))
+    ) {
+      filters.mineEventFilter = "all";
+    }
     const curEventFilter = filters.mineEventFilter || "all";
     const eventFiltered =
       curEventFilter === "all"
@@ -32441,7 +32475,6 @@ This typically indicates that your device does not have a healthy Internet conne
     const todoTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
     const doneTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành");
 
-    const curFilter = filters.mineFilter || "todo";
     const shownTasks =
       curFilter === "done"
         ? doneTasks
@@ -32719,7 +32752,7 @@ This typically indicates that your device does not have a healthy Internet conne
           ? `<div class="wf-ev-filter-row" aria-label="Lọc việc theo sự kiện">
                <span class="wf-ev-filter-lbl">SỰ KIỆN:</span>
                <button type="button" class="wf-team-chip ${curEventFilter === "all" ? "is-active" : ""}" data-wf-ev="all">
-                 Tất cả sự kiện (${teamFiltered.length})
+                 Tất cả sự kiện (${statusPoolForChips.length})
                </button>
                ${sortedEventsWithTasks
                  .map(

@@ -10012,20 +10012,26 @@ a.gw-badge:hover {
 .help-btn-lbl {
   white-space: nowrap;
 }
-@media (max-width: 1380px) {
+@media (max-width: 1420px) {
+  .header-container {
+    gap: 6px;
+  }
+  .header-actions {
+    gap: 5px;
+  }
   .brand-img {
-    height: 21px;
+    height: 19px;
   }
   .nav-desktop {
-    gap: 3px;
+    gap: 2px;
     flex-wrap: nowrap;
   }
   .nav-tab {
-    padding: 0 8px;
-    font-size: 12.5px;
+    padding: 0 7px;
+    font-size: 12px;
     gap: 4px;
   }
-  .sync-indicator span:not(.sync-dot) {
+  .sync-indicator {
     display: none;
   }
 }
@@ -11110,13 +11116,15 @@ a.gw-badge:hover {
 }
 
 .ev-assign-inline-hint {
-  font-size: 11.8px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #1E293B;
-  background: rgba(255, 255, 255, 0.72);
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px dashed rgba(30, 41, 59, 0.35);
+  background: rgba(255, 255, 255, 0.8) !important;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  border: 1px dashed rgba(30, 41, 59, 0.38) !important;
+  white-space: normal !important;
+  line-height: 1.35;
 }
 
 .wf-ev-filter-row {

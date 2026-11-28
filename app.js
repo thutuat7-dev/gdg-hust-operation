@@ -524,13 +524,22 @@
       activeRefs.add(spec.sourceRef);
       const existing = byRef.get(spec.sourceRef);
       const prevIds = existing ? getTaskAssigneeIds(existing) : [];
+      const evDone = Boolean(
+        st.events.find((e) => e && e.id === spec.eventId && e.status === "Hoàn thành")
+      );
+      const effectiveSpecStatus = evDone ? "Hoàn thành" : spec.status;
 
       if (existing) {
+        if (evDone && existing.progress) {
+          Object.keys(existing.progress).forEach((k) => {
+            existing.progress[k] = "Hoàn thành";
+          });
+        }
         Object.assign(existing, {
           title: spec.title,
           team: spec.team,
           priority: spec.priority,
-          status: spec.status,
+          status: effectiveSpecStatus,
           eventId: spec.eventId,
           sourceTab: spec.sourceTab,
           sourceLabel: spec.sourceLabel,
@@ -553,7 +562,7 @@
           title: spec.title,
           team: spec.team,
           priority: spec.priority,
-          status: spec.status,
+          status: effectiveSpecStatus,
           eventId: spec.eventId,
           docUrl: spec.docUrl,
           outputUrl: spec.outputUrl || "",
@@ -4140,10 +4149,19 @@
         ? baseTasks.filter((t) => t.team === filters.mineTeamFilter)
         : baseTasks;
 
-    // Build list of Events that have tasks for this member (for quick Event Filter Chips!)
+    const curFilter = filters.mineFilter || "todo";
+
+    // Build Event Filter Chips scoped to the active Todo/Done/All tab so completed events don't clutter "Việc cần làm"!
+    const statusPoolForChips =
+      curFilter === "done"
+        ? teamFiltered.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành")
+        : curFilter === "all"
+        ? teamFiltered
+        : teamFiltered.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
+
     const eventCountsMap = new Map();
     let nonEventCount = 0;
-    teamFiltered.forEach((t) => {
+    statusPoolForChips.forEach((t) => {
       if (t.eventId) {
         eventCountsMap.set(t.eventId, (eventCountsMap.get(t.eventId) || 0) + 1);
       } else {
@@ -4155,6 +4173,14 @@
       eventCountsMap.has(ev.id)
     );
 
+    if (
+      filters.mineEventFilter &&
+      filters.mineEventFilter !== "all" &&
+      ((filters.mineEventFilter === "__general__" && nonEventCount === 0) ||
+        (filters.mineEventFilter !== "__general__" && !eventCountsMap.has(filters.mineEventFilter)))
+    ) {
+      filters.mineEventFilter = "all";
+    }
     const curEventFilter = filters.mineEventFilter || "all";
     const eventFiltered =
       curEventFilter === "all"
@@ -4176,7 +4202,6 @@
     const todoTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
     const doneTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành");
 
-    const curFilter = filters.mineFilter || "todo";
     const shownTasks =
       curFilter === "done"
         ? doneTasks
@@ -4454,7 +4479,7 @@
           ? `<div class="wf-ev-filter-row" aria-label="Lọc việc theo sự kiện">
                <span class="wf-ev-filter-lbl">SỰ KIỆN:</span>
                <button type="button" class="wf-team-chip ${curEventFilter === "all" ? "is-active" : ""}" data-wf-ev="all">
-                 Tất cả sự kiện (${teamFiltered.length})
+                 Tất cả sự kiện (${statusPoolForChips.length})
                </button>
                ${sortedEventsWithTasks
                  .map(
