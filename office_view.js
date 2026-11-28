@@ -160,7 +160,17 @@
     { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.2, standGx: 1.5, standGy: 4.4 },
     { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 6.9, standGx: 1.7, standGy: 7.0 },
     { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
+    { id: "water_cooler", title: "BÌNH UỐNG NƯỚC CLB · BẤM LẤY NƯỚC", gx: 15.85, gy: 0.65, standGx: 15.8, standGy: 1.65 },
+    { id: "tea_bar", title: "QUẦY TRÀ BÁNH CLB", gx: 17.25, gy: 1.25, standGx: 16.5, standGy: 2.0 },
     { id: "cat_game", title: "MÈO GDG · CHƠI GAME", gx: 16.0, gy: 11.0, standGx: 15.0, standGy: 11.2 },
+  ];
+
+  const WALL_PLANTS = [
+    { id: "pl_l1", title: "CHẬU CÂY XANH · BẤM ĐỂ TƯỚI CÂY", gx: 0.62, gy: 2.05, standGx: 1.45, standGy: 2.25, flowerCol: "#FF5145" },
+    { id: "pl_l2", title: "CHẬU CÂY MONSTERA · BẤM ĐỂ TƯỚI CÂY", gx: 0.62, gy: 7.95, standGx: 1.5, standGy: 8.05, flowerCol: "#FFBB00" },
+    { id: "pl_l3", title: "CHẬU CÂY & BÌNH TƯỚI · BẤM ĐỂ TƯỚI CÂY", gx: 0.68, gy: 13.45, standGx: 1.6, standGy: 13.2, flowerCol: "#428EFF", hasCan: true },
+    { id: "pl_r1", title: "CHẬU CÂY BÁCH KHOA · BẤM ĐỂ TƯỚI CÂY", gx: 2.75, gy: 0.62, standGx: 2.85, standGy: 1.45, flowerCol: "#FFBB00" },
+    { id: "pl_r2", title: "CHẬU CÂY CỬA SỔ · BẤM ĐỂ TƯỚI CÂY", gx: 10.65, gy: 0.62, standGx: 10.65, standGy: 1.5, flowerCol: "#FF5145" },
   ];
 
   // ---------- Persistent Runtime State ----------
@@ -169,6 +179,9 @@
     gameCleanup: null,
     lastUserId: null,
     simulatedOnline: {},
+    wateredPlants: {}, // { plantId: boolean }
+    waterSpray: null, // { gx, gy, expiresAt }
+    coolerBubbleUntil: 0,
     meAtOwnDesk: true,
     meGx: 3.3,
     meGy: 4.6,
@@ -793,12 +806,20 @@
         return { type: "gen6_table" };
       }
 
+      for (const pl of WALL_PLANTS) {
+        const pt = isoProject(pl.gx, pl.gy, 22);
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 32) {
+          return { type: "plant", plant: pl };
+        }
+      }
+
       for (const st of WALL_STATIONS) {
         let zCheck = 52;
         if (st.id === "roadmap" || st.id === "kanban") zCheck = 72;
+        if (st.id === "water_cooler" || st.id === "tea_bar") zCheck = 30;
         if (st.id === "cat_game") zCheck = 18;
         const pt = isoProject(st.gx, st.gy, zCheck);
-        if (Math.hypot(sx - pt.x, sy - pt.y) < 54) {
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 50) {
           return { type: "station", station: st };
         }
       }
@@ -892,15 +913,21 @@
       if (btnWave) {
         btnWave.onclick = () => {
           runtime.mePose = "hello";
-          runtime.colleagueWaveCode = code;
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Chào ${shortNameOf(rec.person)} nha!`);
-          setTimeout(() => {
-            pushSpeechBubble(rec.gx, rec.gy, (rec.zBase || 0) + 92, shortNameOf(rec.person), `Hello ${shortNameOf(me)} nhé!`);
-          }, 420);
+          const waveTxt = `Chào ${shortNameOf(rec.person)} nha!`;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), waveTxt);
+          // Broadcast real wave signal — NEVER fake an auto-reply if the other side hasn't sent anything!
+          if (presenceBus) {
+            presenceBus.postMessage({
+              type: "chat_signal",
+              fromId: me.id,
+              fromName: shortNameOf(me),
+              toId: rec.person.id,
+              text: waveTxt,
+            });
+          }
           setTimeout(() => {
             runtime.mePose = "stand";
-            runtime.colleagueWaveCode = null;
-          }, 1250);
+          }, 1150);
         };
       }
 
@@ -908,11 +935,19 @@
       if (btnYay) {
         btnYay.onclick = () => {
           runtime.mePose = "hooray";
-          runtime.colleagueWaveCode = code;
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Cố lên nha ${shortNameOf(rec.person)}!`);
+          const yayTxt = `Cố lên nha ${shortNameOf(rec.person)}!`;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), yayTxt);
+          if (presenceBus) {
+            presenceBus.postMessage({
+              type: "chat_signal",
+              fromId: me.id,
+              fromName: shortNameOf(me),
+              toId: rec.person.id,
+              text: yayTxt,
+            });
+          }
           setTimeout(() => {
             runtime.mePose = "stand";
-            runtime.colleagueWaveCode = null;
           }, 1150);
         };
       }
@@ -940,9 +975,16 @@
             emailSentVia: "Văn phòng GDG-HUST",
           });
           ctx.saveState();
-          setTimeout(() => {
-            pushSpeechBubble(rec.gx, rec.gy, (rec.zBase || 0) + 92, shortNameOf(rec.person), "Okela nhận được rồi nha!");
-          }, 600);
+          // Broadcast real message to other open tabs ONLY — no fake auto-reply!
+          if (presenceBus) {
+            presenceBus.postMessage({
+              type: "chat_signal",
+              fromId: me.id,
+              fromName: shortNameOf(me),
+              toId: rec.person.id,
+              text: msg,
+            });
+          }
         };
       }
 
@@ -1373,7 +1415,7 @@
             <div class="px-game-stage">
               <canvas id="px-dino-canvas" width="600" height="236" class="px-dino-canvas"></canvas>
               <div class="px-game-bar">
-                <span><strong>Space / ↑ / Click</strong> để nhảy</span>
+                <span><strong>Space / ↑</strong> nhảy · <strong>↓</strong> cúi né chim</span>
                 <span id="px-my-best-pill" class="px-best-pill"></span>
                 <button type="button" class="px-md-btn px-md-yellow" id="px-game-restart">Chơi lại</button>
               </div>
@@ -1405,11 +1447,13 @@
 
       let gameRaf = null;
       let score = 0;
-      let speed = 5.2;
+      const BASE_SPEED = 3.2; // Gentle slow start!
+      let speed = BASE_SPEED;
       let gameOver = false;
       let brokeRecordThisRun = false;
       let tick = 0;
       let lastRenderedBest = -1;
+      let isDucking = false;
 
       function getSortedLeaderboard() {
         const activePeople = (state.people || []).filter((p) => p.active);
@@ -1510,16 +1554,17 @@
 
       function resetGame() {
         score = 0;
-        speed = 5.2;
+        speed = BASE_SPEED;
         gameOver = false;
         brokeRecordThisRun = false;
+        isDucking = false;
         tick = 0;
         lastRenderedBest = -1;
         player.y = GROUND_Y;
         player.vy = 0;
         player.jumps = 0;
         obstacles = [];
-        nextSpawn = 45;
+        nextSpawn = 58;
       }
 
       function doJump() {
@@ -1528,7 +1573,8 @@
           return;
         }
         if (player.jumps < 2) {
-          player.vy = -10.8;
+          isDucking = false;
+          player.vy = -10.6;
           player.jumps++;
         }
       }
@@ -1537,18 +1583,62 @@
         if (e.code === "Space" || e.code === "ArrowUp" || e.key === "w" || e.key === "W") {
           e.preventDefault();
           doJump();
+        } else if (e.code === "ArrowDown" || e.key === "s" || e.key === "S") {
+          e.preventDefault();
+          isDucking = true;
+          if (player.y < GROUND_Y) player.vy += 3.5;
+        }
+      };
+      const onGameKeyUp = (e) => {
+        if (e.code === "ArrowDown" || e.key === "s" || e.key === "S") {
+          isDucking = false;
         }
       };
       window.addEventListener("keydown", onGameKey);
+      window.addEventListener("keyup", onGameKeyUp);
       gc.addEventListener("pointerdown", doJump);
       document.getElementById("px-game-restart").onclick = resetGame;
 
       const obstacleBank = [
-        { img: imgBank.sand, w: 26, h: 34 },
-        { img: imgBank.files, w: 32, h: 30 },
-        { img: imgBank.trash, w: 28, h: 34 },
-        { img: imgBank.pc, w: 34, h: 30 },
+        { img: imgBank.sand, w: 25, h: 32 },
+        { img: imgBank.files, w: 30, h: 28 },
+        { img: imgBank.trash, w: 26, h: 32 },
+        { img: imgBank.pc, w: 32, h: 28 },
       ];
+
+      // Crisp 2-Frame Flapping Pixel Bird Renderer!
+      function drawPixelBird(bx, by, flapUp) {
+        gg.save();
+        gg.translate(Math.round(bx), Math.round(by));
+        // Pixel beak (left-pointing)
+        gg.fillStyle = "#FFBB00";
+        gg.fillRect(0, 8, 6, 4);
+        // Head & body
+        gg.fillStyle = "#1E5ED6";
+        gg.fillRect(6, 5, 10, 9);
+        gg.fillRect(14, 7, 13, 9);
+        // Tail feathers
+        gg.fillStyle = "#FF5145";
+        gg.fillRect(27, 6, 5, 4);
+        gg.fillRect(27, 12, 4, 3);
+        // Eye
+        gg.fillStyle = "#FFFFFF";
+        gg.fillRect(8, 7, 3, 3);
+        gg.fillStyle = "#18191C";
+        gg.fillRect(8, 7, 1.5, 2);
+        // Flapping pixel wing (up vs down!)
+        gg.fillStyle = "#18191C";
+        if (flapUp) {
+          gg.fillRect(14, 0, 9, 7);
+          gg.fillStyle = "#6BA5FF";
+          gg.fillRect(15, 1, 7, 5);
+        } else {
+          gg.fillRect(14, 14, 9, 7);
+          gg.fillStyle = "#6BA5FF";
+          gg.fillRect(15, 15, 7, 5);
+        }
+        gg.restore();
+      }
 
       function stepGame() {
         if (!document.body.contains(gc)) return;
@@ -1586,13 +1676,16 @@
 
         if (!gameOver) {
           tick++;
-          score += 0.18;
+          // Score ticks gently at slow speed, faster as speed ramps up!
+          score += 0.08 + speed * 0.022;
           const intSc = Math.floor(score);
           syncMyBestScore(intSc, false);
-          speed = Math.min(10.5, 5.2 + score * 0.012);
+
+          // Progressive Slow-to-Fast Difficulty Curve: 3.2 -> 11.8!
+          speed = Math.min(11.8, BASE_SPEED + score * 0.026 + Math.pow(score / 115, 1.3));
 
           player.y += player.vy;
-          player.vy += 0.62;
+          player.vy += 0.6;
           if (player.y >= GROUND_Y) {
             player.y = GROUND_Y;
             player.vy = 0;
@@ -1601,29 +1694,52 @@
 
           nextSpawn--;
           if (nextSpawn <= 0) {
-            const pick = obstacleBank[Math.floor(Math.random() * obstacleBank.length)];
-            obstacles.push({
-              x: gc.width + 20,
-              w: pick.w,
-              h: pick.h,
-              img: pick.img,
-            });
-            nextSpawn = Math.floor(48 + Math.random() * 46);
+            // Spawn Flying Pixel Birds starting from score >= 14 (more frequent as score grows!)
+            const birdChance = score < 14 ? 0.15 : Math.min(0.46, 0.24 + score * 0.0018);
+            if (Math.random() < birdChance) {
+              const birdAltitudes = [GROUND_Y - 28, GROUND_Y - 52, GROUND_Y - 82];
+              const by = birdAltitudes[Math.floor(Math.random() * birdAltitudes.length)];
+              obstacles.push({
+                kind: "bird",
+                x: gc.width + 24,
+                y: by,
+                w: 32,
+                h: 20,
+                speedBoost: 1.16,
+              });
+            } else {
+              const pick = obstacleBank[Math.floor(Math.random() * obstacleBank.length)];
+              obstacles.push({
+                kind: "ground",
+                x: gc.width + 20,
+                y: GROUND_Y - pick.h,
+                w: pick.w,
+                h: pick.h,
+                img: pick.img,
+                speedBoost: 1,
+              });
+            }
+            const minGap = Math.max(28, Math.round(74 - speed * 4.2));
+            nextSpawn = minGap + Math.floor(Math.random() * 38);
           }
 
           obstacles.forEach((ob) => {
-            ob.x -= speed;
+            ob.x -= speed * (ob.speedBoost || 1);
           });
-          obstacles = obstacles.filter((ob) => ob.x > -50);
+          obstacles = obstacles.filter((ob) => ob.x > -60);
+
+          const charHeight = isDucking && player.y >= GROUND_Y ? 36 : 54;
+          const px1 = player.x + 11;
+          const px2 = player.x + 33;
+          const py1 = player.y - charHeight + 6;
+          const py2 = player.y - 4;
 
           for (const ob of obstacles) {
-            const px1 = player.x + 10;
-            const px2 = player.x + 34;
-            const py2 = player.y - 4;
             const ox1 = ob.x + 4;
             const ox2 = ob.x + ob.w - 4;
-            const oy1 = GROUND_Y - ob.h + 5;
-            if (px2 > ox1 && px1 < ox2 && py2 > oy1) {
+            const oy1 = ob.y + 3;
+            const oy2 = ob.y + ob.h - 2;
+            if (px2 > ox1 && px1 < ox2 && py2 > oy1 && py1 < oy2) {
               gameOver = true;
               syncMyBestScore(Math.floor(score), true);
               break;
@@ -1632,11 +1748,13 @@
         }
 
         obstacles.forEach((ob) => {
-          if (ob.img && ob.img.complete && ob.img.naturalWidth) {
-            gg.drawImage(ob.img, ob.x, GROUND_Y - ob.h, ob.w, ob.h);
+          if (ob.kind === "bird") {
+            drawPixelBird(ob.x, ob.y, Math.floor(tick / 8) % 2 === 0);
+          } else if (ob.img && ob.img.complete && ob.img.naturalWidth) {
+            gg.drawImage(ob.img, ob.x, ob.y, ob.w, ob.h);
           } else {
             gg.fillStyle = "#FF5145";
-            gg.fillRect(ob.x, GROUND_Y - ob.h, ob.w, ob.h);
+            gg.fillRect(ob.x, ob.y, ob.w, ob.h);
           }
         });
 
@@ -1648,7 +1766,9 @@
               : Math.floor(tick / 6) % 2 === 0
               ? myFrames.walk1
               : myFrames.walk2;
-          gg.drawImage(sp, player.x, player.y - 60, 46, 62);
+          const drawH = isDucking && player.y >= GROUND_Y ? 42 : 62;
+          const drawW = isDucking && player.y >= GROUND_Y ? 50 : 46;
+          gg.drawImage(sp, player.x, player.y - drawH + 2, drawW, drawH);
         }
 
         const catHop = gameOver ? 0 : Math.abs(Math.sin(tick * 0.24)) * -9;
@@ -1658,11 +1778,12 @@
         }
 
         gg.fillStyle = "#18191C";
-        gg.font = "900 13px monospace";
+        gg.font = "900 12.5px monospace";
         gg.textAlign = "right";
+        const spdMult = (speed / BASE_SPEED).toFixed(1);
         const topStr = String(runtime.hiScore).padStart(5, "0");
         const scStr = String(Math.floor(score)).padStart(5, "0");
-        gg.fillText(`TOP ${topStr}   ${scStr}`, gc.width - 14, 24);
+        gg.fillText(`SPD ${spdMult}x   TOP ${topStr}   ${scStr}`, gc.width - 14, 24);
 
         if (brokeRecordThisRun && !gameOver) {
           gg.fillStyle = "#168039";
@@ -1701,6 +1822,7 @@
         if (gameRaf) cancelAnimationFrame(gameRaf);
         syncMyBestScore(Math.floor(score), true);
         window.removeEventListener("keydown", onGameKey);
+        window.removeEventListener("keyup", onGameKeyUp);
       };
     }
 
@@ -1776,29 +1898,37 @@
       walkCharacterTo(visitGx, visitGy, () => {
         const freshRec = deskRecords.find((r) => r.code === code);
         if (!freshRec) return;
-        if (freshRec.isOnline) {
-          runtime.mePose = "hello";
-          runtime.colleagueWaveCode = code;
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Chào ${shortNameOf(freshRec.person)} nhé!`);
-          setTimeout(() => {
-            if (runtime.mePose === "hello") runtime.mePose = "stand";
-            runtime.colleagueWaveCode = null;
-          }, 1050);
-        }
+        // DO NOT auto-greet or fake a reply from the other side — let user choose action in mini-dock!
         openMiniDock(code);
+      });
+    }
+
+    function triggerWaterPlant(pl) {
+      walkCharacterTo(pl.standGx, pl.standGy, () => {
+        runtime.mePose = "hello";
+        runtime.wateredPlants[pl.id] = true;
+        runtime.waterSpray = { gx: pl.gx + 0.25, gy: pl.gy + 0.25, expiresAt: Date.now() + 1800 };
+        pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Tưới chút nước cho cây CLB xanh tươi!");
+        setTimeout(() => {
+          if (runtime.mePose === "hello") runtime.mePose = "stand";
+        }, 1200);
       });
     }
 
     function triggerGoToStation(st) {
       if (st.id === "cat_game") {
-        // Open Cat Chase Runner Game right away on click while walking!
         openOverlay("cat_game");
         return;
       }
       walkCharacterTo(st.standGx, st.standGy, () => {
         if (st.id === "roadmap") openOverlay("calendar");
         else if (st.id === "kanban") openOverlay("note");
-        else if (st.id === "keeptrack") {
+        else if (st.id === "water_cooler") {
+          runtime.coolerBubbleUntil = Date.now() + 2000;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Làm cốc nước mát tỉnh táo chạy deadline!");
+        } else if (st.id === "tea_bar") {
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Pha tách trà thơm tiếp sức cả phòng!");
+        } else if (st.id === "keeptrack") {
           if (me.role === "admin" || me.team === "HR") window.location.hash = "#HR/keeptrack";
           else pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Tủ hồ sơ KeepTrack của mảng HR!");
         } else if (st.id === "vault") {
@@ -1828,6 +1958,8 @@
       if (hit.type === "desk") {
         const r = hit.rec;
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)})`;
+      } else if (hit.type === "plant") {
+        hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
         hoverTag.innerHTML = `<strong>Bàn dài Gen 6</strong>`;
       } else if (hit.type === "station") {
@@ -1847,6 +1979,7 @@
         return;
       }
       if (hit.type === "desk") triggerGoToDesk(hit.rec.code);
+      else if (hit.type === "plant") triggerWaterPlant(hit.plant);
       else if (hit.type === "gen6_table") walkCharacterTo(5.2, 12.6, null);
       else if (hit.type === "station") triggerGoToStation(hit.station);
       else if (hit.type === "floor") walkCharacterTo(hit.gx, hit.gy, null);
@@ -1898,7 +2031,23 @@
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    if (presenceBus) presenceBus.onmessage = () => syncAdminDock();
+    if (presenceBus) {
+      presenceBus.onmessage = (ev) => {
+        const d = ev && ev.data;
+        if (d && d.type === "chat_signal" && d.fromId && d.fromId !== me.id) {
+          // ONLY display colleague speech/wave when a REAL signal arrives from another tab!
+          const senderRec = deskRecords.find((r) => r.person.id === d.fromId);
+          if (senderRec) {
+            runtime.colleagueWaveCode = senderRec.code;
+            pushSpeechBubble(senderRec.gx, senderRec.gy, (senderRec.zBase || 0) + 92, d.fromName || shortNameOf(senderRec.person), d.text || "Chào bạn nha!");
+            setTimeout(() => {
+              if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
+            }, 1300);
+          }
+        }
+        syncAdminDock();
+      };
+    }
 
     // ========================================================================
     // ISOMETRIC PIXEL-ART SCENE RENDER LOOP
@@ -2205,7 +2354,26 @@
         drawRightWallQuad(gx0, gx0 + 0.72, 46, 62, col, DARK_EDGE, 0.9);
       });
 
-      drawPixelBookshelfOnRightWall(15.8, 68);
+      drawPixelBookshelfOnRightWall(15.8, 80);
+
+      // Cute Pixel Wall Clock on Right Wall (`gx = 9.6, z = 96`)
+      drawOnRightWall(9.6, 96, () => {
+        g.fillStyle = "#FFFDF9";
+        g.strokeStyle = DARK_EDGE;
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(0, 0, 12, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = "#FF5145";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(0, -7);
+        g.moveTo(0, 0);
+        g.lineTo(5, 2);
+        g.stroke();
+      });
 
       // 4A. STEPPED 2-TIER DAIS:
       //   - Step 1 (`z = 10px`): Wide platform holding `L-01` (Thùy Dương) & `L-02` (Tâm Thư) Yellow Desks!
@@ -2234,8 +2402,75 @@
         g.stroke();
       }
 
-      // 5. Depth-Sorted Render of Desks, Gen 6 Long Table, PR Cat Mascot & Roamer!
+      // 5. Depth-Sorted Render of Wall Plants, Water Cooler, Tea Bar, Desks, Gen 6 Table, Cat & Roamer!
       const renderables = [];
+
+      // 5A. Lush Potted Wall Plants + Watering Can (Click any plant to walk over & water it!)
+      WALL_PLANTS.forEach((pl) => {
+        renderables.push({
+          depth: pl.gx + pl.gy,
+          draw: () => {
+            const watered = Boolean(runtime.wateredPlants[pl.id]);
+            const sway = Math.sin(tick * 0.05 + pl.gx + pl.gy) * 0.04;
+            // Terracotta / Cream Pixel Pot
+            drawIsoBox(pl.gx - 0.28, pl.gy - 0.28, 0.56, 0.56, 0, 14, "#E9966B", "#D87E52", "#C06A40", DARK_EDGE);
+            drawIsoBox(pl.gx - 0.32, pl.gy - 0.32, 0.64, 0.64, 14, 4, "#F3A87E", "#DF8A5E", "#C87449", DARK_EDGE);
+            // Tiered Lush Pixel Foliage
+            const leafH = watered ? 22 : 17;
+            drawIsoBox(pl.gx - 0.34 + sway, pl.gy - 0.34, 0.68, 0.68, 18, leafH, "#57D175", "#3EBC5C", "#2B9B46", DARK_EDGE);
+            drawIsoBox(pl.gx - 0.22 - sway, pl.gy - 0.22, 0.44, 0.44, 18 + leafH - 3, 11, "#7CE395", "#52CC70", "#38B056", DARK_EDGE);
+            // Blooming Pixel Flowers after watering!
+            if (watered) {
+              drawIsoBox(pl.gx - 0.16, pl.gy - 0.16, 0.16, 0.16, 18 + leafH + 8, 5, pl.flowerCol, pl.flowerCol, "#FFFDF9", DARK_EDGE);
+              drawIsoBox(pl.gx + 0.06, pl.gy + 0.04, 0.14, 0.14, 18 + leafH + 6, 4, "#FFE078", "#FFBB00", "#FFFDF9", DARK_EDGE);
+            }
+            // Cute Sky-Blue Pixel Watering Can beside front-left plant!
+            if (pl.hasCan) {
+              drawIsoBox(pl.gx + 0.42, pl.gy - 0.12, 0.34, 0.34, 0, 11, "#6BA5FF", "#428EFF", "#2B6ED9", DARK_EDGE);
+              drawIsoBox(pl.gx + 0.72, pl.gy - 0.04, 0.18, 0.12, 5, 5, "#93C5FD", "#60A5FA", "#3B82F6", DARK_EDGE);
+            }
+          },
+        });
+      });
+
+      // 5B. Office Water Cooler Dispenser (`Bình uống nước nóng lạnh`) along Right Wall (`gx: 15.65, gy: 0.55`)
+      renderables.push({
+        depth: 15.85 + 0.65,
+        draw: () => {
+          // White Dispenser Body
+          drawIsoBox(15.55, 0.38, 0.68, 0.62, 0, 32, "#FFFFFF", "#F1F5F9", "#CBD5E1", DARK_EDGE);
+          // Drip Tray + Hot (Red) & Cold (Blue) Pixel Taps
+          drawIsoBox(15.65, 0.98, 0.46, 0.10, 16, 3, "#94A3B8", "#64748B", "#475569", DARK_EDGE);
+          drawIsoBox(15.72, 0.96, 0.10, 0.08, 22, 4, "#FF5145", "#E03126", "#B91C1C", null);
+          drawIsoBox(15.92, 0.96, 0.10, 0.08, 22, 4, "#428EFF", "#2563EB", "#1D4ED8", null);
+          // Clear Sky-Blue 20L Water Jug on Top!
+          drawIsoBox(15.66, 0.48, 0.46, 0.44, 32, 20, "#BAE6FD", "#7DD3FC", "#38BDF8", DARK_EDGE);
+          drawIsoBox(15.76, 0.58, 0.26, 0.24, 52, 4, "#E0F2FE", "#BAE6FD", "#7DD3FC", DARK_EDGE);
+          // Bubbling animation when someone grabs water!
+          if (Date.now() < runtime.coolerBubbleUntil) {
+            const bPt = isoProject(15.88, 0.7, 40 + ((tick % 14) * 0.8));
+            g.fillStyle = "#FFFFFF";
+            g.fillRect(bPt.x - 2, bPt.y - 2, 4, 4);
+          }
+          // Stack of Paper Cups beside dispenser
+          drawIsoBox(16.28, 0.48, 0.20, 0.20, 18, 12, "#FFFDF9", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+        },
+      });
+
+      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`trash.png`) at Right Wall Corner (`gx: 17.1, gy: 1.0`)
+      renderables.push({
+        depth: 17.2 + 1.2,
+        draw: () => {
+          drawIsoBox(16.85, 0.52, 0.95, 0.75, 0, 22, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
+          // Yellow Kettle & Green Matcha Mug
+          drawIsoBox(17.02, 0.68, 0.28, 0.26, 22, 10, "#FFE078", "#FFBB00", "#D99B00", DARK_EDGE);
+          drawIsoBox(17.42, 0.76, 0.20, 0.20, 22, 7, "#86EFAC", "#3EBC5C", "#168039", DARK_EDGE);
+          const trPt = isoProject(17.55, 1.75, 0);
+          if (imgBank.trash && imgBank.trash.complete && imgBank.trash.naturalWidth) {
+            g.drawImage(imgBank.trash, trPt.x - 11, trPt.y - 24, 22, 26);
+          }
+        },
+      });
 
       deskRecords
         .filter((r) => !r.isGen6Table)
@@ -2287,6 +2522,17 @@
 
       renderables.sort((a, b) => a.depth - b.depth);
       renderables.forEach((item) => item.draw());
+
+      // Animated Watering Droplets when watering any wall plant!
+      if (runtime.waterSpray && Date.now() < runtime.waterSpray.expiresAt) {
+        const spPt = isoProject(runtime.waterSpray.gx, runtime.waterSpray.gy, 42);
+        for (let d = 0; d < 5; d++) {
+          const dropX = spPt.x - 10 + d * 5;
+          const dropY = spPt.y + ((tick * 2 + d * 7) % 22);
+          g.fillStyle = "#38BDF8";
+          g.fillRect(dropX, dropY, 3, 5);
+        }
+      }
 
       // 6. Vertically Stacked Collision-Free Speech Bubbles
       const now = Date.now();

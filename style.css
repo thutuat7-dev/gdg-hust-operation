@@ -7144,6 +7144,39 @@ select {
   color: #18191C;
 }
 
+/* ==========================================================================
+   15. V20 REFINEMENTS: FRAMELESS HELLO TEXT & FULL-BLEED BORDERLESS OFFICE
+   ========================================================================== */
+.px-office-shell {
+  gap: 4px;
+}
+.px-hello-banner {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 2px 4px 0 !important;
+}
+.px-hello-accent {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: #1967D2;
+}
+.px-stage-wrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  margin: 0 -24px;
+}
+.px-office-canvas {
+  width: calc(100% + 0px);
+  max-width: none;
+}
+
 @media (max-width: 820px) {
   .px-game-cabinet {
     grid-template-columns: 1fr;
@@ -7152,5 +7185,8 @@ select {
     border-left: 0;
     border-top: 3px solid #18191C;
     max-height: 200px;
+  }
+  .px-stage-wrap {
+    margin: 0 -8px;
   }
 }
