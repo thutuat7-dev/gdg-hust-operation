@@ -1337,25 +1337,59 @@
       });
     }
 
-    // 3. PLAYABLE CHROME-DINO STYLE MINI-GAME: CAT CHASING YOUR GDG CHARACTER!
+    // 3. PLAYABLE CHROME-DINO STYLE MINI-GAME + LIVE MEMBER LEADERBOARD!
     function renderCatChaseMiniGame() {
       const zk = getZoneKey(me);
+      if (!state.gameLeaderboard) {
+        state.gameLeaderboard = {
+          "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
+          "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
+          "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
+          "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
+          "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
+          "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
+        };
+      }
+
       boardOverlay.innerHTML = `
         <div class="px-board-backdrop" id="px-ov-bg"></div>
-        <div class="px-game-win">
+        <div class="px-game-win px-game-with-lb">
           <div class="px-note-titlebar" style="background:#FFE078;">
             <div class="px-note-tab" style="background:#FFFFFF;">
               <img src="assets/club/cat.png" alt="" class="px-art" style="height:17px;width:auto;" />
               <span>GDG-HUST RUN · MÈO ĐUỔI DEADLINE</span>
             </div>
+            <div class="px-win-squares" aria-hidden="true">
+              <i style="background:#428EFF"></i>
+              <i style="background:#FF5145"></i>
+              <i style="background:#FFBB00"></i>
+              <i style="background:#3EBC5C"></i>
+            </div>
             <button type="button" class="px-win-x" id="px-ov-close" aria-label="Đóng">X</button>
           </div>
-          <div class="px-game-stage">
-            <canvas id="px-dino-canvas" width="660" height="230" class="px-dino-canvas"></canvas>
-            <div class="px-game-bar">
-              <span><strong>Space / ↑ / Click</strong> để nhảy vượt thử thách</span>
-              <button type="button" class="px-md-btn px-md-yellow" id="px-game-restart">Chơi lại</button>
+
+          <div class="px-game-cabinet">
+            <!-- Left: Playable Pixel Runner Stage -->
+            <div class="px-game-stage">
+              <canvas id="px-dino-canvas" width="600" height="236" class="px-dino-canvas"></canvas>
+              <div class="px-game-bar">
+                <span><strong>Space / ↑ / Click</strong> để nhảy</span>
+                <span id="px-my-best-pill" class="px-best-pill"></span>
+                <button type="button" class="px-md-btn px-md-yellow" id="px-game-restart">Chơi lại</button>
+              </div>
             </div>
+
+            <!-- Right: Club Member Leaderboard -->
+            <aside class="px-lb-panel" aria-label="Bảng xếp hạng thành viên">
+              <div class="px-lb-head">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <img src="assets/club/hooray.png" alt="" class="px-art" style="height:16px;width:auto;" />
+                  <strong>BẢNG XẾP HẠNG CLB</strong>
+                </div>
+                <img src="assets/club/disk.png" alt="" class="px-art" style="height:17px;width:auto;" />
+              </div>
+              <div id="px-lb-list" class="px-lb-list"></div>
+            </aside>
           </div>
         </div>
       `;
@@ -1365,32 +1399,122 @@
 
       const gc = document.getElementById("px-dino-canvas");
       const gg = gc.getContext("2d");
-      const GROUND_Y = 192;
+      const lbListEl = document.getElementById("px-lb-list");
+      const myBestPillEl = document.getElementById("px-my-best-pill");
+      const GROUND_Y = 196;
 
       let gameRaf = null;
       let score = 0;
       let speed = 5.2;
       let gameOver = false;
+      let brokeRecordThisRun = false;
       let tick = 0;
+      let lastRenderedBest = -1;
 
-      const player = { x: 142, y: GROUND_Y, vy: 0, jumps: 0 };
-      const catXBase = 44;
+      function getSortedLeaderboard() {
+        const activePeople = (state.people || []).filter((p) => p.active);
+        const rows = activePeople.map((p) => {
+          const entry = state.gameLeaderboard[p.id];
+          const sc = entry && typeof entry.score === "number" ? entry.score : 0;
+          return { person: p, score: sc };
+        });
+        rows.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.person.id === me.id) return -1;
+          if (b.person.id === me.id) return 1;
+          return a.person.name.localeCompare(b.person.name, "vi");
+        });
+        return rows;
+      }
+
+      function renderLeaderboardDom() {
+        const rows = getSortedLeaderboard();
+        const topClubScore = rows.length ? rows[0].score : 0;
+        runtime.hiScore = Math.max(runtime.hiScore, topClubScore);
+
+        const myIdx = rows.findIndex((r) => r.person.id === me.id);
+        const myBest = myIdx >= 0 ? rows[myIdx].score : 0;
+        if (myBestPillEl) {
+          myBestPillEl.textContent = `Hạng #${myIdx + 1} · Kỷ lục: ${String(myBest).padStart(4, "0")}`;
+        }
+
+        if (!lbListEl) return;
+        lbListEl.innerHTML = rows
+          .map((row, idx) => {
+            const rank = idx + 1;
+            const isMe = row.person.id === me.id;
+            const pZone = getZoneKey(row.person);
+            const pPal = ZONE_PALETTES[pZone] || ZONE_PALETTES.Event;
+            const rankCls =
+              rank === 1
+                ? "rk-gold"
+                : rank === 2
+                ? "rk-silver"
+                : rank === 3
+                ? "rk-bronze"
+                : "";
+
+            return `
+              <div class="px-lb-row ${isMe ? "is-me" : ""}">
+                <span class="px-lb-rank ${rankCls}">#${rank}</span>
+                <div class="px-lb-ava">${renderPixelCharacterSvg(row.person, 24)}</div>
+                <div class="px-lb-info">
+                  <div class="px-lb-name">
+                    <i class="px-lb-dot" style="background:${pPal.accentHex};"></i>
+                    <span>${esc(shortNameOf(row.person))}</span>
+                    ${isMe ? `<span class="px-lb-me-tag">BẠN</span>` : ""}
+                  </div>
+                </div>
+                <span class="px-lb-score">${String(row.score).padStart(5, "0")}</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function syncMyBestScore(currentIntScore, persistNow) {
+        const prevEntry = state.gameLeaderboard[me.id];
+        const prevBest = prevEntry ? prevEntry.score : 0;
+        if (currentIntScore > prevBest) {
+          brokeRecordThisRun = true;
+          state.gameLeaderboard[me.id] = {
+            score: currentIntScore,
+            updatedAt: new Date().toISOString(),
+          };
+          if (currentIntScore > runtime.hiScore) runtime.hiScore = currentIntScore;
+          if (persistNow || currentIntScore - lastRenderedBest >= 5) {
+            lastRenderedBest = currentIntScore;
+            ctx.saveState();
+            renderLeaderboardDom();
+          }
+        } else if (persistNow && brokeRecordThisRun) {
+          ctx.saveState();
+          renderLeaderboardDom();
+        }
+      }
+
+      renderLeaderboardDom();
+
+      const player = { x: 138, y: GROUND_Y, vy: 0, jumps: 0 };
+      const catXBase = 42;
       let obstacles = [];
       let nextSpawn = 55;
       const clouds = [
-        { x: 120, y: 34, img: imgBank.cloud1 },
-        { x: 420, y: 50, img: imgBank.cloud2 },
+        { x: 110, y: 34, img: imgBank.cloud1 },
+        { x: 390, y: 50, img: imgBank.cloud2 },
       ];
       const buildings = [
-        { x: 240, img: imgBank.b1, w: 64, h: 42 },
-        { x: 540, img: imgBank.c7, w: 72, h: 36 },
+        { x: 220, img: imgBank.b1, w: 64, h: 42 },
+        { x: 500, img: imgBank.c7, w: 72, h: 36 },
       ];
 
       function resetGame() {
         score = 0;
         speed = 5.2;
         gameOver = false;
+        brokeRecordThisRun = false;
         tick = 0;
+        lastRenderedBest = -1;
         player.y = GROUND_Y;
         player.vy = 0;
         player.jumps = 0;
@@ -1432,7 +1556,6 @@
         gg.imageSmoothingEnabled = false;
         gg.clearRect(0, 0, gc.width, gc.height);
 
-        // Warm Pixel Sky + Parallax Clouds & HUST Buildings
         gg.fillStyle = "#FCF8EE";
         gg.fillRect(0, 0, gc.width, gc.height);
 
@@ -1454,7 +1577,6 @@
         });
         gg.globalAlpha = 1;
 
-        // Pixel Ground Line + Scrolling Dashes
         gg.fillStyle = "#24272D";
         gg.fillRect(0, GROUND_Y, gc.width, 2.5);
         for (let gx = -((tick * Math.round(speed)) % 28); gx < gc.width; gx += 28) {
@@ -1465,10 +1587,10 @@
         if (!gameOver) {
           tick++;
           score += 0.18;
-          if (score > runtime.hiScore) runtime.hiScore = Math.floor(score);
+          const intSc = Math.floor(score);
+          syncMyBestScore(intSc, false);
           speed = Math.min(10.5, 5.2 + score * 0.012);
 
-          // Physics
           player.y += player.vy;
           player.vy += 0.62;
           if (player.y >= GROUND_Y) {
@@ -1477,7 +1599,6 @@
             player.jumps = 0;
           }
 
-          // Spawn Obstacles
           nextSpawn--;
           if (nextSpawn <= 0) {
             const pick = obstacleBank[Math.floor(Math.random() * obstacleBank.length)];
@@ -1495,7 +1616,6 @@
           });
           obstacles = obstacles.filter((ob) => ob.x > -50);
 
-          // Hitbox check
           for (const ob of obstacles) {
             const px1 = player.x + 10;
             const px2 = player.x + 34;
@@ -1505,12 +1625,12 @@
             const oy1 = GROUND_Y - ob.h + 5;
             if (px2 > ox1 && px1 < ox2 && py2 > oy1) {
               gameOver = true;
+              syncMyBestScore(Math.floor(score), true);
               break;
             }
           }
         }
 
-        // Draw Obstacles
         obstacles.forEach((ob) => {
           if (ob.img && ob.img.complete && ob.img.naturalWidth) {
             gg.drawImage(ob.img, ob.x, GROUND_Y - ob.h, ob.w, ob.h);
@@ -1520,7 +1640,6 @@
           }
         });
 
-        // Draw Your Personalized Running GDG Character!
         const myFrames = buildDepartmentFrames(zk, imgBank);
         if (myFrames) {
           const sp =
@@ -1532,43 +1651,55 @@
           gg.drawImage(sp, player.x, player.y - 60, 46, 62);
         }
 
-        // Draw Chasing Club Cat (`cat.png`) Bounding Behind You!
         const catHop = gameOver ? 0 : Math.abs(Math.sin(tick * 0.24)) * -9;
         const catX = gameOver ? player.x - 28 : catXBase + Math.sin(tick * 0.05) * 6;
         if (imgBank.cat && imgBank.cat.complete && imgBank.cat.naturalWidth) {
           gg.drawImage(imgBank.cat, catX, GROUND_Y - 36 + catHop, 40, 36);
         }
 
-        // Scoreboard
         gg.fillStyle = "#18191C";
         gg.font = "900 13px monospace";
         gg.textAlign = "right";
-        const hiStr = String(runtime.hiScore).padStart(5, "0");
+        const topStr = String(runtime.hiScore).padStart(5, "0");
         const scStr = String(Math.floor(score)).padStart(5, "0");
-        gg.fillText(`HI ${hiStr}   ${scStr}`, gc.width - 16, 26);
+        gg.fillText(`TOP ${topStr}   ${scStr}`, gc.width - 14, 24);
+
+        if (brokeRecordThisRun && !gameOver) {
+          gg.fillStyle = "#168039";
+          gg.font = "800 11px 'Google Sans', sans-serif";
+          gg.textAlign = "left";
+          gg.fillText("★ KỶ LỤC CÁ NHÂN MỚI!", 14, 24);
+        }
 
         if (gameOver) {
-          gg.fillStyle = "rgba(255, 253, 248, 0.92)";
+          gg.fillStyle = "rgba(255, 253, 248, 0.94)";
           gg.strokeStyle = "#18191C";
           gg.lineWidth = 2;
           gg.beginPath();
-          gg.roundRect(gc.width / 2 - 145, 68, 290, 68, 8);
+          gg.roundRect(gc.width / 2 - 150, 62, 300, 76, 8);
           gg.fill();
           gg.stroke();
 
           gg.fillStyle = "#E0241A";
           gg.font = "900 15px 'Google Sans', sans-serif";
           gg.textAlign = "center";
-          gg.fillText("MEOW! MÈO BẮT KỊP RỒI!", gc.width / 2, 96);
-          gg.fillStyle = "#374151";
-          gg.font = "700 12px 'Google Sans', sans-serif";
-          gg.fillText("Bấm Space hoặc Click để chạy tiếp", gc.width / 2, 118);
+          gg.fillText("MEOW! MÈO BẮT KỊP RỒI!", gc.width / 2, 89);
+          gg.fillStyle = brokeRecordThisRun ? "#168039" : "#374151";
+          gg.font = "800 12px 'Google Sans', sans-serif";
+          gg.fillText(
+            brokeRecordThisRun
+              ? `Kỷ lục mới ${Math.floor(score)} điểm! Bấm Space để chơi tiếp`
+              : "Bấm Space hoặc Click để chạy tiếp",
+            gc.width / 2,
+            114
+          );
         }
       }
 
       gameRaf = requestAnimationFrame(stepGame);
       runtime.gameCleanup = () => {
         if (gameRaf) cancelAnimationFrame(gameRaf);
+        syncMyBestScore(Math.floor(score), true);
         window.removeEventListener("keydown", onGameKey);
       };
     }

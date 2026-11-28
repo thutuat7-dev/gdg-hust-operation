@@ -269,6 +269,14 @@
       personalNotes: {},
       officeMoods: {},
       userPrefs: {},
+      gameLeaderboard: {
+        "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
+        "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
+        "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
+        "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
+        "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
+        "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
+      },
       settings: {
         googleClientId: "",
         emailWebhookUrl: "",
@@ -294,6 +302,16 @@
       if (!parsed.personalNotes) parsed.personalNotes = {};
       if (!parsed.officeMoods) parsed.officeMoods = {};
       if (!parsed.userPrefs) parsed.userPrefs = {};
+      if (!parsed.gameLeaderboard) {
+        parsed.gameLeaderboard = {
+          "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
+          "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
+          "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
+          "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
+          "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
+          "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
+        };
+      }
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
       SEED_PROFILES.forEach((sp) => {
