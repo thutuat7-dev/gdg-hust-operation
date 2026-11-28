@@ -162,7 +162,7 @@
     { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
     { id: "water_cooler", title: "BÌNH UỐNG NƯỚC CLB · BẤM LẤY NƯỚC", gx: 15.85, gy: 0.65, standGx: 15.8, standGy: 1.65 },
     { id: "tea_bar", title: "QUẦY TRÀ BÁNH CLB", gx: 17.25, gy: 1.25, standGx: 16.5, standGy: 2.0 },
-    { id: "cat_game", title: "MÈO GDG · CHƠI GAME", gx: 16.0, gy: 11.0, standGx: 15.0, standGy: 11.2 },
+    { id: "cat_game", title: "GHẾ GAME MÈO GDG · NGỒI CHƠI GAME", gx: 16.0, gy: 10.8, standGx: 15.58, standGy: 10.68 },
   ];
 
   const WALL_PLANTS = [
@@ -178,6 +178,8 @@
     activeCleanup: null,
     gameCleanup: null,
     liveSyncCallback: null,
+    voiceSyncCallback: null,
+    poseResetTimer: null,
     lastUserId: null,
     simulatedOnline: {},
     remoteAnim: {}, // { personId: { gx, gy } }
@@ -189,7 +191,7 @@
     meGy: 4.6,
     mePose: "stand",
     colleagueWaveCode: null,
-    dockTarget: null, // { code } | null
+    dockTarget: null, // { code } | null (null = Room Mode "Cả phòng")
     assignOpenForCode: null,
     activeOverlay: null, // 'calendar' | 'note' | 'cat_game' | null
     calYear: 2026,
@@ -588,8 +590,8 @@
 
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
-          <!-- Compact Bottom-Right Corner Action Pill (NEVER blocks center chat sightline!) -->
-          <div id="px-mini-dock" class="px-mini-dock hidden" aria-live="polite"></div>
+          <!-- Always-Visible Bottom Chat, 4 Actions, Private/Room Switcher & Live Voice Mic Bar -->
+          <div id="px-mini-dock" class="px-mini-dock" aria-live="polite"></div>
 
           <!-- Single-Purpose Modal Overlay: Calendar OR Note OR Cat Chase Runner Game -->
           <div id="px-board-overlay" class="px-board-overlay hidden" role="dialog" aria-modal="true"></div>
@@ -792,18 +794,26 @@
       g.restore();
     }
 
-    function drawOnlineHeadNameTag(cx, topHatY, labelText, accentHex, isMe) {
+    function isPersonSpeakingMic(personId) {
+      if (!personId || !window.GDG_CLOUD || typeof window.GDG_CLOUD.getVoiceState !== "function") return false;
+      const vs = window.GDG_CLOUD.getVoiceState();
+      return Boolean(vs && Array.isArray(vs.activeSpeakers) && vs.activeSpeakers.includes(personId));
+    }
+
+    function drawOnlineHeadNameTag(cx, topHatY, labelText, accentHex, isMe, personId, tick) {
       g.save();
       g.font = "800 9.5px 'Google Sans', sans-serif";
+      const speaking = isPersonSpeakingMic(personId);
+      const micBadgeW = speaking ? 30 : 0;
       const textW = Math.ceil(g.measureText(labelText).width);
-      const pw = textW + 18;
+      const pw = textW + 18 + micBadgeW;
       const ph = 15;
       const px = Math.round(cx - pw / 2);
       const py = Math.round(topHatY - ph - 4);
 
-      g.fillStyle = isMe ? "#FFF8DB" : "rgba(255, 253, 249, 0.95)";
-      g.strokeStyle = DARK_EDGE;
-      g.lineWidth = 1.15;
+      g.fillStyle = isMe ? "#FFF8DB" : "rgba(255, 253, 249, 0.96)";
+      g.strokeStyle = speaking ? "#E0241A" : DARK_EDGE;
+      g.lineWidth = speaking ? 1.6 : 1.15;
       g.beginPath();
       g.roundRect(px, py, pw, ph, 5);
       g.fill();
@@ -817,6 +827,20 @@
       g.fillStyle = "#18191C";
       g.textAlign = "left";
       g.fillText(labelText, px + 12, py + 10.8);
+
+      if (speaking) {
+        const pulseOn = Math.floor((tick || 0) / 10) % 2 === 0;
+        const bx = px + 14 + textW;
+        const by = py + 2;
+        g.fillStyle = pulseOn ? "#FF5145" : "#D92117";
+        g.beginPath();
+        g.roundRect(bx, by, 26, 11, 3);
+        g.fill();
+        g.fillStyle = "#FFFFFF";
+        g.font = "900 7.5px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("MIC", bx + 13, by + 8.3);
+      }
       g.restore();
     }
 
@@ -839,35 +863,40 @@
     }
 
     function hitTestCanvas(sx, sy) {
-      // Generous hitbox over PR Cat Mascot + PLAY badge + Sofa so clicking anywhere near the cat launches the Cat Chase Game!
-      const catPt = isoProject(15.9, 10.6, 20);
-      if (Math.hypot(sx - catPt.x, sy - (catPt.y - 18)) < 62) {
-        return { type: "station", station: WALL_STATIONS.find((s) => s.id === "cat_game") };
-      }
-
-      // 1. Hit-test ROAMING online colleagues first (anywhere on the floor + overhead name pill!)
+      // 1. Hit-test ROAMING or SOFA-SEATED online colleagues first (anywhere on the floor/sofa + overhead name pill!)
       for (const rec of deskRecords) {
         if (rec.person.id === me.id || !rec.isOnline) continue;
         if (!isRemotePeerAtDesk(rec.person.id)) {
-          const anim = runtime.remoteAnim[rec.person.id] ||
-            (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id)) || { gx: rec.gx, gy: rec.gy };
-          const footPt = isoProject(anim.gx, anim.gy, 0);
-          if (Math.abs(sx - footPt.x) <= 34 && sy >= footPt.y - 104 && sy <= footPt.y + 8) {
+          const rem = window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id);
+          const anim = runtime.remoteAnim[rec.person.id] || rem || { gx: rec.gx, gy: rec.gy };
+          const isSofaSit = Boolean(rem && rem.pose === "sit");
+          const footPt = isoProject(anim.gx, anim.gy, isSofaSit ? 14 : 0);
+          const topSpan = isSofaSit ? 78 : 104;
+          if (Math.abs(sx - footPt.x) <= 34 && sy >= footPt.y - topSpan && sy <= footPt.y + 12) {
             return { type: "person", rec };
           }
         }
       }
 
-      // 2. Hit-test YOUR OWN roaming character if standing away from own desk!
+      // 2. Hit-test PR Cat Mascot + PLAY badge + Pink Game Sofa so clicking the Game Lounge walks to sofa & plays!
+      const catPt = isoProject(16.32, 10.55, 20);
+      const sofaPt = isoProject(15.85, 10.65, 12);
+      if (Math.hypot(sx - catPt.x, sy - (catPt.y - 18)) < 52 || Math.hypot(sx - sofaPt.x, sy - sofaPt.y) < 48) {
+        return { type: "station", station: WALL_STATIONS.find((s) => s.id === "cat_game") };
+      }
+
+      // 3. Hit-test YOUR OWN roaming character if standing/sitting away from own desk!
       if (!runtime.meAtOwnDesk) {
-        const myFoot = isoProject(runtime.meGx, runtime.meGy, 0);
-        if (Math.abs(sx - myFoot.x) <= 32 && sy >= myFoot.y - 102 && sy <= myFoot.y + 8) {
+        const isSofaSit = runtime.mePose === "sit";
+        const myFoot = isoProject(runtime.meGx, runtime.meGy, isSofaSit ? 14 : 0);
+        const topSpan = isSofaSit ? 78 : 102;
+        if (Math.abs(sx - myFoot.x) <= 32 && sy >= myFoot.y - topSpan && sy <= myFoot.y + 10) {
           const meRec = deskRecords.find((r) => r.person.id === me.id) || myRecord;
           return { type: "self_roamer", rec: meRec };
         }
       }
 
-      // 3. Hit-test SEATED characters (body + Top Hat + overhead name pill!)
+      // 4. Hit-test SEATED characters at desks (body + Top Hat + overhead name pill!)
       for (const rec of deskRecords) {
         const isSelf = rec.person.id === me.id;
         const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
@@ -878,7 +907,7 @@
         }
       }
 
-      // 4. Hit-test individual desks & Gen 6 seat positions
+      // 5. Hit-test individual desks & Gen 6 seat positions
       let bestDesk = null;
       let bestDist = 42;
       deskRecords.forEach((rec) => {
@@ -921,7 +950,7 @@
       return null;
     }
 
-    function pushSpeechBubble(gx, gy, z, author, text) {
+    function pushSpeechBubble(gx, gy, z, author, text, isPrivate) {
       runtime.speechBubbles.push({
         id: "sb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         gx,
@@ -929,122 +958,341 @@
         z: z || 96,
         author,
         text,
+        isPrivate: Boolean(isPrivate),
         expiresAt: Date.now() + 5600,
       });
       if (runtime.speechBubbles.length > 8) runtime.speechBubbles.shift();
     }
 
     // ========================================================================
-    // BOTTOM-RIGHT CORNER MINI-DOCK (`#px-mini-dock`) — Zero Chat Occlusion!
+    // ALWAYS-VISIBLE BOTTOM QUICK CHAT, 4 ACTIONS, PRIVATE DM & LIVE MIC BAR
     // ========================================================================
-    function closeMiniDock() {
+    function getMySpeechAnchor() {
+      const meRecNow = deskRecords.find((r) => r.person.id === me.id) || myRecord;
+      if (runtime.meAtOwnDesk && meRecNow) {
+        return {
+          gx: meRecNow.gx,
+          gy: meRecNow.gy,
+          z: (meRecNow.zBase || 0) + 92,
+        };
+      }
+      const isSofaSit = runtime.mePose === "sit";
+      return {
+        gx: runtime.meGx,
+        gy: runtime.meGy,
+        z: isSofaSit ? 86 : 92,
+      };
+    }
+
+    function emitMyActionOrChat(msgText, poseName, durationMs, targetPerson) {
+      const anchor = getMySpeechAnchor();
+      const baseReturnPose = runtime.mePose === "sit" ? "sit" : "stand";
+      const nextPose = poseName || runtime.mePose || "stand";
+
+      if (runtime.poseResetTimer) {
+        clearTimeout(runtime.poseResetTimer);
+        runtime.poseResetTimer = null;
+      }
+
+      if (runtime.meAtOwnDesk && (nextPose === "hello" || nextPose === "hooray" || nextPose === "dance")) {
+        const meRecNow = deskRecords.find((r) => r.person.id === me.id) || myRecord;
+        if (meRecNow) runtime.colleagueWaveCode = meRecNow.code;
+      } else {
+        runtime.mePose = nextPose;
+      }
+
+      const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const toId = targetPerson ? targetPerson.id : "";
+      if (msgText) {
+        pushSpeechBubble(anchor.gx, anchor.gy, anchor.z, shortNameOf(me), msgText, Boolean(toId));
+      }
+
+      pushMyCloudPresence(
+        me,
+        {
+          pose: runtime.meAtOwnDesk ? "hello" : nextPose,
+          chatId: msgText ? cid : undefined,
+          chatText: msgText || undefined,
+          chatFromName: msgText ? shortNameOf(me) : undefined,
+          chatToId: msgText ? toId : undefined,
+        },
+        true
+      );
+
+      if (presenceBus && msgText) {
+        try {
+          presenceBus.postMessage({
+            type: "chat_signal",
+            fromId: me.id,
+            fromName: shortNameOf(me),
+            toId,
+            text: msgText,
+          });
+        } catch (_e) {}
+      }
+
+      runtime.poseResetTimer = setTimeout(() => {
+        runtime.poseResetTimer = null;
+        if (runtime.meAtOwnDesk) {
+          const meRecNow = deskRecords.find((r) => r.person.id === me.id) || myRecord;
+          if (meRecNow && runtime.colleagueWaveCode === meRecNow.code) {
+            runtime.colleagueWaveCode = null;
+          }
+          runtime.mePose = "stand";
+        } else {
+          runtime.mePose = baseReturnPose;
+        }
+        pushMyCloudPresence(me, {}, true);
+      }, durationMs || 1350);
+    }
+
+    function clearDockTarget() {
       runtime.dockTarget = null;
       runtime.assignOpenForCode = null;
-      miniDock.classList.add("hidden");
-      miniDock.innerHTML = "";
+      renderBottomDock({ force: true });
     }
 
     function openMiniDock(code) {
       const rec = deskRecords.find((r) => r.code === code);
-      if (!rec) return;
+      if (!rec || rec.person.id === me.id) {
+        clearDockTarget();
+        return;
+      }
       runtime.dockTarget = { code };
+      renderBottomDock({ force: true, focusChat: true });
+    }
+
+    function renderBottomDock(opts) {
+      if (!miniDock) return;
+      const options = opts || {};
+
+      // Never clobber an active input while user is mid-typing unless forced by explicit mode switch!
+      const activeEl = document.activeElement;
+      const typingInsideDock =
+        !options.force &&
+        activeEl &&
+        miniDock.contains(activeEl) &&
+        (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT");
+      if (typingInsideDock) return;
+
+      const prevChatInp = document.getElementById("md-chat-inp");
+      const savedDraft = prevChatInp ? prevChatInp.value : "";
+
       miniDock.classList.remove("hidden");
 
-      const isOnline = rec.isOnline;
-      const showAssign = me.role === "admin" && runtime.assignOpenForCode === code;
+      const targetCode = runtime.dockTarget ? runtime.dockTarget.code : "";
+      const targetRec = targetCode
+        ? deskRecords.find((r) => r.code === targetCode && r.person.id !== me.id) || null
+        : null;
+      if (!targetRec && runtime.dockTarget) {
+        runtime.dockTarget = null;
+      }
+      const targetPerson = targetRec ? targetRec.person : null;
+      const targetShort = targetPerson ? shortNameOf(targetPerson) : "";
+
+      const peersList = deskRecords.filter((r) => r.person.id !== me.id);
+      const showAssign = Boolean(targetRec && me.role === "admin" && runtime.assignOpenForCode === targetRec.code);
+
+      const voiceState =
+        window.GDG_CLOUD && typeof window.GDG_CLOUD.getVoiceState === "function"
+          ? window.GDG_CLOUD.getVoiceState()
+          : { micOn: false, targetPersonId: "", needsAudioUnlock: false, activeSpeakers: [] };
+
+      const micActive = Boolean(voiceState.micOn);
+      let micBtnLabel = targetPerson ? `Gọi ${targetShort}` : "Bật Mic";
+      if (micActive) {
+        if (voiceState.targetPersonId) {
+          const calledRec = deskRecords.find((r) => r.person.id === voiceState.targetPersonId);
+          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""} · Tắt`;
+        } else {
+          micBtnLabel = "Mic phòng · Tắt";
+        }
+      }
 
       miniDock.innerHTML = `
         ${
+          voiceState.needsAudioUnlock
+            ? `<button type="button" id="md-unlock-audio" class="px-audio-unlock-banner">
+                 <img src="assets/club/mail.png" alt="" class="px-art" style="height:14px;width:auto;" />
+                 <span>Đồng đội đang bật Mic nói — Bấm để bật loa nghe ngay!</span>
+               </button>`
+            : ""
+        }
+        ${
           showAssign
             ? `<form id="md-assign-form" class="px-md-assign-pop">
-                 <input id="md-task-title" type="text" required placeholder="Giao việc mới cho ${esc(shortNameOf(rec.person))}..." />
+                 <input id="md-task-title" type="text" required placeholder="Giao việc mới cho ${esc(targetShort)}..." />
                  <input id="md-task-due" type="date" aria-label="Hạn" />
-                 <button type="submit" class="px-md-btn px-md-yellow">Giao</button>
+                 <button type="submit" class="px-md-btn px-md-yellow">Giao ngay</button>
                </form>`
             : ""
         }
-        <div class="px-md-bar">
-          <div class="px-md-who">
-            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:20px;width:auto;" />
-            <strong>${esc(shortNameOf(rec.person))}</strong>
+        <div class="px-md-bar ${targetRec ? "is-private-mode" : ""}">
+          <!-- Room vs Private Colleague Selector -->
+          <div class="px-md-target-wrap">
+            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:17px;width:auto;" />
+            <select id="md-target-select" class="px-md-target-select" aria-label="Chọn người nhận chat">
+              <option value="" ${!targetRec ? "selected" : ""}>Cả phòng</option>
+              ${peersList
+                .map(
+                  (r) =>
+                    `<option value="${esc(r.code)}" ${targetRec && targetRec.code === r.code ? "selected" : ""}>Chat riêng: ${esc(
+                      shortNameOf(r.person)
+                    )}${r.isOnline ? " (Online)" : ""}</option>`
+                )
+                .join("")}
+            </select>
+            ${
+              targetRec
+                ? `<button type="button" class="px-md-reset-room" id="md-btn-room-reset" title="Quay về chat cả phòng">× Cả phòng</button>`
+                : ""
+            }
           </div>
+
+          <!-- Wave Greeting (Room-wide or Private) -->
+          <button type="button" class="px-md-btn px-md-wave-btn" id="md-btn-wave" title="${
+            targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả mọi người"
+          }">
+            <img src="assets/club/hello.png" alt="" class="px-art" style="height:14px;width:auto;" />
+            <span>${targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả"}</span>
+          </button>
+
+          <!-- 4 Playful Club Pixel Actions (Zero Emojis!) -->
+          <div class="px-md-actions-group" role="group" aria-label="Hành động vui">
+            <button type="button" class="px-md-btn px-md-act" id="md-act-yay" title="Tung hoa chúc mừng">
+              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:14px;width:auto;" />
+              <span>Tung hoa</span>
+            </button>
+            <button type="button" class="px-md-btn px-md-act" id="md-act-dance" title="Nhảy vui vẻ">
+              <img src="assets/club/char_stand.png" alt="" class="px-art" style="height:14px;width:auto;" />
+              <span>Nhảy</span>
+            </button>
+            <button type="button" class="px-md-btn px-md-act" id="md-act-tea" title="Mời trà cả phòng">
+              <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:14px;width:auto;" />
+              <span>Mời trà</span>
+            </button>
+            <button type="button" class="px-md-btn px-md-act" id="md-act-rush" title="Cổ vũ chạy deadline">
+              <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:14px;width:auto;" />
+              <span>Chạy ĐL</span>
+            </button>
+          </div>
+
+          <!-- Quick Chat Form (Bubble shows ONLY message text, no name prefix!) -->
+          <form id="md-chat-form" class="px-md-chat-inline">
+            <input
+              id="md-chat-inp"
+              type="text"
+              placeholder="${targetRec ? `Nhắn riêng ${esc(targetShort)}...` : "Nhắn cả phòng..."}"
+              autocomplete="off"
+            />
+            <button type="submit" class="px-md-send">Gửi</button>
+          </form>
+
+          <!-- Live WebRTC Voice Mic Button -->
+          <button
+            type="button"
+            class="px-md-btn px-md-mic ${micActive ? "is-live" : ""}"
+            id="md-btn-mic"
+            title="${micActive ? "Bấm để tắt Micro" : "Bật Micro nói chuyện trực tiếp để trao đổi / giao việc"}"
+          >
+            <svg width="12" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true">
+              <rect x="4" y="1" width="4" height="7" rx="2" fill="currentColor"/>
+              <path d="M2 6.5C2 8.7 3.8 10.5 6 10.5C8.2 10.5 10 8.7 10 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M6 10.6V13M3.8 13H8.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span>${esc(micBtnLabel)}</span>
+          </button>
+
           ${
-            isOnline
-              ? `
-                <button type="button" class="px-md-btn" id="md-btn-wave" title="Vẫy chào">
-                  <img src="assets/club/hello.png" alt="" class="px-art" style="height:14px;width:auto;" />
-                  <span>Chào</span>
-                </button>
-                <button type="button" class="px-md-btn" id="md-btn-yay" title="Tung Hooray">
-                  <img src="assets/club/hooray.png" alt="" class="px-art" style="height:14px;width:auto;" />
-                </button>
-                <form id="md-chat-form" class="px-md-chat-inline">
-                  <input id="md-chat-inp" type="text" placeholder="Nhắn nhanh..." autocomplete="off" />
-                  <button type="submit" class="px-md-send">Gửi</button>
-                </form>
-              `
-              : `<span class="px-md-off">Vắng mặt</span>`
-          }
-          ${
-            me.role === "admin"
+            targetRec && me.role === "admin"
               ? `<button type="button" class="px-md-btn px-md-yellow" id="md-btn-assign">
                    <img src="assets/club/doc2.png" alt="" class="px-art" style="height:13px;width:auto;" />
                    <span>+ Giao</span>
                  </button>`
               : ""
           }
-          <button type="button" class="px-md-x" id="md-btn-close" aria-label="Đóng">X</button>
         </div>
       `;
 
-      document.getElementById("md-btn-close").onclick = closeMiniDock;
+      const chatInp = document.getElementById("md-chat-inp");
+      if (chatInp && savedDraft) {
+        chatInp.value = savedDraft;
+      }
+      if (chatInp && options.focusChat) {
+        chatInp.focus();
+      }
+
+      const unlockBtn = document.getElementById("md-unlock-audio");
+      if (unlockBtn) {
+        unlockBtn.onclick = () => {
+          if (window.GDG_CLOUD && window.GDG_CLOUD.unlockBlockedAudio) {
+            window.GDG_CLOUD.unlockBlockedAudio();
+          }
+          renderBottomDock({ force: true });
+        };
+      }
+
+      const targetSel = document.getElementById("md-target-select");
+      if (targetSel) {
+        targetSel.onchange = () => {
+          const pickedCode = targetSel.value;
+          if (!pickedCode) {
+            clearDockTarget();
+          } else {
+            runtime.dockTarget = { code: pickedCode };
+            runtime.assignOpenForCode = null;
+            renderBottomDock({ force: true, focusChat: true });
+          }
+        };
+      }
+
+      const resetRoomBtn = document.getElementById("md-btn-room-reset");
+      if (resetRoomBtn) {
+        resetRoomBtn.onclick = clearDockTarget;
+      }
 
       const btnWave = document.getElementById("md-btn-wave");
       if (btnWave) {
         btnWave.onclick = () => {
-          runtime.mePose = "hello";
-          const waveTxt = `Chào ${shortNameOf(rec.person)} nha!`;
-          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), waveTxt);
-          pushMyCloudPresence(me, { chatId: cid, chatText: waveTxt, chatFromName: shortNameOf(me) }, true);
-          // Broadcast real wave signal — NEVER fake an auto-reply if the other side hasn't sent anything!
-          if (presenceBus) {
-            presenceBus.postMessage({
-              type: "chat_signal",
-              fromId: me.id,
-              fromName: shortNameOf(me),
-              toId: rec.person.id,
-              text: waveTxt,
-            });
-          }
-          setTimeout(() => {
-            runtime.mePose = "stand";
-            pushMyCloudPresence(me, {}, true);
-          }, 1150);
+          const waveTxt = targetPerson ? `Chào ${targetShort} nha!` : "Chào cả phòng nha!";
+          emitMyActionOrChat(waveTxt, "hello", 1250, targetPerson);
         };
       }
 
-      const btnYay = document.getElementById("md-btn-yay");
-      if (btnYay) {
-        btnYay.onclick = () => {
-          runtime.mePose = "hooray";
-          const yayTxt = `Cố lên nha ${shortNameOf(rec.person)}!`;
-          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), yayTxt);
-          pushMyCloudPresence(me, { chatId: cid, chatText: yayTxt, chatFromName: shortNameOf(me) }, true);
-          if (presenceBus) {
-            presenceBus.postMessage({
-              type: "chat_signal",
-              fromId: me.id,
-              fromName: shortNameOf(me),
-              toId: rec.person.id,
-              text: yayTxt,
-            });
+      const actYay = document.getElementById("md-act-yay");
+      if (actYay) {
+        actYay.onclick = () => {
+          const txt = targetPerson ? `Tung hoa cho ${targetShort} nè!` : "Tung hoa chúc mừng nè!";
+          emitMyActionOrChat(txt, "hooray", 1450, targetPerson);
+        };
+      }
+
+      const actDance = document.getElementById("md-act-dance");
+      if (actDance) {
+        actDance.onclick = () => {
+          const txt = targetPerson ? `Quẩy lên nào ${targetShort} ơi!` : "Quẩy lên anh em GDG ơi!";
+          if (runtime.meAtOwnDesk) {
+            runtime.meAtOwnDesk = false;
+            runtime.meGx = myRecord.gx;
+            runtime.meGy = myRecord.gy + 0.68;
           }
-          setTimeout(() => {
-            runtime.mePose = "stand";
-            pushMyCloudPresence(me, {}, true);
-          }, 1150);
+          emitMyActionOrChat(txt, "dance", 2300, targetPerson);
+        };
+      }
+
+      const actTea = document.getElementById("md-act-tea");
+      if (actTea) {
+        actTea.onclick = () => {
+          const txt = targetPerson ? `Mời ${targetShort} tách trà chiều nha!` : "Mời cả phòng tách trà tỉnh táo nha!";
+          emitMyActionOrChat(txt, "hello", 1400, targetPerson);
+        };
+      }
+
+      const actRush = document.getElementById("md-act-rush");
+      if (actRush) {
+        actRush.onclick = () => {
+          const txt = targetPerson ? `Cùng chạy deadline nào ${targetShort}!` : "Tập trung chạy deadline cháy máy nào!";
+          emitMyActionOrChat(txt, "hooray", 1500, targetPerson);
         };
       }
 
@@ -1053,42 +1301,60 @@
         chatForm.onsubmit = (e) => {
           e.preventDefault();
           const inp = document.getElementById("md-chat-inp");
-          const msg = inp.value.trim();
+          const msg = inp ? inp.value.trim() : "";
           if (!msg) return;
           inp.value = "";
-          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), msg);
-          pushMyCloudPresence(me, { chatId: cid, chatText: msg, chatFromName: shortNameOf(me) }, true);
-          // Quick room chat ONLY pops live overhead speech bubbles — NEVER spams Mail notifications!
-          if (presenceBus) {
-            presenceBus.postMessage({
-              type: "chat_signal",
-              fromId: me.id,
-              fromName: shortNameOf(me),
-              toId: rec.person.id,
-              text: msg,
-            });
-          }
+          emitMyActionOrChat(msg, runtime.mePose === "sit" ? "sit" : "hello", 1100, targetPerson);
           inp.focus();
         };
       }
 
+      const btnMic = document.getElementById("md-btn-mic");
+      if (btnMic) {
+        btnMic.onclick = async () => {
+          if (!window.GDG_CLOUD || typeof window.GDG_CLOUD.toggleVoiceMic !== "function") return;
+          if (micActive) {
+            window.GDG_CLOUD.stopVoiceMic();
+            if (ctx.showToast) ctx.showToast("Đã tắt Micro.");
+            renderBottomDock({ force: true });
+            return;
+          }
+          const res = await window.GDG_CLOUD.toggleVoiceMic(
+            me.id,
+            shortNameOf(me),
+            targetPerson ? targetPerson.id : ""
+          );
+          if (!res || !res.ok) {
+            if (ctx.showToast) ctx.showToast((res && res.message) || "Chưa bật được Micro.");
+          } else if (ctx.showToast) {
+            ctx.showToast(
+              targetPerson
+                ? `Đang bật Mic gọi trực tiếp ${targetShort} (người online sẽ nghe thấy giọng bạn)!`
+                : "Đang bật Mic nói với cả phòng!"
+            );
+          }
+          renderBottomDock({ force: true });
+        };
+      }
+
       const btnAssign = document.getElementById("md-btn-assign");
-      if (btnAssign) {
+      if (btnAssign && targetRec) {
         btnAssign.onclick = () => {
-          runtime.assignOpenForCode = runtime.assignOpenForCode === code ? null : code;
-          openMiniDock(code);
+          runtime.assignOpenForCode = runtime.assignOpenForCode === targetRec.code ? null : targetRec.code;
+          renderBottomDock({ force: true });
+          const ttl = document.getElementById("md-task-title");
+          if (ttl) ttl.focus();
         };
       }
 
       const assignForm = document.getElementById("md-assign-form");
-      if (assignForm) {
+      if (assignForm && targetRec) {
         assignForm.onsubmit = (e) => {
           e.preventDefault();
           const title = document.getElementById("md-task-title").value.trim();
           const due = document.getElementById("md-task-due").value;
           if (!title) return;
-          const teamCode = ["HR", "PR", "Event"].includes(rec.person.team) ? rec.person.team : "Event";
+          const teamCode = ["HR", "PR", "Event"].includes(targetRec.person.team) ? targetRec.person.team : "Event";
           const nextNum =
             state.tasks.reduce((mx, item) => {
               const m = /^t(\d+)$/.exec(item.id);
@@ -1103,20 +1369,20 @@
             eventId: "",
             audience: "individual",
             due,
-            assignees: [rec.person.id],
-            owner: rec.person.id,
+            assignees: [targetRec.person.id],
+            owner: targetRec.person.id,
             support: "",
             detail: "",
             progress: {},
             lastNudgedAt: new Date().toISOString(),
           };
-          ctx.pushUndo(`Đã giao "${title}" cho ${shortNameOf(rec.person)}`);
+          ctx.pushUndo(`Đã giao "${title}" cho ${shortNameOf(targetRec.person)}`);
           state.tasks.unshift(newTask);
-          if (rec.person.id !== me.id) {
+          if (targetRec.person.id !== me.id) {
             state.notifications.unshift({
               id: "nt-assign-" + Date.now(),
-              recipientId: rec.person.id,
-              recipientEmail: rec.person.email || "",
+              recipientId: targetRec.person.id,
+              recipientEmail: targetRec.person.email || "",
               senderId: me.id,
               senderName: me.name,
               senderTitle: me.title || "Trưởng ban Operation",
@@ -1131,8 +1397,8 @@
           ctx.saveState();
           deskRecords = buildDeskRecords(state, me);
           runtime.assignOpenForCode = null;
-          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Đã gửi việc "${title}" vào thư nhé!`);
-          openMiniDock(code);
+          emitMyActionOrChat(`Đã gửi việc "${title}" vào thư nhé!`, "hello", 1300, targetRec.person);
+          renderBottomDock({ force: true });
         };
       }
     }
@@ -1919,7 +2185,10 @@
 
     function walkCharacterTo(destGx, destGy, onArrive) {
       const gsap = window.gsap;
-      closeMiniDock();
+      if (runtime.poseResetTimer) {
+        clearTimeout(runtime.poseResetTimer);
+        runtime.poseResetTimer = null;
+      }
 
       if (runtime.meAtOwnDesk) {
         runtime.meGx = myRecord.gx;
@@ -1985,7 +2254,7 @@
       }
 
       // Clicking a Colleague (either their character anywhere in the room OR their desk):
-      // 1) Open Mini-Dock IMMEDIATELY (0ms delay!) for instant wave/chat/assign!
+      // 1) Switch bottom dock IMMEDIATELY (0ms delay!) to Private Chat with this colleague!
       // 2) Simultaneously walk your character over beside where that colleague actually is!
       let targetGx = rec.gx - 0.82;
       let targetGy = rec.gy + 0.58;
@@ -2018,7 +2287,23 @@
 
     function triggerGoToStation(st) {
       if (st.id === "cat_game") {
-        openOverlay("cat_game");
+        // Walk right over to the Pink Game Sofa beside the Cat, sit down on the sofa, & launch the game!
+        const seatGx = 15.58;
+        const seatGy = 10.68;
+        if (!runtime.meAtOwnDesk && runtime.mePose === "sit" && Math.hypot(runtime.meGx - seatGx, runtime.meGy - seatGy) < 0.35) {
+          openOverlay("cat_game");
+          return;
+        }
+        walkCharacterTo(seatGx, seatGy, () => {
+          runtime.meAtOwnDesk = false;
+          runtime.meGx = seatGx;
+          runtime.meGy = seatGy;
+          runtime.mePose = "sit";
+          pushMyCloudPresence(me, { pose: "sit", atOwnDesk: false, gx: seatGx, gy: seatGy }, true);
+          setTimeout(() => {
+            openOverlay("cat_game");
+          }, 130);
+        });
         return;
       }
       walkCharacterTo(st.standGx, st.standGy, () => {
@@ -2077,10 +2362,7 @@
       const sx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
       const sy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
       const hit = hitTestCanvas(sx, sy);
-      if (!hit) {
-        closeMiniDock();
-        return;
-      }
+      if (!hit) return;
       if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
       else if (hit.type === "self_roamer") openOverlay("note");
       else if (hit.type === "plant") triggerWaterPlant(hit.plant);
@@ -2091,6 +2373,7 @@
 
     function syncAdminDock() {
       deskRecords = buildDeskRecords(state, me);
+      renderBottomDock({ force: false });
       if (me.role === "admin" && adminDockEl) {
         adminDockEl.innerHTML = `
           <span class="px-dock-title">Trạng thái bàn:</span>
@@ -2130,8 +2413,11 @@
 
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
-        closeMiniDock();
-        closeOverlay();
+        if (runtime.activeOverlay) {
+          closeOverlay();
+        } else if (runtime.dockTarget || runtime.assignOpenForCode) {
+          clearDockTarget();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -2139,14 +2425,23 @@
       presenceBus.onmessage = (ev) => {
         const d = ev && ev.data;
         if (d && d.type === "chat_signal" && d.fromId && d.fromId !== me.id) {
-          // ONLY display colleague speech/wave when a REAL signal arrives from another tab!
-          const senderRec = deskRecords.find((r) => r.person.id === d.fromId);
-          if (senderRec) {
-            runtime.colleagueWaveCode = senderRec.code;
-            pushSpeechBubble(senderRec.gx, senderRec.gy, (senderRec.zBase || 0) + 92, d.fromName || shortNameOf(senderRec.person), d.text || "Chào bạn nha!");
-            setTimeout(() => {
-              if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
-            }, 1300);
+          // If private DM (`d.toId`), ONLY show on the intended recipient's screen!
+          if (!d.toId || d.toId === me.id) {
+            const senderRec = deskRecords.find((r) => r.person.id === d.fromId);
+            if (senderRec) {
+              runtime.colleagueWaveCode = senderRec.code;
+              pushSpeechBubble(
+                senderRec.gx,
+                senderRec.gy,
+                (senderRec.zBase || 0) + 92,
+                d.fromName || shortNameOf(senderRec.person),
+                d.text || "Chào bạn nha!",
+                Boolean(d.toId)
+              );
+              setTimeout(() => {
+                if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
+              }, 1300);
+            }
           }
         }
         syncAdminDock();
@@ -2226,7 +2521,7 @@
             const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
             g.drawImage(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
           }
-          drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf);
+          drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf, person.id, tick);
         }
 
         // Exact `1.36 x 0.78` Desk in front!
@@ -2272,7 +2567,7 @@
           g.drawImage(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
         }
         drawIsoBox(chairGx - 0.23, chairGy + 0.18, 0.46, 0.10, zBase + 10, 14, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
-        drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf);
+        drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf, person.id, tick);
       } else {
         drawIsoBox(chairGx - 0.23, chairGy + 0.14, 0.46, 0.10, zBase + 10, 15, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
       }
@@ -2296,7 +2591,7 @@
           const pt = isoProject(s.gx, s.gy - 0.12, 12);
           const bob = Math.round(Math.sin(tick * 0.07 + s.gx) * 1.1);
           if (frames) g.drawImage(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
-          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), "#3EBC5C", isSelf);
+          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), "#3EBC5C", isSelf, rec.person.id, tick);
         }
       });
 
@@ -2334,7 +2629,7 @@
             g.drawImage(sp, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
           }
           drawIsoBox(slot.gx - 0.20, cGy + 0.16, 0.40, 0.09, 9, 13, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
-          drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf);
+          drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf, rec.person.id, tick);
         } else {
           drawIsoBox(slot.gx - 0.20, cGy + 0.14, 0.40, 0.09, 9, 14, "#A7D9B5", "#3EBC5C", "#2EA048", DARK_EDGE);
         }
@@ -2347,6 +2642,18 @@
 
       const pal = ZONE_PALETTES[meRecNow.zoneKey] || ZONE_PALETTES.Event;
       const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
+
+      // Seated on the Pink Game Sofa (`pose === "sit"`)!
+      if (runtime.mePose === "sit") {
+        const seatPt = isoProject(runtime.meGx, runtime.meGy, 14);
+        const bob = Math.round(Math.sin(tick * 0.08) * 1.2);
+        if (frames) {
+          g.drawImage(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
+        }
+        drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(me), pal.accentHex, true, me.id, tick);
+        return;
+      }
+
       const footPt = isoProject(runtime.meGx, runtime.meGy, 0);
 
       g.fillStyle = "rgba(35, 38, 45, 0.2)";
@@ -2354,12 +2661,21 @@
       g.ellipse(footPt.x, footPt.y + 2, 15, 7.5, 0, 0, Math.PI * 2);
       g.fill();
 
-      const hop = runtime.mePose === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
+      const isDance = runtime.mePose === "dance";
+      const swayX = isDance ? Math.round(Math.sin(tick * 0.34) * 4) : 0;
+      const hop =
+        runtime.mePose === "hooray" || isDance
+          ? Math.abs(Math.sin(tick * (isDance ? 0.3 : 0.25))) * -8.5
+          : 0;
       if (frames) {
-        const sprite = frames[runtime.mePose] || frames.stand;
-        g.drawImage(sprite, footPt.x - 31, footPt.y - 80 + hop, 62, 88);
+        const sprite = isDance
+          ? Math.floor(tick / 7) % 2 === 0
+            ? frames.hello
+            : frames.hooray
+          : frames[runtime.mePose] || frames.stand;
+        g.drawImage(sprite, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
       }
-      drawOnlineHeadNameTag(footPt.x, footPt.y - 80 + hop, shortNameOf(me), pal.accentHex, true);
+      drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(me), pal.accentHex, true, me.id, tick);
     }
 
     function renderFrame(ts) {
@@ -2592,14 +2908,13 @@
         draw: () => renderGen6LongTable(tick),
       });
 
-      // PR Lounge Sofa + Interactive Club Cat (`cat.png` — Click to play Cat Chase Game!)
+      // PR Lounge Pink Game Sofa + Interactive Club Cat (`cat.png` — Walk over, sit down & play!)
       renderables.push({
-        depth: 16.0 + 11.1,
+        depth: 15.8 + 10.5, // 26.30 -> behind seated sofa player (`~26.91`)!
         draw: () => {
-          drawIsoBox(15.3, 10.2, 1.75, 0.92, 0, 15, "#FFB4AC", "#FF988E", "#F28277", DARK_EDGE);
-          drawIsoBox(16.65, 10.2, 0.4, 0.92, 15, 15, "#FF988E", "#F28277", "#E06D62", DARK_EDGE);
-          drawIsoBox(15.1, 11.45, 0.82, 0.82, 0, 13, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
-          const catPt = isoProject(15.9, 10.6, 19);
+          drawIsoBox(15.3, 10.2, 1.78, 0.92, 0, 15, "#FFB4AC", "#FF988E", "#F28277", DARK_EDGE);
+          drawIsoBox(16.68, 10.2, 0.4, 0.92, 15, 15, "#FF988E", "#F28277", "#E06D62", DARK_EDGE);
+          const catPt = isoProject(16.32, 10.55, 19);
           const catBounce = Math.round(Math.sin(tick * 0.08) * 1.5);
           if (imgBank.cat && imgBank.cat.complete && imgBank.cat.naturalWidth) {
             g.drawImage(imgBank.cat, catPt.x - 18, catPt.y - 30 + catBounce, 36, 33);
@@ -2619,14 +2934,22 @@
         },
       });
 
+      // Front Coffee Table in front of Game Sofa (`depth: 27.35`)
+      renderables.push({
+        depth: 15.5 + 11.85,
+        draw: () => {
+          drawIsoBox(15.1, 11.45, 0.82, 0.82, 0, 13, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
+        },
+      });
+
       if (!runtime.meAtOwnDesk) {
         renderables.push({
-          depth: runtime.meGx + runtime.meGy + 0.15,
+          depth: runtime.meGx + runtime.meGy + (runtime.mePose === "sit" ? 0.65 : 0.15),
           draw: () => renderRoamerCharacter(tick),
         });
       }
 
-      // Render Remote Online Colleagues who are walking/roaming across the office floor!
+      // Render Remote Online Colleagues who are walking, dancing, or sitting on the Game Sofa!
       if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getRemotePeer === "function") {
         deskRecords.forEach((rec) => {
           if (rec.person.id === me.id || !rec.isOnline) return;
@@ -2637,15 +2960,27 @@
             runtime.remoteAnim[rec.person.id] = { gx: rem.gx, gy: rem.gy };
           }
           const anim = runtime.remoteAnim[rec.person.id];
-          anim.gx += (rem.gx - anim.gx) * 0.2;
-          anim.gy += (rem.gy - anim.gy) * 0.2;
+          anim.gx += (rem.gx - anim.gx) * 0.22;
+          anim.gy += (rem.gy - anim.gy) * 0.22;
           const moving = Math.hypot(rem.gx - anim.gx, rem.gy - anim.gy) > 0.07;
+          const isSofaSit = rem.pose === "sit" && !moving;
 
           renderables.push({
-            depth: anim.gx + anim.gy + 0.14,
+            depth: anim.gx + anim.gy + (isSofaSit ? 0.64 : 0.14),
             draw: () => {
               const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.Event;
               const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+
+              if (isSofaSit) {
+                const seatPt = isoProject(anim.gx, anim.gy, 14);
+                const bob = Math.round(Math.sin(tick * 0.08 + anim.gx) * 1.2);
+                if (frames) {
+                  g.drawImage(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
+                }
+                drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, false, rec.person.id, tick);
+                return;
+              }
+
               const footPt = isoProject(anim.gx, anim.gy, 0);
               g.fillStyle = "rgba(35, 38, 45, 0.2)";
               g.beginPath();
@@ -2653,15 +2988,24 @@
               g.fill();
 
               let poseKey = rem.pose || "stand";
-              if (moving && poseKey !== "hello" && poseKey !== "hooray") {
+              if (moving && poseKey !== "hello" && poseKey !== "hooray" && poseKey !== "dance") {
                 poseKey = Math.floor(tick / 6) % 2 === 0 ? "walk1" : "walk2";
               }
-              const hop = poseKey === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
+              const isDance = poseKey === "dance";
+              const swayX = isDance ? Math.round(Math.sin(tick * 0.34) * 4) : 0;
+              const hop =
+                poseKey === "hooray" || isDance
+                  ? Math.abs(Math.sin(tick * (isDance ? 0.3 : 0.25))) * -8.5
+                  : 0;
               if (frames) {
-                const sp = frames[poseKey] || frames.stand;
-                g.drawImage(sp, footPt.x - 31, footPt.y - 80 + hop, 62, 88);
+                const sp = isDance
+                  ? Math.floor(tick / 7) % 2 === 0
+                    ? frames.hello
+                    : frames.hooray
+                  : frames[poseKey] || frames.stand;
+                g.drawImage(sp, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
               }
-              drawOnlineHeadNameTag(footPt.x, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false);
+              drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false, rec.person.id, tick);
             },
           });
         });
@@ -2681,7 +3025,7 @@
         }
       }
 
-      // 6. Vertically Stacked Collision-Free Speech Bubbles
+      // 6. Vertically Stacked Collision-Free Speech Bubbles (Message Text ONLY — Zero Sender Name Prefix!)
       const now = Date.now();
       runtime.speechBubbles = runtime.speechBubbles.filter((b) => now < b.expiresAt);
       const placedBoxes = [];
@@ -2689,9 +3033,10 @@
       runtime.speechBubbles.forEach((b) => {
         const pt = isoProject(b.gx, b.gy, b.z || 96);
         g.font = "700 11.5px 'Google Sans', sans-serif";
-        const fullTxt = `${b.author}: ${b.text}`;
-        const clipped = fullTxt.length > 44 ? fullTxt.slice(0, 43) + "…" : fullTxt;
-        const tw = Math.min(310, Math.ceil(g.measureText(clipped).width) + 22);
+        const fullTxt = String(b.text || "").trim();
+        if (!fullTxt) return;
+        const clipped = fullTxt.length > 46 ? fullTxt.slice(0, 45) + "…" : fullTxt;
+        const tw = Math.min(320, Math.ceil(g.measureText(clipped).width) + 22);
         const bh = 27;
         let bx = Math.max(12, Math.min(canvas.width - tw - 12, Math.round(pt.x - tw / 2)));
         let by = Math.max(12, Math.round(pt.y - 26));
@@ -2707,8 +3052,8 @@
         }
         placedBoxes.push({ bx, by, tw, bh });
 
-        g.fillStyle = "#FFFDF9";
-        g.strokeStyle = DARK_EDGE;
+        g.fillStyle = b.isPrivate ? "#FFF6CC" : "#FFFDF9";
+        g.strokeStyle = b.isPrivate ? "#B45309" : DARK_EDGE;
         g.lineWidth = 1.5;
         g.beginPath();
         g.roundRect(bx, by, tw, bh, 7);
@@ -2733,18 +3078,23 @@
       if (Array.isArray(freshChats) && freshChats.length > 0) {
         freshChats.forEach((peer) => {
           if (!peer || !peer.personId || peer.personId === me.id || !peer.chatText) return;
+          // Private chat (`chatToId` set) ONLY pops on the intended recipient's screen!
+          if (peer.chatToId && peer.chatToId !== me.id) return;
           const senderRec = deskRecords.find((r) => r.person.id === peer.personId);
           if (!senderRec) return;
           runtime.colleagueWaveCode = senderRec.code;
+          const isSofaSit = peer.atOwnDesk === false && peer.pose === "sit";
           const bubbleGx = peer.atOwnDesk === false ? peer.gx : senderRec.gx;
           const bubbleGy = peer.atOwnDesk === false ? peer.gy : senderRec.gy;
-          const bubbleZ = peer.atOwnDesk === false ? 92 : (senderRec.zBase || 0) + 92;
+          const bubbleZ =
+            peer.atOwnDesk === false ? (isSofaSit ? 86 : 92) : (senderRec.zBase || 0) + 92;
           pushSpeechBubble(
             bubbleGx,
             bubbleGy,
             bubbleZ,
             peer.chatFromName || shortNameOf(senderRec.person),
-            peer.chatText
+            peer.chatText,
+            Boolean(peer.chatToId)
           );
           setTimeout(() => {
             if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
@@ -2753,7 +3103,12 @@
       }
     };
 
+    runtime.voiceSyncCallback = () => {
+      renderBottomDock({ force: false });
+    };
+
     syncAdminDock();
+    renderBottomDock({ force: true });
     if (runtime.activeOverlay) {
       openOverlay(runtime.activeOverlay);
     }
@@ -2762,7 +3117,12 @@
     runtime.activeCleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
       if (walkTween) walkTween.kill();
+      if (runtime.poseResetTimer) {
+        clearTimeout(runtime.poseResetTimer);
+        runtime.poseResetTimer = null;
+      }
       runtime.liveSyncCallback = null;
+      runtime.voiceSyncCallback = null;
       if (runtime.gameCleanup) {
         runtime.gameCleanup();
         runtime.gameCleanup = null;
@@ -2782,6 +3142,7 @@
     }
     runtime.lastUserId = null;
     runtime.meAtOwnDesk = true;
+    runtime.mePose = "stand";
     runtime.dockTarget = null;
     runtime.activeOverlay = null;
   }
@@ -2792,10 +3153,17 @@
     }
   }
 
+  function notifyVoiceUpdate(_voiceState, _blockedSpeakerName) {
+    if (typeof runtime.voiceSyncCallback === "function") {
+      runtime.voiceSyncCallback();
+    }
+  }
+
   window.GDG_OFFICE = {
     renderVirtualOfficeSection,
     resetOfficeEntrance,
     notifyCloudLiveUpdate,
+    notifyVoiceUpdate,
     renderPixelCharacterSvg,
     getOnlineSet,
   };

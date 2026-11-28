@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model — GDG-HUST Operation Workspace
+// Assumed Data Model — GDG-HUST Operation Workspace (v24)
 // ===============================================================
 //
 // Authentication (Zero-PII Unauthenticated / Anonymous-Blocked):
@@ -29,14 +29,15 @@ rules_version = '2';
 //     - clientId:  string (required, length 1..64) - originating tab/client ID
 //
 // Collection 2: /op_presence/{personId}
-//   Real-time online presence, 3D pixel-office coordinates, and
-//   ephemeral speech-bubble signals per club member ID (e.g., NS-01, CLB-01).
+//   Real-time online presence, 3D pixel-office coordinates, sofa/dance
+//   emotes, live mic indicator, and public/private speech-bubble signals
+//   per club member ID (e.g., NS-01, CLB-01).
 //   Multi-device note: Updates allow taking over presence for personId
 //   provided the caller is Email/Password-authenticated and sets
 //   request.resource.data.uid == request.auth.uid.
 //   Deletions require resource.data.uid == request.auth.uid.
 //   Document ID: personId (string, length 1..40)
-//   Fields (all 12 required, no extraneous fields):
+//   Fields (12 core required + 2 v24 fields allowed, no extraneous fields):
 //     - personId:     string (required, immutable, must equal {personId})
 //     - uid:          string (required, must equal request.auth.uid)
 //     - tabId:        string (required, length 1..64)
@@ -44,11 +45,31 @@ rules_version = '2';
 //     - atOwnDesk:    bool   (required)
 //     - gx:           number (required, range -5..30)
 //     - gy:           number (required, range -5..30)
-//     - pose:         string (required, in ['stand', 'walkA', 'walkB', 'hello', 'hooray'])
+//     - pose:         string (required, in ['stand', 'walkA', 'walkB', 'hello', 'hooray', 'sit', 'dance'])
 //     - chatId:       string (required, length 0..64)
 //     - chatText:     string (required, length 0..240)
 //     - chatFromName: string (required, length 0..60)
+//     - chatToId:     string (optional/v24, length 0..40) - private chat recipient ID or ""
+//     - micOn:        bool   (optional/v24) - live WebRTC microphone indicator
 //     - lastSeen:     number (required, > 0, <= 9999999999999) - epoch ms
+//
+// Collection 3: /op_rtc/{signalId}
+//   Ephemeral WebRTC voice signaling documents between online club tabs.
+//   Either Email/Password-authenticated caller or callee tab may clean up
+//   stale signaling documents via delete.
+//   Document ID: signalId (string, length 1..140)
+//   Fields (all 11 required, no extraneous fields):
+//     - signalId:       string (required, immutable, must equal {signalId})
+//     - uid:            string (required, must equal request.auth.uid)
+//     - fromTab:        string (required, length 1..64)
+//     - fromId:         string (required, length 1..40)
+//     - fromName:       string (required, length 0..60)
+//     - toTab:          string (required, length 1..64)
+//     - toId:           string (required, length 0..40)
+//     - kind:           string (required, in ['offer', 'answer', 'hangup'])
+//     - sdp:            string (required, length 0..30000)
+//     - candidatesJson: string (required, length 0..30000)
+//     - updatedAt:      number (required, > 0, <= 9999999999999) - epoch ms
 //
 // ===============================================================
 
@@ -152,7 +173,7 @@ service cloud.firestore {
 
     function isValidOpPresence(data, personId) {
       return isValidPersonId(personId) &&
-             hasExactFields([
+             hasRequiredFields([
                'personId',
                'uid',
                'tabId',
@@ -164,6 +185,22 @@ service cloud.firestore {
                'chatId',
                'chatText',
                'chatFromName',
+               'lastSeen'
+             ]) &&
+             hasOnlyAllowedFields([
+               'personId',
+               'uid',
+               'tabId',
+               'online',
+               'atOwnDesk',
+               'gx',
+               'gy',
+               'pose',
+               'chatId',
+               'chatText',
+               'chatFromName',
+               'chatToId',
+               'micOn',
                'lastSeen'
              ]) &&
              data.personId is string &&
@@ -179,14 +216,64 @@ service cloud.firestore {
              isNumberInRange(data.gx, -5, 30) &&
              isNumberInRange(data.gy, -5, 30) &&
              data.pose is string &&
-             data.pose in ['stand', 'walkA', 'walkB', 'hello', 'hooray'] &&
+             data.pose in ['stand', 'walkA', 'walkB', 'hello', 'hooray', 'sit', 'dance'] &&
              data.chatId is string &&
              data.chatId.size() <= 64 &&
              data.chatText is string &&
              data.chatText.size() <= 240 &&
              data.chatFromName is string &&
              data.chatFromName.size() <= 60 &&
+             (!('chatToId' in data) || (data.chatToId is string && data.chatToId.size() <= 40)) &&
+             (!('micOn' in data) || (data.micOn is bool)) &&
              isValidEpochMs(data.lastSeen);
+    }
+
+    function isValidSignalId(signalId) {
+      return signalId is string &&
+             signalId.size() >= 1 &&
+             signalId.size() <= 140;
+    }
+
+    function isValidOpRtcSignal(data, signalId) {
+      return isValidSignalId(signalId) &&
+             hasExactFields([
+               'signalId',
+               'uid',
+               'fromTab',
+               'fromId',
+               'fromName',
+               'toTab',
+               'toId',
+               'kind',
+               'sdp',
+               'candidatesJson',
+               'updatedAt'
+             ]) &&
+             data.signalId is string &&
+             data.signalId == signalId &&
+             data.uid is string &&
+             isOwner(data.uid) &&
+             uidUnchanged() &&
+             data.fromTab is string &&
+             data.fromTab.size() >= 1 &&
+             data.fromTab.size() <= 64 &&
+             data.fromId is string &&
+             data.fromId.size() >= 1 &&
+             data.fromId.size() <= 40 &&
+             data.fromName is string &&
+             data.fromName.size() <= 60 &&
+             data.toTab is string &&
+             data.toTab.size() >= 1 &&
+             data.toTab.size() <= 64 &&
+             data.toId is string &&
+             data.toId.size() <= 40 &&
+             data.kind is string &&
+             data.kind in ['offer', 'answer', 'hangup'] &&
+             data.sdp is string &&
+             data.sdp.size() <= 30000 &&
+             data.candidatesJson is string &&
+             data.candidatesJson.size() <= 30000 &&
+             isValidEpochMs(data.updatedAt);
     }
 
     // ===============================================================
@@ -204,7 +291,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Real-time member office presence & speech-bubble state
+    // Real-time member office presence, emotes, mic indicator & speech-bubble state
     match /op_presence/{personId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
@@ -213,6 +300,17 @@ service cloud.firestore {
                        isValidOpPresence(request.resource.data, personId) &&
                        fieldUnchanged('personId');
       allow delete: if isDocOwner();
+    }
+
+    // Ephemeral WebRTC voice signaling documents between online club tabs
+    match /op_rtc/{signalId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidOpRtcSignal(request.resource.data, signalId);
+      allow update: if isAuthenticated() &&
+                       isValidOpRtcSignal(request.resource.data, signalId) &&
+                       fieldUnchanged('signalId');
+      allow delete: if isAuthenticated();
     }
 
     // Default deny for all unmatched paths

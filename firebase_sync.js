@@ -1,8 +1,8 @@
 // ============================================================================
-// GDG-HUST · Operation (v23) — Ultra-Low-Latency WebChannel Cloud Sync
-// - Uses self-contained bundled Firebase JS SDK (`window.firebase` — 0ms load!)
-// - Strict Email/Password Auth (`sign_in_provider == 'password'`, Zero-PII HTML)
-// - Sub-100ms WebChannel `onSnapshot` push for instant chat, walking & tasks
+// GDG-HUST · Operation (v24) — WebChannel Cloud Sync + Live WebRTC Voice Mic
+// - Bundled Firebase JS SDK (`window.firebase` — 0ms startup, WebChannel push)
+// - Supports Room Chat & Private DM (`chatToId`), Game Sofa (`sit`), Dance,
+//   and Real-Time Peer-to-Peer Voice Mic (`WebRTC` + Google STUN + `/op_rtc`)
 // ============================================================================
 (function () {
   "use strict";
@@ -17,6 +17,11 @@
   };
 
   const SESSION_AUTH_KEY = "gdg_hust_fb_session_v22";
+  const ICE_SERVERS = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+  ];
 
   const SLICE_IDS = [
     "clubRoster",
@@ -48,6 +53,7 @@
 
   let unsubSlices = null;
   let unsubPresence = null;
+  let unsubRtc = null;
   let peopleWaiters = [];
 
   const lastSyncedJson = {};
@@ -61,6 +67,14 @@
   let presenceThrottleTimer = null;
   let lastPresenceFlushAt = 0;
 
+  // ---------- WebRTC Live Voice Mic State ----------
+  let localMicStream = null;
+  let micTargetPersonId = ""; // "" = Room-wide broadcast, or specific personId
+  let myVoiceInfo = { personId: "", name: "" };
+  const peerConns = {}; // remoteTabId -> { pc, role, remotePersonId, remoteName, audioEl, lastOfferTs }
+  const processedRtcStamps = {}; // docId -> updatedAt
+  const blockedAudioEls = [];
+
   function initFirebaseCore() {
     if (fbAuth && db) return true;
     const fb = window.firebase;
@@ -72,7 +86,6 @@
       try {
         db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
       } catch (_e) {}
-      // Keep auth strictly scoped to browser session for shared-computer safety & instant F5 reload!
       if (fb.auth && fb.auth.Auth && fb.auth.Auth.Persistence) {
         fbAuth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(() => {});
       }
@@ -88,13 +101,15 @@
     if (pose === "walk2" || pose === "walkB") return "walkB";
     if (pose === "hello") return "hello";
     if (pose === "hooray") return "hooray";
+    if (pose === "sit") return "sit";
+    if (pose === "dance") return "dance";
     return "stand";
   }
 
   function fromRulePose(pose) {
     if (pose === "walkA") return "walk1";
     if (pose === "walkB") return "walk2";
-    if (pose === "hello" || pose === "hooray") return pose;
+    if (pose === "hello" || pose === "hooray" || pose === "sit" || pose === "dance") return pose;
     return "stand";
   }
 
@@ -201,6 +216,8 @@
       chatId: String(p.chatId || "").slice(0, 64),
       chatText: String(p.chatText || "").slice(0, 240),
       chatFromName: String(p.chatFromName || "").slice(0, 60),
+      chatToId: String(p.chatToId || "").slice(0, 40),
+      micOn: Boolean(localMicStream),
       lastSeen: Date.now(),
     };
 
@@ -227,6 +244,7 @@
       chatId: payload.chatId !== undefined ? payload.chatId : prev.chatId || "",
       chatText: payload.chatText !== undefined ? payload.chatText : prev.chatText || "",
       chatFromName: payload.chatFromName !== undefined ? payload.chatFromName : prev.chatFromName || "",
+      chatToId: payload.chatToId !== undefined ? payload.chatToId : prev.chatToId || "",
     };
 
     const urgent =
@@ -234,8 +252,7 @@
       prev.online !== latestLocalPresence.online ||
       prev.atOwnDesk !== latestLocalPresence.atOwnDesk ||
       prev.chatId !== latestLocalPresence.chatId ||
-      latestLocalPresence.pose === "hello" ||
-      latestLocalPresence.pose === "hooray";
+      prev.pose !== latestLocalPresence.pose;
 
     const elapsed = Date.now() - lastPresenceFlushAt;
     if (urgent || elapsed >= WALK_STREAM_MS) {
@@ -250,6 +267,7 @@
   function markOffline(personId) {
     const pid = personId || (latestLocalPresence && latestLocalPresence.personId);
     if (!pid) return Promise.resolve();
+    stopVoiceMic();
     latestLocalPresence = Object.assign({}, latestLocalPresence || {}, {
       personId: pid,
       online: false,
@@ -275,6 +293,323 @@
     if (!rec) return null;
     if (!rec.online || Date.now() - (rec.lastSeen || 0) >= PRESENCE_TTL_MS) return null;
     return rec;
+  }
+
+  // ==========================================================================
+  // WEBRTC PEER-TO-PEER VOICE ENGINE (`/op_rtc/{signalId}`)
+  // ==========================================================================
+  function waitIceComplete(pc, timeoutMs) {
+    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        pc.removeEventListener("icegatheringstatechange", onChg);
+        clearTimeout(timer);
+        resolve();
+      };
+      const onChg = () => {
+        if (pc.iceGatheringState === "complete") done();
+      };
+      const timer = setTimeout(done, timeoutMs || 1200);
+      pc.addEventListener("icegatheringstatechange", onChg);
+    });
+  }
+
+  function writeRtcSignal(toTab, toId, kind, sdpStr) {
+    if (!isReady || !db || !authUid || !toTab) return Promise.resolve();
+    const sigId = `${CLIENT_ID}_${toTab}`.slice(0, 138);
+    const fromId = (myVoiceInfo.personId || (latestLocalPresence && latestLocalPresence.personId) || "member").slice(0, 40);
+    const fromName = String(myVoiceInfo.name || "").slice(0, 60);
+    return db
+      .collection("op_rtc")
+      .doc(sigId)
+      .set({
+        signalId: sigId,
+        uid: authUid,
+        fromTab: CLIENT_ID.slice(0, 64),
+        fromId,
+        fromName,
+        toTab: String(toTab).slice(0, 64),
+        toId: String(toId || "").slice(0, 40),
+        kind,
+        sdp: String(sdpStr || "").slice(0, 29500),
+        candidatesJson: "[]",
+        updatedAt: Date.now(),
+      })
+      .catch((err) => {
+        console.warn("[GDG_CLOUD] writeRtcSignal warning:", err && err.message ? err.message : err);
+      });
+  }
+
+  function cleanupPeerConn(remoteTab) {
+    const entry = peerConns[remoteTab];
+    if (!entry) return;
+    delete peerConns[remoteTab];
+    try {
+      if (entry.pc) entry.pc.close();
+    } catch (_e) {}
+    try {
+      if (entry.audioEl && entry.audioEl.parentNode) {
+        entry.audioEl.srcObject = null;
+        entry.audioEl.parentNode.removeChild(entry.audioEl);
+      }
+    } catch (_e) {}
+    notifyVoiceUi();
+  }
+
+  function attachRemoteAudio(remoteTab, fromId, fromName, stream) {
+    let entry = peerConns[remoteTab];
+    if (!entry) return;
+    if (!entry.audioEl) {
+      const el = document.createElement("audio");
+      el.autoplay = true;
+      el.playsInline = true;
+      el.style.display = "none";
+      document.body.appendChild(el);
+      entry.audioEl = el;
+    }
+    entry.audioEl.srcObject = stream;
+    const playPromise = entry.audioEl.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        if (!blockedAudioEls.includes(entry.audioEl)) {
+          blockedAudioEls.push(entry.audioEl);
+        }
+        notifyVoiceUi(fromName || fromId);
+      });
+    }
+    notifyVoiceUi();
+  }
+
+  function unlockBlockedAudio() {
+    while (blockedAudioEls.length > 0) {
+      const el = blockedAudioEls.pop();
+      try {
+        el.play().catch(() => {});
+      } catch (_e) {}
+    }
+    notifyVoiceUi();
+  }
+
+  async function callPeerTab(peer) {
+    if (!localMicStream || !peer || !peer.tabId || peer.tabId === CLIENT_ID) return;
+    if (typeof RTCPeerConnection === "undefined") return;
+    const existing = peerConns[peer.tabId];
+    if (existing && existing.pc && existing.pc.connectionState === "connected") return;
+    if (existing && Date.now() - (existing.lastOfferTs || 0) < 4000) return;
+
+    cleanupPeerConn(peer.tabId);
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const entry = {
+      pc,
+      role: "caller",
+      remotePersonId: peer.personId,
+      remoteName: peer.chatFromName || peer.personId,
+      audioEl: null,
+      lastOfferTs: Date.now(),
+    };
+    peerConns[peer.tabId] = entry;
+
+    localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
+    pc.ontrack = (ev) => {
+      if (ev.streams && ev.streams[0]) {
+        attachRemoteAudio(peer.tabId, peer.personId, entry.remoteName, ev.streams[0]);
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        cleanupPeerConn(peer.tabId);
+      } else {
+        notifyVoiceUi();
+      }
+    };
+
+    try {
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      await pc.setLocalDescription(offer);
+      await waitIceComplete(pc, 1200);
+      if (pc.localDescription && pc.localDescription.sdp) {
+        await writeRtcSignal(peer.tabId, peer.personId, "offer", pc.localDescription.sdp);
+      }
+    } catch (err) {
+      console.warn("[GDG_CLOUD] callPeerTab warning:", err && err.message ? err.message : err);
+      cleanupPeerConn(peer.tabId);
+    }
+  }
+
+  function syncVoiceMeshConnections() {
+    if (!localMicStream) return;
+    const now = Date.now();
+    Object.values(remotePeers).forEach((peer) => {
+      if (!peer || !peer.online || !peer.tabId || peer.tabId === CLIENT_ID) return;
+      if (now - (peer.lastSeen || 0) >= PRESENCE_TTL_MS) return;
+      if (micTargetPersonId && peer.personId !== micTargetPersonId) {
+        if (peerConns[peer.tabId] && peerConns[peer.tabId].role === "caller") {
+          writeRtcSignal(peer.tabId, peer.personId, "hangup", "");
+          cleanupPeerConn(peer.tabId);
+        }
+        return;
+      }
+      callPeerTab(peer);
+    });
+  }
+
+  async function handleIncomingRtcDoc(docId, data) {
+    if (!data || data.toTab !== CLIENT_ID || data.fromTab === CLIENT_ID) return;
+    if (Date.now() - (Number(data.updatedAt) || 0) > 45000) return;
+    if (processedRtcStamps[docId] === data.updatedAt) return;
+    processedRtcStamps[docId] = data.updatedAt;
+
+    if (data.kind === "hangup") {
+      cleanupPeerConn(data.fromTab);
+      return;
+    }
+
+    if (data.kind === "answer") {
+      const entry = peerConns[data.fromTab];
+      if (entry && entry.pc && entry.pc.signalingState === "have-local-offer" && data.sdp) {
+        try {
+          await entry.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+          notifyVoiceUi();
+        } catch (err) {
+          console.warn("[GDG_CLOUD] setRemoteDescription(answer) warning:", err && err.message ? err.message : err);
+        }
+      }
+      return;
+    }
+
+    if (data.kind === "offer" && data.sdp && typeof RTCPeerConnection !== "undefined") {
+      cleanupPeerConn(data.fromTab);
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      const entry = {
+        pc,
+        role: "callee",
+        remotePersonId: data.fromId,
+        remoteName: data.fromName || data.fromId,
+        audioEl: null,
+        lastOfferTs: Date.now(),
+      };
+      peerConns[data.fromTab] = entry;
+
+      if (localMicStream && (!micTargetPersonId || micTargetPersonId === data.fromId)) {
+        localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
+      }
+
+      pc.ontrack = (ev) => {
+        if (ev.streams && ev.streams[0]) {
+          attachRemoteAudio(data.fromTab, data.fromId, entry.remoteName, ev.streams[0]);
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+          cleanupPeerConn(data.fromTab);
+        } else {
+          notifyVoiceUi();
+        }
+      };
+
+      try {
+        await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitIceComplete(pc, 1200);
+        if (pc.localDescription && pc.localDescription.sdp) {
+          await writeRtcSignal(data.fromTab, data.fromId, "answer", pc.localDescription.sdp);
+        }
+      } catch (err) {
+        console.warn("[GDG_CLOUD] handle offer warning:", err && err.message ? err.message : err);
+        cleanupPeerConn(data.fromTab);
+      }
+    }
+  }
+
+  async function toggleVoiceMic(personId, displayName, targetPersonId) {
+    myVoiceInfo = { personId: personId || "", name: displayName || "" };
+    const nextTarget = targetPersonId || "";
+
+    // If already ON for the exact same target -> turn OFF!
+    if (localMicStream && micTargetPersonId === nextTarget) {
+      stopVoiceMic();
+      return { ok: true, active: false };
+    }
+
+    // If already ON but switching target (e.g. Room -> Private colleague)
+    if (localMicStream) {
+      micTargetPersonId = nextTarget;
+      syncVoiceMeshConnections();
+      flushPresenceNow();
+      notifyVoiceUi();
+      return { ok: true, active: true, targetId: micTargetPersonId };
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return { ok: false, message: "Trình duyệt này chưa hỗ trợ mở Micro." };
+    }
+
+    try {
+      localMicStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+      micTargetPersonId = nextTarget;
+      unlockBlockedAudio();
+      flushPresenceNow();
+      syncVoiceMeshConnections();
+      notifyVoiceUi();
+      return { ok: true, active: true, targetId: micTargetPersonId };
+    } catch (_err) {
+      return { ok: false, message: "Chưa cấp quyền Micro trên trình duyệt (hãy bấm Cho phép / Allow Micro)." };
+    }
+  }
+
+  function stopVoiceMic() {
+    if (localMicStream) {
+      localMicStream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch (_e) {}
+      });
+      localMicStream = null;
+    }
+    micTargetPersonId = "";
+    Object.keys(peerConns).forEach((remoteTab) => {
+      const entry = peerConns[remoteTab];
+      if (entry && entry.role === "caller") {
+        writeRtcSignal(remoteTab, entry.remotePersonId, "hangup", "");
+        cleanupPeerConn(remoteTab);
+      }
+    });
+    flushPresenceNow();
+    notifyVoiceUi();
+  }
+
+  function getVoiceState() {
+    const activeSpeakers = [];
+    const now = Date.now();
+    Object.values(remotePeers).forEach((p) => {
+      if (p && p.online && p.micOn && now - (p.lastSeen || 0) < PRESENCE_TTL_MS) {
+        activeSpeakers.push(p.personId);
+      }
+    });
+    if (localMicStream && myVoiceInfo.personId && !activeSpeakers.includes(myVoiceInfo.personId)) {
+      activeSpeakers.push(myVoiceInfo.personId);
+    }
+    return {
+      micOn: Boolean(localMicStream),
+      targetPersonId: micTargetPersonId,
+      connectedPeers: Object.keys(peerConns).length,
+      needsAudioUnlock: blockedAudioEls.length > 0,
+      activeSpeakers,
+    };
+  }
+
+  function notifyVoiceUi(blockedSpeakerName) {
+    if (appHooks && typeof appHooks.onVoiceStateChange === "function") {
+      appHooks.onVoiceStateChange(getVoiceState(), blockedSpeakerName || "");
+    }
   }
 
   function registerAppHooks(hooks) {
@@ -345,6 +680,8 @@
         chatId: raw.chatId || "",
         chatText: raw.chatText || "",
         chatFromName: raw.chatFromName || "",
+        chatToId: raw.chatToId || "",
+        micOn: Boolean(raw.micOn),
         lastSeen: Number(raw.lastSeen) || 0,
       };
       remotePeers[raw.personId] = normalized;
@@ -361,6 +698,10 @@
       }
     });
     initializedChatSnapshot = true;
+
+    if (localMicStream) {
+      syncVoiceMeshConnections();
+    }
 
     if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
       appHooks.onPresenceSnapshot(remotePeers, freshChats);
@@ -380,13 +721,18 @@
       } catch (_e) {}
       unsubPresence = null;
     }
+    if (unsubRtc) {
+      try {
+        unsubRtc();
+      } catch (_e) {}
+      unsubRtc = null;
+    }
   }
 
   function startRealtimeStreams() {
     if (!db) return;
     teardownListeners();
 
-    // Fast-track `people` slice (~3.7 KB) so login resolves in ~100ms without waiting for large slices!
     db.collection("op_slices")
       .doc("people")
       .get()
@@ -416,6 +762,21 @@
         console.warn("[GDG_CLOUD] op_presence stream warning:", err && err.message ? err.message : err);
       }
     );
+
+    unsubRtc = db
+      .collection("op_rtc")
+      .where("toTab", "==", CLIENT_ID)
+      .onSnapshot(
+        (snap) => {
+          snap.docChanges().forEach((ch) => {
+            if (ch.type === "removed") return;
+            handleIncomingRtcDoc(ch.doc.id, ch.doc.data());
+          });
+        },
+        (err) => {
+          console.warn("[GDG_CLOUD] op_rtc stream warning:", err && err.message ? err.message : err);
+        }
+      );
   }
 
   async function trySignInSingleSecret(cleanEmail, secret) {
@@ -461,6 +822,8 @@
   }
 
   async function signOutMember(personId) {
+    stopVoiceMic();
+    Object.keys(peerConns).forEach((k) => cleanupPeerConn(k));
     try {
       await markOffline(personId);
     } catch (_e) {}
@@ -579,6 +942,7 @@
   }, HEARTBEAT_MS);
 
   window.addEventListener("pagehide", () => {
+    stopVoiceMic();
     if (latestLocalPresence && latestLocalPresence.online) {
       markOffline(latestLocalPresence.personId);
     }
@@ -597,6 +961,10 @@
     markOffline,
     getLiveOnlineIds,
     getRemotePeer,
+    toggleVoiceMic,
+    stopVoiceMic,
+    getVoiceState,
+    unlockBlockedAudio,
     isConnected: () => isReady,
   };
 

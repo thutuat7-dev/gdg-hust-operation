@@ -3820,6 +3820,14 @@
           window.GDG_OFFICE.notifyCloudLiveUpdate(freshChats || []);
         }
       },
+      onVoiceStateChange: (voiceState, blockedSpeakerName) => {
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyVoiceUpdate) {
+          window.GDG_OFFICE.notifyVoiceUpdate(voiceState, blockedSpeakerName);
+        }
+        if (blockedSpeakerName) {
+          showToast(`${blockedSpeakerName} đang bật Mic nói — bấm nút Loa ở thanh dưới để nghe!`);
+        }
+      },
       onCloudConnected: () => {
         const me = getCurrentUser();
         if (me) {
@@ -3829,6 +3837,16 @@
       },
     });
   }
+
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (window.GDG_CLOUD && window.GDG_CLOUD.unlockBlockedAudio) {
+        window.GDG_CLOUD.unlockBlockedAudio();
+      }
+    },
+    { passive: true }
+  );
 
   window.addEventListener("hashchange", renderApp);
   renderApp();
