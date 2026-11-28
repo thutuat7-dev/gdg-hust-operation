@@ -11220,3 +11220,49 @@ a.gw-badge:hover {
 .wf-ev-open-link:hover {
   background: #DBEAFE;
 }
+
+/* ---------- v36: Universal Custom Columns Header & Controls ---------- */
+.cc-custom-th {
+  background: #FEF9C3 !important;
+}
+.cc-th-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cc-del-col-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1.3px solid rgba(24, 25, 28, 0.35);
+  background: rgba(255, 255, 255, 0.85);
+  color: #64748B;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.cc-del-col-btn:hover {
+  background: #FEE2E2;
+  border-color: #DC2626;
+  color: #B91C1C;
+}
+#ev-add-custom-col,
+#pr-add-custom-col {
+  background: #FEF9C3;
+  border-color: var(--ink);
+  color: #713F12;
+  font-weight: 800;
+}
+#ev-add-custom-col:hover,
+#pr-add-custom-col:hover {
+  background: #FDE047;
+}
+

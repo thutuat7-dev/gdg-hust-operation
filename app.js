@@ -621,9 +621,16 @@
       (wb.timeline || []).forEach((row, idx) => {
         if (!row) return;
         if (!row.id) row.id = `${ev.id}-tl-${idx}`;
-        const assignees = resolveWorkbookOwnerIds(st, row.owner);
+        const combinedOwners = [row.owner, row.supportOwner].filter(Boolean).join(", ");
+        const assignees = resolveWorkbookOwnerIds(st, combinedOwners);
         const cleanItem = String(row.item || "").trim();
         if (assignees.length === 0 || !cleanItem) return;
+        const tlMetaParts = [];
+        if (row.time) tlMetaParts.push(`Khung giờ: ${row.time}`);
+        if (row.location) tlMetaParts.push(`Địa điểm: ${row.location}`);
+        if (row.props) tlMetaParts.push(`Đạo cụ/KT: ${row.props}`);
+        if (row.supportOwner) tlMetaParts.push(`Hỗ trợ: ${row.supportOwner}`);
+        if (row.note) tlMetaParts.push(`Ghi chú: ${row.note}`);
         upsertProjectedTask({
           sourceRef: `${ev.id}:timeline:${row.id}`,
           sourceTab: "timeline",
@@ -636,13 +643,14 @@
           status: ["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].includes(row.status)
             ? row.status
             : "Chưa bắt đầu",
-          due: row.due || ev.date || "",
+          due: row.date || row.due || ev.date || "",
           docUrl: row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
-          detail: row.note
-            ? `Khung giờ ${row.time || "sự kiện"} · Ghi chú: ${row.note}`
-            : `Phụ trách mốc chương trình (${row.time || "theo kịch bản"}) của sự kiện ${ev.name}`,
+          detail:
+            tlMetaParts.length > 0
+              ? tlMetaParts.join(" · ")
+              : `Phụ trách mốc chương trình (${row.time || "theo kịch bản"}) của sự kiện ${ev.name}`,
         });
       });
 
@@ -657,9 +665,16 @@
         const mappedStatus =
           row.status === "Đã quyết toán" || row.doneByMember
             ? "Hoàn thành"
-            : row.status === "Đã tạm ứng" || row.status === "Đã duyệt"
+            : row.status === "Đã tạm ứng" || row.status === "Đã duyệt" || row.status === "Đã mua / Chờ hoàn ứng"
             ? "Đang làm"
             : "Chưa bắt đầu";
+        const bgParts = [
+          `SL: ${row.qty || 1}${row.unit ? " " + row.unit : ""}`,
+          `Dự trù: ${estVnd}`,
+        ];
+        if (row.vendor) bgParts.push(`Nguồn hàng: ${row.vendor}`);
+        if (row.payer) bgParts.push(`Người trả/ứng: ${row.payer}`);
+        if (row.note) bgParts.push(`Ghi chú: ${row.note}`);
         upsertProjectedTask({
           sourceRef: `${ev.id}:budget:${row.id}`,
           sourceTab: "budget",
@@ -674,7 +689,7 @@
           docUrl: row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
-          detail: `Số lượng: ${row.qty || 1} · Dự trù: ${estVnd}${row.note ? ` · Ghi chú: ${row.note}` : ""}`,
+          detail: bgParts.join(" · "),
         });
       });
 
@@ -691,6 +706,11 @@
             : row.status === "Đang xảy ra"
             ? "Bị chặn"
             : "Đang làm";
+        const rkParts = [];
+        if (row.area) rkParts.push(`Khâu: ${row.area}`);
+        rkParts.push(`Phòng ngừa: ${row.prevention || "—"}`);
+        rkParts.push(`Plan B: ${row.planB || "—"}`);
+        if (row.note) rkParts.push(`Ghi chú: ${row.note}`);
         upsertProjectedTask({
           sourceRef: `${ev.id}:risks:${row.id}`,
           sourceTab: "risks",
@@ -701,11 +721,11 @@
           team: inferWorkbookRowTeam(st, "", assignees),
           priority: row.level === "Cao" ? "Cao" : "Trung bình",
           status: mappedStatus,
-          due: ev.date || "",
+          due: row.due || ev.date || "",
           docUrl: row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
-          detail: `Phòng ngừa: ${row.prevention || "—"} · Plan B: ${row.planB || "—"}`,
+          detail: rkParts.join(" · "),
         });
       });
 
@@ -721,6 +741,10 @@
           : ["Chưa bắt đầu", "Đang làm", "Bị chặn"].includes(row.taskStatus)
           ? row.taskStatus
           : "Chưa bắt đầu";
+        const ckParts = [];
+        if (row.phase) ckParts.push(`Giai đoạn: ${row.phase}`);
+        if (row.spec) ckParts.push(`Quy cách/SL: ${row.spec}`);
+        if (row.note) ckParts.push(row.note);
         upsertProjectedTask({
           sourceRef: `${ev.id}:checklist:${row.id}`,
           sourceTab: "checklist",
@@ -729,13 +753,13 @@
           eventId: ev.id,
           title: cleanTitle,
           team: inferWorkbookRowTeam(st, row.team, assignees),
-          priority: "Trung bình",
+          priority: ["Cao", "Trung bình", "Thấp"].includes(row.priority) ? row.priority : "Trung bình",
           status: mappedStatus,
           due: row.due || ev.date || "",
           docUrl: row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
-          detail: row.note || "",
+          detail: ckParts.join(" · "),
         });
       });
 
@@ -780,6 +804,10 @@
               : p.status === "Đã gửi thư mời" || p.status === "Đang trao đổi"
               ? "Đang làm"
               : "Chưa bắt đầu";
+          const prParts = [];
+          if (p.contact) prParts.push(`Liên hệ: ${p.contact}`);
+          if (p.hospitality) prParts.push(`Đón tiếp/Quà: ${p.hospitality}`);
+          prParts.push(p.note || "Theo dõi thư mời & xác nhận tham dự.");
           upsertProjectedTask({
             sourceRef: `${ev.id}:guests:${p.id}`,
             sourceTab: "guests",
@@ -794,7 +822,7 @@
             docUrl: p.docUrl || "",
             outputUrl: p.outputUrl || "",
             assignees,
-            detail: `${p.contact ? `Liên hệ: ${p.contact} · ` : ""}${p.note || "Theo dõi thư mời & xác nhận tham dự."}`,
+            detail: prParts.join(" · "),
           });
         });
     });

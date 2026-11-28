@@ -149,24 +149,27 @@
     }
   });
 
-  function renderAssigneeTriggerChips(esc, state, rawOwnerStr, disabled) {
+  function renderAssigneeTriggerChips(esc, state, rawOwnerStr, disabled, customPlaceholder) {
     const names = String(rawOwnerStr || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
 
     if (names.length === 0) {
-      return `<span class="mp-placeholder">${disabled ? "—" : "+ Chọn thành viên"}</span>`;
+      return `<span class="mp-placeholder">${disabled ? "—" : esc(customPlaceholder || "+ Chọn thành viên")}</span>`;
     }
 
     return names
       .map((nm) => {
+        if (nm === "Quỹ CLB") {
+          return `<span class="mp-person-pill tone-tm-green">Quỹ CLB</span>`;
+        }
         const matched = state.people.find(
           (p) => p.name === nm || shortPersonName(p.name) === nm
         );
         const cls = !matched
           ? "tone-tm-yellow"
-          : matched.role === "admin"
+          : matched.role === "admin" || matched.team === "Inno"
           ? "tone-tm-yellow"
           : teamSelectTone(matched.team);
         return `<span class="mp-person-pill ${cls}">${esc(shortPersonName(nm))}</span>`;
@@ -174,8 +177,10 @@
       .join("");
   }
 
-  function openInlineMemberPopover(anchorBtn, state, esc, defaultDept, currentStr, onChangeNames) {
+  function openInlineMemberPopover(anchorBtn, state, esc, defaultDept, currentStr, onChangeNames, popOpts) {
     closeMemberPopover();
+    const opts = popOpts || {};
+    const quickPresets = Array.isArray(opts.quickPresets) ? opts.quickPresets : [];
     const validDepts = ["Event", "HR", "PR", "Inno", "all"];
     let activeDept = validDepts.includes(defaultDept) ? defaultDept : "Event";
 
@@ -234,9 +239,24 @@
 
       pop.innerHTML = `
         <div class="mp-pop-head">
-          <span>CHỌN PHỤ TRÁCH (CHỌN ĐƯỢC NHIỀU NGƯỜI)</span>
+          <span>${esc(opts.headTitle || "CHỌN THÀNH VIÊN (CHỌN ĐƯỢC NHIỀU NGƯỜI)")}</span>
           <button type="button" class="mp-close-x" aria-label="Đóng">✕</button>
         </div>
+        ${
+          quickPresets.length > 0
+            ? `<div style="padding:8px 10px 4px;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px dashed rgba(30,41,59,0.16);">
+                 ${quickPresets
+                   .map((pr) => {
+                     const picked = selectedSet.has(pr);
+                     return `<button type="button" class="mp-choice-chip tone-tm-green ${picked ? "is-picked" : ""}" data-name="${esc(pr)}">
+                       <span class="mp-check-mark">${picked ? "✓" : "+"}</span>
+                       <span>${esc(pr)}</span>
+                     </button>`;
+                   })
+                   .join("")}
+               </div>`
+            : ""
+        }
         <div class="mp-dept-tabs">
           ${deptTabs
             .map(
@@ -252,7 +272,7 @@
           ${list
             .map((p) => {
               const checked = selectedSet.has(p.name);
-              const tone = p.role === "admin" ? "tone-tm-yellow" : teamSelectTone(p.team);
+              const tone = p.role === "admin" || p.team === "Inno" ? "tone-tm-yellow" : teamSelectTone(p.team);
               return `
                 <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" data-name="${esc(p.name)}">
                   <span class="mp-check-mark">${checked ? "✓" : "+"}</span>
@@ -305,6 +325,218 @@
 
     draw();
     positionPopover();
+  }
+
+  // ---------- Universal Custom Columns Engine (`+ Thêm cột` cho mọi bảng Sheet!) ----------
+  function ensureWorkbookCustomCols(wb) {
+    if (!wb.customCols || typeof wb.customCols !== "object") {
+      wb.customCols = {};
+    }
+    ["docs", "timeline", "budget", "risks", "checklist"].forEach((k) => {
+      if (!Array.isArray(wb.customCols[k])) wb.customCols[k] = [];
+    });
+    return wb.customCols;
+  }
+
+  function ensurePrCustomCols(state) {
+    if (!state.adminLinks || typeof state.adminLinks !== "object") {
+      state.adminLinks = {};
+    }
+    if (!Array.isArray(state.adminLinks.prCustomCols)) {
+      state.adminLinks.prCustomCols = [];
+    }
+    return state.adminLinks.prCustomCols;
+  }
+
+  function extractFirstHttpUrl(str) {
+    const m = String(str || "").match(/https?:\/\/[^\s"'<>]+/i);
+    return m ? m[0] : "";
+  }
+
+  function renderCustomColHeaders(esc, customCols, canEdit) {
+    if (!Array.isArray(customCols) || customCols.length === 0) return "";
+    return customCols
+      .map((col) => {
+        const minW = col.type === "checkbox" ? "92px" : col.type === "number" ? "118px" : "162px";
+        return `
+          <th class="cc-custom-th" style="min-width:${minW};">
+            <div class="cc-th-inner">
+              <span>${esc(col.label)}</span>
+              ${
+                canEdit
+                  ? `<button type="button" class="cc-del-col-btn js-del-custom-col" data-col-id="${esc(col.id)}" title="Xóa cột '${esc(col.label)}' (bấm Ctrl+Z nếu xóa nhầm)">×</button>`
+                  : ""
+              }
+            </div>
+          </th>
+        `;
+      })
+      .join("");
+  }
+
+  function renderCustomColCells(esc, state, customCols, rowObj, rowKey, canEdit) {
+    if (!Array.isArray(customCols) || customCols.length === 0) return "";
+    const bag = (rowObj && rowObj.custom) || {};
+    return customCols
+      .map((col) => {
+        const val = bag[col.id] != null ? bag[col.id] : "";
+        if (col.type === "checkbox") {
+          return `<td class="tick-cell"><input type="checkbox" class="tick-box js-cc-check" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" ${val ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>`;
+        }
+        if (col.type === "number") {
+          return `<td><input type="number" class="cell-input js-cc-cell" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" value="${esc(val)}" placeholder="0" ${canEdit ? "" : "disabled"} /></td>`;
+        }
+        if (col.type === "date") {
+          return `<td><input type="date" class="cell-input date-pick-inp js-cc-cell" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" value="${esc(val)}" ${canEdit ? "" : "disabled"} /></td>`;
+        }
+        if (col.type === "person") {
+          return `
+            <td>
+              <button type="button" class="mp-trigger-btn js-cc-person" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" ${canEdit ? "" : "disabled"}>
+                ${renderAssigneeTriggerChips(esc, state, String(val || ""), !canEdit, "+ Chọn người")}
+              </button>
+            </td>
+          `;
+        }
+        if (col.type === "url") {
+          const linkUrl = extractFirstHttpUrl(val) || (String(val).startsWith("http") ? String(val) : "");
+          return `
+            <td>
+              <input type="url" class="cell-input js-cc-cell" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" value="${esc(val)}" placeholder="Dán link..." ${canEdit ? "" : "disabled"} />
+              ${linkUrl ? `<div style="margin-top:3px;"><a href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-link">Mở link ↗</a></div>` : ""}
+            </td>
+          `;
+        }
+        const autoUrl = extractFirstHttpUrl(val);
+        return `
+          <td>
+            <textarea class="cell-textarea js-cc-cell" data-row-key="${esc(String(rowKey))}" data-col-id="${esc(col.id)}" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(val)}</textarea>
+            ${autoUrl ? `<div style="margin-top:3px;"><a href="${esc(autoUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-link">Mở link ↗</a></div>` : ""}
+          </td>
+        `;
+      })
+      .join("");
+  }
+
+  function openAddCustomColumnModal(ctx, sheetTitle, customCols, onAdded) {
+    const { esc, openModal, pushUndo, saveState, renderApp } = ctx;
+    openModal(
+      `+ Thêm cột mới · ${sheetTitle}`,
+      `
+        <div class="form-stack">
+          <div class="field">
+            <label for="f-cc-label">Tên cột mới *</label>
+            <input id="f-cc-label" required placeholder="VD: Link Shopee / STK nhận hoàn ứng / SĐT nhà in / Quà kèm..." />
+          </div>
+          <div class="field">
+            <label for="f-cc-type">Kiểu ô dữ liệu</label>
+            <select id="f-cc-type">
+              <option value="text" selected>Chữ &amp; Ghi chú (Tự xuống dòng, tự nhận diện link)</option>
+              <option value="person">Chọn thành viên CLB (Chọn 1 hoặc nhiều người)</option>
+              <option value="url">Đường link (URL + nút Mở ↗)</option>
+              <option value="number">Con số / Tiền (VNĐ, Số lượng)</option>
+              <option value="date">Ngày tháng (Chọn lịch)</option>
+              <option value="checkbox">Ô tích chọn ✓ (Đã xong / Chưa)</option>
+            </select>
+          </div>
+          <div id="f-cc-err" class="form-alert hidden"></div>
+        </div>
+      `,
+      "Thêm cột vào bảng",
+      (mForm, mDialog) => {
+        const inp = document.getElementById("f-cc-label");
+        if (inp) inp.focus();
+        mForm.onsubmit = (e) => {
+          e.preventDefault();
+          const label = (inp ? inp.value : "").trim();
+          const type = document.getElementById("f-cc-type").value || "text";
+          if (!label) {
+            const err = document.getElementById("f-cc-err");
+            err.textContent = "Vui lòng nhập tên cột cần thêm.";
+            err.classList.remove("hidden");
+            if (inp) inp.focus();
+            return;
+          }
+          pushUndo(`Đã thêm cột "${label}"`);
+          customCols.push({
+            id: `cc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            label,
+            type,
+          });
+          saveState(`Đã thêm cột "${label}" vào bảng!`);
+          mDialog.close();
+          if (typeof onAdded === "function") onAdded();
+          else renderApp();
+        };
+      }
+    );
+  }
+
+  function bindCustomColControls(rootEl, ctx, customCols, getRowByKey) {
+    if (!rootEl || !Array.isArray(customCols)) return;
+    const { state, esc, pushUndo, saveState, renderApp } = ctx;
+
+    rootEl.querySelectorAll(".js-del-custom-col").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const cid = btn.dataset.colId;
+        const idx = customCols.findIndex((c) => c.id === cid);
+        if (idx < 0) return;
+        const removed = customCols[idx];
+        pushUndo(`Đã xóa cột "${removed.label}"`);
+        customCols.splice(idx, 1);
+        saveState(`Đã xóa cột "${removed.label}" (nhấn Ctrl+Z để hoàn tác nếu nhầm)`);
+        renderApp();
+      });
+    });
+
+    rootEl.querySelectorAll(".js-cc-cell").forEach((el) => {
+      el.addEventListener("change", () => {
+        const row = getRowByKey(el.dataset.rowKey);
+        if (!row) return;
+        if (!row.custom) row.custom = {};
+        const colObj = customCols.find((c) => c.id === el.dataset.colId);
+        row.custom[el.dataset.colId] =
+          colObj && colObj.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value;
+        saveState();
+        if (colObj && (colObj.type === "url" || extractFirstHttpUrl(el.value))) {
+          renderApp();
+        }
+      });
+    });
+
+    rootEl.querySelectorAll(".js-cc-check").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const row = getRowByKey(cb.dataset.rowKey);
+        if (!row) return;
+        if (!row.custom) row.custom = {};
+        row.custom[cb.dataset.colId] = cb.checked;
+        saveState();
+      });
+    });
+
+    rootEl.querySelectorAll(".js-cc-person").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const row = getRowByKey(btn.dataset.rowKey);
+        if (!row) return;
+        if (!row.custom) row.custom = {};
+        const cur = row.custom[btn.dataset.colId] || "";
+        openInlineMemberPopover(
+          btn,
+          state,
+          esc,
+          "all",
+          cur,
+          (nextVal) => {
+            row.custom[btn.dataset.colId] = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false, "+ Chọn người");
+            saveState();
+          },
+          { quickPresets: ["Quỹ CLB"] }
+        );
+      });
+    });
   }
 
   function renderRowDocAndOutputCell(esc, kind, idxOrId, docUrl, outputUrl, canEdit) {
@@ -884,6 +1116,8 @@
     }
     const wb = state.eventWorkbooks[ev.id];
     if (!Array.isArray(wb.docs)) wb.docs = [];
+    const wbCustomCols = ensureWorkbookCustomCols(wb);
+    const prCustomCols = ensurePrCustomCols(state);
 
     const visibleDocs = wb.docs
       .map((doc, origIdx) => ({ doc, origIdx }))
@@ -1203,9 +1437,11 @@
                   <th style="width:155px;">Nhóm tài liệu</th>
                   <th style="width:98px;">Mảng</th>
                   <th style="min-width:165px;">Phụ trách (Giao việc)</th>
+                  <th style="width:136px;">Hạn hoàn thiện</th>
                   ${me.role === "admin" ? `<th style="width:116px;">Quyền xem</th>` : ""}
                   <th style="min-width:210px;">Link Google Docs / Sheets / Drive</th>
                   <th style="min-width:140px;">Ghi chú</th>
+                  ${renderCustomColHeaders(esc, wbCustomCols.docs, canEdit)}
                   <th style="width:112px;text-align:right;">Mở / KQ</th>
                 </tr>
               </thead>
@@ -1233,6 +1469,9 @@
                             ${renderAssigneeTriggerChips(esc, state, doc.owner, !canEdit)}
                           </button>
                         </td>
+                        <td>
+                          <input type="date" class="cell-input date-pick-inp js-doc-cell" data-idx="${origIdx}" data-field="due" value="${esc(doc.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
+                        </td>
                         ${
                           me.role === "admin"
                             ? `<td>
@@ -1245,6 +1484,7 @@
                         }
                         <td><input type="url" class="cell-input js-doc-cell" data-idx="${origIdx}" data-field="url" value="${esc(doc.url || "")}" ${canEdit ? "" : "disabled"} /></td>
                         <td><textarea class="cell-textarea js-doc-cell" data-idx="${origIdx}" data-field="note" rows="1" ${canEdit ? "" : "disabled"}>${esc(doc.note || "")}</textarea></td>
+                        ${renderCustomColCells(esc, state, wbCustomCols.docs, doc, origIdx, canEdit)}
                         <td style="text-align:right;white-space:nowrap;">
                           <div style="display:inline-flex;align-items:center;gap:5px;">
                             ${doc.url ? `<a href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm" style="padding:4px 8px;font-size:11.5px;">Mở ↗</a>` : ""}
@@ -1265,20 +1505,25 @@
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-blue" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Timeline sự kiện: <strong>${wb.timeline.length} mốc chương trình</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> là mốc đó tự thành công việc giao cho thành viên &amp; đồng bộ 2 chiều!</span>
+            <span>Timeline &amp; Run-of-Show: <strong>${wb.timeline.length} mốc chương trình</strong></span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách / Hỗ trợ</strong> là mốc đó tự thành công việc giao cho thành viên · Bấm <strong>+ Thêm cột</strong> góc phải nếu cần mở rộng!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="width:196px;">Khung giờ</th>
+                  <th style="width:136px;">Ngày diễn ra</th>
+                  <th style="width:192px;">Khung giờ</th>
+                  <th style="min-width:140px;">Địa điểm / Khu vực</th>
                   <th style="min-width:205px;">Hoạt động chính</th>
+                  <th style="min-width:165px;">Đạo cụ / Kỹ thuật</th>
                   <th style="width:104px;">Mảng</th>
-                  <th style="min-width:175px;">Phụ trách (Giao việc)</th>
-                  <th style="min-width:128px;">File làm / KQ</th>
+                  <th style="min-width:170px;">Phụ trách chính (Giao)</th>
+                  <th style="min-width:160px;">Nhân sự hỗ trợ</th>
+                  <th style="min-width:128px;">File kịch bản / KQ</th>
                   <th style="width:142px;">Trạng thái</th>
                   <th style="min-width:155px;">Ghi chú vận hành</th>
+                  ${renderCustomColHeaders(esc, wbCustomCols.timeline, canEdit)}
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1290,21 +1535,31 @@
                     return `
                       <tr>
                         <td>
+                          <input type="date" class="cell-input date-pick-inp js-tl-cell" data-idx="${idx}" data-field="date" value="${esc(row.date || ev.date || "")}" ${canEdit ? "" : "disabled"} />
+                        </td>
+                        <td>
                           <div class="time-slot-widget">
                             <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="start" value="${esc(tr.start)}" title="Giờ bắt đầu" ${canEdit ? "" : "disabled"} />
                             <span class="time-sep">–</span>
                             <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="end" value="${esc(tr.end)}" title="Giờ kết thúc" ${canEdit ? "" : "disabled"} />
                           </div>
                         </td>
+                        <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="location" rows="1" placeholder="VD: Hội trường / Sảnh..." ${canEdit ? "" : "disabled"}>${esc(row.location || "")}</textarea></td>
                         <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="item" rows="1" placeholder="Nhập hoạt động..." ${canEdit ? "" : "disabled"}>${esc(row.item)}</textarea></td>
+                        <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="props" rows="1" placeholder="VD: 2 Mic, Slide, Nhạc..." ${canEdit ? "" : "disabled"}>${esc(row.props || "")}</textarea></td>
                         <td>
                           <select class="cell-select ${teamSelectTone(row.team)} js-tl-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Event", "HR", "PR", "Inno", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                            ${["Event", "HR", "PR", "Inno", "Marcom", "Developer", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
                           </select>
                         </td>
                         <td>
                           <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="tl" data-idx="${idx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
                             ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                          </button>
+                        </td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="tl_sup" data-idx="${idx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, row.supportOwner, !canEdit, "+ Chọn hỗ trợ")}
                           </button>
                         </td>
                         <td>
@@ -1316,6 +1571,7 @@
                           </select>
                         </td>
                         <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        ${renderCustomColCells(esc, state, wbCustomCols.timeline, row, idx, canEdit)}
                         ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-tl" data-idx="${idx}" title="Xóa dòng" aria-label="Xóa dòng">${ICONS.close}</button></td>` : ""}
                       </tr>`;
                   })
@@ -1326,6 +1582,14 @@
         </div>
       `;
     } else if (tab === "budget") {
+      const BUDGET_STATUSES = [
+        "Chờ duyệt",
+        "Đã duyệt",
+        "Đã mua / Chờ hoàn ứng",
+        "Đã tạm ứng",
+        "Đã quyết toán",
+        "Dự phòng",
+      ];
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-yellow" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
@@ -1334,23 +1598,27 @@
               <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
               <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
             </div>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách mua / chi</strong> để giao trực tiếp khoản mục này cho thành viên!</span>
+            <span class="ev-assign-inline-hint">Đầy đủ <strong>Nguồn hàng</strong>, <strong>Phụ trách đi mua</strong> &amp; <strong>Người trả / Ứng tiền</strong> · Bấm <strong>+ Thêm cột</strong> nếu cần thêm cột riêng!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
                   <th style="min-width:185px;">Khoản mục chi</th>
-                  <th style="width:118px;">Nhóm</th>
-                  <th style="width:62px;">SL</th>
-                  <th style="width:115px;">Đơn giá (đ)</th>
-                  <th style="width:120px;">Thành tiền</th>
-                  <th style="width:115px;">Thực chi (đ)</th>
-                  <th style="min-width:170px;">Phụ trách mua / chi</th>
+                  <th style="width:122px;">Nhóm</th>
+                  <th style="width:74px;">ĐVT</th>
+                  <th style="width:64px;">SL</th>
+                  <th style="width:116px;">Đơn giá (đ)</th>
+                  <th style="width:122px;">Thành tiền</th>
+                  <th style="width:116px;">Thực chi (đ)</th>
+                  <th style="min-width:185px;">Nguồn hàng / Nơi mua</th>
+                  <th style="min-width:170px;">Phụ trách đi mua (Giao)</th>
+                  <th style="min-width:168px;">Người trả / Ứng tiền</th>
                   <th style="width:136px;">Hạn mua</th>
-                  <th style="min-width:122px;">File / Hóa đơn</th>
-                  <th style="width:138px;">Trạng thái</th>
-                  <th style="min-width:140px;">Ghi chú</th>
+                  <th style="min-width:124px;">Hóa đơn / KQ</th>
+                  <th style="width:156px;">Trạng thái</th>
+                  <th style="min-width:155px;">Ghi chú (STK hoàn ứng...)</th>
+                  ${renderCustomColHeaders(esc, wbCustomCols.budget, canEdit)}
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1358,21 +1626,32 @@
                 ${wb.budget
                   .map((row, idx) => {
                     const line = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
+                    const vendorLink = extractFirstHttpUrl(row.vendor);
                     return `
                       <tr>
                         <td><textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="item" rows="1" placeholder="Tên khoản mục..." ${canEdit ? "" : "disabled"}>${esc(row.item)}</textarea></td>
                         <td>
                           <select class="cell-select js-bg-cell" data-idx="${idx}" data-field="category" ${canEdit ? "" : "disabled"}>
-                            ${["Hậu cần", "In ấn", "Quà tặng", "Giải thưởng", "Truyền thông", "Dự phòng", "Khác"].map((c) => `<option value="${c}" ${row.category === c ? "selected" : ""}>${c}</option>`).join("")}
+                            ${["Hậu cần", "In ấn", "Quà tặng", "Giải thưởng", "Truyền thông", "Thiết bị / Thuê mượn", "Dự phòng", "Khác"].map((c) => `<option value="${c}" ${row.category === c ? "selected" : ""}>${c}</option>`).join("")}
                           </select>
                         </td>
+                        <td><input type="text" class="cell-input js-bg-cell" data-idx="${idx}" data-field="unit" value="${esc(row.unit || "")}" placeholder="Cái/Bộ" ${canEdit ? "" : "disabled"} /></td>
                         <td><input type="number" min="0" class="cell-input js-bg-cell" data-idx="${idx}" data-field="qty" value="${esc(row.qty)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="unitPrice" value="${esc(row.unitPrice)}" ${canEdit ? "" : "disabled"} /></td>
                         <td style="padding-left:10px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="actual" value="${esc(row.actual)}" ${canEdit ? "" : "disabled"} /></td>
                         <td>
+                          <textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="vendor" rows="1" placeholder="Shopee / Nhà in / Siêu thị..." ${canEdit ? "" : "disabled"}>${esc(row.vendor || "")}</textarea>
+                          ${vendorLink ? `<div style="margin-top:3px;"><a href="${esc(vendorLink)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-link">Mở nguồn hàng ↗</a></div>` : ""}
+                        </td>
+                        <td>
                           <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="bg" data-idx="${idx}" data-dept="Event" ${canEdit ? "" : "disabled"}>
-                            ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                            ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit, "+ Người đi mua")}
+                          </button>
+                        </td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="bg_payer" data-idx="${idx}" data-dept="Inno" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, row.payer, !canEdit, "+ Người trả / Quỹ")}
                           </button>
                         </td>
                         <td>
@@ -1382,11 +1661,12 @@
                           ${renderRowDocAndOutputCell(esc, "bg", idx, row.docUrl, row.outputUrl, canEdit)}
                         </td>
                         <td>
-                          <select class="cell-select ${statusSelectTone(row.status)} js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
-                            ${["Chờ duyệt", "Đã duyệt", "Đã tạm ứng", "Đã quyết toán", "Dự phòng"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                          <select class="cell-select ${statusSelectTone(row.status === "Đã mua / Chờ hoàn ứng" ? "Chờ duyệt" : row.status)} js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
+                            ${BUDGET_STATUSES.map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                           </select>
                         </td>
-                        <td><textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        <td><textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="STK / Lưu ý..." ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        ${renderCustomColCells(esc, state, wbCustomCols.budget, row, idx, canEdit)}
                         ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-bg" data-idx="${idx}" title="Xóa khoản mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                       </tr>`;
                   })
@@ -1397,22 +1677,35 @@
         </div>
       `;
     } else if (tab === "risks") {
+      const RISK_AREAS = [
+        "Kỹ thuật & Thiết bị",
+        "Nhân sự & Diễn giả",
+        "Địa điểm & Thời tiết",
+        "Tài chính & Hậu cần",
+        "Truyền thông",
+        "Khác",
+      ];
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <span>Quản trị rủi ro: <strong>${wb.risks.length} tình huống</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Người trực</strong> để phân công trực tiếp thành viên phụ trách xử lý rủi ro!</span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Người trực</strong> để phân công trực tiếp thành viên · Bấm <strong>+ Thêm cột</strong> để mở rộng bảng!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
+                  <th style="width:152px;">Khâu / Hạng mục</th>
                   <th style="min-width:185px;">Tình huống rủi ro</th>
-                  <th style="width:120px;">Mức độ</th>
+                  <th style="width:114px;">Khả năng</th>
+                  <th style="width:114px;">Mức ảnh hưởng</th>
                   <th style="min-width:185px;">Cách phòng ngừa</th>
                   <th style="min-width:190px;">Phương án dự phòng (Plan B)</th>
-                  <th style="min-width:175px;">Người trực (Giao việc)</th>
-                  <th style="width:148px;">Trạng thái</th>
+                  <th style="min-width:172px;">Người trực (Giao việc)</th>
+                  <th style="width:136px;">Hạn rà soát</th>
+                  <th style="width:146px;">Trạng thái</th>
+                  <th style="min-width:145px;">Ghi chú</th>
+                  ${renderCustomColHeaders(esc, wbCustomCols.risks, canEdit)}
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1421,7 +1714,17 @@
                   .map(
                     (row, idx) => `
                     <tr>
+                      <td>
+                        <select class="cell-select js-rk-cell" data-idx="${idx}" data-field="area" ${canEdit ? "" : "disabled"}>
+                          ${RISK_AREAS.map((a) => `<option value="${a}" ${(row.area || RISK_AREAS[0]) === a ? "selected" : ""}>${a}</option>`).join("")}
+                        </select>
+                      </td>
                       <td><textarea class="cell-textarea js-rk-cell" data-idx="${idx}" data-field="risk" rows="1" placeholder="Mô tả rủi ro..." ${canEdit ? "" : "disabled"}>${esc(row.risk)}</textarea></td>
+                      <td>
+                        <select class="cell-select ${statusSelectTone(row.likelihood || "Trung bình")} js-rk-cell" data-idx="${idx}" data-field="likelihood" ${canEdit ? "" : "disabled"}>
+                          ${["Cao", "Trung bình", "Thấp"].map((lv) => `<option value="${lv}" ${(row.likelihood || "Trung bình") === lv ? "selected" : ""}>${lv}</option>`).join("")}
+                        </select>
+                      </td>
                       <td>
                         <select class="cell-select ${statusSelectTone(row.level)} js-rk-cell" data-idx="${idx}" data-field="level" ${canEdit ? "" : "disabled"}>
                           ${["Cao", "Trung bình", "Thấp"].map((lv) => `<option value="${lv}" ${row.level === lv ? "selected" : ""}>${lv}</option>`).join("")}
@@ -1436,10 +1739,15 @@
                         ${row.outputUrl ? `<div style="margin-top:4px;"><a href="${esc(row.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet">KQ nộp ↗</a></div>` : ""}
                       </td>
                       <td>
+                        <input type="date" class="cell-input date-pick-inp js-rk-cell" data-idx="${idx}" data-field="due" value="${esc(row.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
+                      </td>
+                      <td>
                         <select class="cell-select ${statusSelectTone(row.status)} js-rk-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                           ${["Đang theo dõi", "Đã kiểm soát", "Đang xảy ra"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                         </select>
                       </td>
+                      <td><textarea class="cell-textarea js-rk-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note || "")}</textarea></td>
+                      ${renderCustomColCells(esc, state, wbCustomCols.risks, row, idx, canEdit)}
                       ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-rk" data-idx="${idx}" title="Xóa rủi ro" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                     </tr>`
                   )
@@ -1450,23 +1758,28 @@
         </div>
       `;
     } else if (tab === "checklist") {
+      const CK_PHASES = ["Trước sự kiện", "Trong sự kiện", "Sau sự kiện"];
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-green" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <span>Tiến độ chuẩn bị: <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> để giao trực tiếp đầu việc này cho thành viên (kèm đính link Docs/Sheets làm việc)!</span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> để giao trực tiếp đầu việc chuẩn bị · Bấm <strong>+ Thêm cột</strong> để tạo thêm cột riêng!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="width:52px;text-align:center;">Xong</th>
+                  <th style="width:50px;text-align:center;">Xong</th>
+                  <th style="width:138px;">Giai đoạn</th>
                   <th style="min-width:210px;">Đầu việc chuẩn bị</th>
-                  <th style="width:108px;">Mảng</th>
-                  <th style="min-width:175px;">Phụ trách (Giao việc)</th>
-                  <th style="min-width:128px;">File làm / KQ</th>
-                  <th style="width:142px;">Hạn chót (Lịch)</th>
-                  <th style="min-width:155px;">Ghi chú</th>
+                  <th style="min-width:148px;">Số lượng / Quy cách</th>
+                  <th style="width:108px;">Ưu tiên</th>
+                  <th style="width:106px;">Mảng</th>
+                  <th style="min-width:172px;">Phụ trách (Giao việc)</th>
+                  <th style="min-width:126px;">File làm / KQ</th>
+                  <th style="width:138px;">Hạn chót</th>
+                  <th style="min-width:150px;">Ghi chú</th>
+                  ${renderCustomColHeaders(esc, wbCustomCols.checklist, canEdit)}
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1474,13 +1787,25 @@
                 ${wb.checklist
                   .map((row, idx) => {
                     const deptDefault = ["Event", "HR", "PR", "Inno"].includes(row.team) ? row.team : "Event";
+                    const curPrio = row.priority || "Trung bình";
                     return `
                       <tr class="${row.done ? "row-is-done" : ""}">
                         <td class="tick-cell"><input type="checkbox" class="tick-box js-ck-toggle" data-idx="${idx}" ${row.done ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>
+                        <td>
+                          <select class="cell-select js-ck-cell" data-idx="${idx}" data-field="phase" ${canEdit ? "" : "disabled"}>
+                            ${CK_PHASES.map((ph) => `<option value="${ph}" ${(row.phase || CK_PHASES[0]) === ph ? "selected" : ""}>${ph}</option>`).join("")}
+                          </select>
+                        </td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="title" rows="1" style="${row.done ? "text-decoration:line-through;opacity:0.6;" : ""}" ${canEdit ? "" : "disabled"}>${esc(row.title)}</textarea></td>
+                        <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="spec" rows="1" placeholder="SL / Kích thước..." ${canEdit ? "" : "disabled"}>${esc(row.spec || "")}</textarea></td>
+                        <td>
+                          <select class="cell-select ${statusSelectTone(curPrio)} js-ck-cell" data-idx="${idx}" data-field="priority" ${canEdit ? "" : "disabled"}>
+                            ${["Cao", "Trung bình", "Thấp"].map((pr) => `<option value="${pr}" ${curPrio === pr ? "selected" : ""}>${pr}</option>`).join("")}
+                          </select>
+                        </td>
                         <td>
                           <select class="cell-select ${teamSelectTone(row.team)} js-ck-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Event", "HR", "PR", "Inno", "Marcom"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                            ${["Event", "HR", "PR", "Inno", "Marcom", "Developer"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
                           </select>
                         </td>
                         <td>
@@ -1493,6 +1818,7 @@
                         </td>
                         <td><input type="date" class="cell-input date-pick-inp js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        ${renderCustomColCells(esc, state, wbCustomCols.checklist, row, idx, canEdit)}
                         ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                       </tr>`;
                   })
@@ -1503,26 +1829,31 @@
         </div>
       `;
     } else {
+      const { PR_ROLES } = window.GDG_DATA;
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Khách mời · Diễn giả · BGK: <strong>${eventPartners.length} đơn vị / cá nhân</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>PR phụ trách</strong> để giao trực tiếp đầu mối liên hệ cho thành viên PR!</span>
+            <span>Khách mời · Diễn giả · BGK · Đối tác: <strong>${eventPartners.length} đơn vị / cá nhân</strong></span>
+            <span class="ev-assign-inline-hint">Sửa trực tiếp mọi ô như Sheet · Chọn tên ở cột <strong>PR phụ trách</strong> để giao việc mời khách!</span>
           </div>
           ${
             eventPartners.length === 0
-              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK hoặc Mentor cho sự kiện này</span></div>`
+              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK, Diễn giả hoặc Nhà tài trợ cho sự kiện này — bấm <strong>+ Thêm khách mời</strong> ở góc phải trên cùng!</span></div>`
               : `<div class="sheet-scroll">
                   <table class="sheet-table sheet-wrap-table">
                     <thead>
                       <tr>
-                        <th>Họ tên / Đơn vị</th>
-                        <th>Vai trò</th>
-                        <th>Tổ chức</th>
-                        <th>Liên hệ</th>
-                        <th style="width:160px;">Trạng thái mời</th>
-                        <th style="min-width:175px;">PR phụ trách (Giao việc)</th>
-                        <th style="min-width:160px;">Ghi chú / KQ</th>
+                        <th style="min-width:170px;">Họ tên / Đơn vị</th>
+                        <th style="width:152px;">Vai trò</th>
+                        <th style="min-width:155px;">Chức danh &amp; Tổ chức</th>
+                        <th style="min-width:165px;">Liên hệ (Mail / SĐT / FB)</th>
+                        <th style="min-width:128px;">Thư mời / Deck</th>
+                        <th style="width:152px;">Trạng thái mời</th>
+                        <th style="min-width:172px;">PR phụ trách (Giao)</th>
+                        <th style="min-width:165px;">Đón tiếp / Quà cảm ơn</th>
+                        <th style="min-width:150px;">Ghi chú</th>
+                        ${renderCustomColHeaders(esc, prCustomCols, canEdit)}
+                        ${canEdit ? `<th style="width:38px;"></th>` : ""}
                       </tr>
                     </thead>
                     <tbody>
@@ -1530,10 +1861,17 @@
                         .map(
                           (p) => `
                           <tr>
-                            <td><strong>${esc(p.name)}</strong></td>
-                            <td><span class="badge badge-red">${esc(p.role)}</span></td>
-                            <td>${esc(p.org)}</td>
-                            <td style="word-break:break-all;">${esc(p.contact)}</td>
+                            <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="name" rows="1" placeholder="Tên khách mời..." ${canEdit ? "" : "disabled"}>${esc(p.name || "")}</textarea></td>
+                            <td>
+                              <select class="cell-select tone-tm-red js-ev-pr-cell" data-id="${esc(p.id)}" data-field="role" ${canEdit ? "" : "disabled"}>
+                                ${PR_ROLES.map((r) => `<option value="${esc(r)}" ${p.role === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+                              </select>
+                            </td>
+                            <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="org" rows="1" placeholder="Đơn vị / Chức danh..." ${canEdit ? "" : "disabled"}>${esc(p.org || "")}</textarea></td>
+                            <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="contact" rows="1" placeholder="Email / SĐT / Link FB..." ${canEdit ? "" : "disabled"}>${esc(p.contact || "")}</textarea></td>
+                            <td>
+                              ${renderRowDocAndOutputCell(esc, "pr", p.id, p.docUrl, p.outputUrl, canEdit)}
+                            </td>
                             <td>
                               <select class="cell-select ${statusSelectTone(p.status)} js-ev-partner-status" data-id="${esc(p.id)}" ${canEdit ? "" : "disabled"}>
                                 ${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${s}</option>`).join("")}
@@ -1544,10 +1882,10 @@
                                 ${renderAssigneeTriggerChips(esc, state, p.prOwner, !canEdit)}
                               </button>
                             </td>
-                            <td style="white-space:pre-wrap;word-break:break-word;">
-                              ${esc(p.note)}
-                              ${p.outputUrl ? `<div style="margin-top:4px;"><a href="${esc(p.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet">KQ nộp ↗</a></div>` : ""}
-                            </td>
+                            <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="hospitality" rows="1" placeholder="Quà / Hoa / Đón tiếp..." ${canEdit ? "" : "disabled"}>${esc(p.hospitality || "")}</textarea></td>
+                            <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(p.note || "")}</textarea></td>
+                            ${renderCustomColCells(esc, state, prCustomCols, p, p.id, canEdit)}
+                            ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ev-pr" data-id="${esc(p.id)}" title="Xóa khách mời">${ICONS.close}</button></td>` : ""}
                           </tr>`
                         )
                         .join("")}
@@ -1606,8 +1944,9 @@
 
           ${
             tab !== "overview"
-              ? `<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;">
-                   ${tab !== "guests" ? `<button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>` : ""}
+              ? `<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;flex-wrap:wrap;">
+                   <button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>
+                   ${canEdit ? `<button type="button" id="ev-add-custom-col" class="btn btn-subtle btn-sm" title="Thêm cột tùy chỉnh mới vào bảng này">+ Thêm cột</button>` : ""}
                    ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
                  </div>`
               : ""
@@ -1643,13 +1982,43 @@
             triggerWorkbookSync(true);
             saveState(nextVal ? `Đã giao việc mốc Timeline cho ${nextVal}` : "Đã gỡ phân công Timeline");
           });
+        } else if (kind === "tl_sup") {
+          openInlineMemberPopover(
+            btn,
+            state,
+            esc,
+            dept,
+            wb.timeline[idx].supportOwner || "",
+            (nextVal) => {
+              wb.timeline[idx].supportOwner = nextVal;
+              btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false, "+ Chọn hỗ trợ");
+              triggerWorkbookSync(true);
+              saveState(nextVal ? `Đã thêm nhân sự hỗ trợ: ${nextVal}` : "Đã gỡ nhân sự hỗ trợ");
+            },
+            { headTitle: "CHỌN NHÂN SỰ HỖ TRỢ (CHỌN NHIỀU)" }
+          );
         } else if (kind === "bg") {
           openInlineMemberPopover(btn, state, esc, dept, wb.budget[idx].owner, (nextVal) => {
             wb.budget[idx].owner = nextVal;
-            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false, "+ Người đi mua");
             triggerWorkbookSync(true);
             saveState(nextVal ? `Đã giao khoản mục Dự trù cho ${nextVal}` : "Đã gỡ phân công Dự trù");
           });
+        } else if (kind === "bg_payer") {
+          openInlineMemberPopover(
+            btn,
+            state,
+            esc,
+            dept,
+            wb.budget[idx].payer || "",
+            (nextVal) => {
+              wb.budget[idx].payer = nextVal;
+              btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false, "+ Người trả / Quỹ");
+              triggerWorkbookSync(false);
+              saveState(nextVal ? `Đã cập nhật người trả / ứng tiền: ${nextVal}` : "Đã gỡ người trả tiền");
+            },
+            { headTitle: "NGƯỜI TRẢ / ỨNG TIỀN TRƯỚC", quickPresets: ["Quỹ CLB"] }
+          );
         } else if (kind === "rk") {
           openInlineMemberPopover(btn, state, esc, dept, wb.risks[idx].owner, (nextVal) => {
             wb.risks[idx].owner = nextVal;
@@ -1684,14 +2053,23 @@
       });
     });
 
-    // Bind Inline Working File Link Attachment (`+ Đính file`) on Timeline, Budget & Checklist!
+    // Bind Inline Working File Link Attachment (`+ Đính file`) on Timeline, Budget, Checklist & Guests!
     appEl.querySelectorAll(".js-wb-doc-link").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const kind = btn.dataset.kind;
-        const idx = Number(btn.dataset.ref);
+        const ref = btn.dataset.ref;
+        const idx = Number(ref);
         const targetRow =
-          kind === "tl" ? wb.timeline[idx] : kind === "bg" ? wb.budget[idx] : kind === "ck" ? wb.checklist[idx] : null;
+          kind === "tl"
+            ? wb.timeline[idx]
+            : kind === "bg"
+            ? wb.budget[idx]
+            : kind === "ck"
+            ? wb.checklist[idx]
+            : kind === "pr"
+            ? state.prPartners.find((p) => p.id === ref)
+            : null;
         if (!targetRow) return;
         openInlineDocLinkPopover(btn, ev, wb, state, esc, targetRow.docUrl || "", (nextUrl) => {
           targetRow.docUrl = nextUrl;
@@ -1720,6 +2098,7 @@
       statusSel.addEventListener("change", () => {
         pushUndo(`Đổi trạng thái "${ev.name}" → ${statusSel.value}`);
         ev.status = statusSel.value;
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
@@ -1742,10 +2121,11 @@
         if (el.tagName === "SELECT") {
           applyLiveSelectTone(el, f === "team");
           if (f === "team") {
-            const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
-            if (mpBtn) {
-              mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
-            }
+            el.closest("tr")
+              .querySelectorAll(".js-mp-trigger")
+              .forEach((mpBtn) => {
+                mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
+              });
           }
         }
         triggerWorkbookSync(false);
@@ -1763,21 +2143,37 @@
     });
 
     appEl.querySelectorAll(".js-bg-cell").forEach((el) => {
+      let lastRenderedVendorUrl =
+        el.dataset.field === "vendor" ? extractFirstHttpUrl(wb.budget[Number(el.dataset.idx)] && wb.budget[Number(el.dataset.idx)].vendor) : "";
       const handler = (evObj) => {
         const idx = Number(el.dataset.idx);
         const f = el.dataset.field;
         wb.budget[idx][f] = f === "qty" || f === "unitPrice" || f === "actual" ? Number(el.value) || 0 : el.value;
         if (el.tagName === "SELECT" && f === "status") applyLiveSelectTone(el, false);
-        if (evObj && evObj.type === "change") triggerWorkbookSync(false);
+        if (evObj && evObj.type === "change") {
+          triggerWorkbookSync(false);
+          if (f === "vendor") {
+            const nextVendorUrl = extractFirstHttpUrl(wb.budget[idx].vendor);
+            if (nextVendorUrl !== lastRenderedVendorUrl) {
+              lastRenderedVendorUrl = nextVendorUrl;
+              saveState("Đã lưu nguồn hàng");
+              renderApp();
+              return;
+            }
+          }
+        }
         saveState();
         const line = (Number(wb.budget[idx].qty) || 0) * (Number(wb.budget[idx].unitPrice) || 0);
         const lineEl = appEl.querySelector(`.js-bg-line-total[data-idx="${idx}"]`);
         if (lineEl) lineEl.textContent = formatVnd(line);
         const tEst = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
         const tAct = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
-        document.getElementById("budget-total-est").textContent = formatVnd(tEst);
-        document.getElementById("budget-total-act").textContent = formatVnd(tAct);
-        document.getElementById("budget-total-diff").textContent = formatVnd(tEst - tAct);
+        const estEl = document.getElementById("budget-total-est");
+        const actEl = document.getElementById("budget-total-act");
+        const diffEl = document.getElementById("budget-total-diff");
+        if (estEl) estEl.textContent = formatVnd(tEst);
+        if (actEl) actEl.textContent = formatVnd(tAct);
+        if (diffEl) diffEl.textContent = formatVnd(tEst - tAct);
       };
       el.addEventListener("input", handler);
       el.addEventListener("change", handler);
@@ -1795,7 +2191,7 @@
     appEl.querySelectorAll(".js-rk-cell").forEach((el) => {
       el.addEventListener("change", () => {
         wb.risks[Number(el.dataset.idx)][el.dataset.field] = el.value;
-        if (el.tagName === "SELECT") applyLiveSelectTone(el, false);
+        if (el.tagName === "SELECT" && el.dataset.field !== "area") applyLiveSelectTone(el, false);
         triggerWorkbookSync(false);
         saveState("Đã lưu bảng rủi ro");
       });
@@ -1825,11 +2221,15 @@
         const idx = Number(el.dataset.idx);
         const f = el.dataset.field;
         wb.checklist[idx][f] = el.value;
-        if (el.tagName === "SELECT" && f === "team") {
-          applyLiveSelectTone(el, true);
-          const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
-          if (mpBtn) {
-            mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
+        if (el.tagName === "SELECT") {
+          if (f === "team") {
+            applyLiveSelectTone(el, true);
+            const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
+            if (mpBtn) {
+              mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
+            }
+          } else if (f === "priority") {
+            applyLiveSelectTone(el, false);
           }
         }
         triggerWorkbookSync(false);
@@ -1857,6 +2257,52 @@
         }
       });
     });
+    appEl.querySelectorAll(".js-ev-pr-cell").forEach((el) => {
+      el.addEventListener("change", () => {
+        const found = state.prPartners.find((p) => p.id === el.dataset.id);
+        if (!found) return;
+        found[el.dataset.field] = el.value;
+        triggerWorkbookSync(false);
+        saveState("Đã lưu thông tin khách mời");
+      });
+    });
+    appEl.querySelectorAll(".js-del-ev-pr").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = state.prPartners.find((p) => p.id === btn.dataset.id);
+        pushUndo(`Đã xóa khách mời "${found ? found.name : ""}"`);
+        state.prPartners = state.prPartners.filter((p) => p.id !== btn.dataset.id);
+        triggerWorkbookSync(false);
+        saveState();
+        renderApp();
+      });
+    });
+
+    // Bind Universal Custom Columns (`+ Thêm cột`) for the active Event tab!
+    const tabCustomMap = {
+      docs: { title: "Tài liệu Drive", cols: wbCustomCols.docs, getRow: (k) => wb.docs[Number(k)] },
+      timeline: { title: "Timeline kịch bản", cols: wbCustomCols.timeline, getRow: (k) => wb.timeline[Number(k)] },
+      budget: { title: "Dự trù / Thu chi", cols: wbCustomCols.budget, getRow: (k) => wb.budget[Number(k)] },
+      risks: { title: "Quản trị Rủi ro", cols: wbCustomCols.risks, getRow: (k) => wb.risks[Number(k)] },
+      checklist: { title: "Checklist chuẩn bị", cols: wbCustomCols.checklist, getRow: (k) => wb.checklist[Number(k)] },
+      guests: {
+        title: "Khách mời / BGK",
+        cols: prCustomCols,
+        getRow: (k) => state.prPartners.find((p) => p.id === k),
+      },
+    };
+    const activeCustomSpec = tabCustomMap[tab];
+    if (activeCustomSpec) {
+      bindCustomColControls(appEl, ctx, activeCustomSpec.cols, activeCustomSpec.getRow);
+      const addCustomColBtn = document.getElementById("ev-add-custom-col");
+      if (addCustomColBtn) {
+        addCustomColBtn.addEventListener("click", () => {
+          openAddCustomColumnModal(ctx, `${ev.name} · ${activeCustomSpec.title}`, activeCustomSpec.cols, () => {
+            if (tab === "docs") evDocsTableOpen = true;
+            renderApp();
+          });
+        });
+      }
+    }
 
     // Bind Kho Tài Liệu Drive (Google Docs / Sheets / Folder) in Event Dossier
     appEl.querySelectorAll(".js-mbk-tab").forEach((tabBtn) => {
@@ -1948,6 +2394,7 @@
         category: catEl ? catEl.value : DOC_CATEGORIES[0],
         team: teamEl ? teamEl.value : "Chung",
         owner: "",
+        due: ev.date || "",
         visibility: visEl ? visEl.value : "all",
         url: urlVal,
         note: "",
@@ -2012,11 +2459,78 @@
             tInp.focus();
             return;
           }
-          wb.docs.push({ id: `doc-${Date.now()}`, title: "", category: DOC_CATEGORIES[0], team: "Chung", visibility: "all", url: "", note: "" });
-        } else if (tab === "timeline") wb.timeline.push({ id: `tl-${Date.now()}`, time: "08:00 – 08:30", item: "", team: "Event", owner: "", status: "Chưa bắt đầu", note: "" });
-        else if (tab === "budget") wb.budget.push({ id: `bg-${Date.now()}`, item: "", category: "Hậu cần", qty: 1, unitPrice: 0, actual: 0, status: "Chờ duyệt", note: "" });
-        else if (tab === "risks") wb.risks.push({ id: `rk-${Date.now()}`, risk: "", level: "Trung bình", prevention: "", planB: "", owner: "", status: "Đang theo dõi" });
-        else if (tab === "checklist") wb.checklist.push({ id: `ck-${Date.now()}`, done: false, title: "", team: "Event", owner: "", due: ev.date || "", note: "" });
+          wb.docs.push({
+            id: `doc-${Date.now()}`,
+            title: "",
+            category: DOC_CATEGORIES[0],
+            team: "Chung",
+            owner: "",
+            due: ev.date || "",
+            visibility: "all",
+            url: "",
+            note: "",
+          });
+        } else if (tab === "timeline") {
+          wb.timeline.push({
+            id: `tl-${Date.now()}`,
+            date: ev.date || "",
+            time: "08:00 – 08:30",
+            location: "",
+            item: "",
+            props: "",
+            team: "Event",
+            owner: "",
+            supportOwner: "",
+            docUrl: "",
+            status: "Chưa bắt đầu",
+            note: "",
+          });
+        } else if (tab === "budget") {
+          wb.budget.push({
+            id: `bg-${Date.now()}`,
+            item: "",
+            category: "Hậu cần",
+            unit: "Cái",
+            qty: 1,
+            unitPrice: 0,
+            actual: 0,
+            vendor: "",
+            owner: "",
+            payer: "Quỹ CLB",
+            due: ev.date || "",
+            docUrl: "",
+            status: "Chờ duyệt",
+            note: "",
+          });
+        } else if (tab === "risks") {
+          wb.risks.push({
+            id: `rk-${Date.now()}`,
+            area: "Kỹ thuật & Thiết bị",
+            risk: "",
+            likelihood: "Trung bình",
+            level: "Trung bình",
+            prevention: "",
+            planB: "",
+            owner: "",
+            due: ev.date || "",
+            status: "Đang theo dõi",
+            note: "",
+          });
+        } else if (tab === "checklist") {
+          wb.checklist.push({
+            id: `ck-${Date.now()}`,
+            done: false,
+            phase: "Trước sự kiện",
+            title: "",
+            spec: "",
+            priority: "Trung bình",
+            team: "Event",
+            owner: "",
+            docUrl: "",
+            due: ev.date || "",
+            note: "",
+          });
+        }
         saveState("Đã thêm dòng mới");
         renderApp();
         const textareas = document.querySelectorAll("#app tbody tr:last-child textarea.cell-textarea");
@@ -2027,11 +2541,179 @@
     const exportBtn = document.getElementById("ev-export-csv");
     if (exportBtn) {
       exportBtn.addEventListener("click", () => {
-        if (tab === "docs") downloadCsv(`${ev.id}-tai-lieu-drive.csv`, [["Tên tài liệu", "Nhóm", "Mảng", "Quyền xem", "URL", "Ghi chú"], ...visibleDocs.map(({ doc }) => [doc.title, doc.category, doc.team, doc.visibility || "all", doc.url, doc.note])]);
-        else if (tab === "timeline") downloadCsv(`${ev.id}-timeline.csv`, [["Khung giờ", "Hoạt động", "Mảng", "Phụ trách", "Trạng thái", "Ghi chú"], ...wb.timeline.map((r) => [r.time, r.item, r.team, r.owner, r.status, r.note])]);
-        else if (tab === "budget") downloadCsv(`${ev.id}-thu-chi.csv`, [["Khoản mục", "Nhóm", "SL", "Đơn giá", "Thành tiền", "Thực chi", "Trạng thái", "Ghi chú"], ...wb.budget.map((r) => [r.item, r.category, r.qty, r.unitPrice, (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), r.actual, r.status, r.note])]);
-        else if (tab === "risks") downloadCsv(`${ev.id}-rui-ro.csv`, [["Rủi ro", "Mức độ", "Phòng ngừa", "Plan B", "Người trực", "Trạng thái"], ...wb.risks.map((r) => [r.risk, r.level, r.prevention, r.planB, r.owner, r.status])]);
-        else if (tab === "checklist") downloadCsv(`${ev.id}-checklist.csv`, [["Xong", "Đầu việc", "Mảng", "Phụ trách", "Hạn", "Ghi chú"], ...wb.checklist.map((r) => [r.done ? "TRUE" : "FALSE", r.title, r.team, r.owner, r.due, r.note])]);
+        const ccHeaders = (cols) => (cols || []).map((c) => c.label);
+        const ccVals = (cols, r) =>
+          (cols || []).map((c) => {
+            const v = r && r.custom && r.custom[c.id];
+            return c.type === "checkbox" ? (v ? "TRUE" : "FALSE") : v != null ? v : "";
+          });
+        if (tab === "docs") {
+          downloadCsv(`${ev.id}-tai-lieu-drive.csv`, [
+            ["Tên tài liệu", "Nhóm", "Mảng", "Phụ trách", "Hạn", "Quyền xem", "URL", "Ghi chú", ...ccHeaders(wbCustomCols.docs)],
+            ...visibleDocs.map(({ doc }) => [
+              doc.title,
+              doc.category,
+              doc.team,
+              doc.owner || "",
+              doc.due || "",
+              doc.visibility || "all",
+              doc.url,
+              doc.note,
+              ...ccVals(wbCustomCols.docs, doc),
+            ]),
+          ]);
+        } else if (tab === "timeline") {
+          downloadCsv(`${ev.id}-timeline.csv`, [
+            [
+              "Ngày diễn ra",
+              "Khung giờ",
+              "Địa điểm / Khu vực",
+              "Hoạt động",
+              "Đạo cụ / Kỹ thuật",
+              "Mảng",
+              "Phụ trách chính",
+              "Nhân sự hỗ trợ",
+              "File kịch bản",
+              "Trạng thái",
+              "Ghi chú",
+              ...ccHeaders(wbCustomCols.timeline),
+            ],
+            ...wb.timeline.map((r) => [
+              r.date || ev.date || "",
+              r.time,
+              r.location || "",
+              r.item,
+              r.props || "",
+              r.team,
+              r.owner,
+              r.supportOwner || "",
+              r.docUrl || "",
+              r.status,
+              r.note,
+              ...ccVals(wbCustomCols.timeline, r),
+            ]),
+          ]);
+        } else if (tab === "budget") {
+          downloadCsv(`${ev.id}-thu-chi.csv`, [
+            [
+              "Khoản mục",
+              "Nhóm",
+              "ĐVT",
+              "SL",
+              "Đơn giá",
+              "Thành tiền",
+              "Thực chi",
+              "Nguồn hàng / Nơi mua",
+              "Phụ trách đi mua",
+              "Người trả / Ứng tiền",
+              "Hạn mua",
+              "Hóa đơn / KQ",
+              "Trạng thái",
+              "Ghi chú",
+              ...ccHeaders(wbCustomCols.budget),
+            ],
+            ...wb.budget.map((r) => [
+              r.item,
+              r.category,
+              r.unit || "",
+              r.qty,
+              r.unitPrice,
+              (Number(r.qty) || 0) * (Number(r.unitPrice) || 0),
+              r.actual,
+              r.vendor || "",
+              r.owner || "",
+              r.payer || "",
+              r.due || "",
+              r.outputUrl || r.docUrl || "",
+              r.status,
+              r.note,
+              ...ccVals(wbCustomCols.budget, r),
+            ]),
+          ]);
+        } else if (tab === "risks") {
+          downloadCsv(`${ev.id}-rui-ro.csv`, [
+            [
+              "Khâu / Hạng mục",
+              "Rủi ro",
+              "Khả năng",
+              "Mức ảnh hưởng",
+              "Phòng ngừa",
+              "Plan B",
+              "Người trực",
+              "Hạn rà soát",
+              "Trạng thái",
+              "Ghi chú",
+              ...ccHeaders(wbCustomCols.risks),
+            ],
+            ...wb.risks.map((r) => [
+              r.area || "",
+              r.risk,
+              r.likelihood || "Trung bình",
+              r.level,
+              r.prevention,
+              r.planB,
+              r.owner,
+              r.due || "",
+              r.status,
+              r.note || "",
+              ...ccVals(wbCustomCols.risks, r),
+            ]),
+          ]);
+        } else if (tab === "checklist") {
+          downloadCsv(`${ev.id}-checklist.csv`, [
+            [
+              "Xong",
+              "Giai đoạn",
+              "Đầu việc",
+              "Số lượng / Quy cách",
+              "Ưu tiên",
+              "Mảng",
+              "Phụ trách",
+              "Hạn",
+              "Ghi chú",
+              ...ccHeaders(wbCustomCols.checklist),
+            ],
+            ...wb.checklist.map((r) => [
+              r.done ? "TRUE" : "FALSE",
+              r.phase || "Trước sự kiện",
+              r.title,
+              r.spec || "",
+              r.priority || "Trung bình",
+              r.team,
+              r.owner,
+              r.due,
+              r.note,
+              ...ccVals(wbCustomCols.checklist, r),
+            ]),
+          ]);
+        } else if (tab === "guests") {
+          downloadCsv(`${ev.id}-khach-moi.csv`, [
+            [
+              "Họ tên / Đơn vị",
+              "Vai trò",
+              "Tổ chức",
+              "Liên hệ",
+              "Thư mời / Deck",
+              "Trạng thái mời",
+              "PR phụ trách",
+              "Đón tiếp / Quà cảm ơn",
+              "Ghi chú",
+              ...ccHeaders(prCustomCols),
+            ],
+            ...eventPartners.map((p) => [
+              p.name,
+              p.role,
+              p.org,
+              p.contact,
+              p.docUrl || "",
+              p.status,
+              p.prOwner,
+              p.hospitality || "",
+              p.note,
+              ...ccVals(prCustomCols, p),
+            ]),
+          ]);
+        }
         showToast("Đã xuất file CSV thành công");
       });
     }
@@ -2133,6 +2815,7 @@
               <th style="width:62px;">Gen</th>
               ${cols
                 .map((c) => {
+                  const isTick = !c.dataType || c.dataType === "checkbox";
                   const done = filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][c.id]).length;
                   const pct = filtered.length ? Math.round((done / filtered.length) * 100) : 0;
                   const lockControl =
@@ -2141,9 +2824,13 @@
                       : c.locked
                       ? `<span style="margin-left:4px;vertical-align:middle;opacity:0.65;" title="Cột đã khóa">${ICONS.lock}</span>`
                       : "";
-                  return `<th style="text-align:center;min-width:135px;">
-                    <div style="white-space:normal;line-height:1.3;">${esc(c.label)}${lockControl}</div>
-                    <span class="col-pct">${done}/${filtered.length} (${pct}%)</span>
+                  const delControl =
+                    !hrReadOnly && me.role === "admin"
+                      ? `<button type="button" class="cc-del-col-btn js-hr-col-del" data-cid="${esc(c.id)}" style="margin-left:5px;vertical-align:middle;" title="Xóa cột '${esc(c.label)}' (bấm Ctrl+Z nếu xóa nhầm)">×</button>`
+                      : "";
+                  return `<th style="text-align:${isTick ? "center" : "left"};min-width:${isTick ? "135px" : "155px"};">
+                    <div style="white-space:normal;line-height:1.3;">${esc(c.label)}${lockControl}${delControl}</div>
+                    ${isTick ? `<span class="col-pct">${done}/${filtered.length} (${pct}%)</span>` : `<span class="col-pct">Đã điền: ${done}/${filtered.length}</span>`}
                   </th>`;
                 })
                 .join("")}
@@ -2174,9 +2861,28 @@
                     ${cols
                       .map((c) => {
                         const disabled = hrReadOnly || (me.role !== "admin" && c.locked);
-                        return `<td class="tick-cell" style="${c.locked ? "background:#f6f2e8;" : ""}">
-                          <input type="checkbox" class="tick-box js-hr-tick" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" ${rowChecks[c.id] ? "checked" : ""} ${disabled ? "disabled" : ""} />
-                        </td>`;
+                        const isTick = !c.dataType || c.dataType === "checkbox";
+                        const rawVal = rowChecks[c.id];
+                        if (isTick) {
+                          return `<td class="tick-cell" style="${c.locked ? "background:#f6f2e8;" : ""}">
+                            <input type="checkbox" class="tick-box js-hr-tick" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" ${rawVal ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                          </td>`;
+                        }
+                        const strVal = rawVal != null && rawVal !== false ? String(rawVal) : "";
+                        if (c.dataType === "number") {
+                          return `<td style="${c.locked ? "background:#f6f2e8;" : ""}"><input type="number" class="cell-input js-hr-val" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" value="${esc(strVal)}" placeholder="0" ${disabled ? "disabled" : ""} /></td>`;
+                        }
+                        if (c.dataType === "date") {
+                          return `<td style="${c.locked ? "background:#f6f2e8;" : ""}"><input type="date" class="cell-input date-pick-inp js-hr-val" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" value="${esc(strVal)}" ${disabled ? "disabled" : ""} /></td>`;
+                        }
+                        if (c.dataType === "url") {
+                          const lnk = extractFirstHttpUrl(strVal);
+                          return `<td style="${c.locked ? "background:#f6f2e8;" : ""}">
+                            <input type="url" class="cell-input js-hr-val" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" value="${esc(strVal)}" placeholder="Dán link..." ${disabled ? "disabled" : ""} />
+                            ${lnk ? `<div style="margin-top:3px;"><a href="${esc(lnk)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-link">Mở link ↗</a></div>` : ""}
+                          </td>`;
+                        }
+                        return `<td style="${c.locked ? "background:#f6f2e8;" : ""}"><textarea class="cell-textarea js-hr-val" data-mid="${esc(m.id)}" data-cid="${esc(c.id)}" rows="1" placeholder="—" ${disabled ? "disabled" : ""}>${esc(strVal)}</textarea></td>`;
                       })
                       .join("")}
                     <td><textarea class="cell-textarea js-hr-note" data-mid="${esc(m.id)}" rows="1" placeholder="—" ${hrReadOnly ? "disabled" : ""}>${esc(noteVal)}</textarea></td>
@@ -2200,6 +2906,18 @@
         });
       });
 
+      wrapEl.querySelectorAll(".js-hr-col-del").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = cols.findIndex((c) => c.id === btn.dataset.cid);
+          if (idx < 0) return;
+          const removed = cols[idx];
+          pushUndo(`Đã xóa cột "${removed.label}"`);
+          cols.splice(idx, 1);
+          saveState(`Đã xóa cột "${removed.label}" (nhấn Ctrl+Z nếu xóa nhầm)`);
+          renderApp();
+        });
+      });
+
       wrapEl.querySelectorAll(".js-hr-tick").forEach((cb) => {
         cb.addEventListener("change", () => {
           const memberObj = roster.find((x) => x.id === cb.dataset.mid);
@@ -2207,6 +2925,17 @@
           if (!tracker.checks[cb.dataset.mid]) tracker.checks[cb.dataset.mid] = {};
           tracker.checks[cb.dataset.mid][cb.dataset.cid] = cb.checked;
           saveState();
+          renderGrid();
+        });
+      });
+
+      wrapEl.querySelectorAll(".js-hr-val").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          if (!tracker.checks[inp.dataset.mid]) tracker.checks[inp.dataset.mid] = {};
+          const colObj = cols.find((c) => c.id === inp.dataset.cid);
+          tracker.checks[inp.dataset.mid][inp.dataset.cid] =
+            colObj && colObj.dataType === "number" ? (inp.value === "" ? "" : Number(inp.value)) : inp.value;
+          saveState("Đã lưu dữ liệu KeepTrack");
           renderGrid();
         });
       });
@@ -2241,12 +2970,22 @@
     if (addColBtn) {
       addColBtn.addEventListener("click", () => {
         openModal(
-          "Thêm cột theo dõi mới",
+          "+ Thêm cột mới · HR KeepTrack",
           `
             <div class="form-stack">
               <div class="field">
                 <label for="f-col-label">Tên cột theo dõi *</label>
-                <input id="f-col-label" required placeholder="VD: Cmt bài Giáng sinh CLB" />
+                <input id="f-col-label" required placeholder="VD: Cmt bài Giáng sinh / Size áo CLB / Đóng quỹ đợt 1..." />
+              </div>
+              <div class="field">
+                <label for="f-col-dtype">Kiểu ô dữ liệu</label>
+                <select id="f-col-dtype">
+                  <option value="checkbox" selected>Ô tích chọn ✓ (Điểm danh / Tương tác / Đã nộp)</option>
+                  <option value="text">Chữ &amp; Ghi chú (VD: Size áo S/M/L, Ca trực...)</option>
+                  <option value="number">Con số / Tiền (VD: Số tiền đóng quỹ VNĐ)</option>
+                  <option value="url">Đường link (VD: Link bài đăng / Link minh chứng)</option>
+                  <option value="date">Ngày tháng (Chọn lịch)</option>
+                </select>
               </div>
               <div class="form-two-col">
                 <div class="field">
@@ -2280,7 +3019,14 @@
                 return;
               }
               pushUndo(`Đã thêm cột "${label}"`);
-              tracker.columns.push({ id: `col_${Date.now()}`, label, type: document.getElementById("f-col-type").value, date: document.getElementById("f-col-date").value, locked: false });
+              tracker.columns.push({
+                id: `col_${Date.now()}`,
+                label,
+                dataType: document.getElementById("f-col-dtype").value || "checkbox",
+                type: document.getElementById("f-col-type").value,
+                date: document.getElementById("f-col-date").value,
+                locked: false,
+              });
               saveState();
               mDialog.close();
               renderApp();
@@ -2304,7 +3050,21 @@
       const list = getFiltered();
       downloadCsv("gdg-hust-hr-keeptrack.csv", [
         ["STT", "Họ và tên", "Ban", "Mảng", "Gen", "MSSV", "Email", ...cols.map((c) => c.label), "Ghi chú"],
-        ...list.map((m) => [m.stt, m.name, m.ban, m.mang, m.gen, m.mssv, m.email, ...cols.map((c) => (tracker.checks[m.id] && tracker.checks[m.id][c.id] ? "TRUE" : "FALSE")), (tracker.notes && tracker.notes[m.id]) || ""]),
+        ...list.map((m) => [
+          m.stt,
+          m.name,
+          m.ban,
+          m.mang,
+          m.gen,
+          m.mssv,
+          m.email,
+          ...cols.map((c) => {
+            const v = tracker.checks[m.id] && tracker.checks[m.id][c.id];
+            if (!c.dataType || c.dataType === "checkbox") return v ? "TRUE" : "FALSE";
+            return v != null ? v : "";
+          }),
+          (tracker.notes && tracker.notes[m.id]) || "",
+        ]),
       ]);
       showToast("Đã xuất file CSV KeepTrack");
     });
@@ -2325,8 +3085,10 @@
       role: "Mentor",
       org: "",
       contact: "",
+      docUrl: "",
       status: "Đã lên list",
       prOwner: "Nguyễn Anh Kiệt",
+      hospitality: "",
       note: "",
     };
 
@@ -2358,17 +3120,23 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-pr-org">Tổ chức / Công ty</label>
+              <label for="f-pr-org">Chức danh &amp; Tổ chức</label>
               <input id="f-pr-org" value="${esc(p.org)}" placeholder="VD: Google Developer Expert" />
             </div>
             <div class="field">
-              <label for="f-pr-contact">Email / SĐT liên hệ</label>
-              <input id="f-pr-contact" value="${esc(p.contact)}" placeholder="email@domain.com" />
+              <label for="f-pr-contact">Email / SĐT / Link FB liên hệ</label>
+              <input id="f-pr-contact" value="${esc(p.contact)}" placeholder="email@domain.com / 09..." />
             </div>
           </div>
-          <div class="field">
-            <label for="f-pr-status">Trạng thái mời</label>
-            <select id="f-pr-status">${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+          <div class="form-two-col">
+            <div class="field">
+              <label for="f-pr-status">Trạng thái mời</label>
+              <select id="f-pr-status">${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+            </div>
+            <div class="field">
+              <label for="f-pr-doc">Link thư mời / Proposal (Drive / Docs)</label>
+              <input id="f-pr-doc" type="url" value="${esc(p.docUrl || "")}" placeholder="https://docs.google.com/..." />
+            </div>
           </div>
           <div class="field">
             <label>PR phụ trách (Bấm chọn nhanh thành viên PR / Trưởng ban — chọn được nhiều người)</label>
@@ -2385,9 +3153,15 @@
                 .join("")}
             </div>
           </div>
-          <div class="field">
-            <label for="f-pr-note">Ghi chú đón tiếp</label>
-            <textarea id="f-pr-note">${esc(p.note)}</textarea>
+          <div class="form-two-col">
+            <div class="field">
+              <label for="f-pr-hosp">Đón tiếp / Quà cảm ơn / Hậu cần</label>
+              <input id="f-pr-hosp" value="${esc(p.hospitality || "")}" placeholder="VD: Hoa + Quà CLB, Đón sảnh B1..." />
+            </div>
+            <div class="field">
+              <label for="f-pr-note">Ghi chú thêm</label>
+              <input id="f-pr-note" value="${esc(p.note || "")}" placeholder="Lưu ý trao đổi..." />
+            </div>
           </div>
           <div id="form-error" class="form-alert hidden"></div>
         </div>
@@ -2421,12 +3195,15 @@
             role: document.getElementById("f-pr-role").value,
             org: document.getElementById("f-pr-org").value.trim(),
             contact: document.getElementById("f-pr-contact").value.trim(),
+            docUrl: document.getElementById("f-pr-doc").value.trim(),
             status: document.getElementById("f-pr-status").value,
             prOwner: Array.from(initOwners).join(", "),
+            hospitality: document.getElementById("f-pr-hosp").value.trim(),
             note: document.getElementById("f-pr-note").value.trim(),
           };
           if (existing) Object.assign(existing, payload);
           else state.prPartners.unshift({ id: `pr-${Date.now()}`, ...payload });
+          if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(true);
           saveState();
           mDialog.close();
           renderApp();
@@ -2440,6 +3217,8 @@
     const { PR_ROLES, PR_STATUSES } = window.GDG_DATA;
     const prReadOnly =
       me.role !== "admin" && ((state.accessControl && state.accessControl.prSheetReadOnly) || me.canEditSheets === false);
+    const canEditPr = !prReadOnly;
+    const prCustomCols = ensurePrCustomCols(state);
 
     const filtered = state.prPartners.filter((p) => {
       if (prFilter.eventId !== "all" && p.eventId !== prFilter.eventId) return false;
@@ -2451,7 +3230,7 @@
       <div class="filter-bar">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="pr-ev-filter" class="select-clean">
-            <option value="all" ${prFilter.eventId === "all" ? "selected" : ""}>Tất cả sự kiện</option>
+            <option value="all" ${prFilter.eventId === "all" ? "selected" : ""}>Tất cả sự kiện (${state.prPartners.length})</option>
             ${state.events.map((e) => `<option value="${esc(e.id)}" ${prFilter.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
           </select>
           <select id="pr-role-filter" class="select-clean">
@@ -2459,9 +3238,10 @@
             ${PR_ROLES.map((r) => `<option value="${esc(r)}" ${prFilter.role === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
           </select>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" id="pr-export-csv" class="px-icon-btn" title="Tải CSV" aria-label="Tải CSV">${ICONS.download}</button>
-          ${!prReadOnly ? `<button type="button" id="pr-add-partner" class="btn btn-red btn-sm">${ICONS.plus}<span>Thêm đối tác</span></button>` : ""}
+          ${canEditPr ? `<button type="button" id="pr-add-custom-col" class="btn btn-subtle btn-sm">+ Thêm cột</button>` : ""}
+          ${canEditPr ? `<button type="button" id="pr-add-partner" class="btn btn-red btn-sm">${ICONS.plus}<span>Thêm đối tác</span></button>` : ""}
         </div>
       </div>
 
@@ -2471,14 +3251,17 @@
             <thead>
               <tr>
                 <th style="min-width:155px;">Sự kiện</th>
-                <th style="min-width:165px;">Họ tên / Đơn vị</th>
-                <th>Vai trò</th>
-                <th style="min-width:150px;">Tổ chức</th>
-                <th>Liên hệ</th>
-                <th style="width:158px;">Trạng thái mời</th>
-                <th style="width:185px;">PR phụ trách (Chọn)</th>
-                <th style="min-width:170px;">Ghi chú</th>
-                ${!prReadOnly ? `<th style="width:68px;"></th>` : ""}
+                <th style="min-width:168px;">Họ tên / Đơn vị</th>
+                <th style="width:152px;">Vai trò</th>
+                <th style="min-width:155px;">Chức danh &amp; Tổ chức</th>
+                <th style="min-width:162px;">Liên hệ (Mail / SĐT / FB)</th>
+                <th style="min-width:126px;">Thư mời / Deck</th>
+                <th style="width:154px;">Trạng thái mời</th>
+                <th style="min-width:175px;">PR phụ trách (Giao)</th>
+                <th style="min-width:160px;">Đón tiếp / Quà cảm ơn</th>
+                <th style="min-width:155px;">Ghi chú</th>
+                ${renderCustomColHeaders(esc, prCustomCols, canEditPr)}
+                ${canEditPr ? `<th style="width:68px;"></th>` : ""}
               </tr>
             </thead>
             <tbody>
@@ -2488,10 +3271,17 @@
                   return `
                     <tr>
                       <td><a href="#event/${esc(p.eventId)}/guests" style="font-weight:700;text-decoration:underline;">${esc(ev ? ev.name : p.eventId)}</a></td>
-                      <td><strong>${esc(p.name)}</strong></td>
-                      <td><span class="badge badge-red">${esc(p.role)}</span></td>
-                      <td>${esc(p.org)}</td>
-                      <td style="word-break:break-all;">${esc(p.contact)}</td>
+                      <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="name" rows="1" placeholder="Tên khách mời..." ${prReadOnly ? "disabled" : ""}>${esc(p.name || "")}</textarea></td>
+                      <td>
+                        <select class="cell-select tone-tm-red js-pr-cell" data-id="${esc(p.id)}" data-field="role" ${prReadOnly ? "disabled" : ""}>
+                          ${PR_ROLES.map((r) => `<option value="${esc(r)}" ${p.role === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+                        </select>
+                      </td>
+                      <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="org" rows="1" placeholder="Đơn vị / Chức danh..." ${prReadOnly ? "disabled" : ""}>${esc(p.org || "")}</textarea></td>
+                      <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="contact" rows="1" placeholder="Email / SĐT..." ${prReadOnly ? "disabled" : ""}>${esc(p.contact || "")}</textarea></td>
+                      <td>
+                        ${renderRowDocAndOutputCell(esc, "pr", p.id, p.docUrl, p.outputUrl, canEditPr)}
+                      </td>
                       <td>
                         <select class="cell-select ${statusSelectTone(p.status)} js-pr-st" data-id="${esc(p.id)}" ${prReadOnly ? "disabled" : ""}>
                           ${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
@@ -2502,12 +3292,14 @@
                           ${renderAssigneeTriggerChips(esc, state, p.prOwner, prReadOnly)}
                         </button>
                       </td>
-                      <td style="white-space:pre-wrap;word-break:break-word;">${esc(p.note)}</td>
+                      <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="hospitality" rows="1" placeholder="Quà / Hoa / Đón tiếp..." ${prReadOnly ? "disabled" : ""}>${esc(p.hospitality || "")}</textarea></td>
+                      <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="note" rows="1" placeholder="—" ${prReadOnly ? "disabled" : ""}>${esc(p.note || "")}</textarea></td>
+                      ${renderCustomColCells(esc, state, prCustomCols, p, p.id, canEditPr)}
                       ${
-                        !prReadOnly
+                        canEditPr
                           ? `<td class="row-del-cell">
                               <div style="display:flex;gap:4px;justify-content:flex-end;">
-                                <button type="button" class="row-del-btn js-pr-edit" data-id="${esc(p.id)}" title="Chỉnh sửa">${ICONS.edit}</button>
+                                <button type="button" class="row-del-btn js-pr-edit" data-id="${esc(p.id)}" title="Mở form chi tiết">${ICONS.edit}</button>
                                 <button type="button" class="row-del-btn js-pr-del" data-id="${esc(p.id)}" title="Xóa">${ICONS.close}</button>
                               </div>
                             </td>`
@@ -2522,10 +3314,49 @@
       </div>
     `;
 
+    bindAutoGrowTextareas(mountEl);
+    bindCustomColControls(mountEl, ctx, prCustomCols, (k) => state.prPartners.find((p) => p.id === k));
+
+    const addCustomBtn = document.getElementById("pr-add-custom-col");
+    if (addCustomBtn) {
+      addCustomBtn.addEventListener("click", () => {
+        openAddCustomColumnModal(ctx, "Đối ngoại · BGK · Khách mời PR", prCustomCols, () =>
+          renderPrPartnersPanel(ctx, mountEl)
+        );
+      });
+    }
+
     document.getElementById("pr-ev-filter").addEventListener("change", (e) => { prFilter.eventId = e.target.value; renderPrPartnersPanel(ctx, mountEl); });
     document.getElementById("pr-role-filter").addEventListener("change", (e) => { prFilter.role = e.target.value; renderPrPartnersPanel(ctx, mountEl); });
     const addBtn = document.getElementById("pr-add-partner");
     if (addBtn) addBtn.addEventListener("click", () => openPrPartnerModal(ctx, null, prFilter.eventId !== "all" ? prFilter.eventId : null));
+
+    mountEl.querySelectorAll(".js-pr-cell").forEach((el) => {
+      el.addEventListener("change", () => {
+        const item = state.prPartners.find((p) => p.id === el.dataset.id);
+        if (!item) return;
+        item[el.dataset.field] = el.value;
+        if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(false);
+        saveState(`Đã cập nhật thông tin "${item.name || "đối tác"}"`);
+      });
+    });
+
+    mountEl.querySelectorAll(".js-wb-doc-link").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const item = state.prPartners.find((p) => p.id === btn.dataset.ref);
+        if (!item) return;
+        const evObj = state.events.find((ev) => ev.id === item.eventId) || state.events[0];
+        const wbObj = (evObj && state.eventWorkbooks && state.eventWorkbooks[evObj.id]) || { docs: [] };
+        openInlineDocLinkPopover(btn, evObj || { name: "PR" }, wbObj, state, esc, item.docUrl || "", (nextUrl) => {
+          item.docUrl = nextUrl;
+          if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(false);
+          saveState(nextUrl ? "Đã đính kèm link thư mời / deck!" : "Đã gỡ link thư mời");
+          renderPrPartnersPanel(ctx, mountEl);
+        });
+      });
+    });
+
     mountEl.querySelectorAll(".js-pr-st").forEach((sel) => {
       sel.addEventListener("change", () => {
         const item = state.prPartners.find((p) => p.id === sel.dataset.id);
@@ -2563,8 +3394,38 @@
     });
     document.getElementById("pr-export-csv").addEventListener("click", () => {
       downloadCsv("gdg-hust-pr-partners.csv", [
-        ["Sự kiện", "Họ tên", "Vai trò", "Tổ chức", "Liên hệ", "Trạng thái", "PR phụ trách", "Ghi chú"],
-        ...filtered.map((p) => { const ev = state.events.find((e) => e.id === p.eventId); return [ev ? ev.name : p.eventId, p.name, p.role, p.org, p.contact, p.status, p.prOwner, p.note]; }),
+        [
+          "Sự kiện",
+          "Họ tên",
+          "Vai trò",
+          "Tổ chức",
+          "Liên hệ",
+          "Thư mời / Deck",
+          "Trạng thái",
+          "PR phụ trách",
+          "Đón tiếp / Quà cảm ơn",
+          "Ghi chú",
+          ...prCustomCols.map((c) => c.label),
+        ],
+        ...filtered.map((p) => {
+          const ev = state.events.find((e) => e.id === p.eventId);
+          return [
+            ev ? ev.name : p.eventId,
+            p.name,
+            p.role,
+            p.org,
+            p.contact,
+            p.docUrl || "",
+            p.status,
+            p.prOwner,
+            p.hospitality || "",
+            p.note,
+            ...prCustomCols.map((c) => {
+              const v = p.custom && p.custom[c.id];
+              return c.type === "checkbox" ? (v ? "TRUE" : "FALSE") : v != null ? v : "";
+            }),
+          ];
+        }),
       ]);
       showToast("Đã xuất file CSV đối tác PR");
     });
