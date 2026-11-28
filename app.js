@@ -489,21 +489,40 @@
     );
   }
 
+  function deleteTasksByIds(taskIds) {
+    const idSet = new Set((taskIds || []).filter(Boolean));
+    if (idSet.size === 0) return 0;
+    const targets = state.tasks.filter((t) => idSet.has(t.id));
+    if (targets.length === 0) return 0;
+
+    const label =
+      targets.length === 1
+        ? `Đã xóa việc "${targets[0].title}"`
+        : `Đã xóa ${targets.length} đầu việc`;
+    pushUndo(label);
+    state.tasks = state.tasks.filter((t) => !idSet.has(t.id));
+    state.notifications = (state.notifications || []).filter((n) => !idSet.has(n.taskId));
+    saveState(`${label} (Bấm Ctrl+Z hoặc Hoàn tác nếu nhầm)`);
+    return targets.length;
+  }
+
   // Personalized Task View Mode Persistence per Member (`state.userPrefs[me.id].taskViewMode`)
   function getUserTaskViewMode(me, route) {
+    const allowed = me && me.role === "admin" ? ["sheet", "kanban", "clipboard", "cards"] : ["kanban", "clipboard", "cards"];
     const saved =
       me &&
       state.userPrefs &&
       state.userPrefs[me.id] &&
       state.userPrefs[me.id].taskViewMode;
-    if (saved && ["kanban", "clipboard", "cards"].includes(saved)) {
+    if (saved && allowed.includes(saved)) {
       return saved;
     }
+    if (me && me.role === "admin") return "sheet";
     return route === "mine" ? "clipboard" : "kanban";
   }
 
   function setUserTaskViewMode(me, mode) {
-    if (!me || !["kanban", "clipboard", "cards"].includes(mode)) return;
+    if (!me || !["sheet", "kanban", "clipboard", "cards"].includes(mode)) return;
     if (!state.userPrefs) state.userPrefs = {};
     if (!state.userPrefs[me.id]) state.userPrefs[me.id] = {};
     state.userPrefs[me.id].taskViewMode = mode;
@@ -1781,7 +1800,12 @@
             <span style="font-size:11.5px;${dueDanger ? "color:var(--g-red-ink);font-weight:700;" : "font-weight:600;color:var(--ink-muted);"}">${esc(dueText)}</span>
             ${
               canNudge
-                ? `<button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua Gmail">${ICONS.mail}</button>`
+                ? `<button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc">${ICONS.mail}</button>`
+                : ""
+            }
+            ${
+              me.role === "admin"
+                ? `<button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Xóa công việc">${ICONS.trash}</button>`
                 : ""
             }
           </div>
@@ -1828,6 +1852,11 @@
                     </span>
                   </div>
                   <span class="badge ${badgeClass(effStatus)}">${esc(effStatus)}</span>
+                  ${
+                    me.role === "admin"
+                      ? `<button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;flex-shrink:0;" data-task-id="${esc(task.id)}" title="Xóa công việc">${ICONS.trash}</button>`
+                      : ""
+                  }
                 </div>
               `;
             })
@@ -1901,6 +1930,11 @@
         </div>
 
         <div class="segmented" aria-label="Chế độ trình bày">
+          ${
+            me.role === "admin"
+              ? `<button type="button" class="seg-btn js-view-mode ${activeMode === "sheet" ? "is-active" : ""}" data-mode="sheet">${ICONS.checkSquare}<span>Bảng Sheet</span></button>`
+              : ""
+          }
           <button type="button" class="seg-btn js-view-mode ${activeMode === "kanban" ? "is-active" : ""}" data-mode="kanban">${ICONS.kanban}<span>Tường Kanban</span></button>
           <button type="button" class="seg-btn js-view-mode ${activeMode === "clipboard" ? "is-active" : ""}" data-mode="clipboard">${ICONS.checkSquare}<span>Sổ Clipboard</span></button>
           <button type="button" class="seg-btn js-view-mode ${activeMode === "cards" ? "is-active" : ""}" data-mode="cards">${ICONS.grid}<span>Thẻ Ghim</span></button>
@@ -1909,6 +1943,247 @@
 
       <section id="task-results" aria-live="polite"></section>
     `;
+
+    function buildAssigneeSelectHtml(selectCls, taskIdAttr, currentVal, assignableMembers) {
+      return `
+        <select class="${selectCls}" ${taskIdAttr}>
+          <option value="" ${currentVal === "" ? "selected" : ""}>— Chưa gán —</option>
+          <optgroup label="Giao cả mảng">
+            <option value="team:Event" data-team="Event" ${currentVal === "team:Event" ? "selected" : ""}>Cả mảng Event</option>
+            <option value="team:HR" data-team="HR" ${currentVal === "team:HR" ? "selected" : ""}>Cả mảng HR</option>
+            <option value="team:PR" data-team="PR" ${currentVal === "team:PR" ? "selected" : ""}>Cả mảng PR</option>
+          </optgroup>
+          <optgroup label="Giao đích danh thành viên">
+            ${assignableMembers
+              .map(
+                (m) =>
+                  `<option value="person:${esc(m.id)}" data-team="${esc(m.team)}" ${
+                    currentVal === `person:${m.id}` ? "selected" : ""
+                  }>${esc(getShortName(m.name))} (${esc(m.team)})</option>`
+              )
+              .join("")}
+          </optgroup>
+          ${
+            currentVal.startsWith("multi:")
+              ? `<option value="${esc(currentVal)}" selected>${esc(currentVal.slice(6))}</option>`
+              : ""
+          }
+        </select>
+      `;
+    }
+
+    function renderAdminTaskSheetHtml(list) {
+      const defaultTeam = isTeamRoute
+        ? route
+        : filters.taskTeam && filters.taskTeam !== "all"
+        ? filters.taskTeam
+        : "Event";
+      const defaultWho = isTeamRoute ? `team:${route}` : "";
+      const assignableMembers = state.people.filter(
+        (p) => p.role === "member" && p.active && !p.isTester
+      );
+
+      const doneTotal = list.filter((t) => t.status === "Hoàn thành").length;
+
+      return `
+        <div class="sheet-card task-sheet-card">
+          <div class="task-sheet-toolbar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;">Bảng Sheet Giao Việc & KeepTrack (${doneTotal}/${list.length} hoàn thành)</strong>
+              <span class="badge badge-yellow">Điền dòng đầu tiên + nhấn Enter để giao việc ngay</span>
+            </div>
+            <div id="ts-bulk-bar" class="ts-bulk-bar hidden">
+              <span id="ts-bulk-count" style="font-size:12px;font-weight:800;">Đã chọn 0</span>
+              <button type="button" id="ts-bulk-del-btn" class="btn btn-sm btn-danger-soft">${ICONS.trash}<span>Xóa mục đã chọn</span></button>
+            </div>
+          </div>
+
+          <div class="sheet-scroll">
+            <table class="sheet-table task-sheet-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;text-align:center;">
+                    <input type="checkbox" id="ts-check-all" class="tick-box" aria-label="Chọn tất cả" />
+                  </th>
+                  <th style="min-width:240px;">Tên công việc</th>
+                  <th style="width:104px;">Mảng</th>
+                  <th style="width:182px;">Giao cho ai</th>
+                  <th style="width:162px;">Sự kiện</th>
+                  <th style="width:132px;">Hạn chót</th>
+                  <th style="width:104px;">Ưu tiên</th>
+                  <th style="width:144px;">Tiến độ</th>
+                  <th style="width:96px;text-align:right;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Quick-Add Spreadsheet Row: Type & Press Enter -> Instant Task! -->
+                <tr class="tsheet-quick-row">
+                  <td style="text-align:center;"><span class="ts-plus-pill">+</span></td>
+                  <td>
+                    <input
+                      id="ts-new-title"
+                      type="text"
+                      class="sheet-inp ts-new-title-inp"
+                      placeholder="+ Nhập đầu việc mới rồi nhấn Enter để giao ngay..."
+                      autocomplete="off"
+                    />
+                  </td>
+                  <td>
+                    <select id="ts-new-team" class="sheet-sel">
+                      ${["Event", "HR", "PR"]
+                        .map((tm) => `<option value="${tm}" ${defaultTeam === tm ? "selected" : ""}>${tm}</option>`)
+                        .join("")}
+                    </select>
+                  </td>
+                  <td>
+                    ${buildAssigneeSelectHtml("sheet-sel", 'id="ts-new-who"', defaultWho, assignableMembers)}
+                  </td>
+                  <td>
+                    <select id="ts-new-ev" class="sheet-sel">
+                      <option value="">— Chung —</option>
+                      ${state.events
+                        .map((ev) => `<option value="${esc(ev.id)}">${esc(ev.name)}</option>`)
+                        .join("")}
+                    </select>
+                  </td>
+                  <td>
+                    <input id="ts-new-due" type="date" class="sheet-inp" aria-label="Hạn mới" />
+                  </td>
+                  <td>
+                    <select id="ts-new-prio" class="sheet-sel">
+                      <option value="Trung bình" selected>Trung bình</option>
+                      <option value="Cao">Cao (Gấp)</option>
+                      <option value="Thấp">Thấp</option>
+                    </select>
+                  </td>
+                  <td colspan="2">
+                    <button type="button" id="ts-new-submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">
+                      Giao ngay ↵
+                    </button>
+                  </td>
+                </tr>
+
+                ${
+                  list.length === 0
+                    ? `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-muted);">Chưa có công việc nào khớp bộ lọc — gõ ngay ở dòng trên cùng để tạo việc mới!</td></tr>`
+                    : list
+                        .map((task) => {
+                          const ids = getTaskAssigneeIds(task);
+                          let whoVal = "";
+                          if (task.audience === "team") {
+                            whoVal = `team:${task.team}`;
+                          } else if (ids.length === 1) {
+                            whoVal = `person:${ids[0]}`;
+                          } else if (ids.length > 1) {
+                            const names = ids
+                              .map((pid) => getPersonById(pid))
+                              .filter(Boolean)
+                              .map((p) => getShortName(p.name))
+                              .join(", ");
+                            whoVal = `multi:${names} (${ids.length})`;
+                          }
+
+                          const left = daysLeft(task.due);
+                          const isOverdue = left !== null && left < 0 && isOpenTask(task);
+                          const teamDoneInfo = task.audience === "team" ? getTeamCompletion(task) : null;
+                          const isDone = task.status === "Hoàn thành";
+
+                          return `
+                            <tr class="tsheet-row ${isDone ? "is-done-row" : ""}" data-row-tid="${esc(task.id)}">
+                              <td style="text-align:center;">
+                                <input type="checkbox" class="tick-box js-ts-check" data-task-id="${esc(task.id)}" aria-label="Chọn việc" />
+                              </td>
+                              <td>
+                                <input
+                                  type="text"
+                                  class="sheet-inp js-ts-title ${isDone ? "is-strike" : ""}"
+                                  data-task-id="${esc(task.id)}"
+                                  value="${esc(task.title)}"
+                                />
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-team" data-task-id="${esc(task.id)}">
+                                  ${["Event", "HR", "PR"]
+                                    .map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>${tm}</option>`)
+                                    .join("")}
+                                </select>
+                              </td>
+                              <td>
+                                ${buildAssigneeSelectHtml(
+                                  "sheet-sel js-ts-who",
+                                  `data-task-id="${esc(task.id)}"`,
+                                  whoVal,
+                                  assignableMembers
+                                )}
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-ev" data-task-id="${esc(task.id)}">
+                                  <option value="">— Chung —</option>
+                                  ${state.events
+                                    .map(
+                                      (ev) =>
+                                        `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(
+                                          ev.name
+                                        )}</option>`
+                                    )
+                                    .join("")}
+                                </select>
+                              </td>
+                              <td>
+                                <div style="display:flex;align-items:center;gap:4px;">
+                                  <input
+                                    type="date"
+                                    class="sheet-inp js-ts-due ${isOverdue ? "is-overdue-inp" : ""}"
+                                    data-task-id="${esc(task.id)}"
+                                    value="${esc(task.due || "")}"
+                                  />
+                                </div>
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-prio" data-task-id="${esc(task.id)}">
+                                  ${TASK_PRIORITIES.map(
+                                    (pr) =>
+                                      `<option value="${esc(pr)}" ${(task.priority || "Trung bình") === pr ? "selected" : ""}>${esc(
+                                        pr
+                                      )}</option>`
+                                  ).join("")}
+                                </select>
+                              </td>
+                              <td>
+                                <div style="display:flex;align-items:center;gap:5px;">
+                                  <select class="sheet-sel ${statusSelectTone(task.status)} js-ts-status" data-task-id="${esc(task.id)}">
+                                    ${TASK_STATUSES.map(
+                                      (st) =>
+                                        `<option value="${esc(st)}" ${task.status === st ? "selected" : ""}>${esc(
+                                          st
+                                        )}</option>`
+                                    ).join("")}
+                                  </select>
+                                  ${
+                                    teamDoneInfo
+                                      ? `<span class="ts-team-prog" title="Tiến độ thành viên trong mảng">${teamDoneInfo.done}/${teamDoneInfo.total}</span>`
+                                      : ""
+                                  }
+                                </div>
+                              </td>
+                              <td style="text-align:right;white-space:nowrap;">
+                                <div class="ts-row-actions">
+                                  <button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Nhắc việc">${ICONS.mail}</button>
+                                  <button type="button" class="px-icon-btn js-open-task-modal" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Chi tiết / Chọn nhiều người">${ICONS.edit}</button>
+                                  <button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Xóa công việc này">${ICONS.trash}</button>
+                                </div>
+                              </td>
+                            </tr>
+                          `;
+                        })
+                        .join("")
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
 
     function updateTaskResults() {
       const q = normText(filters.taskQuery.trim());
@@ -1964,7 +2239,238 @@
 
       const modeNow = getUserTaskViewMode(me, route);
 
-      if (list.length === 0) {
+      if (modeNow === "sheet" && me.role === "admin") {
+        resultsEl.innerHTML = renderAdminTaskSheetHtml(list);
+
+        // Quick-entry row auto-sync team when picking a member/team
+        const newTitleInp = document.getElementById("ts-new-title");
+        const newTeamSel = document.getElementById("ts-new-team");
+        const newWhoSel = document.getElementById("ts-new-who");
+        const newEvSel = document.getElementById("ts-new-ev");
+        const newDueInp = document.getElementById("ts-new-due");
+        const newPrioSel = document.getElementById("ts-new-prio");
+        const newSubmitBtn = document.getElementById("ts-new-submit");
+
+        if (newWhoSel && newTeamSel) {
+          newWhoSel.addEventListener("change", () => {
+            const opt = newWhoSel.options[newWhoSel.selectedIndex];
+            const tm = opt && opt.dataset ? opt.dataset.team : "";
+            if (tm && ["Event", "HR", "PR"].includes(tm)) {
+              newTeamSel.value = tm;
+            }
+          });
+        }
+
+        const submitQuickSheetRow = () => {
+          const title = newTitleInp ? newTitleInp.value.trim() : "";
+          if (!title) {
+            if (newTitleInp) newTitleInp.focus();
+            return;
+          }
+          const whoVal = newWhoSel ? newWhoSel.value : "";
+          let team = newTeamSel ? newTeamSel.value : "Event";
+          let audience = "person";
+          let assignees = [];
+          if (whoVal.startsWith("team:")) {
+            team = whoVal.slice(5);
+            audience = "team";
+          } else if (whoVal.startsWith("person:")) {
+            const pid = whoVal.slice(7);
+            assignees = [pid];
+            const pObj = getPersonById(pid);
+            if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) {
+              team = pObj.team;
+            }
+          }
+
+          const nextNum =
+            state.tasks.reduce((mx, item) => {
+              const m = /^t(\d+)$/.exec(item.id);
+              return m ? Math.max(mx, Number(m[1])) : mx;
+            }, 0) + 1;
+
+          const newTask = {
+            id: `t${nextNum}`,
+            title,
+            team,
+            priority: newPrioSel ? newPrioSel.value : "Trung bình",
+            status: "Chưa bắt đầu",
+            eventId: newEvSel ? newEvSel.value : "",
+            audience,
+            due: newDueInp ? newDueInp.value : "",
+            assignees,
+            owner: assignees[0] || "",
+            support: "",
+            detail: "",
+            progress: {},
+            lastNudgedAt: "",
+          };
+
+          pushUndo(`Đã giao việc "${title}"`);
+          state.tasks.unshift(newTask);
+          dispatchTaskNotification(me, newTask, false);
+          saveState(`Đã giao việc "${title}"!`);
+          renderHeader(me, route);
+          updateTaskResults();
+          const refocused = document.getElementById("ts-new-title");
+          if (refocused) refocused.focus();
+        };
+
+        if (newTitleInp) {
+          newTitleInp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              submitQuickSheetRow();
+            }
+          });
+        }
+        if (newSubmitBtn) {
+          newSubmitBtn.addEventListener("click", submitQuickSheetRow);
+        }
+
+        // Inline Row Editing
+        resultsEl.querySelectorAll(".js-ts-title").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+            const nextTitle = inp.value.trim();
+            if (!t || !nextTitle || t.title === nextTitle) return;
+            pushUndo(`Đổi tên việc "${t.title}"`);
+            t.title = nextTitle;
+            saveState();
+          });
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") inp.blur();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-team").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            pushUndo(`Đổi mảng việc "${t.title}" → ${sel.value}`);
+            t.team = sel.value;
+            saveState();
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-who").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            const v = sel.value;
+            if (v.startsWith("multi:")) return;
+            pushUndo(`Đổi người phụ trách "${t.title}"`);
+            if (!v) {
+              t.audience = "person";
+              t.assignees = [];
+              t.owner = "";
+              t.support = "";
+            } else if (v.startsWith("team:")) {
+              t.team = v.slice(5);
+              t.audience = "team";
+              t.assignees = [];
+              t.owner = "";
+              t.support = "";
+              dispatchTaskNotification(me, t, false);
+            } else if (v.startsWith("person:")) {
+              const pid = v.slice(7);
+              const pObj = getPersonById(pid);
+              if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) t.team = pObj.team;
+              t.audience = "person";
+              t.assignees = [pid];
+              t.owner = pid;
+              t.support = "";
+              dispatchTaskNotification(me, t, false);
+            }
+            saveState("Đã cập nhật người nhận việc!");
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-ev").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            t.eventId = sel.value;
+            saveState();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-due").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+            if (!t) return;
+            t.due = inp.value;
+            saveState();
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-prio").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            t.priority = sel.value;
+            saveState();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-status").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            pushUndo(`Chuyển "${t.title}" → ${sel.value}`);
+            t.status = sel.value;
+            saveState();
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-open-task-modal").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            showAdminTaskModal(me, btn.dataset.taskId);
+          });
+        });
+
+        // Bulk Checkboxes & Bulk Delete
+        const checkAll = document.getElementById("ts-check-all");
+        const rowChecks = Array.from(resultsEl.querySelectorAll(".js-ts-check"));
+        const bulkBar = document.getElementById("ts-bulk-bar");
+        const bulkCountEl = document.getElementById("ts-bulk-count");
+        const bulkDelBtn = document.getElementById("ts-bulk-del-btn");
+
+        const refreshBulkBar = () => {
+          const picked = rowChecks.filter((c) => c.checked).map((c) => c.dataset.taskId);
+          if (bulkBar) bulkBar.classList.toggle("hidden", picked.length === 0);
+          if (bulkCountEl) bulkCountEl.textContent = `Đã chọn ${picked.length} đầu việc`;
+          return picked;
+        };
+
+        if (checkAll) {
+          checkAll.addEventListener("change", () => {
+            rowChecks.forEach((c) => {
+              c.checked = checkAll.checked;
+            });
+            refreshBulkBar();
+          });
+        }
+        rowChecks.forEach((c) => c.addEventListener("change", refreshBulkBar));
+        if (bulkDelBtn) {
+          bulkDelBtn.addEventListener("click", () => {
+            const picked = refreshBulkBar();
+            if (picked.length > 0) {
+              deleteTasksByIds(picked);
+              renderHeader(me, route);
+              updateTaskResults();
+            }
+          });
+        }
+      } else if (list.length === 0) {
         resultsEl.innerHTML = `
           <div class="surface-card empty-box">
             ${filters.taskStatus === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
@@ -3044,11 +3550,27 @@
             <span>Gửi thông báo & mở nhắc việc qua Gmail cho người nhận</span>
           </label>
 
+          ${
+            existing
+              ? `<div style="padding-top:6px;border-top:1.5px dashed rgba(30,35,45,0.16);display:flex;justify-content:flex-end;">
+                   <button type="button" id="btn-modal-del-task" class="btn btn-sm btn-danger-soft">${ICONS.trash}<span>Xóa công việc này</span></button>
+                 </div>`
+              : ""
+          }
+
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
       existing ? "Lưu thay đổi" : "Giao việc",
       (mForm, mDialog) => {
+        const modalDelBtn = document.getElementById("btn-modal-del-task");
+        if (modalDelBtn && existing) {
+          modalDelBtn.onclick = () => {
+            deleteTasksByIds([existing.id]);
+            mDialog.close();
+            renderApp();
+          };
+        }
         const teamSel = document.getElementById("f-task-team");
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
@@ -3602,15 +4124,26 @@
 
     document.querySelectorAll(".js-edit-task").forEach((el) => {
       el.onclick = (e) => {
-        if (e.target.closest(".js-nudge-task, a")) return;
+        if (e.target.closest(".js-nudge-task, .js-delete-task, select, a")) return;
         if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
         else showMemberTaskModal(me, el.dataset.taskId);
       };
       el.onkeydown = (e) => {
-        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".js-nudge-task, a")) {
+        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".js-nudge-task, .js-delete-task, select, a")) {
           e.preventDefault();
           if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
           else showMemberTaskModal(me, el.dataset.taskId);
+        }
+      };
+    });
+
+    document.querySelectorAll(".js-delete-task").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (me.role !== "admin") return;
+        const tid = btn.dataset.taskId;
+        if (deleteTasksByIds([tid]) > 0) {
+          renderApp();
         }
       };
     });

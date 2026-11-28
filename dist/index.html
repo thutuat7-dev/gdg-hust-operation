@@ -7323,6 +7323,137 @@ select {
   }
 }
 
+/* ==========================================================================
+   16. V28 SPREADSHEET-STYLE TASK KEEPTRACK & LIVE WEBRTC MIC METER
+   ========================================================================== */
+.task-sheet-card {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(30, 31, 34, 0.14);
+}
+.task-sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  background: #FAF6EC;
+  border-bottom: 2px solid var(--ink);
+}
+.ts-bulk-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px 3px 10px;
+  background: #FFF0EE;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+}
+.task-sheet-table th {
+  background: #F2EDE1;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.task-sheet-table td {
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+.tsheet-quick-row {
+  background: #FFF9DC !important;
+  border-bottom: 2px solid var(--ink);
+}
+.tsheet-quick-row td {
+  padding: 8px 8px;
+}
+.ts-plus-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.6px solid var(--ink);
+  background: var(--g-yellow-card);
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.ts-new-title-inp {
+  font-weight: 700 !important;
+  background: #FFFFFF !important;
+  border: 1.6px solid var(--ink) !important;
+}
+.tsheet-row.is-done-row {
+  background: #F8FBF9;
+}
+.js-ts-title.is-strike {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+.is-overdue-inp {
+  color: var(--g-red-ink) !important;
+  font-weight: 800 !important;
+  border-color: #EA4335 !important;
+  background: #FFF3F1 !important;
+}
+.ts-team-prog {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1.2px solid var(--ink);
+  background: #FFFDF8;
+  white-space: nowrap;
+}
+.ts-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.is-del-task-btn {
+  color: #B91C1C;
+}
+.is-del-task-btn:hover {
+  background: #FFE4E1 !important;
+  color: #991B1B !important;
+  border-color: #991B1B !important;
+}
+.px-note-del-btn {
+  width: 24px;
+  height: 24px;
+  border: 1.6px solid #18191C;
+  border-radius: 5px;
+  background: #FFF1F0;
+  color: #B91C1C;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.px-note-del-btn:hover {
+  background: #FF5145;
+  color: #FFFFFF;
+}
+.px-mic-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 6px;
+  height: 14px;
+  padding: 1px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+.px-mic-meter i {
+  display: block;
+  width: 100%;
+  background: #86EFAC;
+  border-radius: 2px;
+  transition: height 0.08s linear;
+}
+
 </style>
 </head>
 <body>
@@ -17856,6 +17987,8 @@ This typically indicates that your device does not have a healthy Internet conne
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: "stun:stun4.l.google.com:19302" },
   ];
 
   const SLICE_IDS = [
@@ -18042,7 +18175,7 @@ This typically indicates that your device does not have a healthy Internet conne
     const docBody = {
       personId,
       uid: authUid,
-      tabId: String(p.tabId || CLIENT_ID).slice(0, 64),
+      tabId: CLIENT_ID.slice(0, 64),
       online: Boolean(p.online),
       atOwnDesk: p.atOwnDesk !== false,
       gx: Math.max(-5, Math.min(30, Number.isFinite(p.gx) ? Number(p.gx.toFixed(2)) : 5)),
@@ -18131,9 +18264,66 @@ This typically indicates that your device does not have a healthy Internet conne
   }
 
   // ==========================================================================
-  // WEBRTC PEER-TO-PEER VOICE ENGINE (`/op_rtc/{signalId}`)
+  // WEBRTC PEER-TO-PEER VOICE ENGINE (`/op_rtc/{signalId}` + Trickle ICE + Beacons)
   // ==========================================================================
-  function waitIceComplete(pc, timeoutMs) {
+  const remoteBeacons = {}; // { speakerTab: { fromTab, fromId, fromName, toId, updatedAt } }
+  let micAudioCtx = null;
+  let micMeterTimer = null;
+  let currentMicLevel = 0;
+
+  function getMyActivePersonId() {
+    if (myVoiceInfo && myVoiceInfo.personId) return myVoiceInfo.personId;
+    if (latestLocalPresence && latestLocalPresence.personId) return latestLocalPresence.personId;
+    if (appHooks && typeof appHooks.getCurrentUserId === "function") {
+      const uid = appHooks.getCurrentUserId();
+      if (uid && uid !== "seed") return uid;
+    }
+    return "";
+  }
+
+  function startLocalMicMeter(stream) {
+    stopLocalMicMeter();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      micAudioCtx = new AC();
+      if (micAudioCtx.state === "suspended") {
+        micAudioCtx.resume().catch(() => {});
+      }
+      const src = micAudioCtx.createMediaStreamSource(stream);
+      const analyser = micAudioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+      micMeterTimer = setInterval(() => {
+        analyser.getByteFrequencyData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+        const avg = sum / dataArr.length;
+        currentMicLevel = Math.min(100, Math.round(avg * 2.2));
+        const meterEl = document.getElementById("md-mic-meter-fill");
+        if (meterEl) {
+          meterEl.style.height = `${Math.max(18, currentMicLevel)}%`;
+        }
+      }, 100);
+    } catch (_e) {}
+  }
+
+  function stopLocalMicMeter() {
+    if (micMeterTimer) {
+      clearInterval(micMeterTimer);
+      micMeterTimer = null;
+    }
+    currentMicLevel = 0;
+    if (micAudioCtx) {
+      try {
+        micAudioCtx.close();
+      } catch (_e) {}
+      micAudioCtx = null;
+    }
+  }
+
+  function waitInitialIce(pc, timeoutMs) {
     if (pc.iceGatheringState === "complete") return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
@@ -18144,21 +18334,24 @@ This typically indicates that your device does not have a healthy Internet conne
       const onChg = () => {
         if (pc.iceGatheringState === "complete") done();
       };
-      const timer = setTimeout(done, timeoutMs || 1200);
+      const timer = setTimeout(done, timeoutMs || 650);
       pc.addEventListener("icegatheringstatechange", onChg);
     });
   }
 
-  function writeRtcSignal(toTab, toId, kind, sdpStr) {
-    if (!isReady || !db || !authUid || !toTab) return Promise.resolve();
-    const sigId = `${CLIENT_ID}_${toTab}`.slice(0, 138);
-    const fromId = (myVoiceInfo.personId || (latestLocalPresence && latestLocalPresence.personId) || "member").slice(0, 40);
-    const fromName = String(myVoiceInfo.name || "").slice(0, 60);
+  function writeRtcDoc(sigId, toTab, toId, kind, sdpStr, candidatesArr) {
+    if (!isReady || !db || !authUid || !sigId || !toTab) return Promise.resolve();
+    const safeId = String(sigId).slice(0, 138);
+    const fromId = (getMyActivePersonId() || "member").slice(0, 40);
+    const fromName = String(
+      myVoiceInfo.name || (latestLocalPresence && latestLocalPresence.chatFromName) || fromId
+    ).slice(0, 60);
+    const candStr = JSON.stringify(candidatesArr || []).slice(0, 29500);
     return db
       .collection("op_rtc")
-      .doc(sigId)
+      .doc(safeId)
       .set({
-        signalId: sigId,
+        signalId: safeId,
         uid: authUid,
         fromTab: CLIENT_ID.slice(0, 64),
         fromId,
@@ -18167,18 +18360,40 @@ This typically indicates that your device does not have a healthy Internet conne
         toId: String(toId || "").slice(0, 40),
         kind,
         sdp: String(sdpStr || "").slice(0, 29500),
-        candidatesJson: "[]",
+        candidatesJson: candStr,
         updatedAt: Date.now(),
       })
       .catch((err) => {
-        console.warn("[GDG_CLOUD] writeRtcSignal warning:", err && err.message ? err.message : err);
+        console.warn("[GDG_CLOUD] writeRtcDoc warning:", kind, err && err.message ? err.message : err);
       });
+  }
+
+  function writeRtcSignal(toTab, toId, kind, sdpStr, candidatesArr) {
+    const sigId = `${CLIENT_ID}_${toTab}`.slice(0, 138);
+    return writeRtcDoc(sigId, toTab, toId, kind, sdpStr, candidatesArr);
+  }
+
+  function publishSpeakerBeacon() {
+    if (!localMicStream || !isReady || !db || !authUid) return Promise.resolve();
+    const beaconId = `spk_${CLIENT_ID}`.slice(0, 138);
+    return writeRtcDoc(beaconId, "*", micTargetPersonId || "", "beacon", "", []);
+  }
+
+  function deleteSpeakerBeacon() {
+    if (!isReady || !db || !authUid) return Promise.resolve();
+    const beaconId = `spk_${CLIENT_ID}`.slice(0, 138);
+    return db
+      .collection("op_rtc")
+      .doc(beaconId)
+      .delete()
+      .catch(() => {});
   }
 
   function cleanupPeerConn(remoteTab) {
     const entry = peerConns[remoteTab];
     if (!entry) return;
     delete peerConns[remoteTab];
+    if (entry.candFlushTimer) clearTimeout(entry.candFlushTimer);
     try {
       if (entry.pc) entry.pc.close();
     } catch (_e) {}
@@ -18192,17 +18407,20 @@ This typically indicates that your device does not have a healthy Internet conne
   }
 
   function attachRemoteAudio(remoteTab, fromId, fromName, stream) {
-    let entry = peerConns[remoteTab];
+    const entry = peerConns[remoteTab];
     if (!entry) return;
     if (!entry.audioEl) {
       const el = document.createElement("audio");
       el.autoplay = true;
       el.playsInline = true;
+      el.volume = 1.0;
       el.style.display = "none";
       document.body.appendChild(el);
       entry.audioEl = el;
     }
-    entry.audioEl.srcObject = stream;
+    if (entry.audioEl.srcObject !== stream) {
+      entry.audioEl.srcObject = stream;
+    }
     const playPromise = entry.audioEl.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch(() => {
@@ -18216,39 +18434,88 @@ This typically indicates that your device does not have a healthy Internet conne
   }
 
   function unlockBlockedAudio() {
-    while (blockedAudioEls.length > 0) {
-      const el = blockedAudioEls.pop();
-      try {
-        el.play().catch(() => {});
-      } catch (_e) {}
+    if (micAudioCtx && micAudioCtx.state === "suspended") {
+      micAudioCtx.resume().catch(() => {});
     }
+    const retryList = blockedAudioEls.splice(0, blockedAudioEls.length);
+    retryList.forEach((el) => {
+      try {
+        const p = el.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (!blockedAudioEls.includes(el)) blockedAudioEls.push(el);
+          });
+        }
+      } catch (_e) {}
+    });
     notifyVoiceUi();
+  }
+
+  async function applyRemoteCandidates(entry, candidatesJsonStr) {
+    if (!entry || !entry.pc || !entry.pc.remoteDescription || !candidatesJsonStr) return;
+    try {
+      const list = JSON.parse(candidatesJsonStr);
+      if (!Array.isArray(list)) return;
+      for (const c of list) {
+        if (!c || !c.candidate) continue;
+        if (entry.addedCandidates.has(c.candidate)) continue;
+        entry.addedCandidates.add(c.candidate);
+        await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      }
+    } catch (_e) {}
+  }
+
+  function bindTrickleIceOut(entry, toTab, toId, kind) {
+    entry.pc.onicecandidate = (ev) => {
+      if (!ev || !ev.candidate) return;
+      entry.localCandidates.push(ev.candidate.toJSON ? ev.candidate.toJSON() : {
+        candidate: ev.candidate.candidate,
+        sdpMid: ev.candidate.sdpMid,
+        sdpMLineIndex: ev.candidate.sdpMLineIndex,
+      });
+      if (entry.candFlushTimer) clearTimeout(entry.candFlushTimer);
+      entry.candFlushTimer = setTimeout(() => {
+        if (!peerConns[toTab] || !entry.pc.localDescription) return;
+        writeRtcSignal(toTab, toId, kind, entry.pc.localDescription.sdp, entry.localCandidates);
+      }, 120);
+    };
   }
 
   async function callPeerTab(peer) {
     if (!localMicStream || !peer || !peer.tabId || peer.tabId === CLIENT_ID) return;
     if (typeof RTCPeerConnection === "undefined") return;
     const existing = peerConns[peer.tabId];
-    if (existing && existing.pc && existing.pc.connectionState === "connected") return;
-    if (existing && Date.now() - (existing.lastOfferTs || 0) < 4000) return;
+    if (
+      existing &&
+      existing.pc &&
+      (existing.pc.connectionState === "connected" || existing.pc.connectionState === "connecting")
+    ) {
+      return;
+    }
+    if (existing && Date.now() - (existing.lastOfferTs || 0) < 3500) return;
 
     cleanupPeerConn(peer.tabId);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     const entry = {
       pc,
       role: "caller",
-      remotePersonId: peer.personId,
-      remoteName: peer.chatFromName || peer.personId,
+      remotePersonId: peer.personId || "",
+      remoteName: peer.chatFromName || peer.personId || "Đồng đội",
       audioEl: null,
       lastOfferTs: Date.now(),
+      localCandidates: [],
+      addedCandidates: new Set(),
+      pendingRemoteCandidatesJson: "[]",
+      candFlushTimer: null,
     };
     peerConns[peer.tabId] = entry;
 
     localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
+    bindTrickleIceOut(entry, peer.tabId, entry.remotePersonId, "offer");
+
     pc.ontrack = (ev) => {
-      if (ev.streams && ev.streams[0]) {
-        attachRemoteAudio(peer.tabId, peer.personId, entry.remoteName, ev.streams[0]);
-      }
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      attachRemoteAudio(peer.tabId, entry.remotePersonId, entry.remoteName, stream);
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -18261,9 +18528,15 @@ This typically indicates that your device does not have a healthy Internet conne
     try {
       const offer = await pc.createOffer({ offerToReceiveAudio: true });
       await pc.setLocalDescription(offer);
-      await waitIceComplete(pc, 1200);
+      await waitInitialIce(pc, 550);
       if (pc.localDescription && pc.localDescription.sdp) {
-        await writeRtcSignal(peer.tabId, peer.personId, "offer", pc.localDescription.sdp);
+        await writeRtcSignal(
+          peer.tabId,
+          entry.remotePersonId,
+          "offer",
+          pc.localDescription.sdp,
+          entry.localCandidates
+        );
       }
     } catch (err) {
       console.warn("[GDG_CLOUD] callPeerTab warning:", err && err.message ? err.message : err);
@@ -18279,7 +18552,7 @@ This typically indicates that your device does not have a healthy Internet conne
       if (now - (peer.lastSeen || 0) >= PRESENCE_TTL_MS) return;
       if (micTargetPersonId && peer.personId !== micTargetPersonId) {
         if (peerConns[peer.tabId] && peerConns[peer.tabId].role === "caller") {
-          writeRtcSignal(peer.tabId, peer.personId, "hangup", "");
+          writeRtcSignal(peer.tabId, peer.personId, "hangup", "", []);
           cleanupPeerConn(peer.tabId);
         }
         return;
@@ -18289,19 +18562,64 @@ This typically indicates that your device does not have a healthy Internet conne
   }
 
   async function handleIncomingRtcDoc(docId, data) {
-    if (!data || data.toTab !== CLIENT_ID || data.fromTab === CLIENT_ID) return;
-    if (Date.now() - (Number(data.updatedAt) || 0) > 45000) return;
-    if (processedRtcStamps[docId] === data.updatedAt) return;
-    processedRtcStamps[docId] = data.updatedAt;
+    if (!data || !data.fromTab || data.fromTab === CLIENT_ID) return;
+    const ageMs = Date.now() - (Number(data.updatedAt) || 0);
+    if (ageMs > 60000) return;
+
+    // 1. Speaker Beacon (`toTab === "*"`) -> Any listening tab (even another device on same account!) requests audio stream!
+    if (data.kind === "beacon") {
+      remoteBeacons[data.fromTab] = data;
+      notifyVoiceUi();
+      const myPid = getMyActivePersonId();
+      const intendedForMe = !data.toId || (myPid && (data.toId === myPid || data.fromId === myPid));
+      if (!intendedForMe) return;
+
+      const cur = peerConns[data.fromTab];
+      if (
+        cur &&
+        cur.pc &&
+        (cur.pc.connectionState === "connected" || cur.pc.connectionState === "connecting")
+      ) {
+        return;
+      }
+      if (!cur || Date.now() - (cur.lastReqTs || 0) > 4000) {
+        if (cur) cur.lastReqTs = Date.now();
+        const reqId = `req_${CLIENT_ID}_${data.fromTab}`.slice(0, 138);
+        writeRtcDoc(reqId, data.fromTab, data.fromId || "", "request", "", []);
+      }
+      return;
+    }
+
+    if (data.toTab !== CLIENT_ID) return;
+
+    // 2. Listener Request -> Speaker immediately calls that exact tabId!
+    if (data.kind === "request") {
+      if (!localMicStream) return;
+      if (
+        micTargetPersonId &&
+        data.fromId !== micTargetPersonId &&
+        data.fromId !== getMyActivePersonId()
+      ) {
+        return;
+      }
+      callPeerTab({
+        tabId: data.fromTab,
+        personId: data.fromId || "",
+        chatFromName: data.fromName || data.fromId || "Đồng đội",
+      });
+      return;
+    }
 
     if (data.kind === "hangup") {
       cleanupPeerConn(data.fromTab);
       return;
     }
 
+    // 3. Answer + Trickle ICE updates
     if (data.kind === "answer") {
       const entry = peerConns[data.fromTab];
-      if (entry && entry.pc && entry.pc.signalingState === "have-local-offer" && data.sdp) {
+      if (!entry || !entry.pc) return;
+      if (entry.pc.signalingState === "have-local-offer" && data.sdp) {
         try {
           await entry.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
           notifyVoiceUi();
@@ -18309,30 +18627,43 @@ This typically indicates that your device does not have a healthy Internet conne
           console.warn("[GDG_CLOUD] setRemoteDescription(answer) warning:", err && err.message ? err.message : err);
         }
       }
+      await applyRemoteCandidates(entry, data.candidatesJson);
       return;
     }
 
+    // 4. Offer + Trickle ICE updates
     if (data.kind === "offer" && data.sdp && typeof RTCPeerConnection !== "undefined") {
+      const existing = peerConns[data.fromTab];
+      // If same offer SDP is just trickling additional ICE candidates, apply them without tearing down PC!
+      if (existing && existing.role === "callee" && existing.remoteOfferSdp === data.sdp) {
+        await applyRemoteCandidates(existing, data.candidatesJson);
+        return;
+      }
+
       cleanupPeerConn(data.fromTab);
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       const entry = {
         pc,
         role: "callee",
-        remotePersonId: data.fromId,
-        remoteName: data.fromName || data.fromId,
+        remoteOfferSdp: data.sdp,
+        remotePersonId: data.fromId || "",
+        remoteName: data.fromName || data.fromId || "Đồng đội",
         audioEl: null,
         lastOfferTs: Date.now(),
+        localCandidates: [],
+        addedCandidates: new Set(),
+        candFlushTimer: null,
       };
       peerConns[data.fromTab] = entry;
 
       if (localMicStream && (!micTargetPersonId || micTargetPersonId === data.fromId)) {
         localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
       }
+      bindTrickleIceOut(entry, data.fromTab, entry.remotePersonId, "answer");
 
       pc.ontrack = (ev) => {
-        if (ev.streams && ev.streams[0]) {
-          attachRemoteAudio(data.fromTab, data.fromId, entry.remoteName, ev.streams[0]);
-        }
+        const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+        attachRemoteAudio(data.fromTab, entry.remotePersonId, entry.remoteName, stream);
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -18344,11 +18675,18 @@ This typically indicates that your device does not have a healthy Internet conne
 
       try {
         await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
+        await applyRemoteCandidates(entry, data.candidatesJson);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await waitIceComplete(pc, 1200);
+        await waitInitialIce(pc, 550);
         if (pc.localDescription && pc.localDescription.sdp) {
-          await writeRtcSignal(data.fromTab, data.fromId, "answer", pc.localDescription.sdp);
+          await writeRtcSignal(
+            data.fromTab,
+            entry.remotePersonId,
+            "answer",
+            pc.localDescription.sdp,
+            entry.localCandidates
+          );
         }
       } catch (err) {
         console.warn("[GDG_CLOUD] handle offer warning:", err && err.message ? err.message : err);
@@ -18361,15 +18699,14 @@ This typically indicates that your device does not have a healthy Internet conne
     myVoiceInfo = { personId: personId || "", name: displayName || "" };
     const nextTarget = targetPersonId || "";
 
-    // If already ON for the exact same target -> turn OFF!
     if (localMicStream && micTargetPersonId === nextTarget) {
       stopVoiceMic();
       return { ok: true, active: false };
     }
 
-    // If already ON but switching target (e.g. Room -> Private colleague)
     if (localMicStream) {
       micTargetPersonId = nextTarget;
+      publishSpeakerBeacon();
       syncVoiceMeshConnections();
       flushPresenceNow();
       notifyVoiceUi();
@@ -18390,17 +18727,20 @@ This typically indicates that your device does not have a healthy Internet conne
         video: false,
       });
       micTargetPersonId = nextTarget;
+      startLocalMicMeter(localMicStream);
       unlockBlockedAudio();
-      flushPresenceNow();
+      await flushPresenceNow();
+      await publishSpeakerBeacon();
       syncVoiceMeshConnections();
       notifyVoiceUi();
       return { ok: true, active: true, targetId: micTargetPersonId };
     } catch (_err) {
-      return { ok: false, message: "Chưa cấp quyền Micro trên trình duyệt (hãy bấm Cho phép / Allow Micro)." };
+      return { ok: false, message: "Chưa cấp quyền Micro trên trình duyệt (hãy bấm Cho phép / Allow Micro ở thanh địa chỉ)." };
     }
   }
 
   function stopVoiceMic() {
+    stopLocalMicMeter();
     if (localMicStream) {
       localMicStream.getTracks().forEach((t) => {
         try {
@@ -18410,10 +18750,11 @@ This typically indicates that your device does not have a healthy Internet conne
       localMicStream = null;
     }
     micTargetPersonId = "";
+    deleteSpeakerBeacon();
     Object.keys(peerConns).forEach((remoteTab) => {
       const entry = peerConns[remoteTab];
       if (entry && entry.role === "caller") {
-        writeRtcSignal(remoteTab, entry.remotePersonId, "hangup", "");
+        writeRtcSignal(remoteTab, entry.remotePersonId, "hangup", "", []);
         cleanupPeerConn(remoteTab);
       }
     });
@@ -18426,16 +18767,25 @@ This typically indicates that your device does not have a healthy Internet conne
     const now = Date.now();
     Object.values(remotePeers).forEach((p) => {
       if (p && p.online && p.micOn && now - (p.lastSeen || 0) < PRESENCE_TTL_MS) {
-        activeSpeakers.push(p.personId);
+        if (!activeSpeakers.includes(p.personId)) activeSpeakers.push(p.personId);
+      }
+    });
+    Object.values(remoteBeacons).forEach((b) => {
+      if (b && b.fromId && now - (Number(b.updatedAt) || 0) < 60000) {
+        if (!activeSpeakers.includes(b.fromId)) activeSpeakers.push(b.fromId);
       }
     });
     if (localMicStream && myVoiceInfo.personId && !activeSpeakers.includes(myVoiceInfo.personId)) {
       activeSpeakers.push(myVoiceInfo.personId);
     }
+    const liveAudioPeers = Object.values(peerConns).filter(
+      (e) => e && e.pc && e.pc.connectionState === "connected"
+    ).length;
     return {
       micOn: Boolean(localMicStream),
+      micLevel: currentMicLevel,
       targetPersonId: micTargetPersonId,
-      connectedPeers: Object.keys(peerConns).length,
+      connectedPeers: liveAudioPeers,
       needsAudioUnlock: blockedAudioEls.length > 0,
       activeSpeakers,
     };
@@ -18598,20 +18948,25 @@ This typically indicates that your device does not have a healthy Internet conne
       }
     );
 
-    unsubRtc = db
-      .collection("op_rtc")
-      .where("toTab", "==", CLIENT_ID)
-      .onSnapshot(
-        (snap) => {
-          snap.docChanges().forEach((ch) => {
-            if (ch.type === "removed") return;
-            handleIncomingRtcDoc(ch.doc.id, ch.doc.data());
-          });
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_rtc stream warning:", err && err.message ? err.message : err);
-        }
-      );
+    unsubRtc = db.collection("op_rtc").onSnapshot(
+      (snap) => {
+        snap.docChanges().forEach((ch) => {
+          const data = ch.doc.data();
+          if (ch.type === "removed") {
+            if (data && data.kind === "beacon" && data.fromTab) {
+              delete remoteBeacons[data.fromTab];
+              cleanupPeerConn(data.fromTab);
+              notifyVoiceUi();
+            }
+            return;
+          }
+          handleIncomingRtcDoc(ch.doc.id, data);
+        });
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_rtc stream warning:", err && err.message ? err.message : err);
+      }
+    );
   }
 
   async function trySignInSingleSecret(cleanEmail, secret) {
@@ -18905,6 +19260,10 @@ This typically indicates that your device does not have a healthy Internet conne
     if (isReady && latestLocalPresence && latestLocalPresence.online) {
       flushPresenceNow();
     }
+    if (localMicStream) {
+      publishSpeakerBeacon();
+      syncVoiceMeshConnections();
+    }
     if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
       appHooks.onPresenceSnapshot(remotePeers, []);
     }
@@ -19154,7 +19513,7 @@ This typically indicates that your device does not have a healthy Internet conne
       Object.assign(
         {
           personId: me.id,
-          tabId: TAB_ID,
+          tabId: (window.GDG_CLOUD && window.GDG_CLOUD.CLIENT_ID) || TAB_ID,
           online: true,
           atOwnDesk: runtime.meAtOwnDesk,
           gx: runtime.meGx,
@@ -20056,6 +20415,7 @@ This typically indicates that your device does not have a healthy Internet conne
         targetRec ? targetRec.code : "",
         showAssign ? "1" : "0",
         micActive ? "1" : "0",
+        String(voiceState.connectedPeers || 0),
         voiceState.targetPersonId || "",
         voiceState.needsAudioUnlock ? "1" : "0",
         peersOnlineKey,
@@ -20066,13 +20426,15 @@ This typically indicates that your device does not have a healthy Internet conne
       }
       lastBottomDockSig = nextDockSig;
 
+      const peerHearBadge =
+        micActive && voiceState.connectedPeers > 0 ? ` (${voiceState.connectedPeers} nghe)` : "";
       let micBtnLabel = targetPerson ? `Gọi ${targetShort}` : "Bật Mic";
       if (micActive) {
         if (voiceState.targetPersonId) {
           const calledRec = deskRecords.find((r) => r.person.id === voiceState.targetPersonId);
-          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""} · Tắt`;
+          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""}${peerHearBadge} · Tắt`;
         } else {
-          micBtnLabel = "Mic phòng · Tắt";
+          micBtnLabel = `Mic phòng${peerHearBadge} · Tắt`;
         }
       }
 
@@ -20155,7 +20517,7 @@ This typically indicates that your device does not have a healthy Internet conne
             <button type="submit" class="px-md-send">Gửi</button>
           </form>
 
-          <!-- Live WebRTC Voice Mic Button -->
+          <!-- Live WebRTC Voice Mic Button + Real-Time Volume Meter -->
           <button
             type="button"
             class="px-md-btn px-md-mic ${micActive ? "is-live" : ""}"
@@ -20167,6 +20529,11 @@ This typically indicates that your device does not have a healthy Internet conne
               <path d="M2 6.5C2 8.7 3.8 10.5 6 10.5C8.2 10.5 10 8.7 10 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               <path d="M6 10.6V13M3.8 13H8.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
+            ${
+              micActive
+                ? `<span class="px-mic-meter" aria-hidden="true"><i id="md-mic-meter-fill" style="height:28%;"></i></span>`
+                : ""
+            }
             <span>${esc(micBtnLabel)}</span>
           </button>
 
@@ -20618,6 +20985,14 @@ This typically indicates that your device does not have a healthy Internet conne
                             ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAM4AAAFgCAYAAADzfkbuAAAF7UlEQVR42u3dPW6DQBCAUde+TxqQaHLHnDHhDKBNusiNMQLhnZlXfBdY5rnZH99aazftaxiGlinfdH8WARxwwAEHHHDAAQcccMABBxxwwLEI4Pim4IADDjjggANOqaGfPz+6CD5wwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMAB52jLsrSt1nXdbJqmp70yBN9/A/esOVk/G4EFDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjidngyYEw5+hBMK4IAjcMAROOCAAw444IADDjjggAOOwAFH4MSFk+3mpR4bx/GUwAEHHHDAETjgCBxwBA444IADDjjggAOOwAFH4HQBBwpd8VwvOOCAAw44AgccgQOOwAFH4IADDjjggCNw3MxU7Zum4AgccAQOOBI44AgccAQOOAIHHIEDjpQYTrVTAWfdVu0lpwvAAcfagwMOOOD4eOCAAw444IADDjjggGPtwQEHHHB8PHDA2Qmn2tB/3e9dVA0fOOCAAw444IADDjjggAMOOOCAAw444IADDjjgVIMTaWEzDX0mfNk2SMEBBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMBJDCfSDUEQ3oMr2zO64AgccMABBxxwwAEHHHDAAUfggCNwwAEHHHBsbtokBQcccMABR+CAI3DAAQcccMABBxxwwAEHHIEDjsApDMcQx4UFDjgCBxyBA47AAQcccMABBxxwwBE44AicRzjZXmk0pOBcsZEOjsABBxxwwAEHHHDAAQcccAQOOAIHHEMKDjjggBMYTpSnS8EB56o5A0fggAMOOOCAAw444IADDjgCBxyBA44hBQcccMABBxxwwAFH4IAjcMAROOCAAw444IADDjgCBxyBUxgOWH3C6GWGwAEHHHDAAQcccMABBxyBA44hBwcccMABBxxwwAEHHHBCLQo44Hg7GhxwwAEHHHDAETjgCBxwwAEHHHDAAQcccLLAaW27aptb1fBl+/E8OgOvmAAHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHnDSdMWg95fuBAw444IADDjjggAOOhQcHHHDA8f3AAQcccMABBxwJHHAEDjgCBxwJHAkcCRxwBA44AgccqXs4dqcFDjgCBxwJHAkcCRxwBA44AgccCRwpDJwzYPlginKtHRyBA44EjgQOOAIHHIEDjsABR6oGByz1AueMmQdH4IAjcMCRwAFH4IAjcMAROOAIHHCkxHA8o6tsJwPAETjgCBxwwBE44AgccAQOOAIHHIEDjk1S9YcCHIEDDjjggAOOwAFH4IAjcMAROOAYLnDAAUfgeEZXYW5vgiNwwAEHHHDAETjgCBxwBA44AgcccMAB5/oNUrhyb26CAw444IAjcMAROOAIHHDAAQcccMABBxyBA47ACQPH6QJwIs0iOAIHHHDAAQcccMABBxxwwBE44AgccAwpOOCAAw44ntF1MgAccAQOOAIHHHDAAQcccMABBxxwwBE44AicpHDOwGXI3wMn25yBI3DAAQcccMABBxxwwAEHHIEDjsABBxxwwAEHHHCcLnAqABxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMApDMdroF7hBAcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccAqfLHAyABxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMDxGqhXOMEBBxxwBA444IADDjjggAMOOOCAAw444AgccMABBxxwwAEHHHDAAQcccMAROOCAAw444IADDjjggAMOOOCAo2S3RN3uBAcccMABBxxwwAEHHIEDDjjggAMOOOCAAw444IADDjg6DMvfEIIjcAQOOOCAAw444IADDjjggAOOwBE44IADDjjggONkgZMB4IADDjgCR+CAAw444IADDjjggAMOOOAIHIHTPS4owAEHHHAEDjgWARyBAw444IADDjjggAOOwAFH4AicUrCsJTjggAOOwAFH4AgccAQOONYTHHDAAUfggCNw9N8vYO50iWfnBFMAAAAASUVORK5CYII="
                             : "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUQAAADwCAYAAAB4xh0RAAAEpUlEQVR42u3dsQ3CMBCG0WuDGIICMQErMADzMlyADbDCxRf7/dLXUoB5VDFxOS2rxu2zkPRbAQ0gSgIiECUBEYiSgAhESUAEoiQgAtEhl4AoIEpAFBAlIAqIEhAFRAmIAqLUFcT1+VDHrudFA+cHFYgCooAIRAFRQASigCggAlFAFBCBKCAKiEAUEAVEIAqIAiIQBUQBEYgCooAIRAFRQASigCggAlHSDM0GKBAlARGIkoAIRElABKIkIAJREhCBKAmIQJQERCBKAiIQJQERiJKACERJQDwWiBEhSX8JiJIEREkCoiQBUZKAKElAlCQgShIQJQmIkgREH6IkIAJREhC3gGhm8wyIQDQzIALRzIAIRDMDIhDNDIhANDMgAtHMgAhEMwMiEM0MiEA0MyAC0cyACEQzAyIQzQyIQDQzIALRzIAIRDMDIhDNDIhANDMgAtHMgAhEMwMiEM0MiEA0MyAC0cyACEQzAyIQ+35gkvK633IDIhAlIAIRiBIQgQhECYhABKIERCACUQIiEIEoARGIQJSACEQgSkAEIhAlIAIRiBIQgQhECYhALP3w+UtSlYAIRElABKIkIAJREhCBKAmIQJQERCBKAiIQJQERiJKACERJQASiJCACURIQgSgpAzggAlECIhCBKAERiECUgAhEIEpABCIQJSACEYgSEIEIRElABKIkIAJREhCBKAmIQJQERCBKygDx+xVuCYhAlIAIRCBKQAQiECUgAhGIEhCBCEQJiEAEogREIAJRAiIQgSgBEYhAlIAIRCBKQAQiECUgAnFP4IAoARGIQJSACEQgSkAEIhAlIAIRiBIQgQhECYhABKIERCACUQIiEIEoARGIQJSACEQgSkAEIhAlIALRZQ3S2MABEYgSEIEIRAmIQASiBEQgAlECIhCBKAERiECUgAhEIEoCIhAlARGIkoAIRElABKIkIAJRUoXLGoAIRAmIQASiBEQgAlECIhCBKAERiECUgAhEIEpABCIQJSACEYgSEIEIRAmIQASiBEQgAlECIhC3gOiP5yUgAhGIEhCBCEQJiEAEogREIAJRAiIQgSgBEYhAlIAIRCBKQAQiECUgAhGIEhCBCEQJiEAEoiQgVgDRIZTqAAdEIEpABCIQJSACEYgSEIEIRAmIQASiBEQgAlECIhCBKAmIQJQERCBKAiIQJQERiJKACERJR7ysAYhAlIAIRCBKQAQiECUgAhGIEhCBCEQJiEAEogREIAJRAiIQgSgBEYhAlIAIRCBKQAQiECUgAnHPHFoJiEAEogREIAJRAiIQgSgBEYhAlIAIRCBKQAQiECUgAhGIEhCBCEQJiEAEogREIAJRAiIQgSgBcQwQW1+/+Q11CKUywAERiBIQgQhECYhABKIERCACUQIiEIEoARGIQJSACEQgSgIiECUBEYiSgAhESUAEoiQgAlHSDJc1AFESEIEoCYhAlAREIAJRAiIQgSgBEYhAlIAIRCBKQAQiECUgAhGIEhCBCEQJiEAEogTEY4GYXfbD5JLmuawBiJKACERJQASiJCACURIQgSgJiECUBEQgSgIiECUBEYiSgAhEh0oCIhCBKAGxa29aE7og6zLUegAAAABJRU5ErkJggg==";
                         const tPal = ZONE_PALETTES[t.team] || ZONE_PALETTES.Event;
+                        const assigneeText =
+                          t.audience === "team"
+                            ? `Cả mảng ${t.team}`
+                            : getAssignees(t)
+                                .map((pid) => (state.people || []).find((p) => p.id === pid))
+                                .filter(Boolean)
+                                .map((p) => shortNameOf(p))
+                                .join(", ");
                         return `
                           <div class="px-note-card" style="border-left:4px solid ${tPal.accentHex};">
                             <img src="${icoSrc}" alt="" class="px-art" style="height:20px;width:auto;flex-shrink:0;" />
@@ -20625,12 +21000,18 @@ This typically indicates that your device does not have a healthy Internet conne
                               <div class="px-note-card-title">${esc(t.title)}</div>
                               <div class="px-note-card-sub">
                                 <span class="badge ${tPal.badgeCls}">${esc(t.team)}</span>
-                                ${t.due ? `<span>${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
+                                ${assigneeText ? `<span>· ${esc(assigneeText)}</span>` : ""}
+                                ${t.due ? `<span>· ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
                               </div>
                             </div>
                             <button type="button" class="px-note-st-btn ${st === "Đang làm" ? "is-doing" : ""}" data-cycle-tid="${esc(t.id)}">
                               ${esc(st)}
                             </button>
+                            ${
+                              me.role === "admin"
+                                ? `<button type="button" class="px-note-del-btn" data-del-tid="${esc(t.id)}" title="Xóa đầu việc này">×</button>`
+                                : ""
+                            }
                           </div>
                         `;
                       })
@@ -20643,6 +21024,22 @@ This typically indicates that your device does not have a healthy Internet conne
 
       document.getElementById("px-ov-bg").onclick = closeOverlay;
       document.getElementById("px-ov-close").onclick = closeOverlay;
+
+      boardOverlay.querySelectorAll("[data-del-tid]").forEach((delBtn) => {
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          const tid = delBtn.dataset.delTid;
+          const idx = (state.tasks || []).findIndex((t) => t.id === tid);
+          if (idx < 0) return;
+          const removed = state.tasks[idx];
+          ctx.pushUndo(`Đã xóa việc "${removed.title}"`);
+          state.tasks.splice(idx, 1);
+          state.notifications = (state.notifications || []).filter((n) => n.taskId !== tid);
+          ctx.saveState(`Đã xóa việc "${removed.title}"`);
+          deskRecords = buildDeskRecords(state, me);
+          renderClubPixelNote();
+        };
+      });
 
       document.getElementById("px-note-add-form").onsubmit = (e) => {
         e.preventDefault();
@@ -22632,21 +23029,40 @@ This typically indicates that your device does not have a healthy Internet conne
     );
   }
 
+  function deleteTasksByIds(taskIds) {
+    const idSet = new Set((taskIds || []).filter(Boolean));
+    if (idSet.size === 0) return 0;
+    const targets = state.tasks.filter((t) => idSet.has(t.id));
+    if (targets.length === 0) return 0;
+
+    const label =
+      targets.length === 1
+        ? `Đã xóa việc "${targets[0].title}"`
+        : `Đã xóa ${targets.length} đầu việc`;
+    pushUndo(label);
+    state.tasks = state.tasks.filter((t) => !idSet.has(t.id));
+    state.notifications = (state.notifications || []).filter((n) => !idSet.has(n.taskId));
+    saveState(`${label} (Bấm Ctrl+Z hoặc Hoàn tác nếu nhầm)`);
+    return targets.length;
+  }
+
   // Personalized Task View Mode Persistence per Member (`state.userPrefs[me.id].taskViewMode`)
   function getUserTaskViewMode(me, route) {
+    const allowed = me && me.role === "admin" ? ["sheet", "kanban", "clipboard", "cards"] : ["kanban", "clipboard", "cards"];
     const saved =
       me &&
       state.userPrefs &&
       state.userPrefs[me.id] &&
       state.userPrefs[me.id].taskViewMode;
-    if (saved && ["kanban", "clipboard", "cards"].includes(saved)) {
+    if (saved && allowed.includes(saved)) {
       return saved;
     }
+    if (me && me.role === "admin") return "sheet";
     return route === "mine" ? "clipboard" : "kanban";
   }
 
   function setUserTaskViewMode(me, mode) {
-    if (!me || !["kanban", "clipboard", "cards"].includes(mode)) return;
+    if (!me || !["sheet", "kanban", "clipboard", "cards"].includes(mode)) return;
     if (!state.userPrefs) state.userPrefs = {};
     if (!state.userPrefs[me.id]) state.userPrefs[me.id] = {};
     state.userPrefs[me.id].taskViewMode = mode;
@@ -23924,7 +24340,12 @@ This typically indicates that your device does not have a healthy Internet conne
             <span style="font-size:11.5px;${dueDanger ? "color:var(--g-red-ink);font-weight:700;" : "font-weight:600;color:var(--ink-muted);"}">${esc(dueText)}</span>
             ${
               canNudge
-                ? `<button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc qua Gmail">${ICONS.mail}</button>`
+                ? `<button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Gửi nhắc việc">${ICONS.mail}</button>`
+                : ""
+            }
+            ${
+              me.role === "admin"
+                ? `<button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Xóa công việc">${ICONS.trash}</button>`
                 : ""
             }
           </div>
@@ -23971,6 +24392,11 @@ This typically indicates that your device does not have a healthy Internet conne
                     </span>
                   </div>
                   <span class="badge ${badgeClass(effStatus)}">${esc(effStatus)}</span>
+                  ${
+                    me.role === "admin"
+                      ? `<button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;flex-shrink:0;" data-task-id="${esc(task.id)}" title="Xóa công việc">${ICONS.trash}</button>`
+                      : ""
+                  }
                 </div>
               `;
             })
@@ -24044,6 +24470,11 @@ This typically indicates that your device does not have a healthy Internet conne
         </div>
 
         <div class="segmented" aria-label="Chế độ trình bày">
+          ${
+            me.role === "admin"
+              ? `<button type="button" class="seg-btn js-view-mode ${activeMode === "sheet" ? "is-active" : ""}" data-mode="sheet">${ICONS.checkSquare}<span>Bảng Sheet</span></button>`
+              : ""
+          }
           <button type="button" class="seg-btn js-view-mode ${activeMode === "kanban" ? "is-active" : ""}" data-mode="kanban">${ICONS.kanban}<span>Tường Kanban</span></button>
           <button type="button" class="seg-btn js-view-mode ${activeMode === "clipboard" ? "is-active" : ""}" data-mode="clipboard">${ICONS.checkSquare}<span>Sổ Clipboard</span></button>
           <button type="button" class="seg-btn js-view-mode ${activeMode === "cards" ? "is-active" : ""}" data-mode="cards">${ICONS.grid}<span>Thẻ Ghim</span></button>
@@ -24052,6 +24483,247 @@ This typically indicates that your device does not have a healthy Internet conne
 
       <section id="task-results" aria-live="polite"></section>
     `;
+
+    function buildAssigneeSelectHtml(selectCls, taskIdAttr, currentVal, assignableMembers) {
+      return `
+        <select class="${selectCls}" ${taskIdAttr}>
+          <option value="" ${currentVal === "" ? "selected" : ""}>— Chưa gán —</option>
+          <optgroup label="Giao cả mảng">
+            <option value="team:Event" data-team="Event" ${currentVal === "team:Event" ? "selected" : ""}>Cả mảng Event</option>
+            <option value="team:HR" data-team="HR" ${currentVal === "team:HR" ? "selected" : ""}>Cả mảng HR</option>
+            <option value="team:PR" data-team="PR" ${currentVal === "team:PR" ? "selected" : ""}>Cả mảng PR</option>
+          </optgroup>
+          <optgroup label="Giao đích danh thành viên">
+            ${assignableMembers
+              .map(
+                (m) =>
+                  `<option value="person:${esc(m.id)}" data-team="${esc(m.team)}" ${
+                    currentVal === `person:${m.id}` ? "selected" : ""
+                  }>${esc(getShortName(m.name))} (${esc(m.team)})</option>`
+              )
+              .join("")}
+          </optgroup>
+          ${
+            currentVal.startsWith("multi:")
+              ? `<option value="${esc(currentVal)}" selected>${esc(currentVal.slice(6))}</option>`
+              : ""
+          }
+        </select>
+      `;
+    }
+
+    function renderAdminTaskSheetHtml(list) {
+      const defaultTeam = isTeamRoute
+        ? route
+        : filters.taskTeam && filters.taskTeam !== "all"
+        ? filters.taskTeam
+        : "Event";
+      const defaultWho = isTeamRoute ? `team:${route}` : "";
+      const assignableMembers = state.people.filter(
+        (p) => p.role === "member" && p.active && !p.isTester
+      );
+
+      const doneTotal = list.filter((t) => t.status === "Hoàn thành").length;
+
+      return `
+        <div class="sheet-card task-sheet-card">
+          <div class="task-sheet-toolbar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;">Bảng Sheet Giao Việc & KeepTrack (${doneTotal}/${list.length} hoàn thành)</strong>
+              <span class="badge badge-yellow">Điền dòng đầu tiên + nhấn Enter để giao việc ngay</span>
+            </div>
+            <div id="ts-bulk-bar" class="ts-bulk-bar hidden">
+              <span id="ts-bulk-count" style="font-size:12px;font-weight:800;">Đã chọn 0</span>
+              <button type="button" id="ts-bulk-del-btn" class="btn btn-sm btn-danger-soft">${ICONS.trash}<span>Xóa mục đã chọn</span></button>
+            </div>
+          </div>
+
+          <div class="sheet-scroll">
+            <table class="sheet-table task-sheet-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;text-align:center;">
+                    <input type="checkbox" id="ts-check-all" class="tick-box" aria-label="Chọn tất cả" />
+                  </th>
+                  <th style="min-width:240px;">Tên công việc</th>
+                  <th style="width:104px;">Mảng</th>
+                  <th style="width:182px;">Giao cho ai</th>
+                  <th style="width:162px;">Sự kiện</th>
+                  <th style="width:132px;">Hạn chót</th>
+                  <th style="width:104px;">Ưu tiên</th>
+                  <th style="width:144px;">Tiến độ</th>
+                  <th style="width:96px;text-align:right;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Quick-Add Spreadsheet Row: Type & Press Enter -> Instant Task! -->
+                <tr class="tsheet-quick-row">
+                  <td style="text-align:center;"><span class="ts-plus-pill">+</span></td>
+                  <td>
+                    <input
+                      id="ts-new-title"
+                      type="text"
+                      class="sheet-inp ts-new-title-inp"
+                      placeholder="+ Nhập đầu việc mới rồi nhấn Enter để giao ngay..."
+                      autocomplete="off"
+                    />
+                  </td>
+                  <td>
+                    <select id="ts-new-team" class="sheet-sel">
+                      ${["Event", "HR", "PR"]
+                        .map((tm) => `<option value="${tm}" ${defaultTeam === tm ? "selected" : ""}>${tm}</option>`)
+                        .join("")}
+                    </select>
+                  </td>
+                  <td>
+                    ${buildAssigneeSelectHtml("sheet-sel", 'id="ts-new-who"', defaultWho, assignableMembers)}
+                  </td>
+                  <td>
+                    <select id="ts-new-ev" class="sheet-sel">
+                      <option value="">— Chung —</option>
+                      ${state.events
+                        .map((ev) => `<option value="${esc(ev.id)}">${esc(ev.name)}</option>`)
+                        .join("")}
+                    </select>
+                  </td>
+                  <td>
+                    <input id="ts-new-due" type="date" class="sheet-inp" aria-label="Hạn mới" />
+                  </td>
+                  <td>
+                    <select id="ts-new-prio" class="sheet-sel">
+                      <option value="Trung bình" selected>Trung bình</option>
+                      <option value="Cao">Cao (Gấp)</option>
+                      <option value="Thấp">Thấp</option>
+                    </select>
+                  </td>
+                  <td colspan="2">
+                    <button type="button" id="ts-new-submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">
+                      Giao ngay ↵
+                    </button>
+                  </td>
+                </tr>
+
+                ${
+                  list.length === 0
+                    ? `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-muted);">Chưa có công việc nào khớp bộ lọc — gõ ngay ở dòng trên cùng để tạo việc mới!</td></tr>`
+                    : list
+                        .map((task) => {
+                          const ids = getTaskAssigneeIds(task);
+                          let whoVal = "";
+                          if (task.audience === "team") {
+                            whoVal = `team:${task.team}`;
+                          } else if (ids.length === 1) {
+                            whoVal = `person:${ids[0]}`;
+                          } else if (ids.length > 1) {
+                            const names = ids
+                              .map((pid) => getPersonById(pid))
+                              .filter(Boolean)
+                              .map((p) => getShortName(p.name))
+                              .join(", ");
+                            whoVal = `multi:${names} (${ids.length})`;
+                          }
+
+                          const left = daysLeft(task.due);
+                          const isOverdue = left !== null && left < 0 && isOpenTask(task);
+                          const teamDoneInfo = task.audience === "team" ? getTeamCompletion(task) : null;
+                          const isDone = task.status === "Hoàn thành";
+
+                          return `
+                            <tr class="tsheet-row ${isDone ? "is-done-row" : ""}" data-row-tid="${esc(task.id)}">
+                              <td style="text-align:center;">
+                                <input type="checkbox" class="tick-box js-ts-check" data-task-id="${esc(task.id)}" aria-label="Chọn việc" />
+                              </td>
+                              <td>
+                                <input
+                                  type="text"
+                                  class="sheet-inp js-ts-title ${isDone ? "is-strike" : ""}"
+                                  data-task-id="${esc(task.id)}"
+                                  value="${esc(task.title)}"
+                                />
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-team" data-task-id="${esc(task.id)}">
+                                  ${["Event", "HR", "PR"]
+                                    .map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>${tm}</option>`)
+                                    .join("")}
+                                </select>
+                              </td>
+                              <td>
+                                ${buildAssigneeSelectHtml(
+                                  "sheet-sel js-ts-who",
+                                  `data-task-id="${esc(task.id)}"`,
+                                  whoVal,
+                                  assignableMembers
+                                )}
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-ev" data-task-id="${esc(task.id)}">
+                                  <option value="">— Chung —</option>
+                                  ${state.events
+                                    .map(
+                                      (ev) =>
+                                        `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(
+                                          ev.name
+                                        )}</option>`
+                                    )
+                                    .join("")}
+                                </select>
+                              </td>
+                              <td>
+                                <div style="display:flex;align-items:center;gap:4px;">
+                                  <input
+                                    type="date"
+                                    class="sheet-inp js-ts-due ${isOverdue ? "is-overdue-inp" : ""}"
+                                    data-task-id="${esc(task.id)}"
+                                    value="${esc(task.due || "")}"
+                                  />
+                                </div>
+                              </td>
+                              <td>
+                                <select class="sheet-sel js-ts-prio" data-task-id="${esc(task.id)}">
+                                  ${TASK_PRIORITIES.map(
+                                    (pr) =>
+                                      `<option value="${esc(pr)}" ${(task.priority || "Trung bình") === pr ? "selected" : ""}>${esc(
+                                        pr
+                                      )}</option>`
+                                  ).join("")}
+                                </select>
+                              </td>
+                              <td>
+                                <div style="display:flex;align-items:center;gap:5px;">
+                                  <select class="sheet-sel ${statusSelectTone(task.status)} js-ts-status" data-task-id="${esc(task.id)}">
+                                    ${TASK_STATUSES.map(
+                                      (st) =>
+                                        `<option value="${esc(st)}" ${task.status === st ? "selected" : ""}>${esc(
+                                          st
+                                        )}</option>`
+                                    ).join("")}
+                                  </select>
+                                  ${
+                                    teamDoneInfo
+                                      ? `<span class="ts-team-prog" title="Tiến độ thành viên trong mảng">${teamDoneInfo.done}/${teamDoneInfo.total}</span>`
+                                      : ""
+                                  }
+                                </div>
+                              </td>
+                              <td style="text-align:right;white-space:nowrap;">
+                                <div class="ts-row-actions">
+                                  <button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Nhắc việc">${ICONS.mail}</button>
+                                  <button type="button" class="px-icon-btn js-open-task-modal" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Chi tiết / Chọn nhiều người">${ICONS.edit}</button>
+                                  <button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Xóa công việc này">${ICONS.trash}</button>
+                                </div>
+                              </td>
+                            </tr>
+                          `;
+                        })
+                        .join("")
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
 
     function updateTaskResults() {
       const q = normText(filters.taskQuery.trim());
@@ -24107,7 +24779,238 @@ This typically indicates that your device does not have a healthy Internet conne
 
       const modeNow = getUserTaskViewMode(me, route);
 
-      if (list.length === 0) {
+      if (modeNow === "sheet" && me.role === "admin") {
+        resultsEl.innerHTML = renderAdminTaskSheetHtml(list);
+
+        // Quick-entry row auto-sync team when picking a member/team
+        const newTitleInp = document.getElementById("ts-new-title");
+        const newTeamSel = document.getElementById("ts-new-team");
+        const newWhoSel = document.getElementById("ts-new-who");
+        const newEvSel = document.getElementById("ts-new-ev");
+        const newDueInp = document.getElementById("ts-new-due");
+        const newPrioSel = document.getElementById("ts-new-prio");
+        const newSubmitBtn = document.getElementById("ts-new-submit");
+
+        if (newWhoSel && newTeamSel) {
+          newWhoSel.addEventListener("change", () => {
+            const opt = newWhoSel.options[newWhoSel.selectedIndex];
+            const tm = opt && opt.dataset ? opt.dataset.team : "";
+            if (tm && ["Event", "HR", "PR"].includes(tm)) {
+              newTeamSel.value = tm;
+            }
+          });
+        }
+
+        const submitQuickSheetRow = () => {
+          const title = newTitleInp ? newTitleInp.value.trim() : "";
+          if (!title) {
+            if (newTitleInp) newTitleInp.focus();
+            return;
+          }
+          const whoVal = newWhoSel ? newWhoSel.value : "";
+          let team = newTeamSel ? newTeamSel.value : "Event";
+          let audience = "person";
+          let assignees = [];
+          if (whoVal.startsWith("team:")) {
+            team = whoVal.slice(5);
+            audience = "team";
+          } else if (whoVal.startsWith("person:")) {
+            const pid = whoVal.slice(7);
+            assignees = [pid];
+            const pObj = getPersonById(pid);
+            if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) {
+              team = pObj.team;
+            }
+          }
+
+          const nextNum =
+            state.tasks.reduce((mx, item) => {
+              const m = /^t(\d+)$/.exec(item.id);
+              return m ? Math.max(mx, Number(m[1])) : mx;
+            }, 0) + 1;
+
+          const newTask = {
+            id: `t${nextNum}`,
+            title,
+            team,
+            priority: newPrioSel ? newPrioSel.value : "Trung bình",
+            status: "Chưa bắt đầu",
+            eventId: newEvSel ? newEvSel.value : "",
+            audience,
+            due: newDueInp ? newDueInp.value : "",
+            assignees,
+            owner: assignees[0] || "",
+            support: "",
+            detail: "",
+            progress: {},
+            lastNudgedAt: "",
+          };
+
+          pushUndo(`Đã giao việc "${title}"`);
+          state.tasks.unshift(newTask);
+          dispatchTaskNotification(me, newTask, false);
+          saveState(`Đã giao việc "${title}"!`);
+          renderHeader(me, route);
+          updateTaskResults();
+          const refocused = document.getElementById("ts-new-title");
+          if (refocused) refocused.focus();
+        };
+
+        if (newTitleInp) {
+          newTitleInp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              submitQuickSheetRow();
+            }
+          });
+        }
+        if (newSubmitBtn) {
+          newSubmitBtn.addEventListener("click", submitQuickSheetRow);
+        }
+
+        // Inline Row Editing
+        resultsEl.querySelectorAll(".js-ts-title").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+            const nextTitle = inp.value.trim();
+            if (!t || !nextTitle || t.title === nextTitle) return;
+            pushUndo(`Đổi tên việc "${t.title}"`);
+            t.title = nextTitle;
+            saveState();
+          });
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") inp.blur();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-team").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            pushUndo(`Đổi mảng việc "${t.title}" → ${sel.value}`);
+            t.team = sel.value;
+            saveState();
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-who").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            const v = sel.value;
+            if (v.startsWith("multi:")) return;
+            pushUndo(`Đổi người phụ trách "${t.title}"`);
+            if (!v) {
+              t.audience = "person";
+              t.assignees = [];
+              t.owner = "";
+              t.support = "";
+            } else if (v.startsWith("team:")) {
+              t.team = v.slice(5);
+              t.audience = "team";
+              t.assignees = [];
+              t.owner = "";
+              t.support = "";
+              dispatchTaskNotification(me, t, false);
+            } else if (v.startsWith("person:")) {
+              const pid = v.slice(7);
+              const pObj = getPersonById(pid);
+              if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) t.team = pObj.team;
+              t.audience = "person";
+              t.assignees = [pid];
+              t.owner = pid;
+              t.support = "";
+              dispatchTaskNotification(me, t, false);
+            }
+            saveState("Đã cập nhật người nhận việc!");
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-ev").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            t.eventId = sel.value;
+            saveState();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-due").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+            if (!t) return;
+            t.due = inp.value;
+            saveState();
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-prio").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            t.priority = sel.value;
+            saveState();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-status").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+            if (!t) return;
+            pushUndo(`Chuyển "${t.title}" → ${sel.value}`);
+            t.status = sel.value;
+            saveState();
+            renderHeader(me, route);
+            updateTaskResults();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-open-task-modal").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            showAdminTaskModal(me, btn.dataset.taskId);
+          });
+        });
+
+        // Bulk Checkboxes & Bulk Delete
+        const checkAll = document.getElementById("ts-check-all");
+        const rowChecks = Array.from(resultsEl.querySelectorAll(".js-ts-check"));
+        const bulkBar = document.getElementById("ts-bulk-bar");
+        const bulkCountEl = document.getElementById("ts-bulk-count");
+        const bulkDelBtn = document.getElementById("ts-bulk-del-btn");
+
+        const refreshBulkBar = () => {
+          const picked = rowChecks.filter((c) => c.checked).map((c) => c.dataset.taskId);
+          if (bulkBar) bulkBar.classList.toggle("hidden", picked.length === 0);
+          if (bulkCountEl) bulkCountEl.textContent = `Đã chọn ${picked.length} đầu việc`;
+          return picked;
+        };
+
+        if (checkAll) {
+          checkAll.addEventListener("change", () => {
+            rowChecks.forEach((c) => {
+              c.checked = checkAll.checked;
+            });
+            refreshBulkBar();
+          });
+        }
+        rowChecks.forEach((c) => c.addEventListener("change", refreshBulkBar));
+        if (bulkDelBtn) {
+          bulkDelBtn.addEventListener("click", () => {
+            const picked = refreshBulkBar();
+            if (picked.length > 0) {
+              deleteTasksByIds(picked);
+              renderHeader(me, route);
+              updateTaskResults();
+            }
+          });
+        }
+      } else if (list.length === 0) {
         resultsEl.innerHTML = `
           <div class="surface-card empty-box">
             ${filters.taskStatus === "issues" && !q ? ART.allClearArt() : ART.emptyStateArt()}
@@ -25187,11 +26090,27 @@ This typically indicates that your device does not have a healthy Internet conne
             <span>Gửi thông báo & mở nhắc việc qua Gmail cho người nhận</span>
           </label>
 
+          ${
+            existing
+              ? `<div style="padding-top:6px;border-top:1.5px dashed rgba(30,35,45,0.16);display:flex;justify-content:flex-end;">
+                   <button type="button" id="btn-modal-del-task" class="btn btn-sm btn-danger-soft">${ICONS.trash}<span>Xóa công việc này</span></button>
+                 </div>`
+              : ""
+          }
+
           <div id="form-error" class="form-alert hidden" role="alert"></div>
         </div>
       `,
       existing ? "Lưu thay đổi" : "Giao việc",
       (mForm, mDialog) => {
+        const modalDelBtn = document.getElementById("btn-modal-del-task");
+        if (modalDelBtn && existing) {
+          modalDelBtn.onclick = () => {
+            deleteTasksByIds([existing.id]);
+            mDialog.close();
+            renderApp();
+          };
+        }
         const teamSel = document.getElementById("f-task-team");
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
@@ -25745,15 +26664,26 @@ This typically indicates that your device does not have a healthy Internet conne
 
     document.querySelectorAll(".js-edit-task").forEach((el) => {
       el.onclick = (e) => {
-        if (e.target.closest(".js-nudge-task, a")) return;
+        if (e.target.closest(".js-nudge-task, .js-delete-task, select, a")) return;
         if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
         else showMemberTaskModal(me, el.dataset.taskId);
       };
       el.onkeydown = (e) => {
-        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".js-nudge-task, a")) {
+        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".js-nudge-task, .js-delete-task, select, a")) {
           e.preventDefault();
           if (me.role === "admin") showAdminTaskModal(me, el.dataset.taskId);
           else showMemberTaskModal(me, el.dataset.taskId);
+        }
+      };
+    });
+
+    document.querySelectorAll(".js-delete-task").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (me.role !== "admin") return;
+        const tid = btn.dataset.taskId;
+        if (deleteTasksByIds([tid]) > 0) {
+          renderApp();
         }
       };
     });

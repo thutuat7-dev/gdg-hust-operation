@@ -21,6 +21,8 @@
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: "stun:stun4.l.google.com:19302" },
   ];
 
   const SLICE_IDS = [
@@ -207,7 +209,7 @@
     const docBody = {
       personId,
       uid: authUid,
-      tabId: String(p.tabId || CLIENT_ID).slice(0, 64),
+      tabId: CLIENT_ID.slice(0, 64),
       online: Boolean(p.online),
       atOwnDesk: p.atOwnDesk !== false,
       gx: Math.max(-5, Math.min(30, Number.isFinite(p.gx) ? Number(p.gx.toFixed(2)) : 5)),
@@ -296,9 +298,66 @@
   }
 
   // ==========================================================================
-  // WEBRTC PEER-TO-PEER VOICE ENGINE (`/op_rtc/{signalId}`)
+  // WEBRTC PEER-TO-PEER VOICE ENGINE (`/op_rtc/{signalId}` + Trickle ICE + Beacons)
   // ==========================================================================
-  function waitIceComplete(pc, timeoutMs) {
+  const remoteBeacons = {}; // { speakerTab: { fromTab, fromId, fromName, toId, updatedAt } }
+  let micAudioCtx = null;
+  let micMeterTimer = null;
+  let currentMicLevel = 0;
+
+  function getMyActivePersonId() {
+    if (myVoiceInfo && myVoiceInfo.personId) return myVoiceInfo.personId;
+    if (latestLocalPresence && latestLocalPresence.personId) return latestLocalPresence.personId;
+    if (appHooks && typeof appHooks.getCurrentUserId === "function") {
+      const uid = appHooks.getCurrentUserId();
+      if (uid && uid !== "seed") return uid;
+    }
+    return "";
+  }
+
+  function startLocalMicMeter(stream) {
+    stopLocalMicMeter();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      micAudioCtx = new AC();
+      if (micAudioCtx.state === "suspended") {
+        micAudioCtx.resume().catch(() => {});
+      }
+      const src = micAudioCtx.createMediaStreamSource(stream);
+      const analyser = micAudioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+      micMeterTimer = setInterval(() => {
+        analyser.getByteFrequencyData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+        const avg = sum / dataArr.length;
+        currentMicLevel = Math.min(100, Math.round(avg * 2.2));
+        const meterEl = document.getElementById("md-mic-meter-fill");
+        if (meterEl) {
+          meterEl.style.height = `${Math.max(18, currentMicLevel)}%`;
+        }
+      }, 100);
+    } catch (_e) {}
+  }
+
+  function stopLocalMicMeter() {
+    if (micMeterTimer) {
+      clearInterval(micMeterTimer);
+      micMeterTimer = null;
+    }
+    currentMicLevel = 0;
+    if (micAudioCtx) {
+      try {
+        micAudioCtx.close();
+      } catch (_e) {}
+      micAudioCtx = null;
+    }
+  }
+
+  function waitInitialIce(pc, timeoutMs) {
     if (pc.iceGatheringState === "complete") return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
@@ -309,21 +368,24 @@
       const onChg = () => {
         if (pc.iceGatheringState === "complete") done();
       };
-      const timer = setTimeout(done, timeoutMs || 1200);
+      const timer = setTimeout(done, timeoutMs || 650);
       pc.addEventListener("icegatheringstatechange", onChg);
     });
   }
 
-  function writeRtcSignal(toTab, toId, kind, sdpStr) {
-    if (!isReady || !db || !authUid || !toTab) return Promise.resolve();
-    const sigId = `${CLIENT_ID}_${toTab}`.slice(0, 138);
-    const fromId = (myVoiceInfo.personId || (latestLocalPresence && latestLocalPresence.personId) || "member").slice(0, 40);
-    const fromName = String(myVoiceInfo.name || "").slice(0, 60);
+  function writeRtcDoc(sigId, toTab, toId, kind, sdpStr, candidatesArr) {
+    if (!isReady || !db || !authUid || !sigId || !toTab) return Promise.resolve();
+    const safeId = String(sigId).slice(0, 138);
+    const fromId = (getMyActivePersonId() || "member").slice(0, 40);
+    const fromName = String(
+      myVoiceInfo.name || (latestLocalPresence && latestLocalPresence.chatFromName) || fromId
+    ).slice(0, 60);
+    const candStr = JSON.stringify(candidatesArr || []).slice(0, 29500);
     return db
       .collection("op_rtc")
-      .doc(sigId)
+      .doc(safeId)
       .set({
-        signalId: sigId,
+        signalId: safeId,
         uid: authUid,
         fromTab: CLIENT_ID.slice(0, 64),
         fromId,
@@ -332,18 +394,40 @@
         toId: String(toId || "").slice(0, 40),
         kind,
         sdp: String(sdpStr || "").slice(0, 29500),
-        candidatesJson: "[]",
+        candidatesJson: candStr,
         updatedAt: Date.now(),
       })
       .catch((err) => {
-        console.warn("[GDG_CLOUD] writeRtcSignal warning:", err && err.message ? err.message : err);
+        console.warn("[GDG_CLOUD] writeRtcDoc warning:", kind, err && err.message ? err.message : err);
       });
+  }
+
+  function writeRtcSignal(toTab, toId, kind, sdpStr, candidatesArr) {
+    const sigId = `${CLIENT_ID}_${toTab}`.slice(0, 138);
+    return writeRtcDoc(sigId, toTab, toId, kind, sdpStr, candidatesArr);
+  }
+
+  function publishSpeakerBeacon() {
+    if (!localMicStream || !isReady || !db || !authUid) return Promise.resolve();
+    const beaconId = `spk_${CLIENT_ID}`.slice(0, 138);
+    return writeRtcDoc(beaconId, "*", micTargetPersonId || "", "beacon", "", []);
+  }
+
+  function deleteSpeakerBeacon() {
+    if (!isReady || !db || !authUid) return Promise.resolve();
+    const beaconId = `spk_${CLIENT_ID}`.slice(0, 138);
+    return db
+      .collection("op_rtc")
+      .doc(beaconId)
+      .delete()
+      .catch(() => {});
   }
 
   function cleanupPeerConn(remoteTab) {
     const entry = peerConns[remoteTab];
     if (!entry) return;
     delete peerConns[remoteTab];
+    if (entry.candFlushTimer) clearTimeout(entry.candFlushTimer);
     try {
       if (entry.pc) entry.pc.close();
     } catch (_e) {}
@@ -357,17 +441,20 @@
   }
 
   function attachRemoteAudio(remoteTab, fromId, fromName, stream) {
-    let entry = peerConns[remoteTab];
+    const entry = peerConns[remoteTab];
     if (!entry) return;
     if (!entry.audioEl) {
       const el = document.createElement("audio");
       el.autoplay = true;
       el.playsInline = true;
+      el.volume = 1.0;
       el.style.display = "none";
       document.body.appendChild(el);
       entry.audioEl = el;
     }
-    entry.audioEl.srcObject = stream;
+    if (entry.audioEl.srcObject !== stream) {
+      entry.audioEl.srcObject = stream;
+    }
     const playPromise = entry.audioEl.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch(() => {
@@ -381,39 +468,88 @@
   }
 
   function unlockBlockedAudio() {
-    while (blockedAudioEls.length > 0) {
-      const el = blockedAudioEls.pop();
-      try {
-        el.play().catch(() => {});
-      } catch (_e) {}
+    if (micAudioCtx && micAudioCtx.state === "suspended") {
+      micAudioCtx.resume().catch(() => {});
     }
+    const retryList = blockedAudioEls.splice(0, blockedAudioEls.length);
+    retryList.forEach((el) => {
+      try {
+        const p = el.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (!blockedAudioEls.includes(el)) blockedAudioEls.push(el);
+          });
+        }
+      } catch (_e) {}
+    });
     notifyVoiceUi();
+  }
+
+  async function applyRemoteCandidates(entry, candidatesJsonStr) {
+    if (!entry || !entry.pc || !entry.pc.remoteDescription || !candidatesJsonStr) return;
+    try {
+      const list = JSON.parse(candidatesJsonStr);
+      if (!Array.isArray(list)) return;
+      for (const c of list) {
+        if (!c || !c.candidate) continue;
+        if (entry.addedCandidates.has(c.candidate)) continue;
+        entry.addedCandidates.add(c.candidate);
+        await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      }
+    } catch (_e) {}
+  }
+
+  function bindTrickleIceOut(entry, toTab, toId, kind) {
+    entry.pc.onicecandidate = (ev) => {
+      if (!ev || !ev.candidate) return;
+      entry.localCandidates.push(ev.candidate.toJSON ? ev.candidate.toJSON() : {
+        candidate: ev.candidate.candidate,
+        sdpMid: ev.candidate.sdpMid,
+        sdpMLineIndex: ev.candidate.sdpMLineIndex,
+      });
+      if (entry.candFlushTimer) clearTimeout(entry.candFlushTimer);
+      entry.candFlushTimer = setTimeout(() => {
+        if (!peerConns[toTab] || !entry.pc.localDescription) return;
+        writeRtcSignal(toTab, toId, kind, entry.pc.localDescription.sdp, entry.localCandidates);
+      }, 120);
+    };
   }
 
   async function callPeerTab(peer) {
     if (!localMicStream || !peer || !peer.tabId || peer.tabId === CLIENT_ID) return;
     if (typeof RTCPeerConnection === "undefined") return;
     const existing = peerConns[peer.tabId];
-    if (existing && existing.pc && existing.pc.connectionState === "connected") return;
-    if (existing && Date.now() - (existing.lastOfferTs || 0) < 4000) return;
+    if (
+      existing &&
+      existing.pc &&
+      (existing.pc.connectionState === "connected" || existing.pc.connectionState === "connecting")
+    ) {
+      return;
+    }
+    if (existing && Date.now() - (existing.lastOfferTs || 0) < 3500) return;
 
     cleanupPeerConn(peer.tabId);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     const entry = {
       pc,
       role: "caller",
-      remotePersonId: peer.personId,
-      remoteName: peer.chatFromName || peer.personId,
+      remotePersonId: peer.personId || "",
+      remoteName: peer.chatFromName || peer.personId || "Đồng đội",
       audioEl: null,
       lastOfferTs: Date.now(),
+      localCandidates: [],
+      addedCandidates: new Set(),
+      pendingRemoteCandidatesJson: "[]",
+      candFlushTimer: null,
     };
     peerConns[peer.tabId] = entry;
 
     localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
+    bindTrickleIceOut(entry, peer.tabId, entry.remotePersonId, "offer");
+
     pc.ontrack = (ev) => {
-      if (ev.streams && ev.streams[0]) {
-        attachRemoteAudio(peer.tabId, peer.personId, entry.remoteName, ev.streams[0]);
-      }
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      attachRemoteAudio(peer.tabId, entry.remotePersonId, entry.remoteName, stream);
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -426,9 +562,15 @@
     try {
       const offer = await pc.createOffer({ offerToReceiveAudio: true });
       await pc.setLocalDescription(offer);
-      await waitIceComplete(pc, 1200);
+      await waitInitialIce(pc, 550);
       if (pc.localDescription && pc.localDescription.sdp) {
-        await writeRtcSignal(peer.tabId, peer.personId, "offer", pc.localDescription.sdp);
+        await writeRtcSignal(
+          peer.tabId,
+          entry.remotePersonId,
+          "offer",
+          pc.localDescription.sdp,
+          entry.localCandidates
+        );
       }
     } catch (err) {
       console.warn("[GDG_CLOUD] callPeerTab warning:", err && err.message ? err.message : err);
@@ -444,7 +586,7 @@
       if (now - (peer.lastSeen || 0) >= PRESENCE_TTL_MS) return;
       if (micTargetPersonId && peer.personId !== micTargetPersonId) {
         if (peerConns[peer.tabId] && peerConns[peer.tabId].role === "caller") {
-          writeRtcSignal(peer.tabId, peer.personId, "hangup", "");
+          writeRtcSignal(peer.tabId, peer.personId, "hangup", "", []);
           cleanupPeerConn(peer.tabId);
         }
         return;
@@ -454,19 +596,64 @@
   }
 
   async function handleIncomingRtcDoc(docId, data) {
-    if (!data || data.toTab !== CLIENT_ID || data.fromTab === CLIENT_ID) return;
-    if (Date.now() - (Number(data.updatedAt) || 0) > 45000) return;
-    if (processedRtcStamps[docId] === data.updatedAt) return;
-    processedRtcStamps[docId] = data.updatedAt;
+    if (!data || !data.fromTab || data.fromTab === CLIENT_ID) return;
+    const ageMs = Date.now() - (Number(data.updatedAt) || 0);
+    if (ageMs > 60000) return;
+
+    // 1. Speaker Beacon (`toTab === "*"`) -> Any listening tab (even another device on same account!) requests audio stream!
+    if (data.kind === "beacon") {
+      remoteBeacons[data.fromTab] = data;
+      notifyVoiceUi();
+      const myPid = getMyActivePersonId();
+      const intendedForMe = !data.toId || (myPid && (data.toId === myPid || data.fromId === myPid));
+      if (!intendedForMe) return;
+
+      const cur = peerConns[data.fromTab];
+      if (
+        cur &&
+        cur.pc &&
+        (cur.pc.connectionState === "connected" || cur.pc.connectionState === "connecting")
+      ) {
+        return;
+      }
+      if (!cur || Date.now() - (cur.lastReqTs || 0) > 4000) {
+        if (cur) cur.lastReqTs = Date.now();
+        const reqId = `req_${CLIENT_ID}_${data.fromTab}`.slice(0, 138);
+        writeRtcDoc(reqId, data.fromTab, data.fromId || "", "request", "", []);
+      }
+      return;
+    }
+
+    if (data.toTab !== CLIENT_ID) return;
+
+    // 2. Listener Request -> Speaker immediately calls that exact tabId!
+    if (data.kind === "request") {
+      if (!localMicStream) return;
+      if (
+        micTargetPersonId &&
+        data.fromId !== micTargetPersonId &&
+        data.fromId !== getMyActivePersonId()
+      ) {
+        return;
+      }
+      callPeerTab({
+        tabId: data.fromTab,
+        personId: data.fromId || "",
+        chatFromName: data.fromName || data.fromId || "Đồng đội",
+      });
+      return;
+    }
 
     if (data.kind === "hangup") {
       cleanupPeerConn(data.fromTab);
       return;
     }
 
+    // 3. Answer + Trickle ICE updates
     if (data.kind === "answer") {
       const entry = peerConns[data.fromTab];
-      if (entry && entry.pc && entry.pc.signalingState === "have-local-offer" && data.sdp) {
+      if (!entry || !entry.pc) return;
+      if (entry.pc.signalingState === "have-local-offer" && data.sdp) {
         try {
           await entry.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
           notifyVoiceUi();
@@ -474,30 +661,43 @@
           console.warn("[GDG_CLOUD] setRemoteDescription(answer) warning:", err && err.message ? err.message : err);
         }
       }
+      await applyRemoteCandidates(entry, data.candidatesJson);
       return;
     }
 
+    // 4. Offer + Trickle ICE updates
     if (data.kind === "offer" && data.sdp && typeof RTCPeerConnection !== "undefined") {
+      const existing = peerConns[data.fromTab];
+      // If same offer SDP is just trickling additional ICE candidates, apply them without tearing down PC!
+      if (existing && existing.role === "callee" && existing.remoteOfferSdp === data.sdp) {
+        await applyRemoteCandidates(existing, data.candidatesJson);
+        return;
+      }
+
       cleanupPeerConn(data.fromTab);
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       const entry = {
         pc,
         role: "callee",
-        remotePersonId: data.fromId,
-        remoteName: data.fromName || data.fromId,
+        remoteOfferSdp: data.sdp,
+        remotePersonId: data.fromId || "",
+        remoteName: data.fromName || data.fromId || "Đồng đội",
         audioEl: null,
         lastOfferTs: Date.now(),
+        localCandidates: [],
+        addedCandidates: new Set(),
+        candFlushTimer: null,
       };
       peerConns[data.fromTab] = entry;
 
       if (localMicStream && (!micTargetPersonId || micTargetPersonId === data.fromId)) {
         localMicStream.getTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
       }
+      bindTrickleIceOut(entry, data.fromTab, entry.remotePersonId, "answer");
 
       pc.ontrack = (ev) => {
-        if (ev.streams && ev.streams[0]) {
-          attachRemoteAudio(data.fromTab, data.fromId, entry.remoteName, ev.streams[0]);
-        }
+        const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+        attachRemoteAudio(data.fromTab, entry.remotePersonId, entry.remoteName, stream);
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -509,11 +709,18 @@
 
       try {
         await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
+        await applyRemoteCandidates(entry, data.candidatesJson);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await waitIceComplete(pc, 1200);
+        await waitInitialIce(pc, 550);
         if (pc.localDescription && pc.localDescription.sdp) {
-          await writeRtcSignal(data.fromTab, data.fromId, "answer", pc.localDescription.sdp);
+          await writeRtcSignal(
+            data.fromTab,
+            entry.remotePersonId,
+            "answer",
+            pc.localDescription.sdp,
+            entry.localCandidates
+          );
         }
       } catch (err) {
         console.warn("[GDG_CLOUD] handle offer warning:", err && err.message ? err.message : err);
@@ -526,15 +733,14 @@
     myVoiceInfo = { personId: personId || "", name: displayName || "" };
     const nextTarget = targetPersonId || "";
 
-    // If already ON for the exact same target -> turn OFF!
     if (localMicStream && micTargetPersonId === nextTarget) {
       stopVoiceMic();
       return { ok: true, active: false };
     }
 
-    // If already ON but switching target (e.g. Room -> Private colleague)
     if (localMicStream) {
       micTargetPersonId = nextTarget;
+      publishSpeakerBeacon();
       syncVoiceMeshConnections();
       flushPresenceNow();
       notifyVoiceUi();
@@ -555,17 +761,20 @@
         video: false,
       });
       micTargetPersonId = nextTarget;
+      startLocalMicMeter(localMicStream);
       unlockBlockedAudio();
-      flushPresenceNow();
+      await flushPresenceNow();
+      await publishSpeakerBeacon();
       syncVoiceMeshConnections();
       notifyVoiceUi();
       return { ok: true, active: true, targetId: micTargetPersonId };
     } catch (_err) {
-      return { ok: false, message: "Chưa cấp quyền Micro trên trình duyệt (hãy bấm Cho phép / Allow Micro)." };
+      return { ok: false, message: "Chưa cấp quyền Micro trên trình duyệt (hãy bấm Cho phép / Allow Micro ở thanh địa chỉ)." };
     }
   }
 
   function stopVoiceMic() {
+    stopLocalMicMeter();
     if (localMicStream) {
       localMicStream.getTracks().forEach((t) => {
         try {
@@ -575,10 +784,11 @@
       localMicStream = null;
     }
     micTargetPersonId = "";
+    deleteSpeakerBeacon();
     Object.keys(peerConns).forEach((remoteTab) => {
       const entry = peerConns[remoteTab];
       if (entry && entry.role === "caller") {
-        writeRtcSignal(remoteTab, entry.remotePersonId, "hangup", "");
+        writeRtcSignal(remoteTab, entry.remotePersonId, "hangup", "", []);
         cleanupPeerConn(remoteTab);
       }
     });
@@ -591,16 +801,25 @@
     const now = Date.now();
     Object.values(remotePeers).forEach((p) => {
       if (p && p.online && p.micOn && now - (p.lastSeen || 0) < PRESENCE_TTL_MS) {
-        activeSpeakers.push(p.personId);
+        if (!activeSpeakers.includes(p.personId)) activeSpeakers.push(p.personId);
+      }
+    });
+    Object.values(remoteBeacons).forEach((b) => {
+      if (b && b.fromId && now - (Number(b.updatedAt) || 0) < 60000) {
+        if (!activeSpeakers.includes(b.fromId)) activeSpeakers.push(b.fromId);
       }
     });
     if (localMicStream && myVoiceInfo.personId && !activeSpeakers.includes(myVoiceInfo.personId)) {
       activeSpeakers.push(myVoiceInfo.personId);
     }
+    const liveAudioPeers = Object.values(peerConns).filter(
+      (e) => e && e.pc && e.pc.connectionState === "connected"
+    ).length;
     return {
       micOn: Boolean(localMicStream),
+      micLevel: currentMicLevel,
       targetPersonId: micTargetPersonId,
-      connectedPeers: Object.keys(peerConns).length,
+      connectedPeers: liveAudioPeers,
       needsAudioUnlock: blockedAudioEls.length > 0,
       activeSpeakers,
     };
@@ -763,20 +982,25 @@
       }
     );
 
-    unsubRtc = db
-      .collection("op_rtc")
-      .where("toTab", "==", CLIENT_ID)
-      .onSnapshot(
-        (snap) => {
-          snap.docChanges().forEach((ch) => {
-            if (ch.type === "removed") return;
-            handleIncomingRtcDoc(ch.doc.id, ch.doc.data());
-          });
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_rtc stream warning:", err && err.message ? err.message : err);
-        }
-      );
+    unsubRtc = db.collection("op_rtc").onSnapshot(
+      (snap) => {
+        snap.docChanges().forEach((ch) => {
+          const data = ch.doc.data();
+          if (ch.type === "removed") {
+            if (data && data.kind === "beacon" && data.fromTab) {
+              delete remoteBeacons[data.fromTab];
+              cleanupPeerConn(data.fromTab);
+              notifyVoiceUi();
+            }
+            return;
+          }
+          handleIncomingRtcDoc(ch.doc.id, data);
+        });
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_rtc stream warning:", err && err.message ? err.message : err);
+      }
+    );
   }
 
   async function trySignInSingleSecret(cleanEmail, secret) {
@@ -1069,6 +1293,10 @@
   setInterval(() => {
     if (isReady && latestLocalPresence && latestLocalPresence.online) {
       flushPresenceNow();
+    }
+    if (localMicStream) {
+      publishSpeakerBeacon();
+      syncVoiceMeshConnections();
     }
     if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
       appHooks.onPresenceSnapshot(remotePeers, []);

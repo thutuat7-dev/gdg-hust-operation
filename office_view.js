@@ -207,7 +207,7 @@
       Object.assign(
         {
           personId: me.id,
-          tabId: TAB_ID,
+          tabId: (window.GDG_CLOUD && window.GDG_CLOUD.CLIENT_ID) || TAB_ID,
           online: true,
           atOwnDesk: runtime.meAtOwnDesk,
           gx: runtime.meGx,
@@ -1109,6 +1109,7 @@
         targetRec ? targetRec.code : "",
         showAssign ? "1" : "0",
         micActive ? "1" : "0",
+        String(voiceState.connectedPeers || 0),
         voiceState.targetPersonId || "",
         voiceState.needsAudioUnlock ? "1" : "0",
         peersOnlineKey,
@@ -1119,13 +1120,15 @@
       }
       lastBottomDockSig = nextDockSig;
 
+      const peerHearBadge =
+        micActive && voiceState.connectedPeers > 0 ? ` (${voiceState.connectedPeers} nghe)` : "";
       let micBtnLabel = targetPerson ? `Gọi ${targetShort}` : "Bật Mic";
       if (micActive) {
         if (voiceState.targetPersonId) {
           const calledRec = deskRecords.find((r) => r.person.id === voiceState.targetPersonId);
-          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""} · Tắt`;
+          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""}${peerHearBadge} · Tắt`;
         } else {
-          micBtnLabel = "Mic phòng · Tắt";
+          micBtnLabel = `Mic phòng${peerHearBadge} · Tắt`;
         }
       }
 
@@ -1208,7 +1211,7 @@
             <button type="submit" class="px-md-send">Gửi</button>
           </form>
 
-          <!-- Live WebRTC Voice Mic Button -->
+          <!-- Live WebRTC Voice Mic Button + Real-Time Volume Meter -->
           <button
             type="button"
             class="px-md-btn px-md-mic ${micActive ? "is-live" : ""}"
@@ -1220,6 +1223,11 @@
               <path d="M2 6.5C2 8.7 3.8 10.5 6 10.5C8.2 10.5 10 8.7 10 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               <path d="M6 10.6V13M3.8 13H8.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
+            ${
+              micActive
+                ? `<span class="px-mic-meter" aria-hidden="true"><i id="md-mic-meter-fill" style="height:28%;"></i></span>`
+                : ""
+            }
             <span>${esc(micBtnLabel)}</span>
           </button>
 
@@ -1671,6 +1679,14 @@
                             ? "assets/club/map.png"
                             : "assets/club/doc2.png";
                         const tPal = ZONE_PALETTES[t.team] || ZONE_PALETTES.Event;
+                        const assigneeText =
+                          t.audience === "team"
+                            ? `Cả mảng ${t.team}`
+                            : getAssignees(t)
+                                .map((pid) => (state.people || []).find((p) => p.id === pid))
+                                .filter(Boolean)
+                                .map((p) => shortNameOf(p))
+                                .join(", ");
                         return `
                           <div class="px-note-card" style="border-left:4px solid ${tPal.accentHex};">
                             <img src="${icoSrc}" alt="" class="px-art" style="height:20px;width:auto;flex-shrink:0;" />
@@ -1678,12 +1694,18 @@
                               <div class="px-note-card-title">${esc(t.title)}</div>
                               <div class="px-note-card-sub">
                                 <span class="badge ${tPal.badgeCls}">${esc(t.team)}</span>
-                                ${t.due ? `<span>${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
+                                ${assigneeText ? `<span>· ${esc(assigneeText)}</span>` : ""}
+                                ${t.due ? `<span>· ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
                               </div>
                             </div>
                             <button type="button" class="px-note-st-btn ${st === "Đang làm" ? "is-doing" : ""}" data-cycle-tid="${esc(t.id)}">
                               ${esc(st)}
                             </button>
+                            ${
+                              me.role === "admin"
+                                ? `<button type="button" class="px-note-del-btn" data-del-tid="${esc(t.id)}" title="Xóa đầu việc này">×</button>`
+                                : ""
+                            }
                           </div>
                         `;
                       })
@@ -1696,6 +1718,22 @@
 
       document.getElementById("px-ov-bg").onclick = closeOverlay;
       document.getElementById("px-ov-close").onclick = closeOverlay;
+
+      boardOverlay.querySelectorAll("[data-del-tid]").forEach((delBtn) => {
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          const tid = delBtn.dataset.delTid;
+          const idx = (state.tasks || []).findIndex((t) => t.id === tid);
+          if (idx < 0) return;
+          const removed = state.tasks[idx];
+          ctx.pushUndo(`Đã xóa việc "${removed.title}"`);
+          state.tasks.splice(idx, 1);
+          state.notifications = (state.notifications || []).filter((n) => n.taskId !== tid);
+          ctx.saveState(`Đã xóa việc "${removed.title}"`);
+          deskRecords = buildDeskRecords(state, me);
+          renderClubPixelNote();
+        };
+      });
 
       document.getElementById("px-note-add-form").onsubmit = (e) => {
         e.preventDefault();

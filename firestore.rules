@@ -51,7 +51,8 @@ rules_version = '2';
 //   Document ID: personId (string, length 1..40)
 //
 // Collection 3: /op_rtc/{signalId}
-//   Ephemeral WebRTC voice signaling documents between authorized club tabs.
+//   Ephemeral WebRTC voice signaling & speaker beacon documents between
+//   authorized club tabs (`kind` in ['offer', 'answer', 'hangup', 'beacon', 'request']).
 //   Accessible ONLY to `isAuthorizedMember()`.
 //   Document ID: signalId (string, length 1..140)
 //
@@ -118,11 +119,6 @@ service cloud.firestore {
       return isAuthorizedMember() &&
              resource.data.uid is string &&
              request.auth.uid == resource.data.uid;
-    }
-
-    function uidUnchanged() {
-      return !('uid' in request.resource.data) ||
-             request.resource.data.uid == request.auth.uid;
     }
 
     function fieldUnchanged(field) {
@@ -245,7 +241,6 @@ service cloud.firestore {
              data.personId == personId &&
              data.uid is string &&
              isOwner(data.uid) &&
-             uidUnchanged() &&
              data.tabId is string &&
              data.tabId.size() >= 1 &&
              data.tabId.size() <= 64 &&
@@ -291,7 +286,6 @@ service cloud.firestore {
              data.signalId == signalId &&
              data.uid is string &&
              isOwner(data.uid) &&
-             uidUnchanged() &&
              data.fromTab is string &&
              data.fromTab.size() >= 1 &&
              data.fromTab.size() <= 64 &&
@@ -301,12 +295,11 @@ service cloud.firestore {
              data.fromName is string &&
              data.fromName.size() <= 60 &&
              data.toTab is string &&
-             data.toTab.size() >= 1 &&
              data.toTab.size() <= 64 &&
              data.toId is string &&
              data.toId.size() <= 40 &&
              data.kind is string &&
-             data.kind in ['offer', 'answer', 'hangup'] &&
+             data.kind in ['offer', 'answer', 'hangup', 'beacon', 'request'] &&
              data.sdp is string &&
              data.sdp.size() <= 30000 &&
              data.candidatesJson is string &&

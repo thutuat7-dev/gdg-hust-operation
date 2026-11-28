@@ -7305,3 +7305,134 @@ select {
     margin: 0 -8px;
   }
 }
+
+/* ==========================================================================
+   16. V28 SPREADSHEET-STYLE TASK KEEPTRACK & LIVE WEBRTC MIC METER
+   ========================================================================== */
+.task-sheet-card {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(30, 31, 34, 0.14);
+}
+.task-sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  background: #FAF6EC;
+  border-bottom: 2px solid var(--ink);
+}
+.ts-bulk-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px 3px 10px;
+  background: #FFF0EE;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+}
+.task-sheet-table th {
+  background: #F2EDE1;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.task-sheet-table td {
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+.tsheet-quick-row {
+  background: #FFF9DC !important;
+  border-bottom: 2px solid var(--ink);
+}
+.tsheet-quick-row td {
+  padding: 8px 8px;
+}
+.ts-plus-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.6px solid var(--ink);
+  background: var(--g-yellow-card);
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.ts-new-title-inp {
+  font-weight: 700 !important;
+  background: #FFFFFF !important;
+  border: 1.6px solid var(--ink) !important;
+}
+.tsheet-row.is-done-row {
+  background: #F8FBF9;
+}
+.js-ts-title.is-strike {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+.is-overdue-inp {
+  color: var(--g-red-ink) !important;
+  font-weight: 800 !important;
+  border-color: #EA4335 !important;
+  background: #FFF3F1 !important;
+}
+.ts-team-prog {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1.2px solid var(--ink);
+  background: #FFFDF8;
+  white-space: nowrap;
+}
+.ts-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.is-del-task-btn {
+  color: #B91C1C;
+}
+.is-del-task-btn:hover {
+  background: #FFE4E1 !important;
+  color: #991B1B !important;
+  border-color: #991B1B !important;
+}
+.px-note-del-btn {
+  width: 24px;
+  height: 24px;
+  border: 1.6px solid #18191C;
+  border-radius: 5px;
+  background: #FFF1F0;
+  color: #B91C1C;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.px-note-del-btn:hover {
+  background: #FF5145;
+  color: #FFFFFF;
+}
+.px-mic-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  width: 6px;
+  height: 14px;
+  padding: 1px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+.px-mic-meter i {
+  display: block;
+  width: 100%;
+  background: #86EFAC;
+  border-radius: 2px;
+  transition: height 0.08s linear;
+}
