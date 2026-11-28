@@ -315,6 +315,563 @@
     });
   }
 
+  // ---------- Gentle Web Audio Chime ("Ting" nhẹ nhàng cho Tin nhắn & Thông báo) ----------
+  const SOUND_MUTE_KEY = "gdg_sound_muted_v35";
+  let sharedAudioCtx = null;
+
+  function isSoundMuted() {
+    try {
+      return localStorage.getItem(SOUND_MUTE_KEY) === "1";
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function ensureGentleAudioContext() {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!sharedAudioCtx) {
+      try {
+        sharedAudioCtx = new AudioCtor();
+      } catch (_e) {
+        return null;
+      }
+    }
+    if (sharedAudioCtx && sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  }
+
+  function playGentleTing(kind) {
+    if (isSoundMuted()) return;
+    const ctx = ensureGentleAudioContext();
+    if (!ctx) return;
+
+    const playBellNote = (freqHz, startOffsetSec, durationSec, peakGain) => {
+      try {
+        const t0 = ctx.currentTime + startOffsetSec;
+        const oscMain = ctx.createOscillator();
+        const oscSoft = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        oscMain.type = "sine";
+        oscMain.frequency.setValueAtTime(freqHz, t0);
+
+        oscSoft.type = "triangle";
+        oscSoft.frequency.setValueAtTime(freqHz * 2, t0);
+
+        const softGain = ctx.createGain();
+        softGain.gain.setValueAtTime(0.14, t0);
+
+        gainNode.gain.setValueAtTime(0.0001, t0);
+        gainNode.gain.exponentialRampToValueAtTime(peakGain, t0 + 0.012);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+        oscMain.connect(gainNode);
+        oscSoft.connect(softGain);
+        softGain.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        oscMain.start(t0);
+        oscSoft.start(t0);
+        oscMain.stop(t0 + durationSec + 0.02);
+        oscSoft.stop(t0 + durationSec + 0.02);
+      } catch (_e) {
+        // ignore audio scheduling edge cases
+      }
+    };
+
+    if (kind === "mail") {
+      playBellNote(659.25, 0, 0.36, 0.075);
+      playBellNote(987.77, 0.085, 0.44, 0.065);
+    } else {
+      // Soft airy two-note "ting" for incoming chat messages
+      playBellNote(783.99, 0, 0.3, 0.068);
+      playBellNote(1174.66, 0.07, 0.38, 0.058);
+    }
+  }
+  window.GDG_PLAY_TING = playGentleTing;
+
+  function renderSoundToggleBtn() {
+    const btn = document.getElementById("sound-toggle-btn");
+    if (!btn) return;
+    const muted = isSoundMuted();
+    btn.classList.toggle("is-sound-muted", muted);
+    btn.title = muted
+      ? "Đang tắt tiếng thông báo — bấm để bật lại tiếng 'ting'"
+      : "Đang bật tiếng 'ting' khi có tin nhắn & thông báo mới (bấm để tắt)";
+    btn.innerHTML = muted
+      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`
+      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  }
+
+  // ---------- 2-Way Sync: Event Tabs (Timeline / Dự trù / Rủi ro / Checklist / Khách mời / Drive) <-> Member Tasks ----------
+  function resolveWorkbookOwnerIds(st, rawOwnerStr) {
+    const tokens = String(rawOwnerStr || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (tokens.length === 0 || !st || !Array.isArray(st.people)) return [];
+    const ids = [];
+    tokens.forEach((tok) => {
+      const found = st.people.find(
+        (p) =>
+          p &&
+          !p.isTester &&
+          !p.isClubAccount &&
+          (p.name === tok || getShortName(p.name) === tok)
+      );
+      if (found && !ids.includes(found.id)) ids.push(found.id);
+    });
+    return ids;
+  }
+
+  function inferWorkbookRowTeam(st, rawTeam, assigneeIds) {
+    if (["Event", "HR", "PR", "Inno"].includes(rawTeam)) return rawTeam;
+    if (assigneeIds && assigneeIds.length > 0 && st && Array.isArray(st.people)) {
+      const firstP = st.people.find((p) => p && p.id === assigneeIds[0]);
+      if (firstP) {
+        if (firstP.id === "NS-01" || firstP.id === "NS-02" || firstP.team === "Inno") return "Inno";
+        if (["Event", "HR", "PR"].includes(firstP.team)) return firstP.team;
+      }
+    }
+    return "Event";
+  }
+
+  function syncEventWorkbooksToTasks(st, notifyAdminUser) {
+    if (!st || !Array.isArray(st.events)) return false;
+    if (!Array.isArray(st.tasks)) st.tasks = [];
+    if (!st.eventWorkbooks) st.eventWorkbooks = {};
+
+    let mutated = false;
+
+    // 1. One-time seamless migration: any legacy task tied to an event without `sourceRef` moves into that event's Checklist!
+    st.tasks.forEach((legacyTask) => {
+      if (!legacyTask || legacyTask.sourceRef || !legacyTask.eventId) return;
+      const ev = st.events.find((e) => e.id === legacyTask.eventId);
+      if (!ev) return;
+      if (!st.eventWorkbooks[ev.id]) {
+        st.eventWorkbooks[ev.id] = createDefaultEventWorkbook(ev);
+      }
+      const wb = st.eventWorkbooks[ev.id];
+      if (!Array.isArray(wb.checklist)) wb.checklist = [];
+
+      const ownerNames =
+        legacyTask.audience === "team"
+          ? st.people
+              .filter((p) => p && p.active && !p.isTester && !p.isClubAccount && p.team === legacyTask.team)
+              .map((p) => p.name)
+              .join(", ")
+          : (Array.isArray(legacyTask.assignees) && legacyTask.assignees.length > 0
+              ? legacyTask.assignees
+              : [legacyTask.owner, legacyTask.support].filter(Boolean)
+            )
+              .map((pid) => {
+                const p = st.people.find((x) => x && x.id === pid);
+                return p ? p.name : "";
+              })
+              .filter(Boolean)
+              .join(", ");
+
+      if (!ownerNames) return;
+
+      const existingCk = wb.checklist.find(
+        (c) => c && normText(c.title || "") === normText(legacyTask.title || "")
+      );
+      if (existingCk) {
+        if (!existingCk.id) existingCk.id = `${ev.id}-ck-mig-${legacyTask.id}`;
+        if (!existingCk.owner) existingCk.owner = ownerNames;
+        if (!existingCk.docUrl && legacyTask.docUrl) existingCk.docUrl = legacyTask.docUrl;
+        if (!existingCk.outputUrl && legacyTask.outputUrl) existingCk.outputUrl = legacyTask.outputUrl;
+        legacyTask.sourceRef = `${ev.id}:checklist:${existingCk.id}`;
+        legacyTask.sourceTab = "checklist";
+        legacyTask.sourceLabel = "Checklist";
+      } else {
+        const newCkId = `${ev.id}-ck-mig-${legacyTask.id}`;
+        wb.checklist.push({
+          id: newCkId,
+          done: legacyTask.status === "Hoàn thành",
+          taskStatus: legacyTask.status || "Chưa bắt đầu",
+          title: legacyTask.title,
+          team: legacyTask.team || "Event",
+          owner: ownerNames,
+          due: legacyTask.due || ev.date || "",
+          docUrl: legacyTask.docUrl || "",
+          outputUrl: legacyTask.outputUrl || "",
+          note: legacyTask.detail || "",
+        });
+        legacyTask.sourceRef = `${ev.id}:checklist:${newCkId}`;
+        legacyTask.sourceTab = "checklist";
+        legacyTask.sourceLabel = "Checklist";
+      }
+      mutated = true;
+    });
+
+    // 2. Scan all Event Workbooks & Guests to project assigned rows directly into `st.tasks`!
+    const activeRefs = new Set();
+    const byRef = new Map();
+    st.tasks.forEach((t) => {
+      if (t && t.sourceRef) byRef.set(t.sourceRef, t);
+    });
+
+    let maxTaskNum = st.tasks.reduce((mx, item) => {
+      const m = /^t(\d+)$/.exec((item && item.id) || "");
+      return m ? Math.max(mx, Number(m[1])) : mx;
+    }, 0);
+
+    const upsertProjectedTask = (spec) => {
+      activeRefs.add(spec.sourceRef);
+      const existing = byRef.get(spec.sourceRef);
+      const prevIds = existing ? getTaskAssigneeIds(existing) : [];
+
+      if (existing) {
+        Object.assign(existing, {
+          title: spec.title,
+          team: spec.team,
+          priority: spec.priority,
+          status: spec.status,
+          eventId: spec.eventId,
+          sourceTab: spec.sourceTab,
+          sourceLabel: spec.sourceLabel,
+          docUrl: spec.docUrl,
+          outputUrl: spec.outputUrl || existing.outputUrl || "",
+          audience: "person",
+          due: spec.due,
+          assignees: spec.assignees,
+          owner: spec.assignees[0] || "",
+          support: spec.assignees[1] || "",
+          detail: spec.detail,
+        });
+      } else {
+        maxTaskNum += 1;
+        const created = {
+          id: `t${maxTaskNum}`,
+          sourceRef: spec.sourceRef,
+          sourceTab: spec.sourceTab,
+          sourceLabel: spec.sourceLabel,
+          title: spec.title,
+          team: spec.team,
+          priority: spec.priority,
+          status: spec.status,
+          eventId: spec.eventId,
+          docUrl: spec.docUrl,
+          outputUrl: spec.outputUrl || "",
+          audience: "person",
+          due: spec.due,
+          assignees: spec.assignees,
+          owner: spec.assignees[0] || "",
+          support: spec.assignees[1] || "",
+          detail: spec.detail,
+          progress: {},
+          lastNudgedAt: "",
+        };
+        st.tasks.unshift(created);
+        byRef.set(spec.sourceRef, created);
+        mutated = true;
+      }
+
+      // Send in-app Envelope notification to newly assigned members when Admin assigns them on an Event tab!
+      if (notifyAdminUser) {
+        const targetTask = byRef.get(spec.sourceRef);
+        const newlyAdded = spec.assignees.filter((pid) => !prevIds.includes(pid) && pid !== notifyAdminUser.id);
+        if (newlyAdded.length > 0 && targetTask) {
+          const nowIso = new Date().toISOString();
+          const dueStr = spec.due ? formatDateVN(spec.due) : "Theo lịch sự kiện";
+          newlyAdded.forEach((pid) => {
+            const rec = st.people.find((p) => p && p.id === pid);
+            if (!rec) return;
+            st.notifications.unshift({
+              id: `nt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              recipientId: rec.id,
+              recipientEmail: rec.email || "",
+              recipientName: rec.name,
+              recipientTeam: "",
+              senderId: notifyAdminUser.id,
+              senderName: notifyAdminUser.name,
+              senderTitle: notifyAdminUser.title || "Admin Operation",
+              taskId: targetTask.id,
+              taskTitle: targetTask.title,
+              message: `${getShortName(notifyAdminUser.name)} vừa phân công bạn ở mục [${spec.sourceLabel} · ${spec.evName}]: "${spec.title}" · Hạn ${dueStr}`,
+              createdAt: nowIso,
+              read: false,
+              emailSentVia: "Trong app",
+            });
+          });
+          mutated = true;
+        }
+      }
+    };
+
+    st.events.forEach((ev) => {
+      if (!ev || ev.status === "Hủy") return;
+      const wb = st.eventWorkbooks[ev.id];
+      if (!wb) return;
+
+      // (a) Timeline
+      (wb.timeline || []).forEach((row, idx) => {
+        if (!row) return;
+        if (!row.id) row.id = `${ev.id}-tl-${idx}`;
+        const assignees = resolveWorkbookOwnerIds(st, row.owner);
+        const cleanItem = String(row.item || "").trim();
+        if (assignees.length === 0 || !cleanItem) return;
+        upsertProjectedTask({
+          sourceRef: `${ev.id}:timeline:${row.id}`,
+          sourceTab: "timeline",
+          sourceLabel: "Timeline",
+          evName: ev.name,
+          eventId: ev.id,
+          title: `${row.time ? `[${row.time}] ` : ""}${cleanItem}`,
+          team: inferWorkbookRowTeam(st, row.team, assignees),
+          priority: "Trung bình",
+          status: ["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].includes(row.status)
+            ? row.status
+            : "Chưa bắt đầu",
+          due: row.due || ev.date || "",
+          docUrl: row.docUrl || "",
+          outputUrl: row.outputUrl || "",
+          assignees,
+          detail: row.note
+            ? `Khung giờ ${row.time || "sự kiện"} · Ghi chú: ${row.note}`
+            : `Phụ trách mốc chương trình (${row.time || "theo kịch bản"}) của sự kiện ${ev.name}`,
+        });
+      });
+
+      // (b) Dự trù / Thu chi (Budget)
+      (wb.budget || []).forEach((row, idx) => {
+        if (!row) return;
+        if (!row.id) row.id = `${ev.id}-bg-${idx}`;
+        const assignees = resolveWorkbookOwnerIds(st, row.owner);
+        const cleanItem = String(row.item || "").trim();
+        if (assignees.length === 0 || !cleanItem) return;
+        const estVnd = ((Number(row.qty) || 0) * (Number(row.unitPrice) || 0)).toLocaleString("vi-VN") + " đ";
+        const mappedStatus =
+          row.status === "Đã quyết toán" || row.doneByMember
+            ? "Hoàn thành"
+            : row.status === "Đã tạm ứng" || row.status === "Đã duyệt"
+            ? "Đang làm"
+            : "Chưa bắt đầu";
+        upsertProjectedTask({
+          sourceRef: `${ev.id}:budget:${row.id}`,
+          sourceTab: "budget",
+          sourceLabel: "Dự trù / Thu chi",
+          evName: ev.name,
+          eventId: ev.id,
+          title: `[Dự trù · ${row.category || "Hậu cần"}] ${cleanItem}`,
+          team: inferWorkbookRowTeam(st, "", assignees),
+          priority: "Trung bình",
+          status: mappedStatus,
+          due: row.due || ev.date || "",
+          docUrl: row.docUrl || "",
+          outputUrl: row.outputUrl || "",
+          assignees,
+          detail: `Số lượng: ${row.qty || 1} · Dự trù: ${estVnd}${row.note ? ` · Ghi chú: ${row.note}` : ""}`,
+        });
+      });
+
+      // (c) Rủi ro (Risks)
+      (wb.risks || []).forEach((row, idx) => {
+        if (!row) return;
+        if (!row.id) row.id = `${ev.id}-rk-${idx}`;
+        const assignees = resolveWorkbookOwnerIds(st, row.owner);
+        const cleanRisk = String(row.risk || "").trim();
+        if (assignees.length === 0 || !cleanRisk) return;
+        const mappedStatus =
+          row.status === "Đã kiểm soát"
+            ? "Hoàn thành"
+            : row.status === "Đang xảy ra"
+            ? "Bị chặn"
+            : "Đang làm";
+        upsertProjectedTask({
+          sourceRef: `${ev.id}:risks:${row.id}`,
+          sourceTab: "risks",
+          sourceLabel: "Trực Rủi ro",
+          evName: ev.name,
+          eventId: ev.id,
+          title: `[Trực Rủi ro] ${cleanRisk}`,
+          team: inferWorkbookRowTeam(st, "", assignees),
+          priority: row.level === "Cao" ? "Cao" : "Trung bình",
+          status: mappedStatus,
+          due: ev.date || "",
+          docUrl: row.docUrl || "",
+          outputUrl: row.outputUrl || "",
+          assignees,
+          detail: `Phòng ngừa: ${row.prevention || "—"} · Plan B: ${row.planB || "—"}`,
+        });
+      });
+
+      // (d) Checklist chuẩn bị
+      (wb.checklist || []).forEach((row, idx) => {
+        if (!row) return;
+        if (!row.id) row.id = `${ev.id}-ck-${idx}`;
+        const assignees = resolveWorkbookOwnerIds(st, row.owner);
+        const cleanTitle = String(row.title || "").trim();
+        if (assignees.length === 0 || !cleanTitle) return;
+        const mappedStatus = row.done
+          ? "Hoàn thành"
+          : ["Chưa bắt đầu", "Đang làm", "Bị chặn"].includes(row.taskStatus)
+          ? row.taskStatus
+          : "Chưa bắt đầu";
+        upsertProjectedTask({
+          sourceRef: `${ev.id}:checklist:${row.id}`,
+          sourceTab: "checklist",
+          sourceLabel: "Checklist",
+          evName: ev.name,
+          eventId: ev.id,
+          title: cleanTitle,
+          team: inferWorkbookRowTeam(st, row.team, assignees),
+          priority: "Trung bình",
+          status: mappedStatus,
+          due: row.due || ev.date || "",
+          docUrl: row.docUrl || "",
+          outputUrl: row.outputUrl || "",
+          assignees,
+          detail: row.note || "",
+        });
+      });
+
+      // (e) Tài liệu Drive (Docs)
+      (wb.docs || []).forEach((doc, idx) => {
+        if (!doc) return;
+        if (!doc.id) doc.id = `${ev.id}-doc-${idx}`;
+        const assignees = resolveWorkbookOwnerIds(st, doc.owner);
+        const cleanTitle = String(doc.title || "").trim();
+        if (assignees.length === 0 || !cleanTitle) return;
+        upsertProjectedTask({
+          sourceRef: `${ev.id}:docs:${doc.id}`,
+          sourceTab: "docs",
+          sourceLabel: "Tài liệu Drive",
+          evName: ev.name,
+          eventId: ev.id,
+          title: `[Tài liệu] ${cleanTitle}`,
+          team: inferWorkbookRowTeam(st, doc.team, assignees),
+          priority: "Trung bình",
+          status: doc.done ? "Hoàn thành" : doc.taskStatus || "Đang làm",
+          due: doc.due || ev.date || "",
+          docUrl: doc.url || "",
+          outputUrl: doc.outputUrl || "",
+          assignees,
+          detail: doc.note || "Thực hiện trực tiếp trên tài liệu Google Drive đính kèm.",
+        });
+      });
+
+      // (f) Khách mời / BGK & Mentor (PR Partners)
+      (st.prPartners || [])
+        .filter((p) => p && p.eventId === ev.id)
+        .forEach((p, idx) => {
+          if (!p.id) p.id = `${ev.id}-pr-${idx}`;
+          const assignees = resolveWorkbookOwnerIds(st, p.prOwner);
+          const cleanName = String(p.name || "").trim();
+          if (assignees.length === 0 || !cleanName) return;
+          const mappedStatus =
+            p.status === "Đã xác nhận"
+              ? "Hoàn thành"
+              : p.status === "Từ chối"
+              ? "Bị chặn"
+              : p.status === "Đã gửi thư mời" || p.status === "Đang trao đổi"
+              ? "Đang làm"
+              : "Chưa bắt đầu";
+          upsertProjectedTask({
+            sourceRef: `${ev.id}:guests:${p.id}`,
+            sourceTab: "guests",
+            sourceLabel: "Khách mời / BGK",
+            evName: ev.name,
+            eventId: ev.id,
+            title: `[Mời ${p.role || "Khách mời"}] ${cleanName}${p.org ? ` — ${p.org}` : ""}`,
+            team: "PR",
+            priority: "Cao",
+            status: mappedStatus,
+            due: ev.date || "",
+            docUrl: p.docUrl || "",
+            outputUrl: p.outputUrl || "",
+            assignees,
+            detail: `${p.contact ? `Liên hệ: ${p.contact} · ` : ""}${p.note || "Theo dõi thư mời & xác nhận tham dự."}`,
+          });
+        });
+    });
+
+    // 3. Remove projected tasks whose row was deleted or unassigned in the Event Workbook!
+    const beforeLen = st.tasks.length;
+    st.tasks = st.tasks.filter((t) => !t.sourceRef || activeRefs.has(t.sourceRef));
+    if (st.tasks.length !== beforeLen) mutated = true;
+
+    return mutated;
+  }
+
+  function reverseSyncTaskToWorkbook(st, task) {
+    if (!st || !task || !task.sourceRef) return;
+    const parts = String(task.sourceRef).split(":");
+    if (parts.length < 3) return;
+    const evId = parts[0];
+    const kind = parts[1];
+    const rowId = parts.slice(2).join(":");
+
+    const ids = getTaskAssigneeIds(task);
+    let overallStatus = task.status;
+    if (ids.length > 1 && task.progress) {
+      const states = ids.map((pid) => task.progress[pid] || task.status || "Chưa bắt đầu");
+      if (states.every((s) => s === "Hoàn thành")) overallStatus = "Hoàn thành";
+      else if (states.some((s) => s === "Bị chặn")) overallStatus = "Bị chặn";
+      else if (states.some((s) => s === "Đang làm" || s === "Hoàn thành")) overallStatus = "Đang làm";
+      else overallStatus = "Chưa bắt đầu";
+      task.status = overallStatus;
+    }
+
+    if (kind === "guests") {
+      const pObj = (st.prPartners || []).find((p) => p && p.id === rowId);
+      if (!pObj) return;
+      if (task.outputUrl !== undefined) pObj.outputUrl = task.outputUrl;
+      if (overallStatus === "Hoàn thành") pObj.status = "Đã xác nhận";
+      else if (overallStatus === "Bị chặn") pObj.status = "Từ chối";
+      else if (overallStatus === "Đang làm" && pObj.status === "Đã lên list") pObj.status = "Đang trao đổi";
+      return;
+    }
+
+    const wb = st.eventWorkbooks && st.eventWorkbooks[evId];
+    if (!wb) return;
+
+    if (kind === "timeline") {
+      const row = (wb.timeline || []).find((r) => r && r.id === rowId);
+      if (row) {
+        row.status = overallStatus;
+        if (task.outputUrl !== undefined) row.outputUrl = task.outputUrl;
+      }
+    } else if (kind === "budget") {
+      const row = (wb.budget || []).find((r) => r && r.id === rowId);
+      if (row) {
+        if (task.outputUrl !== undefined) row.outputUrl = task.outputUrl;
+        row.doneByMember = overallStatus === "Hoàn thành";
+        if (overallStatus === "Hoàn thành") row.status = "Đã quyết toán";
+        else if (overallStatus === "Đang làm" && row.status === "Chờ duyệt") row.status = "Đã tạm ứng";
+      }
+    } else if (kind === "risks") {
+      const row = (wb.risks || []).find((r) => r && r.id === rowId);
+      if (row) {
+        if (task.outputUrl !== undefined) row.outputUrl = task.outputUrl;
+        row.status =
+          overallStatus === "Hoàn thành"
+            ? "Đã kiểm soát"
+            : overallStatus === "Bị chặn"
+            ? "Đang xảy ra"
+            : "Đang theo dõi";
+      }
+    } else if (kind === "checklist") {
+      const row = (wb.checklist || []).find((r) => r && r.id === rowId);
+      if (row) {
+        if (task.outputUrl !== undefined) row.outputUrl = task.outputUrl;
+        row.done = overallStatus === "Hoàn thành";
+        row.taskStatus = overallStatus;
+      }
+    } else if (kind === "docs") {
+      const doc = (wb.docs || []).find((d) => d && d.id === rowId);
+      if (doc) {
+        if (task.outputUrl !== undefined) doc.outputUrl = task.outputUrl;
+        doc.done = overallStatus === "Hoàn thành";
+        doc.taskStatus = overallStatus;
+      }
+    }
+  }
+
   let state = loadState();
   normalizeInnoProfiles(state);
   const undoStack = [];
@@ -807,29 +1364,29 @@
         num: "Bước 1",
         tone: "yellow",
         icon: "assets/club/c7-yellow.png",
-        title: "Cất link tài liệu gốc vào Sổ GDG-HUST folder",
-        desc: "Vào <strong>Sự kiện → Kho Tài Liệu Drive</strong>, bấm các mác bên phải quyển sổ (<em>Drive Folder, Google Sheet, Google Docs, Slide &amp; Form</em>) để lưu tập trung các file mẫu của năm nay.",
+        title: "Mở đúng Sự kiện cần triển khai trong Hộp Hồ Sơ",
+        desc: "Vào mục <strong>Sự kiện</strong>, bấm mở sự kiện cần làm (VD: <em>Onboarding Gen 6, Chụp ảnh CLB, Secret Santa...</em>) và cất sẵn các link Google Docs / Sheets mẫu vào tab <strong>2. Tài liệu Drive</strong>.",
       },
       {
         num: "Bước 2",
         tone: "blue",
         icon: "assets/club/computer.png",
-        title: "Giao việc nhanh như điền Sheet tại tab Công việc",
-        desc: "Vào <strong>Công việc</strong>, gõ tên việc ở dòng cuối bảng Sheet, chọn Mảng (<code>Event / HR / PR / Inno</code>), chọn người nhận, đính kèm link File làm việc &amp; Hạn rồi bấm <strong>+ Giao</strong>.",
+        title: "Lên Timeline · Dự trù · Checklist & Chọn tên Phụ trách ngay trên dòng",
+        desc: "Ở bất kỳ tab nào của sự kiện (<strong>Timeline, Dự trù / Thu chi, Rủi ro, Checklist, Khách mời</strong>), chỉ cần bấm chọn tên thành viên ở cột <strong>Phụ trách</strong> là dòng đó <strong>tự động thành công việc giao cho các em</strong> (không cần tạo lại ở ngoài!).",
       },
       {
         num: "Bước 3",
         tone: "green",
         icon: "assets/club/doc2.png",
-        title: "Theo dõi tiến độ & Xem ngay File thành viên nộp",
-        desc: "Khi các em vào <strong>Việc của tôi</strong> dán link sản phẩm và bấm Hoàn thành, cột <em>Tài liệu</em> trên bảng Sheet của Admin sẽ tự hiện nút xanh <strong>KQ nộp ↗</strong> để mở duyệt ngay.",
+        title: "Đồng bộ 2 chiều & Xem ngay link KQ nộp trên đúng dòng đó",
+        desc: "Khi các em vào <strong>Việc của tôi</strong> dán link sản phẩm / hóa đơn và bấm Hoàn thành, dòng tương ứng trong <em>Timeline / Dự trù / Checklist</em> của Admin tự nhảy sang Hoàn thành kèm nút xanh <strong>KQ nộp ↗</strong>.",
       },
       {
         num: "Bước 4",
         tone: "red",
         icon: "assets/club/mail.png",
-        title: "Nhắc việc qua Thư + Gmail & Phân quyền",
-        desc: "Bấm biểu tượng <strong>Lá thư</strong> trên dòng việc để bắn thông báo kèm mẫu Gmail nhắc việc; vào <strong>Thành viên</strong> để khóa sự kiện cũ hoặc cấp lại mật khẩu.",
+        title: "Chuông 'Ting' tin nhắn nhẹ nhàng & Phân quyền",
+        desc: "Khi có người nhắn tin trong phòng hoặc có thông báo mới sẽ có tiếng <strong>'ting'</strong> nhẹ (bật/tắt bằng nút <strong>Loa</strong> cạnh nút Hướng dẫn); vào <strong>Thành viên</strong> để phân quyền hoặc khóa sự kiện đã xong.",
       },
     ];
 
@@ -977,12 +1534,12 @@
         if (goWorkBtn) {
           goWorkBtn.addEventListener("click", () => {
             mDialog.close();
-            window.location.hash = isAdmin ? "#tasks" : "#mine";
+            window.location.hash = isAdmin ? "#events" : "#mine";
           });
         }
       },
       isAdmin
-        ? `<button type="button" id="guide-go-work-btn" class="btn">Mở Bảng Sheet Giao Việc →</button>
+        ? `<button type="button" id="guide-go-work-btn" class="btn">Mở Hộp Hồ Sơ Sự Kiện →</button>
            <button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
         : `<button type="button" class="btn js-close-modal">Đóng</button>
            <button type="button" id="guide-go-work-btn" class="btn btn-primary">Bắt đầu vào Việc của tôi ngay →</button>`
@@ -1042,6 +1599,7 @@
     taskViewMode: "kanban",
     mineFilter: "todo",
     mineTeamFilter: "all",
+    mineEventFilter: "all",
     eventQuery: "",
     eventMonth: "all",
     eventStatus: "all",
@@ -1073,7 +1631,7 @@
       filters.eventViewMode = "docs";
       return { route: "events", sub: "docs" };
     }
-    if (base === "events") {
+    if (base === "events" || base === "tasks" || base === "issues") {
       if (sub === "docs") filters.eventViewMode = "docs";
       else if (sub === "folders") filters.eventViewMode = "folders";
       return { route: "events", sub };
@@ -1087,17 +1645,14 @@
       }
       return { route: "home", sub: "" };
     }
-    if (base === "issues") {
-      return me.role === "admin" ? { route: "tasks", sub: "issues" } : { route: "home", sub: "" };
-    }
-    if (["tasks", "people"].includes(base)) {
-      return me.role === "admin" ? { route: base, sub } : { route: "home", sub: "" };
+    if (base === "people") {
+      return me.role === "admin" ? { route: "people", sub } : { route: "home", sub: "" };
     }
     if (["HR", "PR", "Event"].includes(base)) {
       if (me.role === "admin" || me.team === base || me.canViewAllTeams) {
-        if (base === "HR" && (sub === "keeptrack" || sub === "tasks")) filters.hrTab = sub;
-        if (base === "PR" && (sub === "partners" || sub === "meetings" || sub === "tasks")) filters.prTab = sub;
-        if (base === "Event" && (sub === "workspaces" || sub === "tasks")) filters.eventTeamTab = sub;
+        if (base === "HR") filters.hrTab = "keeptrack";
+        if (base === "PR" && (sub === "partners" || sub === "meetings")) filters.prTab = sub;
+        if (base === "Event") filters.eventTeamTab = "workspaces";
         return { route: base, sub };
       }
       return { route: "home", sub: "" };
@@ -1116,11 +1671,10 @@
     ).length;
   }
 
-  function getNavItems(me, issueCount) {
+  function getNavItems(me, _issueCount) {
     if (me.role === "admin") {
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
-        { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount, colorKey: "tasks" },
         { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
@@ -1914,17 +2468,17 @@
 
     const quickBridgeHtml = isAdmin
       ? `
-        <section class="wf-home-strip" aria-label="Luồng điều phối nhanh Admin">
+        <section class="wf-home-strip" aria-label="Luồng điều phối theo sự kiện của Admin">
           <div class="wf-home-flow">
-            <span class="wf-flow-kicker">LUỒNG ĐIỀU PHỐI:</span>
-            <span class="wf-flow-pill"><b>1</b> Cất file Kho Drive</span>
+            <span class="wf-flow-kicker">LÊN VIỆC THEO SỰ KIỆN:</span>
+            <span class="wf-flow-pill"><b>1</b> Mở Sự kiện</span>
             <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>2</b> Giao việc trên Bảng Sheet</span>
+            <span class="wf-flow-pill"><b>2</b> Chọn Phụ trách ngay trên Timeline / Dự trù / Checklist</span>
             <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>3</b> Xem link KQ nộp</span>
+            <span class="wf-flow-pill"><b>3</b> Xem KQ nộp trên dòng</span>
           </div>
           <div class="wf-home-actions">
-            <a href="#tasks" class="wf-cta-primary">Mở Bảng Sheet Giao Việc →</a>
+            <a href="#events" class="wf-cta-primary">Mở Sự Kiện &amp; Phân Việc →</a>
             <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
             <a href="#events/docs" class="wf-cta-secondary">Sổ Kho Drive</a>
             <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn</button>
@@ -3338,7 +3892,7 @@
               <h1 class="page-title">Mảng HR · KeepTrack ${roster.length} Thành viên</h1>
               <img src="assets/club/docs.png" alt="" class="px-art" style="height:26px;width:auto;" />
             </div>
-            ${me.role === "admin" ? `<button type="button" class="btn btn-green js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
+            ${me.role === "admin" ? `<a href="#events" class="btn btn-green"><span>Phân việc theo Sự kiện →</span></a>` : ""}
           </div>
 
           <!-- Google Geometric Mosaic Stats Strip -->
@@ -3385,23 +3939,13 @@
         </section>
 
         <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-green js-hr-tab ${filters.hrTab === "keeptrack" ? "is-active" : ""}" data-tab="keeptrack">Sổ KeepTrack (${roster.length} TV)</button>
-          <button type="button" class="diecut-tab tab-c-yellow js-hr-tab ${filters.hrTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Mảng HR</button>
+          <button type="button" class="diecut-tab tab-c-green is-active">Sổ KeepTrack (${roster.length} TV)</button>
         </div>
 
         <div id="hr-tab-body" class="folder-stage-box"></div>
       `;
 
-      appEl.querySelectorAll(".js-hr-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          filters.hrTab = btn.dataset.tab;
-          renderTaskOrDeptPage(me, "HR");
-        });
-      });
-
-      const body = document.getElementById("hr-tab-body");
-      if (filters.hrTab === "keeptrack") SHEETS.renderHrKeepTrackPanel(ctx, body);
-      else renderTaskSectionInto(me, "HR", body);
+      SHEETS.renderHrKeepTrackPanel(ctx, document.getElementById("hr-tab-body"));
       bindActionButtons(me);
       return;
     }
@@ -3419,10 +3963,10 @@
               <h1 class="page-title">Mảng PR · Khách mời (${confirmed}/${state.prPartners.length}) & Biên bản CLB</h1>
               <img src="assets/club/cat.png" alt="" class="px-art" style="height:30px;width:auto;" />
             </div>
-            ${me.role === "admin" ? `<button type="button" class="btn btn-red js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
+            ${me.role === "admin" ? `<a href="#events" class="btn btn-red"><span>Phân việc theo Sự kiện →</span></a>` : ""}
           </div>
 
-          <!-- VIP Guest Pass Spotlight Strip (My Dream Board "My Profile / Inspirations" style!) -->
+          <!-- VIP Guest Pass Spotlight Strip -->
           <div class="pr-vip-strip">
             ${state.prPartners
               .slice(0, 4)
@@ -3445,9 +3989,8 @@
         </section>
 
         <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-red js-pr-tab ${filters.prTab === "partners" ? "is-active" : ""}" data-tab="partners">Thẻ & Sheet Đối tác (${state.prPartners.length})</button>
+          <button type="button" class="diecut-tab tab-c-red js-pr-tab ${filters.prTab !== "meetings" ? "is-active" : ""}" data-tab="partners">Thẻ & Sheet Đối tác (${state.prPartners.length})</button>
           <button type="button" class="diecut-tab tab-c-yellow js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Sổ Biên bản họp (${state.meetings.length})</button>
-          <button type="button" class="diecut-tab tab-c-blue js-pr-tab ${filters.prTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Mảng PR</button>
         </div>
 
         <div id="pr-tab-body" class="folder-stage-box"></div>
@@ -3461,14 +4004,13 @@
       });
 
       const body = document.getElementById("pr-tab-body");
-      if (filters.prTab === "partners") SHEETS.renderPrPartnersPanel(ctx, body);
-      else if (filters.prTab === "meetings") SHEETS.renderMeetingsPanel(ctx, body);
-      else renderTaskSectionInto(me, "PR", body);
+      if (filters.prTab === "meetings") SHEETS.renderMeetingsPanel(ctx, body);
+      else SHEETS.renderPrPartnersPanel(ctx, body);
       bindActionButtons(me);
       return;
     }
 
-    // 3. #Event — Solo Centered Alternating Vertical Timeline (Matching Reference Images 2 & 3!)
+    // 3. #Event — Solo Centered Alternating Vertical Timeline
     if (route === "Event") {
       const accessibleEvents = sortEventsChronologically(state.events).filter(
         (ev) => me.role === "admin" || !ev.lockedForMembers
@@ -3481,141 +4023,112 @@
           <div class="dossier-hero-top">
             <div style="display:flex;align-items:center;gap:12px;">
               <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:38px;width:auto;" />
-              <h1 class="page-title">Mảng Event · Timeline Sự kiện</h1>
+              <h1 class="page-title">Mảng Event · Timeline &amp; Hồ sơ Sự kiện</h1>
               <img src="assets/club/map.png" alt="" class="px-art" style="height:28px;width:auto;" />
               <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
             </div>
-            ${me.role === "admin" ? `<button type="button" class="btn btn-blue js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
           </div>
         </section>
 
         <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Timeline (${accessibleEvents.length})</button>
-          <button type="button" class="diecut-tab tab-c-yellow js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Mảng Event</button>
+          <button type="button" class="diecut-tab tab-c-blue is-active">Timeline các Sự kiện (${accessibleEvents.length})</button>
         </div>
 
         <div id="event-tab-body" class="folder-stage-box"></div>
       `;
 
-      appEl.querySelectorAll(".js-ev-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          filters.eventTeamTab = btn.dataset.tab;
-          renderTaskOrDeptPage(me, "Event");
-        });
-      });
-
       const body = document.getElementById("event-tab-body");
-      if (filters.eventTeamTab === "workspaces") {
-        const nodeStickers = [
-          "assets/club/b1-blue.png",
-          "assets/club/c7-yellow.png",
-          "assets/club/library-green.png",
-          "assets/club/computer.png",
-          "assets/club/disk.png",
-          "assets/club/map.png",
-          "assets/club/mail.png",
-          "assets/club/sandglass2.png",
-          "assets/club/print.png",
-          "assets/club/files.png",
-        ];
-        const accentCycle = ["#1E5ED6", "#E03126", "#D99B00", "#168039"];
+      const nodeStickers = [
+        "assets/club/b1-blue.png",
+        "assets/club/c7-yellow.png",
+        "assets/club/library-green.png",
+        "assets/club/computer.png",
+        "assets/club/disk.png",
+        "assets/club/map.png",
+        "assets/club/mail.png",
+        "assets/club/sandglass2.png",
+        "assets/club/print.png",
+        "assets/club/files.png",
+      ];
+      const accentCycle = ["#1E5ED6", "#E03126", "#D99B00", "#168039"];
 
-        body.innerHTML = `
-          <div class="solo-vtimeline">
-            <div class="solo-vtl-spine" aria-hidden="true"></div>
-            ${accessibleEvents
-              .map((ev, idx) => {
-                const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
-                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-                const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
-                const doneCk = wb.checklist.filter((c) => c.done).length;
-                const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
-                const sticker = nodeStickers[idx % nodeStickers.length];
-                const col =
-                  ev.status === "Hoàn thành"
-                    ? "#168039"
-                    : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
-                    ? "#C98A00"
-                    : accentCycle[idx % accentCycle.length];
-                const shortD = ev.date ? formatShortDateVN(ev.date) : "TBD";
-                const [dd, mm] = shortD.includes("/") ? shortD.split("/") : [shortD, ""];
+      body.innerHTML = `
+        <div class="solo-vtimeline">
+          <div class="solo-vtl-spine" aria-hidden="true"></div>
+          ${accessibleEvents
+            .map((ev, idx) => {
+              const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
+              const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
+              const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+              const doneCk = wb.checklist.filter((c) => c.done).length;
+              const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
+              const sticker = nodeStickers[idx % nodeStickers.length];
+              const col =
+                ev.status === "Hoàn thành"
+                  ? "#168039"
+                  : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
+                  ? "#C98A00"
+                  : accentCycle[idx % accentCycle.length];
+              const shortD = ev.date ? formatShortDateVN(ev.date) : "TBD";
+              const [dd, mm] = shortD.includes("/") ? shortD.split("/") : [shortD, ""];
 
-                return `
-                  <article class="solo-vtl-item ${sideCls}" style="--vtl-col:${col};">
-                    <!-- Center Spine Big Date Badge -->
-                    <div class="solo-vtl-center-badge">
-                      <span class="solo-vtl-dd">${esc(dd)}</span>
-                      ${mm ? `<span class="solo-vtl-mm">T${esc(mm)}</span>` : ""}
+              return `
+                <article class="solo-vtl-item ${sideCls}" style="--vtl-col:${col};">
+                  <div class="solo-vtl-center-badge">
+                    <span class="solo-vtl-dd">${esc(dd)}</span>
+                    ${mm ? `<span class="solo-vtl-mm">T${esc(mm)}</span>` : ""}
+                  </div>
+
+                  <div class="solo-vtl-branch">
+                    <div class="solo-vtl-connector" aria-hidden="true">
+                      <span class="solo-vtl-dot"></span>
+                      <span class="solo-vtl-dash"></span>
+                      <span class="solo-vtl-icon-circle">
+                        <img src="${sticker}" alt="" class="px-art" />
+                      </span>
                     </div>
 
-                    <!-- Alternating Branch Card with Dashed Connector & Pixel Sticker Node -->
-                    <div class="solo-vtl-branch">
-                      <div class="solo-vtl-connector" aria-hidden="true">
-                        <span class="solo-vtl-dot"></span>
-                        <span class="solo-vtl-dash"></span>
-                        <span class="solo-vtl-icon-circle">
-                          <img src="${sticker}" alt="" class="px-art" />
-                        </span>
+                    <div class="solo-vtl-card">
+                      <div class="solo-vtl-card-head">
+                        <span class="solo-vtl-step">MỐC ${idx + 1} · ${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                        <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
                       </div>
+                      <h3 class="solo-vtl-title">
+                        <a href="#event/${esc(ev.id)}/overview">${esc(ev.name)}</a>
+                      </h3>
+                      ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
+                      ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
 
-                      <div class="solo-vtl-card">
-                        <div class="solo-vtl-card-head">
-                          <span class="solo-vtl-step">MỐC ${idx + 1} · ${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                        </div>
-                        <h3 class="solo-vtl-title">
-                          <a href="#event/${esc(ev.id)}/overview">${esc(ev.name)}</a>
-                        </h3>
-                        ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
-                        ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
-
-                        <div class="solo-vtl-pills">
-                          <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${wb.timeline.length})</a>
-                          <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">${(est / 1000000).toFixed(2)}M đ</a>
-                          <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${wb.risks.length})</a>
-                          <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
-                        </div>
+                      <div class="solo-vtl-pills">
+                        <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${wb.timeline.length})</a>
+                        <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">Dự trù ${(est / 1000000).toFixed(2)}M đ</a>
+                        <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${wb.risks.length})</a>
+                        <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
                       </div>
                     </div>
-                  </article>
-                `;
-              })
-              .join("")}
-          </div>
-        `;
-      } else {
-        renderTaskSectionInto(me, "Event", body);
-      }
+                  </div>
+                </article>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
       bindActionButtons(me);
       return;
     }
 
-    // 4. #mine — Dedicated Streamlined 3-Step Member Workflow Page (`Nhận việc → Mở File làm → Dán link & Tick xong`)
+    // 4. #mine — Event-Grouped Streamlined 3-Step Member Workflow Page
     if (route === "mine") {
       renderStreamlinedMyWorkflowPage(me, appEl);
       bindActionButtons(me);
       return;
     }
 
-    // 5. #tasks (Admin Coordination Sheet)
-    appEl.innerHTML = `
-      <div class="page-bar px-page-banner">
-        <div class="px-banner-title-row">
-          <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
-          <h1 class="page-title">Bảng Điều Phối Công Việc</h1>
-          <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:26px;width:auto;" />
-          <img src="assets/club/doc2.png" alt="" class="px-art" style="height:22px;width:auto;" />
-        </div>
-        ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>` : ""}
-      </div>
-      <div id="task-page-body"></div>
-    `;
-
-    renderTaskSectionInto(me, route, document.getElementById("task-page-body"));
-    bindActionButtons(me);
+    // Fallback: redirect any legacy route to Events Dossier Box
+    renderEventsPage(me);
   }
 
-  // ---------- Streamlined Member Task Execution Hub (`#mine`) ----------
+  // ---------- Event-Grouped Streamlined Member Task Execution Hub (`#mine`) ----------
   function renderStreamlinedMyWorkflowPage(me, appEl) {
     const isTester = !!me.canViewAllTeams;
     const baseTasks = isTester
@@ -3627,8 +4140,30 @@
         ? baseTasks.filter((t) => t.team === filters.mineTeamFilter)
         : baseTasks;
 
-    // Sort open tasks chronologically by due date (urgent/overdue first), done tasks after
-    const sortedAll = [...teamFiltered].sort((a, b) => {
+    // Build list of Events that have tasks for this member (for quick Event Filter Chips!)
+    const eventCountsMap = new Map();
+    let nonEventCount = 0;
+    teamFiltered.forEach((t) => {
+      if (t.eventId) {
+        eventCountsMap.set(t.eventId, (eventCountsMap.get(t.eventId) || 0) + 1);
+      } else {
+        nonEventCount += 1;
+      }
+    });
+
+    const sortedEventsWithTasks = sortEventsChronologically(state.events).filter((ev) =>
+      eventCountsMap.has(ev.id)
+    );
+
+    const curEventFilter = filters.mineEventFilter || "all";
+    const eventFiltered =
+      curEventFilter === "all"
+        ? teamFiltered
+        : curEventFilter === "__general__"
+        ? teamFiltered.filter((t) => !t.eventId)
+        : teamFiltered.filter((t) => t.eventId === curEventFilter);
+
+    const sortedAll = [...eventFiltered].sort((a, b) => {
       const aDone = getMemberEffectiveStatus(a, me) === "Hoàn thành" ? 1 : 0;
       const bDone = getMemberEffectiveStatus(b, me) === "Hoàn thành" ? 1 : 0;
       if (aDone !== bDone) return aDone - bDone;
@@ -3649,6 +4184,35 @@
         ? sortedAll
         : todoTasks;
 
+    // Group `shownTasks` cleanly by Event!
+    const eventGroups = [];
+    const groupedMap = new Map();
+    shownTasks.forEach((t) => {
+      const key = t.eventId || "__general__";
+      if (!groupedMap.has(key)) groupedMap.set(key, []);
+      groupedMap.get(key).push(t);
+    });
+    sortEventsChronologically(state.events).forEach((ev) => {
+      if (groupedMap.has(ev.id)) {
+        eventGroups.push({
+          key: ev.id,
+          evObj: ev,
+          title: ev.name,
+          dateLabel: formatRangeVN(ev.date, ev.endDate),
+          items: groupedMap.get(ev.id),
+        });
+      }
+    });
+    if (groupedMap.has("__general__")) {
+      eventGroups.push({
+        key: "__general__",
+        evObj: null,
+        title: "Việc chung nội bộ CLB",
+        dateLabel: "Thường xuyên",
+        items: groupedMap.get("__general__"),
+      });
+    }
+
     function applyMemberStatusUpdate(task, nextStatus, optionalOutputUrl) {
       if (!task) return;
       pushUndo(`Đã cập nhật "${task.title}" → ${nextStatus}`);
@@ -3661,23 +4225,172 @@
       } else {
         task.status = nextStatus;
       }
+      reverseSyncTaskToWorkbook(state, task);
     }
 
     function getWorkspaceShortcutForTask(task) {
       if (task.eventId) {
         const ev = state.events.find((e) => e.id === task.eventId);
-        if (ev) return { href: `#event/${ev.id}/overview`, label: `Mở Hồ sơ Sự kiện: ${ev.name} →` };
+        const tabKey = task.sourceTab || "overview";
+        if (ev) {
+          return {
+            href: `#event/${ev.id}/${tabKey}`,
+            label: `Mở mục ${task.sourceLabel || "Hồ sơ"} sự kiện ${ev.name} →`,
+          };
+        }
       }
       if (task.team === "HR") return { href: "#HR/keeptrack", label: "Mở Bảng HR KeepTrack →" };
       if (task.team === "PR") return { href: "#PR/partners", label: "Mở Bảng PR (BGK & Biên bản) →" };
       return { href: "#events/docs", label: "Mở Sổ Kho Tài Liệu Drive CLB →" };
     }
 
+    function renderSingleWorkflowTaskCard(t) {
+      const effSt = getMemberEffectiveStatus(t, me);
+      const isDone = effSt === "Hoàn thành";
+      const isDoing = effSt === "Đang làm";
+      const isBlocked = effSt === "Bị chặn";
+      const evObj = t.eventId ? state.events.find((e) => e.id === t.eventId) : null;
+      const docMeta =
+        t.docUrl && window.GDG_DATA.detectGoogleDocKind
+          ? window.GDG_DATA.detectGoogleDocKind(t.docUrl)
+          : null;
+      const wsLink = getWorkspaceShortcutForTask(t);
+
+      const left = daysLeft(t.due);
+      let dueBadgeCls = "wf-due-normal";
+      let dueLabel = t.due ? `Hạn: ${formatDateVN(t.due)}` : "Theo lịch sự kiện";
+      if (t.due && !isDone) {
+        if (left !== null && left < 0) {
+          dueBadgeCls = "wf-due-overdue";
+          dueLabel = `Quá hạn ${Math.abs(left)} ngày (${formatShortDateVN(t.due)})`;
+        } else if (left === 0) {
+          dueBadgeCls = "wf-due-soon";
+          dueLabel = `Hạn HÔM NAY (${formatShortDateVN(t.due)})`;
+        } else if (left !== null && left <= 3) {
+          dueBadgeCls = "wf-due-soon";
+          dueLabel = `Còn ${left} ngày · ${formatShortDateVN(t.due)}`;
+        }
+      }
+
+      const assigneeLabel =
+        t.audience === "team"
+          ? `Giao chung cả mảng ${t.team}`
+          : getTaskAssigneeIds(t)
+              .map((pid) => getPersonById(pid))
+              .filter(Boolean)
+              .map((p) => getShortName(p.name))
+              .join(", ");
+
+      return `
+        <article class="wf-my-card dept-${esc(t.team)} ${isDone ? "is-done" : ""}" data-wf-card="${esc(t.id)}">
+          <div class="wf-card-top">
+            <div class="wf-card-badges">
+              <span class="badge ${teamBadgeClass(t.team)}">Mảng ${esc(t.team)}</span>
+              ${
+                t.sourceLabel && evObj
+                  ? `<a href="#event/${esc(evObj.id)}/${esc(t.sourceTab || "overview")}" class="wf-ev-pill" title="Nhảy tới đúng bảng trong Sự kiện">Từ mục: ${esc(t.sourceLabel)} ↗</a>`
+                  : ""
+              }
+              ${
+                t.priority === "Cao"
+                  ? `<span class="badge badge-red">Ưu tiên Cao</span>`
+                  : ""
+              }
+              ${assigneeLabel ? `<span class="wf-who-pill">Phụ trách: ${esc(assigneeLabel)}</span>` : ""}
+            </div>
+            <div class="wf-card-right-meta">
+              <span class="wf-due-pill ${dueBadgeCls}">${esc(dueLabel)}</span>
+              <span class="badge ${badgeClass(effSt)}">${esc(effSt)}</span>
+            </div>
+          </div>
+
+          <h3 class="wf-card-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h3>
+          ${
+            t.detail
+              ? `<div class="wf-card-detail"><strong>Chi tiết / Đầu ra:</strong> ${esc(t.detail)}</div>`
+              : ""
+          }
+
+          <!-- 3-ROW INLINE EXECUTION WORKBENCH -->
+          <div class="wf-workbench">
+            <div class="wf-bench-row">
+              <span class="wf-bench-step">1. Nơi làm việc:</span>
+              <div class="wf-bench-content">
+                ${
+                  t.docUrl && docMeta
+                    ? `<a
+                         href="${esc(t.docUrl)}"
+                         target="_blank"
+                         rel="noopener noreferrer"
+                         class="btn btn-blue btn-sm wf-open-doc-btn js-wf-open-doc"
+                         data-tid="${esc(t.id)}"
+                       >
+                         <span>Mở ${esc(docMeta.short)} để bắt đầu làm ↗</span>
+                       </a>`
+                    : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>
+                       <span class="wf-bench-muted">Hoặc làm trên file Docs/Sheets/Canva riêng rồi dán link vào mục 2</span>`
+                }
+              </div>
+            </div>
+
+            <div class="wf-bench-row">
+              <label class="wf-bench-step" for="wf-out-${esc(t.id)}">2. Link kết quả:</label>
+              <div class="wf-bench-content wf-out-form-row">
+                <input
+                  id="wf-out-${esc(t.id)}"
+                  type="url"
+                  class="wf-out-inp js-wf-out-inp"
+                  data-tid="${esc(t.id)}"
+                  value="${esc(t.outputUrl || "")}"
+                  placeholder="Dán link Google Docs / Sheets / Canva / Hóa đơn kết quả bàn giao (nếu có)..."
+                />
+                <button type="button" class="btn btn-sm js-wf-save-out" data-tid="${esc(t.id)}">Lưu link</button>
+                ${
+                  t.outputUrl
+                    ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="wf-submitted-chip">✓ Đã nộp file · Mở xem ↗</a>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            <div class="wf-bench-row wf-bench-actions-row">
+              <span class="wf-bench-step">3. Chốt tiến độ:</span>
+              <div class="wf-status-btns">
+                ${
+                  isDone
+                    ? `<span class="wf-done-stamp">✓ Bạn đã hoàn thành đầu việc này!</span>
+                       <button type="button" class="btn btn-sm js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">↺ Mở lại thành Đang làm</button>`
+                    : `<button
+                         type="button"
+                         class="wf-st-btn ${isDoing ? "is-active-doing" : ""} js-wf-set-status"
+                         data-tid="${esc(t.id)}"
+                         data-st="Đang làm"
+                       >▶ Đang làm</button>
+                       <button
+                         type="button"
+                         class="wf-st-btn ${isBlocked ? "is-active-blocked" : ""} js-wf-set-status"
+                         data-tid="${esc(t.id)}"
+                         data-st="Bị chặn"
+                       >⚠ Báo vướng / Cần hỗ trợ</button>
+                       <button
+                         type="button"
+                         class="wf-complete-cta js-wf-set-status"
+                         data-tid="${esc(t.id)}"
+                         data-st="Hoàn thành"
+                       >✓ Đánh dấu Hoàn thành</button>`
+                }
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
     appEl.innerHTML = `
       <div class="page-bar px-page-banner">
         <div class="px-banner-title-row">
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
-          <h1 class="page-title">Việc Của Tôi · Nhận Việc &amp; Nộp Kết Quả</h1>
+          <h1 class="page-title">Việc Của Tôi · Phân Theo Từng Sự Kiện</h1>
           <img src="assets/club/doc2.png" alt="" class="px-art" style="height:24px;width:auto;" />
         </div>
         <button type="button" class="btn btn-yellow btn-sm js-open-guide">
@@ -3690,22 +4403,22 @@
         <div class="wf-step-pill tone-blue">
           <span class="wf-step-circle">1</span>
           <div>
-            <strong>Xem yêu cầu &amp; Hạn chót</strong>
-            <span>Kiểm tra đầu ra cần nộp ngay trên thẻ việc bên dưới</span>
+            <strong>Xem việc theo từng Sự kiện</strong>
+            <span>Mọi việc bạn được phân công trong Timeline, Dự trù, Checklist tự hiện tại đây</span>
           </div>
         </div>
         <div class="wf-step-pill tone-yellow">
           <span class="wf-step-circle">2</span>
           <div>
-            <strong>Bấm mở File để bắt đầu làm</strong>
-            <span>Mở trực tiếp Google Docs / Sheets mẫu do Admin đính kèm</span>
+            <strong>Bấm mở File / Bảng sự kiện để làm</strong>
+            <span>Mở trực tiếp Google Docs / Sheets đính kèm hoặc nhảy tới bảng Sự kiện</span>
           </div>
         </div>
         <div class="wf-step-pill tone-green">
           <span class="wf-step-circle">3</span>
           <div>
             <strong>Dán link kết quả &amp; Tick Hoàn thành</strong>
-            <span>Dán link sản phẩm (nếu có) rồi bấm <strong>✓ Hoàn thành</strong> là xong!</span>
+            <span>Bấm <strong>✓ Hoàn thành</strong> là tiến độ trên bảng Sự kiện tự nhảy Xong!</span>
           </div>
         </div>
       </section>
@@ -3714,7 +4427,7 @@
         isTester
           ? `<div class="wf-tester-banner">
                <div>
-                 <strong>Chế độ trải nghiệm Tester:</strong> Bạn đang xem giao diện làm việc 3 bước của thành viên trên toàn CLB. Hãy lọc thử theo từng mảng bên dưới để xem thẻ giao việc thực tế:
+                 <strong>Chế độ trải nghiệm Tester:</strong> Bạn đang xem các công việc được phân công trực tiếp từ các Sự kiện cho thành viên cả 4 mảng:
                </div>
                <div class="wf-tester-team-pills">
                  ${[
@@ -3735,6 +4448,32 @@
           : ""
       }
 
+      <!-- Event Filter Strip -->
+      ${
+        sortedEventsWithTasks.length > 0 || nonEventCount > 0
+          ? `<div class="wf-ev-filter-row" aria-label="Lọc việc theo sự kiện">
+               <span class="wf-ev-filter-lbl">SỰ KIỆN:</span>
+               <button type="button" class="wf-team-chip ${curEventFilter === "all" ? "is-active" : ""}" data-wf-ev="all">
+                 Tất cả sự kiện (${teamFiltered.length})
+               </button>
+               ${sortedEventsWithTasks
+                 .map(
+                   (ev) => `<button type="button" class="wf-team-chip ${curEventFilter === ev.id ? "is-active" : ""}" data-wf-ev="${esc(ev.id)}">
+                     ${esc(ev.name)} (${eventCountsMap.get(ev.id) || 0})
+                   </button>`
+                 )
+                 .join("")}
+               ${
+                 nonEventCount > 0
+                   ? `<button type="button" class="wf-team-chip ${curEventFilter === "__general__" ? "is-active" : ""}" data-wf-ev="__general__">
+                        Việc nội bộ chung (${nonEventCount})
+                      </button>`
+                   : ""
+               }
+             </div>`
+          : ""
+      }
+
       <!-- Filter Tabs: Todo vs Completed vs All -->
       <div class="wf-filter-bar">
         <div class="segmented" role="tablist">
@@ -3748,13 +4487,13 @@
             <span>Tất cả (${sortedAll.length})</span>
           </button>
         </div>
-        <span class="wf-autosave-hint">Tự động lưu 100% · Bấm nhầm nhấn <code>Ctrl + Z</code> để hoàn tác</span>
+        <span class="wf-autosave-hint">Đồng bộ 2 chiều với Sự kiện · Nhấn <code>Ctrl + Z</code> để hoàn tác</span>
       </div>
 
-      <!-- Streamlined Task Cards -->
-      <div class="wf-cards-list">
+      <!-- Event-Grouped Task Sections -->
+      <div class="wf-event-groups-stack">
         ${
-          shownTasks.length === 0
+          eventGroups.length === 0
             ? `<div class="wf-empty-card">
                  <img src="assets/club/hooray.png" alt="" class="px-art" style="height:44px;width:auto;" />
                  <strong>${
@@ -3762,153 +4501,31 @@
                      ? "Chưa có công việc nào được đánh dấu Hoàn thành."
                      : "Tuyệt vời! Hiện bạn không còn đầu việc nào tồn đọng."
                  }</strong>
-                 <span>Khi Admin giao việc mới, thẻ việc sẽ xuất hiện ngay tại đây và báo trên Phong bì thư.</span>
+                 <span>Khi Admin chọn tên bạn ở Timeline, Dự trù, Rủi ro hoặc Checklist của bất kỳ Sự kiện nào, việc sẽ tự hiện tại đây!</span>
                </div>`
-            : shownTasks
-                .map((t) => {
-                  const effSt = getMemberEffectiveStatus(t, me);
-                  const isDone = effSt === "Hoàn thành";
-                  const isDoing = effSt === "Đang làm";
-                  const isBlocked = effSt === "Bị chặn";
-                  const evObj = t.eventId ? state.events.find((e) => e.id === t.eventId) : null;
-                  const docMeta =
-                    t.docUrl && window.GDG_DATA.detectGoogleDocKind
-                      ? window.GDG_DATA.detectGoogleDocKind(t.docUrl)
-                      : null;
-                  const wsLink = getWorkspaceShortcutForTask(t);
-
-                  const left = daysLeft(t.due);
-                  let dueBadgeCls = "wf-due-normal";
-                  let dueLabel = t.due ? `Hạn: ${formatDateVN(t.due)}` : "Chưa chốt hạn";
-                  if (t.due && !isDone) {
-                    if (left !== null && left < 0) {
-                      dueBadgeCls = "wf-due-overdue";
-                      dueLabel = `Quá hạn ${Math.abs(left)} ngày (${formatShortDateVN(t.due)})`;
-                    } else if (left === 0) {
-                      dueBadgeCls = "wf-due-soon";
-                      dueLabel = `Hạn HÔM NAY (${formatShortDateVN(t.due)})`;
-                    } else if (left !== null && left <= 3) {
-                      dueBadgeCls = "wf-due-soon";
-                      dueLabel = `Còn ${left} ngày · ${formatShortDateVN(t.due)}`;
-                    }
-                  }
-
-                  const assigneeLabel =
-                    t.audience === "team"
-                      ? `Giao chung cả mảng ${t.team}`
-                      : getTaskAssigneeIds(t)
-                          .map((pid) => getPersonById(pid))
-                          .filter(Boolean)
-                          .map((p) => getShortName(p.name))
-                          .join(", ");
-
-                  return `
-                    <article class="wf-my-card dept-${esc(t.team)} ${isDone ? "is-done" : ""}" data-wf-card="${esc(t.id)}">
-                      <div class="wf-card-top">
-                        <div class="wf-card-badges">
-                          <span class="badge ${teamBadgeClass(t.team)}">Mảng ${esc(t.team)}</span>
-                          ${
-                            evObj
-                              ? `<a href="#event/${esc(evObj.id)}/overview" class="wf-ev-pill">Sự kiện: ${esc(evObj.name)} ↗</a>`
-                              : ""
-                          }
-                          ${
-                            t.priority === "Cao"
-                              ? `<span class="badge badge-red">Ưu tiên Cao</span>`
-                              : ""
-                          }
-                          ${assigneeLabel ? `<span class="wf-who-pill">Phụ trách: ${esc(assigneeLabel)}</span>` : ""}
-                        </div>
-                        <div class="wf-card-right-meta">
-                          <span class="wf-due-pill ${dueBadgeCls}">${esc(dueLabel)}</span>
-                          <span class="badge ${badgeClass(effSt)}">${esc(effSt)}</span>
-                        </div>
+            : eventGroups
+                .map(
+                  (grp) => `
+                  <section class="wf-event-group-box">
+                    <header class="wf-event-group-head">
+                      <div class="wf-event-group-title">
+                        <span class="wf-ev-dot"></span>
+                        <h2>${esc(grp.title)}</h2>
+                        <span class="wf-ev-date-chip">${esc(grp.dateLabel)}</span>
+                        <span class="wf-ev-cnt-chip">${grp.items.length} đầu việc</span>
                       </div>
-
-                      <h2 class="wf-card-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h2>
                       ${
-                        t.detail
-                          ? `<div class="wf-card-detail"><strong>Yêu cầu / Đầu ra:</strong> ${esc(t.detail)}</div>`
+                        grp.evObj
+                          ? `<a href="#event/${esc(grp.evObj.id)}/overview" class="wf-ev-open-link">Mở Sổ &amp; Tài liệu Sự kiện ↗</a>`
                           : ""
                       }
-
-                      <!-- 3-ROW INLINE EXECUTION WORKBENCH -->
-                      <div class="wf-workbench">
-                        <!-- Row 1: Open Working File -->
-                        <div class="wf-bench-row">
-                          <span class="wf-bench-step">1. Nơi làm việc:</span>
-                          <div class="wf-bench-content">
-                            ${
-                              t.docUrl && docMeta
-                                ? `<a
-                                     href="${esc(t.docUrl)}"
-                                     target="_blank"
-                                     rel="noopener noreferrer"
-                                     class="btn btn-blue btn-sm wf-open-doc-btn js-wf-open-doc"
-                                     data-tid="${esc(t.id)}"
-                                   >
-                                     <span>Mở ${esc(docMeta.label)} để bắt đầu làm ↗</span>
-                                   </a>`
-                                : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>
-                                   <span class="wf-bench-muted">Hoặc tự tạo file Docs/Sheets/Canva mới và dán link vào mục 2 bên dưới</span>`
-                            }
-                          </div>
-                        </div>
-
-                        <!-- Row 2: Paste Output Deliverable Link Inline -->
-                        <div class="wf-bench-row">
-                          <label class="wf-bench-step" for="wf-out-${esc(t.id)}">2. Link kết quả:</label>
-                          <div class="wf-bench-content wf-out-form-row">
-                            <input
-                              id="wf-out-${esc(t.id)}"
-                              type="url"
-                              class="wf-out-inp js-wf-out-inp"
-                              data-tid="${esc(t.id)}"
-                              value="${esc(t.outputUrl || "")}"
-                              placeholder="Dán link Google Docs / Sheets / Slide / Canva kết quả bàn giao (nếu có)..."
-                            />
-                            <button type="button" class="btn btn-sm js-wf-save-out" data-tid="${esc(t.id)}">Lưu link</button>
-                            ${
-                              t.outputUrl
-                                ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="wf-submitted-chip">✓ Đã nộp file · Mở xem ↗</a>`
-                                : ""
-                            }
-                          </div>
-                        </div>
-
-                        <!-- Row 3: 1-Click Status Completion -->
-                        <div class="wf-bench-row wf-bench-actions-row">
-                          <span class="wf-bench-step">3. Chốt tiến độ:</span>
-                          <div class="wf-status-btns">
-                            ${
-                              isDone
-                                ? `<span class="wf-done-stamp">✓ Bạn đã hoàn thành đầu việc này!</span>
-                                   <button type="button" class="btn btn-sm js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">↺ Mở lại thành Đang làm</button>`
-                                : `<button
-                                     type="button"
-                                     class="wf-st-btn ${isDoing ? "is-active-doing" : ""} js-wf-set-status"
-                                     data-tid="${esc(t.id)}"
-                                     data-st="Đang làm"
-                                   >▶ Đang làm</button>
-                                   <button
-                                     type="button"
-                                     class="wf-st-btn ${isBlocked ? "is-active-blocked" : ""} js-wf-set-status"
-                                     data-tid="${esc(t.id)}"
-                                     data-st="Bị chặn"
-                                   >⚠ Báo vướng / Cần hỗ trợ</button>
-                                   <button
-                                     type="button"
-                                     class="wf-complete-cta js-wf-set-status"
-                                     data-tid="${esc(t.id)}"
-                                     data-st="Hoàn thành"
-                                   >✓ Đánh dấu Hoàn thành</button>`
-                            }
-                          </div>
-                        </div>
-                      </div>
-                    </article>
-                  `;
-                })
+                    </header>
+                    <div class="wf-cards-list">
+                      ${grp.items.map((t) => renderSingleWorkflowTaskCard(t)).join("")}
+                    </div>
+                  </section>
+                `
+                )
                 .join("")
         }
       </div>
@@ -3942,6 +4559,14 @@
       });
     });
 
+    appEl.querySelectorAll("[data-wf-ev]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filters.mineEventFilter = btn.dataset.wfEv;
+        renderStreamlinedMyWorkflowPage(me, appEl);
+        bindActionButtons(me);
+      });
+    });
+
     // Clicking "Mở file để bắt đầu làm" auto-marks "Chưa bắt đầu" -> "Đang làm"
     appEl.querySelectorAll(".js-wf-open-doc").forEach((linkEl) => {
       linkEl.addEventListener("click", () => {
@@ -3957,7 +4582,7 @@
       });
     });
 
-    // Inline save output URL
+    // Inline save output URL + reverse sync back to Event Workbook!
     const saveOutputFromInput = (tid) => {
       const task = state.tasks.find((item) => item.id === tid);
       const inp = appEl.querySelector(`.js-wf-out-inp[data-tid="${tid}"]`);
@@ -3967,8 +4592,10 @@
       task.outputUrl = val;
       if (val && getMemberEffectiveStatus(task, me) === "Chưa bắt đầu") {
         applyMemberStatusUpdate(task, "Đang làm", val);
+      } else {
+        reverseSyncTaskToWorkbook(state, task);
       }
-      saveState(val ? "Đã lưu link kết quả bàn giao!" : "Đã xóa link kết quả");
+      saveState(val ? "Đã lưu link kết quả bàn giao (tự cập nhật sang Sự kiện)!" : "Đã xóa link kết quả");
       renderApp();
     };
 
@@ -5031,6 +5658,7 @@
           } else {
             task.status = nextStatus;
           }
+          reverseSyncTaskToWorkbook(state, task);
           saveState("Đã cập nhật tiến độ & link bàn giao!");
           mDialog.close();
           renderApp();
@@ -5455,6 +6083,10 @@
       openModal,
       renderApp,
       bindActionButtons,
+      syncEventWorkbook: (notifyNewAssignees) => {
+        syncEventWorkbooksToTasks(state, notifyNewAssignees ? me : null);
+        renderNotificationsPopover(me);
+      },
       openTaskModalFromAction: (meeting, actionItem) => {
         showAdminTaskModal(me, null, actionItem.team || "PR", { meeting, actionItem });
       },
@@ -5468,6 +6100,8 @@
   // ---------- Main Router & Bootstrap ----------
   function renderApp() {
     normalizeInnoProfiles(state);
+    syncEventWorkbooksToTasks(state, null);
+    renderSoundToggleBtn();
     const me = getCurrentUser();
     if (!me) {
       renderLoginView();
@@ -5478,9 +6112,6 @@
     if (parsed.route === "mine" && parsed.sub === "soon") {
       filters.route = "mine";
       filters.taskStatus = "soon";
-    } else if (parsed.route === "tasks" && parsed.sub === "issues") {
-      filters.route = "tasks";
-      filters.taskStatus = "issues";
     } else if (filters.route !== parsed.route) {
       filters.route = parsed.route;
       filters.taskQuery = "";
@@ -5520,6 +6151,25 @@
   }
 
   // Static Header Icons & Global Listeners
+  renderSoundToggleBtn();
+  const soundToggleBtnEl = document.getElementById("sound-toggle-btn");
+  if (soundToggleBtnEl) {
+    soundToggleBtnEl.addEventListener("click", () => {
+      const nextMuted = !isSoundMuted();
+      try {
+        localStorage.setItem(SOUND_MUTE_KEY, nextMuted ? "1" : "0");
+      } catch (_e) {}
+      renderSoundToggleBtn();
+      if (!nextMuted) {
+        ensureGentleAudioContext();
+        playGentleTing("chat");
+        showToast("Đã bật tiếng 'ting' thông báo tin nhắn & nhắc việc!");
+      } else {
+        showToast("Đã tắt tiếng thông báo");
+      }
+    });
+  }
+
   document.getElementById("help-btn").innerHTML = `${ICONS.help}<span class="help-btn-lbl">Hướng dẫn</span>`;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
 
@@ -5683,6 +6333,7 @@
         }
       },
       onAfterRemoteBatch: (changedSlices) => {
+        syncEventWorkbooksToTasks(state, null);
         const me = getCurrentUser();
         if (me) {
           try {
@@ -5698,6 +6349,7 @@
         if (changedSlices.includes("notifications")) {
           const unreadNow = getMyNotifications(me).filter((n) => !n.read).length;
           if (knownUnreadCount >= 0 && unreadNow > knownUnreadCount) {
+            playGentleTing("mail");
             showToast("Bạn vừa nhận được thông báo mới trong Hòm thư!");
           }
           knownUnreadCount = unreadNow;
@@ -5721,6 +6373,29 @@
         }
       },
       onPresenceSnapshot: (_peers, freshChats) => {
+        const me = getCurrentUser();
+        if (me && Array.isArray(freshChats) && freshChats.length > 0) {
+          const incomingForMe = freshChats.filter(
+            (p) =>
+              p &&
+              p.personId &&
+              p.personId !== me.id &&
+              p.chatText &&
+              (!p.chatToId || p.chatToId === me.id)
+          );
+          if (incomingForMe.length > 0) {
+            playGentleTing("chat");
+            const curRoute = parseRoute(me).route;
+            const latest = incomingForMe[incomingForMe.length - 1];
+            if (curRoute !== "home" || document.hidden) {
+              const senderLabel =
+                latest.chatFromName || getShortName(getPersonName(latest.personId)) || "Thành viên";
+              showToast(
+                `${senderLabel} vừa nhắn${latest.chatToId ? " riêng" : ""}: "${latest.chatText}"`
+              );
+            }
+          }
+        }
         if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
           window.GDG_OFFICE.notifyCloudLiveUpdate(freshChats || []);
         }
@@ -5746,6 +6421,7 @@
   document.addEventListener(
     "pointerdown",
     () => {
+      ensureGentleAudioContext();
       if (window.GDG_CLOUD && window.GDG_CLOUD.unlockBlockedAudio) {
         window.GDG_CLOUD.unlockBlockedAudio();
       }

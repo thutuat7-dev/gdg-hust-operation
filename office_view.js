@@ -1547,8 +1547,13 @@
         { cls: "ck-note-cream", pinCls: "ck-pin-yellow", tilt: "0.7deg", fastType: "pin" },
       ];
 
-      function computeTaskWorkHref(_t) {
-        if (me.role === "admin") return "#tasks";
+      function computeTaskWorkHref(t) {
+        if (me.role === "admin") {
+          if (t && t.eventId) {
+            return `#event/${t.eventId}/${t.sourceTab || "checklist"}`;
+          }
+          return "#events";
+        }
         return "#mine";
       }
 

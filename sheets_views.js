@@ -307,6 +307,116 @@
     positionPopover();
   }
 
+  function renderRowDocAndOutputCell(esc, kind, idxOrId, docUrl, outputUrl, canEdit) {
+    const docMeta = docUrl ? detectDocMeta(docUrl) : null;
+    return `
+      <div class="ts-doc-badges-col">
+        ${
+          docUrl && docMeta
+            ? `<a href="${esc(docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${docMeta.cls} ts-doc-wrap-badge" title="Tài liệu làm việc đính kèm">${esc(docMeta.short)} ↗</a>`
+            : ""
+        }
+        ${
+          outputUrl
+            ? `<a href="${esc(outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet ts-doc-wrap-badge" title="Mở file kết quả / chứng từ thành viên đã nộp">KQ nộp ↗</a>`
+            : ""
+        }
+        ${
+          canEdit
+            ? `<button type="button" class="ts-doc-edit-btn js-wb-doc-link" data-kind="${esc(kind)}" data-ref="${esc(String(idxOrId))}">
+                 ${docUrl ? "Sửa file" : "+ Đính file"}
+               </button>`
+            : !docUrl && !outputUrl
+            ? `<span style="font-size:11.5px;color:#94A3B8;">—</span>`
+            : ""
+        }
+      </div>
+    `;
+  }
+
+  function openInlineDocLinkPopover(anchorBtn, ev, wb, state, esc, currentUrl, onSaveUrl) {
+    closeMemberPopover();
+    const pop = document.createElement("div");
+    pop.className = "mp-floating-popover";
+    document.body.appendChild(pop);
+    activeMemberPopover = pop;
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const top = rect.bottom + window.scrollY + 6;
+    const left = Math.min(window.scrollX + window.innerWidth - 332, Math.max(12, rect.left + window.scrollX));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+
+    const evDocs = (wb && Array.isArray(wb.docs) ? wb.docs : []).filter((d) => d && d.url);
+    const sharedDocs =
+      state.adminLinks && Array.isArray(state.adminLinks.sharedVault)
+        ? state.adminLinks.sharedVault.filter((d) => d && d.url).slice(0, 6)
+        : [];
+
+    pop.innerHTML = `
+      <div class="mp-pop-head">
+        <span>ĐÍNH KÈM FILE LÀM VIỆC (DOCS / SHEETS)</span>
+        <button type="button" class="mp-close-x" aria-label="Đóng">✕</button>
+      </div>
+      <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <input id="wb-pop-doc-inp" type="url" class="sheet-inp" value="${esc(currentUrl || "")}" placeholder="Dán link Google Docs / Sheets / Canva..." />
+        ${
+          evDocs.length > 0 || sharedDocs.length > 0
+            ? `<div style="font-size:10.5px;font-weight:800;color:#475569;">CHỌN NHANH TỪ KHO DRIVE SỰ KIỆN:</div>
+               <div style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                 ${evDocs
+                   .map(
+                     (d) =>
+                       `<button type="button" class="ts-ev-pop-opt js-pick-ev-doc" data-url="${esc(d.url)}"><strong>${esc(d.title || "Tài liệu")}</strong><span>Sự kiện</span></button>`
+                   )
+                   .join("")}
+                 ${sharedDocs
+                   .map(
+                     (d) =>
+                       `<button type="button" class="ts-ev-pop-opt js-pick-ev-doc" data-url="${esc(d.url)}"><strong>${esc(d.title || "Tài liệu")}</strong><span>Kho CLB</span></button>`
+                   )
+                   .join("")}
+               </div>`
+            : ""
+        }
+        <div style="display:flex;justify-content:space-between;gap:6px;">
+          <button type="button" class="btn btn-sm" id="wb-pop-doc-clear">Gỡ link</button>
+          <button type="button" class="btn btn-primary btn-sm" id="wb-pop-doc-save">Lưu link</button>
+        </div>
+      </div>
+    `;
+
+    pop.querySelector(".mp-close-x").addEventListener("click", closeMemberPopover);
+    const inp = pop.querySelector("#wb-pop-doc-inp");
+    if (inp) inp.focus();
+    pop.querySelectorAll(".js-pick-ev-doc").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onSaveUrl(b.dataset.url || "");
+        closeMemberPopover();
+      });
+    });
+    pop.querySelector("#wb-pop-doc-save").addEventListener("click", (e) => {
+      e.stopPropagation();
+      onSaveUrl(inp ? inp.value.trim() : "");
+      closeMemberPopover();
+    });
+    pop.querySelector("#wb-pop-doc-clear").addEventListener("click", (e) => {
+      e.stopPropagation();
+      onSaveUrl("");
+      closeMemberPopover();
+    });
+    if (inp) {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onSaveUrl(inp.value.trim());
+          closeMemberPopover();
+        }
+      });
+    }
+  }
+
   // ---------- 1. OPEN EVENT DOSSIER (#event/<id>/<tab>) — 7 Index Tabs (with Kho Tài Liệu Drive!) ----------
   const DOC_CATEGORIES = [
     "Kế hoạch & Hành chính",
@@ -435,7 +545,7 @@
                      data-src="${esc(entry.sourceType)}"
                      data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
                      data-idx="${entry.origIdx}"
-                   >+ Giao việc</button>`
+                   >${entry.owner ? `Phụ trách: ${esc(shortPersonName(entry.owner.split(",")[0]))}` : "+ Phân công"}</button>`
                 : ""
             }
             ${
@@ -878,16 +988,21 @@
               }
             </div>
 
-            <div class="dossier-sub-head">ĐẦU VIỆC OPERATION LIÊN QUAN (${linkedTasks.length})</div>
+            <div class="dossier-sub-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span>ĐẦU VIỆC ĐÃ PHÂN CÔNG TRONG SỰ KIỆN (${linkedTasks.length})</span>
+              <span style="font-size:11px;color:var(--ink-secondary);font-weight:700;">Chọn tên Phụ trách ở các tab Timeline, Dự trù, Rủi ro, Checklist, Khách mời để giao việc trực tiếp</span>
+            </div>
             <div class="dossier-linked-list">
               ${
                 linkedTasks.length === 0
-                  ? `<div class="dossier-muted-empty">Chưa có đầu việc riêng gắn trực tiếp vào sự kiện này.</div>`
+                  ? `<div class="dossier-muted-empty">Chưa phân công ai — hãy mở tab <a href="#event/${esc(ev.id)}/timeline"><strong>Timeline</strong></a>, <a href="#event/${esc(ev.id)}/budget"><strong>Dự trù</strong></a> hoặc <a href="#event/${esc(ev.id)}/checklist"><strong>Checklist</strong></a> và chọn tên ở cột <strong>Phụ trách</strong> để giao việc ngay!</div>`
                   : linkedTasks
                       .map((t) => {
                         const tDoc = t.docUrl ? detectDocMeta(t.docUrl) : null;
+                        const srcHref = `#event/${ev.id}/${t.sourceTab || "checklist"}`;
                         return `
                           <div class="dossier-task-chip">
+                            <a href="${esc(srcHref)}" class="badge badge-neutral" style="text-decoration:none;" title="Mở đúng tab nguồn của công việc này">${esc(t.sourceLabel || "Checklist")} ↗</a>
                             <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : t.team === "Inno" ? "badge-yellow" : "badge-blue"}">${esc(t.team)}</span>
                             <span style="flex:1;font-weight:700;word-break:break-word;">${esc(t.title)}</span>
                             ${
@@ -897,7 +1012,7 @@
                             }
                             ${
                               t.outputUrl
-                                ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">Kết quả ↗</a>`
+                                ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">KQ nộp ↗</a>`
                                 : ""
                             }
                             <span class="badge ${badgeClass(t.status)}">${esc(t.status)}</span>
@@ -995,6 +1110,7 @@
           url: doc.url || "",
           category: doc.category || DOC_CATEGORIES[0],
           team: doc.team || "Chung",
+          owner: doc.owner || "",
           visibility: doc.visibility || "all",
           note: doc.note || "",
           meta: detectDocMeta(doc.url),
@@ -1082,20 +1198,22 @@
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="width:124px;">Loại file</th>
-                  <th style="min-width:210px;">Tên tài liệu</th>
-                  <th style="width:170px;">Nhóm tài liệu</th>
-                  <th style="width:105px;">Mảng</th>
-                  ${me.role === "admin" ? `<th style="width:122px;">Quyền xem</th>` : ""}
-                  <th style="min-width:230px;">Link Google Docs / Sheets / Drive</th>
-                  <th style="min-width:160px;">Ghi chú sử dụng</th>
-                  <th style="width:${me.role === "admin" ? "148px" : "92px"};text-align:right;">Mở / Giao</th>
+                  <th style="width:118px;">Loại file</th>
+                  <th style="min-width:190px;">Tên tài liệu</th>
+                  <th style="width:155px;">Nhóm tài liệu</th>
+                  <th style="width:98px;">Mảng</th>
+                  <th style="min-width:165px;">Phụ trách (Giao việc)</th>
+                  ${me.role === "admin" ? `<th style="width:116px;">Quyền xem</th>` : ""}
+                  <th style="min-width:210px;">Link Google Docs / Sheets / Drive</th>
+                  <th style="min-width:140px;">Ghi chú</th>
+                  <th style="width:112px;text-align:right;">Mở / KQ</th>
                 </tr>
               </thead>
               <tbody>
                 ${visibleDocs
                   .map(({ doc, origIdx }) => {
                     const meta = detectDocMeta(doc.url);
+                    const deptDefault = ["Event", "HR", "PR", "Inno"].includes(doc.team) ? doc.team : "Event";
                     return `
                       <tr>
                         <td><span class="gw-badge ${meta.cls}">${esc(meta.short)}</span></td>
@@ -1109,6 +1227,11 @@
                           <select class="cell-select ${teamSelectTone(doc.team)} js-doc-cell" data-idx="${origIdx}" data-field="team" ${canEdit ? "" : "disabled"}>
                             ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}" ${(doc.team || "Chung") === tm ? "selected" : ""}>${tm}</option>`).join("")}
                           </select>
+                        </td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="doc" data-idx="${origIdx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, doc.owner, !canEdit)}
+                          </button>
                         </td>
                         ${
                           me.role === "admin"
@@ -1125,7 +1248,7 @@
                         <td style="text-align:right;white-space:nowrap;">
                           <div style="display:inline-flex;align-items:center;gap:5px;">
                             ${doc.url ? `<a href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm" style="padding:4px 8px;font-size:11.5px;">Mở ↗</a>` : ""}
-                            ${me.role === "admin" ? `<button type="button" class="btn btn-yellow btn-sm js-assign-from-doc" style="padding:4px 8px;font-size:11.5px;" data-idx="${origIdx}">+ Giao</button>` : ""}
+                            ${doc.outputUrl ? `<a href="${esc(doc.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">KQ nộp ↗</a>` : ""}
                             ${canEdit ? `<button type="button" class="row-del-btn js-del-doc" data-idx="${origIdx}" title="Xóa">${ICONS.close}</button>` : ""}
                           </div>
                         </td>
@@ -1141,16 +1264,21 @@
     } else if (tab === "timeline") {
       tabBody = `
         <div class="sheet-card">
+          <div class="sheet-totals strip-blue" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span>Timeline sự kiện: <strong>${wb.timeline.length} mốc chương trình</strong></span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> là mốc đó tự thành công việc giao cho thành viên &amp; đồng bộ 2 chiều!</span>
+          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="width:205px;">Khung giờ (Chọn giờ)</th>
-                  <th style="min-width:210px;">Hoạt động chính</th>
-                  <th style="width:118px;">Mảng</th>
-                  <th style="width:195px;">Phụ trách (Chọn tên)</th>
-                  <th style="width:152px;">Trạng thái</th>
-                  <th style="min-width:170px;">Ghi chú vận hành</th>
+                  <th style="width:196px;">Khung giờ</th>
+                  <th style="min-width:205px;">Hoạt động chính</th>
+                  <th style="width:104px;">Mảng</th>
+                  <th style="min-width:175px;">Phụ trách (Giao việc)</th>
+                  <th style="min-width:128px;">File làm / KQ</th>
+                  <th style="width:142px;">Trạng thái</th>
+                  <th style="min-width:155px;">Ghi chú vận hành</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1180,6 +1308,9 @@
                           </button>
                         </td>
                         <td>
+                          ${renderRowDocAndOutputCell(esc, "tl", idx, row.docUrl, row.outputUrl, canEdit)}
+                        </td>
+                        <td>
                           <select class="cell-select ${statusSelectTone(row.status)} js-tl-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                             ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                           </select>
@@ -1197,23 +1328,29 @@
     } else if (tab === "budget") {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-totals strip-yellow">
-            <span>Dự trù: <strong id="budget-total-est">${formatVnd(totalBudget)}</strong></span>
-            <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
-            <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
+          <div class="sheet-totals strip-yellow" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+              <span>Dự trù: <strong id="budget-total-est">${formatVnd(totalBudget)}</strong></span>
+              <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
+              <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
+            </div>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách mua / chi</strong> để giao trực tiếp khoản mục này cho thành viên!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="min-width:190px;">Khoản mục chi</th>
-                  <th style="width:128px;">Nhóm</th>
-                  <th style="width:68px;">SL</th>
-                  <th style="width:125px;">Đơn giá (đ)</th>
-                  <th style="width:130px;">Thành tiền</th>
-                  <th style="width:125px;">Thực chi (đ)</th>
-                  <th style="width:145px;">Trạng thái</th>
-                  <th style="min-width:160px;">Ghi chú</th>
+                  <th style="min-width:185px;">Khoản mục chi</th>
+                  <th style="width:118px;">Nhóm</th>
+                  <th style="width:62px;">SL</th>
+                  <th style="width:115px;">Đơn giá (đ)</th>
+                  <th style="width:120px;">Thành tiền</th>
+                  <th style="width:115px;">Thực chi (đ)</th>
+                  <th style="min-width:170px;">Phụ trách mua / chi</th>
+                  <th style="width:136px;">Hạn mua</th>
+                  <th style="min-width:122px;">File / Hóa đơn</th>
+                  <th style="width:138px;">Trạng thái</th>
+                  <th style="min-width:140px;">Ghi chú</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1231,8 +1368,19 @@
                         </td>
                         <td><input type="number" min="0" class="cell-input js-bg-cell" data-idx="${idx}" data-field="qty" value="${esc(row.qty)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="unitPrice" value="${esc(row.unitPrice)}" ${canEdit ? "" : "disabled"} /></td>
-                        <td style="padding-left:12px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
+                        <td style="padding-left:10px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="actual" value="${esc(row.actual)}" ${canEdit ? "" : "disabled"} /></td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="bg" data-idx="${idx}" data-dept="Event" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                          </button>
+                        </td>
+                        <td>
+                          <input type="date" class="cell-input date-pick-inp js-bg-cell" data-idx="${idx}" data-field="due" value="${esc(row.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
+                        </td>
+                        <td>
+                          ${renderRowDocAndOutputCell(esc, "bg", idx, row.docUrl, row.outputUrl, canEdit)}
+                        </td>
                         <td>
                           <select class="cell-select ${statusSelectTone(row.status)} js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                             ${["Chờ duyệt", "Đã duyệt", "Đã tạm ứng", "Đã quyết toán", "Dự phòng"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
@@ -1251,15 +1399,19 @@
     } else if (tab === "risks") {
       tabBody = `
         <div class="sheet-card">
+          <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span>Quản trị rủi ro: <strong>${wb.risks.length} tình huống</strong></span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Người trực</strong> để phân công trực tiếp thành viên phụ trách xử lý rủi ro!</span>
+          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
                   <th style="min-width:185px;">Tình huống rủi ro</th>
                   <th style="width:120px;">Mức độ</th>
-                  <th style="min-width:190px;">Cách phòng ngừa</th>
-                  <th style="min-width:195px;">Phương án dự phòng (Plan B)</th>
-                  <th style="width:185px;">Người trực (Chọn tên)</th>
+                  <th style="min-width:185px;">Cách phòng ngừa</th>
+                  <th style="min-width:190px;">Phương án dự phòng (Plan B)</th>
+                  <th style="min-width:175px;">Người trực (Giao việc)</th>
                   <th style="width:148px;">Trạng thái</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
@@ -1281,6 +1433,7 @@
                         <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="rk" data-idx="${idx}" data-dept="Event" ${canEdit ? "" : "disabled"}>
                           ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
                         </button>
+                        ${row.outputUrl ? `<div style="margin-top:4px;"><a href="${esc(row.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet">KQ nộp ↗</a></div>` : ""}
                       </td>
                       <td>
                         <select class="cell-select ${statusSelectTone(row.status)} js-rk-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
@@ -1299,19 +1452,21 @@
     } else if (tab === "checklist") {
       tabBody = `
         <div class="sheet-card">
-          <div class="sheet-totals strip-green">
+          <div class="sheet-totals strip-green" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <span>Tiến độ chuẩn bị: <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> để giao trực tiếp đầu việc này cho thành viên (kèm đính link Docs/Sheets làm việc)!</span>
           </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
                   <th style="width:52px;text-align:center;">Xong</th>
-                  <th style="min-width:215px;">Đầu việc chuẩn bị</th>
-                  <th style="width:118px;">Mảng</th>
-                  <th style="width:195px;">Phụ trách (Chọn tên)</th>
-                  <th style="width:148px;">Hạn chót (Lịch)</th>
-                  <th style="min-width:165px;">Ghi chú</th>
+                  <th style="min-width:210px;">Đầu việc chuẩn bị</th>
+                  <th style="width:108px;">Mảng</th>
+                  <th style="min-width:175px;">Phụ trách (Giao việc)</th>
+                  <th style="min-width:128px;">File làm / KQ</th>
+                  <th style="width:142px;">Hạn chót (Lịch)</th>
+                  <th style="min-width:155px;">Ghi chú</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -1333,6 +1488,9 @@
                             ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
                           </button>
                         </td>
+                        <td>
+                          ${renderRowDocAndOutputCell(esc, "ck", idx, row.docUrl, row.outputUrl, canEdit)}
+                        </td>
                         <td><input type="date" class="cell-input date-pick-inp js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
                         ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
@@ -1347,6 +1505,10 @@
     } else {
       tabBody = `
         <div class="sheet-card">
+          <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span>Khách mời · Diễn giả · BGK: <strong>${eventPartners.length} đơn vị / cá nhân</strong></span>
+            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>PR phụ trách</strong> để giao trực tiếp đầu mối liên hệ cho thành viên PR!</span>
+          </div>
           ${
             eventPartners.length === 0
               ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK hoặc Mentor cho sự kiện này</span></div>`
@@ -1359,8 +1521,8 @@
                         <th>Tổ chức</th>
                         <th>Liên hệ</th>
                         <th style="width:160px;">Trạng thái mời</th>
-                        <th style="width:180px;">PR phụ trách</th>
-                        <th style="min-width:160px;">Ghi chú</th>
+                        <th style="min-width:175px;">PR phụ trách (Giao việc)</th>
+                        <th style="min-width:160px;">Ghi chú / KQ</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1382,7 +1544,10 @@
                                 ${renderAssigneeTriggerChips(esc, state, p.prOwner, !canEdit)}
                               </button>
                             </td>
-                            <td style="white-space:pre-wrap;word-break:break-word;">${esc(p.note)}</td>
+                            <td style="white-space:pre-wrap;word-break:break-word;">
+                              ${esc(p.note)}
+                              ${p.outputUrl ? `<div style="margin-top:4px;"><a href="${esc(p.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet">KQ nộp ↗</a></div>` : ""}
+                            </td>
                           </tr>`
                         )
                         .join("")}
@@ -1457,7 +1622,13 @@
 
     bindAutoGrowTextareas(appEl);
 
-    // Bind Inline Multi-Member Picker Buttons across Timeline, Risks, Checklist & Guests!
+    const triggerWorkbookSync = (notifyNewAssignees) => {
+      if (typeof ctx.syncEventWorkbook === "function") {
+        ctx.syncEventWorkbook(Boolean(notifyNewAssignees));
+      }
+    };
+
+    // Bind Inline Multi-Member Picker Buttons across Docs, Timeline, Budget, Risks, Checklist & Guests!
     appEl.querySelectorAll(".js-mp-trigger").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1469,19 +1640,36 @@
           openInlineMemberPopover(btn, state, esc, dept, wb.timeline[idx].owner, (nextVal) => {
             wb.timeline[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
-            saveState("Đã cập nhật người phụ trách Timeline");
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã giao việc mốc Timeline cho ${nextVal}` : "Đã gỡ phân công Timeline");
+          });
+        } else if (kind === "bg") {
+          openInlineMemberPopover(btn, state, esc, dept, wb.budget[idx].owner, (nextVal) => {
+            wb.budget[idx].owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã giao khoản mục Dự trù cho ${nextVal}` : "Đã gỡ phân công Dự trù");
           });
         } else if (kind === "rk") {
           openInlineMemberPopover(btn, state, esc, dept, wb.risks[idx].owner, (nextVal) => {
             wb.risks[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
-            saveState("Đã cập nhật người trực Rủi ro");
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã giao trực Rủi ro cho ${nextVal}` : "Đã gỡ phân công Rủi ro");
           });
         } else if (kind === "ck") {
           openInlineMemberPopover(btn, state, esc, dept, wb.checklist[idx].owner, (nextVal) => {
             wb.checklist[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
-            saveState("Đã cập nhật phụ trách Checklist");
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã giao đầu việc Checklist cho ${nextVal}` : "Đã gỡ phân công Checklist");
+          });
+        } else if (kind === "doc") {
+          openInlineMemberPopover(btn, state, esc, dept, wb.docs[idx].owner, (nextVal) => {
+            wb.docs[idx].owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã phân công tài liệu cho ${nextVal}` : "Đã gỡ phân công tài liệu");
           });
         } else if (kind === "pr") {
           const pObj = state.prPartners.find((p) => p.id === btn.dataset.pid);
@@ -1489,9 +1677,28 @@
           openInlineMemberPopover(btn, state, esc, "PR", pObj.prOwner, (nextVal) => {
             pObj.prOwner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
-            saveState("Đã cập nhật PR phụ trách");
+            triggerWorkbookSync(true);
+            saveState(nextVal ? `Đã giao PR phụ trách cho ${nextVal}` : "Đã gỡ PR phụ trách");
           });
         }
+      });
+    });
+
+    // Bind Inline Working File Link Attachment (`+ Đính file`) on Timeline, Budget & Checklist!
+    appEl.querySelectorAll(".js-wb-doc-link").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const kind = btn.dataset.kind;
+        const idx = Number(btn.dataset.ref);
+        const targetRow =
+          kind === "tl" ? wb.timeline[idx] : kind === "bg" ? wb.budget[idx] : kind === "ck" ? wb.checklist[idx] : null;
+        if (!targetRow) return;
+        openInlineDocLinkPopover(btn, ev, wb, state, esc, targetRow.docUrl || "", (nextUrl) => {
+          targetRow.docUrl = nextUrl;
+          triggerWorkbookSync(false);
+          saveState(nextUrl ? "Đã đính kèm link file làm việc!" : "Đã gỡ link file làm việc");
+          renderApp();
+        });
       });
     });
 
@@ -1503,6 +1710,7 @@
         const sVal = rowTr.querySelector('[data-part="start"]').value;
         const eVal = rowTr.querySelector('[data-part="end"]').value;
         wb.timeline[idx].time = sVal && eVal ? `${sVal} – ${eVal}` : sVal || eVal || "";
+        triggerWorkbookSync(false);
         saveState("Đã lưu khung giờ Timeline");
       });
     });
@@ -1521,6 +1729,7 @@
       el.addEventListener("change", () => {
         if (me.role !== "admin") return;
         ev[el.dataset.field] = el.value;
+        triggerWorkbookSync(false);
         saveState("Đã lưu thông tin Tổng quan sự kiện");
       });
     });
@@ -1539,6 +1748,7 @@
             }
           }
         }
+        triggerWorkbookSync(false);
         saveState("Đã lưu mốc Timeline");
       });
     });
@@ -1546,17 +1756,19 @@
       btn.addEventListener("click", () => {
         pushUndo("Đã xóa mốc Timeline");
         wb.timeline.splice(Number(btn.dataset.idx), 1);
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
     });
 
     appEl.querySelectorAll(".js-bg-cell").forEach((el) => {
-      const handler = () => {
+      const handler = (evObj) => {
         const idx = Number(el.dataset.idx);
         const f = el.dataset.field;
         wb.budget[idx][f] = f === "qty" || f === "unitPrice" || f === "actual" ? Number(el.value) || 0 : el.value;
         if (el.tagName === "SELECT" && f === "status") applyLiveSelectTone(el, false);
+        if (evObj && evObj.type === "change") triggerWorkbookSync(false);
         saveState();
         const line = (Number(wb.budget[idx].qty) || 0) * (Number(wb.budget[idx].unitPrice) || 0);
         const lineEl = appEl.querySelector(`.js-bg-line-total[data-idx="${idx}"]`);
@@ -1574,6 +1786,7 @@
       btn.addEventListener("click", () => {
         pushUndo("Đã xóa khoản mục chi");
         wb.budget.splice(Number(btn.dataset.idx), 1);
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
@@ -1583,6 +1796,7 @@
       el.addEventListener("change", () => {
         wb.risks[Number(el.dataset.idx)][el.dataset.field] = el.value;
         if (el.tagName === "SELECT") applyLiveSelectTone(el, false);
+        triggerWorkbookSync(false);
         saveState("Đã lưu bảng rủi ro");
       });
     });
@@ -1590,6 +1804,7 @@
       btn.addEventListener("click", () => {
         pushUndo("Đã xóa dòng rủi ro");
         wb.risks.splice(Number(btn.dataset.idx), 1);
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
@@ -1599,6 +1814,8 @@
       cb.addEventListener("change", () => {
         pushUndo(cb.checked ? "Đã đánh dấu hoàn thành" : "Đã bỏ đánh dấu");
         wb.checklist[Number(cb.dataset.idx)].done = cb.checked;
+        wb.checklist[Number(cb.dataset.idx)].taskStatus = cb.checked ? "Hoàn thành" : "Đang làm";
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
@@ -1615,6 +1832,7 @@
             mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
           }
         }
+        triggerWorkbookSync(false);
         saveState("Đã lưu Checklist");
       });
     });
@@ -1622,6 +1840,7 @@
       btn.addEventListener("click", () => {
         pushUndo("Đã xóa đầu việc Checklist");
         wb.checklist.splice(Number(btn.dataset.idx), 1);
+        triggerWorkbookSync(false);
         saveState();
         renderApp();
       });
@@ -1633,6 +1852,7 @@
         if (found) {
           found.status = sel.value;
           applyLiveSelectTone(sel, false);
+          triggerWorkbookSync(false);
           saveState("Đã cập nhật trạng thái khách mời");
         }
       });
@@ -1670,10 +1890,17 @@
     appEl.querySelectorAll(".js-pocket-assign").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.preventDefault();
+        e.stopPropagation();
         const idx = Number(btn.dataset.idx);
-        if (wb.docs[idx] && ctx.openTaskModalFromDoc) {
-          ctx.openTaskModalFromDoc(ev, wb.docs[idx]);
-        }
+        const docItem = wb.docs[idx];
+        if (!docItem) return;
+        const dept = ["Event", "HR", "PR", "Inno"].includes(docItem.team) ? docItem.team : "Event";
+        openInlineMemberPopover(btn, state, esc, dept, docItem.owner || "", (nextVal) => {
+          docItem.owner = nextVal;
+          btn.textContent = nextVal ? `Phụ trách: ${shortPersonName(nextVal.split(",")[0])}` : "+ Phân công";
+          triggerWorkbookSync(true);
+          saveState(nextVal ? `Đã phân công tài liệu cho ${nextVal}` : "Đã gỡ phân công tài liệu");
+        });
       });
     });
 
@@ -1684,6 +1911,7 @@
         if (!wb.docs[idx]) return;
         pushUndo(`Đã xóa tài liệu "${wb.docs[idx].title || ""}"`);
         wb.docs.splice(idx, 1);
+        triggerWorkbookSync(false);
         saveState("Đã xóa tài liệu");
         renderApp();
       });
@@ -1719,6 +1947,7 @@
         title: titleVal || `${guessed.short} — ${ev.name}`,
         category: catEl ? catEl.value : DOC_CATEGORIES[0],
         team: teamEl ? teamEl.value : "Chung",
+        owner: "",
         visibility: visEl ? visEl.value : "all",
         url: urlVal,
         note: "",
@@ -1743,6 +1972,7 @@
         const f = el.dataset.field;
         if (!wb.docs[idx]) return;
         wb.docs[idx][f] = el.value;
+        triggerWorkbookSync(false);
         saveState("Đã lưu cập nhật tài liệu");
         if (f === "url" || f === "visibility") renderApp();
       });
@@ -1754,6 +1984,7 @@
         if (!wb.docs[idx]) return;
         pushUndo(`Đã xóa tài liệu "${wb.docs[idx].title || ""}"`);
         wb.docs.splice(idx, 1);
+        triggerWorkbookSync(false);
         saveState("Đã xóa link tài liệu");
         renderApp();
       });
@@ -2301,6 +2532,7 @@
         if (item) {
           item.status = sel.value;
           applyLiveSelectTone(sel, false);
+          if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(false);
           saveState(`Đã lưu trạng thái "${item.name}"`);
         }
       });
@@ -2313,6 +2545,7 @@
         openInlineMemberPopover(btn, state, esc, "PR", item.prOwner, (nextVal) => {
           item.prOwner = nextVal;
           btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+          if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(true);
           saveState(`Đã cập nhật PR phụ trách "${item.name}"`);
         });
       });
@@ -2323,6 +2556,7 @@
         const target = state.prPartners.find((p) => p.id === btn.dataset.id);
         pushUndo(`Đã xóa "${target ? target.name : "đối tác"}"`);
         state.prPartners = state.prPartners.filter((p) => p.id !== btn.dataset.id);
+        if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(false);
         saveState();
         renderApp();
       });
