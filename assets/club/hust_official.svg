@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="440" viewBox="0 0 320 440">
+  <!-- Official HUST Crimson Vertical Block (#CE1628) -->
+  <rect x="10" y="10" width="300" height="420" rx="8" fill="#CE1628" />
+  <rect x="22" y="22" width="276" height="396" rx="4" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.92" />
+
+  <!-- Upper White Circular Emblem Field -->
+  <circle cx="160" cy="168" r="106" fill="#FFFFFF" />
+  <circle cx="160" cy="168" r="98" fill="#CE1628" />
+
+  <!-- 5-Pointed Gold Star (#F3C108) in Upper Right of Crimson Circle -->
+  <polygon
+    points="206,96 211,110 226,110 214,119 218,133 206,124 194,133 198,119 186,110 201,110"
+    fill="#F3C108"
+  />
+
+  <!-- Golden Industrial Gear (Bánh răng trung tâm) -->
+  <g transform="translate(160,174)">
+    <circle cx="0" cy="0" r="38" fill="#F3C108" />
+    <!-- 12 Gear Teeth -->
+    <g fill="#F3C108">
+      <rect x="-7" y="-48" width="14" height="14" rx="1" />
+      <rect x="-7" y="34" width="14" height="14" rx="1" />
+      <rect x="-48" y="-7" width="14" height="14" rx="1" />
+      <rect x="34" y="-7" width="14" height="14" rx="1" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(30)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(60)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(120)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(150)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(210)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(240)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(300)" />
+      <rect x="-7" y="-48" width="14" height="14" rx="1" transform="rotate(330)" />
+    </g>
+    <circle cx="0" cy="0" r="24" fill="#CE1628" />
+    <circle cx="0" cy="0" r="8" fill="#F3C108" />
+  </g>
+
+  <!-- Iconic Angled Drafting Compass (Chiếc Compa nghiêng vươn cao) -->
+  <g transform="translate(152,158) rotate(-14)">
+    <!-- Top Handle -->
+    <rect x="-4" y="-82" width="8" height="18" rx="2" fill="#FFFFFF" />
+    <!-- Hinge Head -->
+    <circle cx="0" cy="-60" r="10" fill="#FFFFFF" />
+    <circle cx="0" cy="-60" r="4" fill="#CE1628" />
+    <!-- Left & Right Compass Legs straddling the Gear -->
+    <polygon points="-6,-54 -28,46 -17,48 0,-46" fill="#FFFFFF" />
+    <polygon points="6,-54 28,46 17,48 0,-46" fill="#FFFFFF" />
+    <!-- Crossbar -->
+    <rect x="-20" y="-8" width="40" height="5" rx="2" fill="#F3C108" />
+  </g>
+
+  <!-- Open White Book at Bottom of Medallion (Cuốn sách mở rộng 2 trang) -->
+  <path
+    d="M 88,214 Q 124,202 160,220 Q 196,202 232,214 L 226,242 Q 194,228 160,246 Q 126,228 94,242 Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M 94,246 Q 126,233 160,250 Q 194,233 226,246"
+    fill="none"
+    stroke="#F3C108"
+    stroke-width="5"
+  />
+  <line x1="160" y1="219" x2="160" y2="248" stroke="#CE1628" stroke-width="3" />
+
+  <!-- Official HUST Typography Below Emblem -->
+  <text
+    x="160"
+    y="328"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="'Google Sans', 'Plus Jakarta Sans', Arial, sans-serif"
+    font-weight="900"
+    font-size="34"
+    letter-spacing="1.5"
+  >BÁCH KHOA</text>
+  <text
+    x="160"
+    y="362"
+    text-anchor="middle"
+    fill="#F3C108"
+    font-family="'Google Sans', 'Plus Jakarta Sans', Arial, sans-serif"
+    font-weight="800"
+    font-size="22"
+    letter-spacing="4"
+  >HÀ NỘI · HUST</text>
+  <rect x="64" y="380" width="192" height="4" rx="2" fill="#FFFFFF" opacity="0.85" />
+  <text
+    x="160"
+    y="404"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="'Google Sans', Arial, sans-serif"
+    font-weight="700"
+    font-size="14"
+    letter-spacing="2"
+    opacity="0.92"
+  >EST. 1956</text>
+</svg>

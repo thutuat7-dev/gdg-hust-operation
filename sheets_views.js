@@ -389,8 +389,8 @@
                 </div>
               </div>
               <div class="dossier-field-box">
-                <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện</label>
-                <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${canEdit ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
+                <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện ${me.role !== "admin" ? "(Do Trưởng ban thiết lập)" : ""}</label>
+                <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
               </div>
             </div>
 
@@ -738,13 +738,13 @@
 
           <div class="dossier-head-right">
             ${
-              canEdit
+              me.role === "admin"
                 ? `<select id="dossier-status-select" class="select-clean ${statusSelectTone(ev.status)}" aria-label="Đổi trạng thái sự kiện">
                      ${EVENT_STATUSES.map((st) => `<option value="${esc(st)}" ${ev.status === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
                    </select>`
                 : `<span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>`
             }
-            ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Sheet gốc ${ICONS.external}</a>` : ""}
+            ${me.role === "admin" && ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Sheet gốc ${ICONS.external}</a>` : ""}
             ${
               me.role === "admin"
                 ? `<button type="button" class="btn btn-sm js-edit-event" data-event-id="${esc(ev.id)}">${ICONS.settings}<span>Sửa & Phân quyền</span></button>`
@@ -843,6 +843,7 @@
 
     appEl.querySelectorAll(".js-dos-meta").forEach((el) => {
       el.addEventListener("change", () => {
+        if (me.role !== "admin") return;
         ev[el.dataset.field] = el.value;
         saveState("Đã lưu thông tin Tổng quan sự kiện");
       });

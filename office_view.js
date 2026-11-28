@@ -4,148 +4,141 @@
   const { ICONS } = window.GDG_ART;
 
   // ============================================================================
-  // GDG-HUST LIGHT-PIXEL 3D ISOMETRIC CLUBHOUSE OFFICE (Three.js r160 + GSAP 3.12)
-  // - Harmonized with GDG-HUST Pixel / Neo-Brutalist Identity ("Pixel nhẹ")
-  // - Authentic Club Pixel Mascots from @[Design] (`blackHat`, `hust` hoodie, `cat`)
-  // - 2 Cutaway Walls: 1 Official GDG-HUST Logo Signboard + 1 Official HUST Crest
-  // - Wall Shelves, Bookcases, Wall Kanban/Notice & Schedule Boards
-  // - Live Walking / Social Visiting & Greeting + Strict Member Data Privacy
+  // GDG-HUST ISOMETRIC PIXEL ROLEPLAY OFFICE ("NHẬP VAI VÀO CÔNG TY")
+  // - Cozy Borderless Isometric Pixel-Art Room (Zero harsh black 3D outlines!)
+  // - All 12 Characters wear Official `blackHat` Top Hat + Official Pixel Hands/Arms
+  //   (`char_nohand`, `char_stand`, `arms_down`, `arms_hello`, `arms_hooray`)
+  // - 1 Official `GDG on Campus · HUST` Wall Logo + 1 Official `HUST` Bách Khoa Emblem
+  // - Wall Titles Painted Directly on Wall Boards (Zero floating pill clutter!)
+  // - True Single-Body RPG Movement:
+  //     * Walking away IMMEDIATELY vacates your own desk (no duplicate clone!)
+  //     * Actions/Popups ONLY appear AFTER your character physically arrives!
+  //     * Deep Personal Workspace (`không gian sâu`) ONLY opens when clicking YOURSELF!
+  //     * Admin walking to a member -> Arrival opens Quick Assign / Nudge / Chat card
+  //     * Member walking to an online member -> Arrival opens Wave & Live Quick Chat!
+  //     * Bottom 12-member status bar hidden for regular members!
   // ============================================================================
 
-  const PRESENCE_KEY = "gdg-hust-ope-3d-presence-v16";
+  const PRESENCE_KEY = "gdg-hust-ope-px-presence-v17";
   const PRESENCE_TTL = 45000;
-  const TAB_ID = "tab3d_" + Math.random().toString(36).slice(2, 10);
+  const TAB_ID = "tabpx_" + Math.random().toString(36).slice(2, 10);
 
   let presenceBus = null;
   try {
     if (typeof BroadcastChannel !== "undefined") {
-      presenceBus = new BroadcastChannel("gdg_hust_3d_studio_v16");
+      presenceBus = new BroadcastChannel("gdg_hust_px_office_v17");
     }
   } catch (_e) {
     presenceBus = null;
   }
 
-  // Exact 4 Department Color Palettes Matching GDG-HUST Brand Colors
+  // 4 Department Palettes (Soft Pixel Rugs + Vibrant Department Shorts/Hatband on `blackHat`)
   const ZONE_PALETTES = {
     admin: {
-      zoneMeshName: "zone_lead",
       title: "Trưởng Ban",
-      islandHex: 0xffe89c,
-      padHex: 0xffd54f,
-      wallHex: 0xfff5cc,
-      hoodieCss: "#1E1F22", // Classic BlackHat GDG Mascot with Gold Trim & Shorts!
-      accentCss: "#FFBB00",
-      shortsCss: "#FFBB00",
-      styleType: "tophat",
-      screenHex: 0xffe078,
-      cssChipBg: "#FFF5CC",
-      cssDot: "#FFBB00",
+      rugFill: "#FFF3C4",
+      rugEdge: "#F2D479",
+      rugDot: "#F7E297",
+      accentHex: "#FFBB00",
+      rgb: [255, 187, 0],
+      chipBg: "#FFF5CC",
       badgeCls: "badge-yellow",
     },
     HR: {
-      zoneMeshName: "zone_hr",
       title: "Mảng HR",
-      islandHex: 0xc8f0d4,
-      padHex: 0x72d68a,
-      wallHex: 0xe6f7eb,
-      hoodieCss: "#3EBC5C", // HR Green Pixel Hoodie Mascot
-      accentCss: "#187935",
-      shortsCss: "#1E1F22",
-      styleType: "hoodie_gdg",
-      screenHex: 0x72d68a,
-      cssChipBg: "#E6F7EB",
-      cssDot: "#3EBC5C",
+      rugFill: "#E1F6E8",
+      rugEdge: "#9CE0B2",
+      rugDot: "#C5EDD2",
+      accentHex: "#3EBC5C",
+      rgb: [62, 188, 92],
+      chipBg: "#E6F7EB",
       badgeCls: "badge-green",
     },
     Event: {
-      zoneMeshName: "zone_event",
       title: "Mảng Event",
-      islandHex: 0xcbe0ff,
-      padHex: 0x7db4ff,
-      wallHex: 0xe8f2ff,
-      hoodieCss: "#428EFF", // Event Blue Pixel Top-Hat / Hoodie Mascot
-      accentCss: "#1B5fd6",
-      shortsCss: "#1E1F22",
-      styleType: "tophat_color",
-      screenHex: 0x7db4ff,
-      cssChipBg: "#E8F2FF",
-      cssDot: "#428EFF",
+      rugFill: "#E2EEFF",
+      rugEdge: "#99C2FF",
+      rugDot: "#C8DFFF",
+      accentHex: "#428EFF",
+      rgb: [66, 142, 255],
+      chipBg: "#E8F2FF",
       badgeCls: "badge-blue",
     },
     PR: {
-      zoneMeshName: "zone_pr",
       title: "Mảng PR",
-      islandHex: 0xffd5d1,
-      padHex: 0xff8c83,
-      wallHex: 0xffecea,
-      hoodieCss: "#FF5145", // PR Red HUST/GDG Pixel Hoodie Mascot (`hust.png` style!)
-      accentCss: "#B8251B",
-      shortsCss: "#1E1F22",
-      styleType: "hoodie_hust",
-      screenHex: 0xff8c83,
-      cssChipBg: "#FFECEA",
-      cssDot: "#FF5145",
+      rugFill: "#FFE8E5",
+      rugEdge: "#FFA8A0",
+      rugDot: "#FFD1CC",
+      accentHex: "#FF5145",
+      rgb: [255, 81, 69],
+      chipBg: "#FFECEA",
       badgeCls: "badge-red",
     },
   };
 
-  const ZONE_ISLANDS_LAYOUT = [
-    { key: "admin", meshName: "zone_lead", x: -4.6, z: -3.1, w: 5.5, d: 3.6 },
-    { key: "HR", meshName: "zone_hr", x: -4.6, z: 3.1, w: 5.5, d: 3.6 },
-    { key: "Event", meshName: "zone_event", x: 3.5, z: -1.5, w: 8.3, d: 6.4 },
-    { key: "PR", meshName: "zone_pr", x: 2.3, z: 4.3, w: 5.5, d: 3.5 },
+  // Isometric Grid Coordinates (gx: 0..18 along right wall, gy: 0..14 along left wall)
+  const ZONE_RUGS = [
+    { key: "admin", gx: 2.2, gy: 2.3, gw: 5.2, gh: 3.4, label: "PHÒNG TRƯỞNG BAN" },
+    { key: "HR", gx: 2.2, gy: 7.4, gw: 5.2, gh: 3.4, label: "MẢNG HR" },
+    { key: "Event", gx: 8.8, gy: 2.1, gw: 8.2, gh: 6.4, label: "MẢNG EVENT" },
+    { key: "PR", gx: 9.0, gy: 9.8, gw: 5.2, gh: 3.2, label: "MẢNG PR" },
   ];
 
   const DESK_SLOTS = {
     admin: [
-      { code: "L-01", x: -5.9, z: -3.1 },
-      { code: "L-02", x: -3.3, z: -3.1 },
+      { code: "L-01", gx: 3.5, gy: 3.9 },
+      { code: "L-02", gx: 6.0, gy: 3.9 },
     ],
     HR: [
-      { code: "HR-01", x: -5.9, z: 3.1 },
-      { code: "HR-02", x: -3.3, z: 3.1 },
+      { code: "HR-01", gx: 3.5, gy: 9.0 },
+      { code: "HR-02", gx: 6.0, gy: 9.0 },
     ],
     Event: [
-      { code: "E-01", x: 0.9, z: -3.1 },
-      { code: "E-02", x: 3.5, z: -3.1 },
-      { code: "E-03", x: 6.1, z: -3.1 },
-      { code: "E-04", x: 0.9, z: 0.1 },
-      { code: "E-05", x: 3.5, z: 0.1 },
-      { code: "E-06", x: 6.1, z: 0.1 },
+      { code: "E-01", gx: 10.0, gy: 3.4 },
+      { code: "E-02", gx: 12.8, gy: 3.4 },
+      { code: "E-03", gx: 15.6, gy: 3.4 },
+      { code: "E-04", gx: 10.0, gy: 6.9 },
+      { code: "E-05", gx: 12.8, gy: 6.9 },
+      { code: "E-06", gx: 15.6, gy: 6.9 },
     ],
     PR: [
-      { code: "PR-01", x: 1.0, z: 4.3 },
-      { code: "PR-02", x: 3.6, z: 4.3 },
+      { code: "PR-01", gx: 10.3, gy: 11.2 },
+      { code: "PR-02", gx: 12.8, gy: 11.2 },
     ],
   };
 
-  const PERIMETER_PROPS = [
-    { id: "vault", meshName: "prop_vault", label: "Két Phân Quyền", x: -7.8, yPill: 2.15, z: -6.5, dot: "#FFBB00" },
-    { id: "roadmap", meshName: "prop_roadmap", label: "Bảng Lịch Sự Kiện", x: -9.85, yPill: 2.65, z: -2.6, dot: "#428EFF" },
-    { id: "keeptrack", meshName: "prop_keeptrack", label: "Tủ Sách KeepTrack", x: -9.15, yPill: 1.05, z: 3.4, dot: "#3EBC5C" },
-    { id: "kanban", meshName: "prop_kanban", label: "Bảng Việc & Thông Báo", x: 4.5, yPill: 1.45, z: -7.45, dot: "#FF5145" },
-    { id: "pr_hub", meshName: "prop_pr_hub", label: "Góc Họp & Mèo CLB", x: 6.8, yPill: 1.25, z: 4.3, dot: "#FF5145" },
+  // Wall & Corner Interactive Stations (Labels painted directly onto the walls — zero floating pills!)
+  const WALL_STATIONS = [
+    { id: "vault", title: "KÉT QUYỀN", gx: 1.5, gy: 1.3, standGx: 2.5, standGy: 2.1 },
+    { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.3, standGx: 1.6, standGy: 4.5 },
+    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 7.0, standGx: 1.8, standGy: 7.2 },
+    { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 12.8, gy: 0.4, standGx: 12.6, standGy: 1.7 },
+    { id: "pr_hub", title: "GÓC HỌP & MÈO CLB", gx: 15.8, gy: 10.8, standGx: 14.8, standGy: 10.9 },
   ];
 
-  const GREETING_PRESETS = [
-    { id: "hi", btn: "Chào cậu nhé!", text: "Chào cậu nhé! Chúc ca trực năng suất nha!" },
-    { id: "cheer", btn: "Cố chạy việc nha!", text: "Cố chạy deadline nhé, cần hỗ trợ cứ hú mình!" },
-    { id: "meet", btn: "Họp nhanh 5p!", text: "Rảnh qua góc bàn trao đổi nhanh 5 phút nhé!" },
-    { id: "highfive", btn: "Hooray đập tay!", text: "Hooray! Phối hợp đỉnh quá người anh em!" },
+  const QUICK_CHAT_PRESETS = [
+    "Chào cậu nhé! Hôm nay chạy việc mượt nha!",
+    "Đang làm đầu việc gì thế cậu ơi?",
+    "Rảnh ghé góc sofa họp nhanh 5 phút nhé!",
+    "Cố lên nha, xong sớm đi trà chanh Bách Khoa!",
   ];
 
   const runtime = {
-    activeEngine: null,
-    focusedDeskCode: null,
-    visitingDeskCode: null,
-    activePropId: null,
-    panelTab: "personal",
+    activeCleanup: null,
     simulatedOnline: {},
-    customGlbName: "",
-    activeSpeech: null,
+    meAtOwnDesk: true,
+    meGx: null,
+    meGy: null,
+    mePose: "stand", // 'stand' | 'walk1' | 'walk2' | 'hello' | 'hooray'
+    colleagueWaveCode: null,
+    inDeepWorkspace: false, // TRUE ONLY when at own desk & zoomed into personal workspace!
+    arrivedTarget: null, // { type: 'desk', code } | { type: 'station', id } | null
+    panelTab: "personal",
+    speechBubbles: [], // [{ gx, gy, author, text, expiresAt }]
+    clickRipple: null, // { gx, gy, expiresAt }
   };
 
-  // ---------- Online / +Vào / Rời Presence State ----------
+  // ---------- Online Presence ----------
   function getOnlineSet(currentMeId) {
     const now = Date.now();
     let map = {};
@@ -210,13 +203,6 @@
     return task.owner === person.id || task.support === person.id;
   }
 
-  // ---------- STRICT PRIVACY / RBAC HELPERS ----------
-  function canAccessDeskData(me, targetPerson) {
-    if (!me || !targetPerson) return false;
-    if (me.role === "admin") return true;
-    return me.id === targetPerson.id;
-  }
-
   function canAccessPropData(me, propId) {
     if (!me) return false;
     if (me.role === "admin") return true;
@@ -242,1078 +228,146 @@
     });
   }
 
-  // ============================================================================
-  // AUTHENTIC CLUB PIXEL CHARACTER SPRITE ENGINE (`blackHat` & `hust` from @[Design]!)
-  // Draws razor-sharp 32x44 pixel sprites on Canvas (for 3D NearestFilter planes)
-  // AND matching crisp SVG (for #people ID cards & side panel avatars).
-  // ============================================================================
-  function drawClubPixelCharacterCanvas(pal, pose) {
-    // pose: 'idle' | 'walk1' | 'walk2' | 'hooray' | 'seated'
-    const c = document.createElement("canvas");
-    c.width = 32;
-    c.height = 44;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-
-    const px = (x, y, w, h, col) => {
-      g.fillStyle = col;
-      g.fillRect(x, y, w, h);
-    };
-
-    const hasTopHat = pal.styleType === "tophat" || pal.styleType === "tophat_color";
-    const isHustPrint = pal.styleType === "hoodie_hust";
-    const hoodie = pal.hoodieCss;
-    const shade = pal.accentCss;
-    const shorts = pal.shortsCss;
-
-    if (hasTopHat) {
-      // Iconic Pixel Top Hat (`blackHat.png` from @[Design]!)
-      px(10, 2, 12, 9, "#111215"); // Crown
-      px(17, 3, 3, 1, "#FFFFFF"); // White L-highlight top
-      px(19, 3, 1, 5, "#FFFFFF"); // White L-highlight vertical
-      px(11, 9, 6, 1, pal.styleType === "tophat" ? "#FFBB00" : "#FFFFFF"); // Hatband
-      px(18, 9, 2, 1, "#FFFFFF");
-      px(6, 11, 20, 2, "#111215"); // Wide Hat Brim
-      // White Pixel Square Head + Black Outline + `| |` Vertical Eyes
-      px(9, 13, 14, 9, "#111215");
-      px(10, 14, 12, 7, "#FFFFFF");
-      px(10, 13, 12, 1, "#B8BCC4"); // Brim shadow
-      px(13, 16, 2, 3, "#111215"); // Left eye `|`
-      px(17, 16, 2, 3, "#111215"); // Right eye `|`
-    } else {
-      // Iconic Rounded Pixel Hood (`hust.png` from @[Design]!)
-      px(10, 5, 12, 2, "#111215");
-      px(8, 7, 16, 15, "#111215");
-      px(9, 7, 14, 14, hoodie);
-      px(10, 8, 12, 2, shade);
-      // White Pixel Face inside Hood + `| |` Vertical Eyes
-      px(11, 10, 10, 9, "#FFFFFF");
-      px(19, 11, 2, 7, "#DCDEE4"); // Right face pixel shading like `hust.png`
-      px(13, 13, 2, 3, "#111215"); // Left eye `|`
-      px(17, 13, 2, 3, "#111215"); // Right eye `|`
-    }
-
-    // Oversized Pixel Hoodie Body (`GDG` + 4-color `< >` OR `HUST` pixel chest print!)
-    px(8, 22, 16, 12, "#111215");
-    px(9, 23, 14, 10, hoodie);
-
-    // Arms Pose (`hooray.png` / `hello.png` raised pixel arms vs resting/typing arms!)
-    if (pose === "hooray") {
-      // Both pixel arms raised high (`hooray.png`!)
-      px(4, 14, 4, 11, "#111215");
-      px(5, 16, 2, 8, hoodie);
-      px(4, 14, 3, 2, "#FFFFFF"); // Left pixel hand
-      px(24, 14, 4, 11, "#111215");
-      px(25, 16, 2, 8, hoodie);
-      px(25, 14, 3, 2, "#FFFFFF"); // Right pixel hand
-    } else {
-      // Stepped pixel sleeves (`blackHat.png` / `hust.png`)
-      px(6, 24, 3, 8, "#111215");
-      px(7, 25, 2, 6, hoodie);
-      px(6, 31, 3, 2, "#FFFFFF"); // Left cuff/hand
-      px(23, 24, 3, 8, "#111215");
-      px(23, 25, 2, 6, hoodie);
-      px(23, 31, 3, 2, "#FFFFFF"); // Right cuff/hand
-    }
-
-    if (isHustPrint) {
-      // Crisp pixel `H U S T` chest lettering (`hust.png`)
-      px(10, 25, 1, 3, "#FFFFFF");
-      px(12, 25, 1, 3, "#FFFFFF");
-      px(11, 26, 1, 1, "#FFFFFF"); // H
-      px(14, 25, 1, 3, "#FFFFFF");
-      px(16, 25, 1, 3, "#FFFFFF");
-      px(15, 27, 1, 1, "#FFFFFF"); // U
-      px(18, 25, 2, 1, "#FFFFFF");
-      px(18, 26, 2, 1, "#FFFFFF");
-      px(18, 27, 2, 1, "#FFFFFF"); // S
-      px(21, 25, 3, 1, "#FFFFFF");
-      px(22, 26, 1, 2, "#FFFFFF"); // T
-    } else {
-      // Crisp pixel `G D G` + 4-color `< >` chest mark (`blackHat.png`!)
-      px(11, 24, 3, 4, "#FFFFFF");
-      px(12, 25, 1, 2, hoodie); // G
-      px(15, 24, 3, 4, "#FFFFFF");
-      px(16, 25, 1, 2, hoodie); // D
-      px(19, 24, 3, 4, "#FFFFFF");
-      px(20, 25, 1, 2, hoodie); // G
-      // 4-Color Google `< >` Pixel Pixels below GDG!
-      px(13, 29, 2, 1, "#FF5145");
-      px(12, 30, 1, 1, "#428EFF");
-      px(13, 31, 2, 1, "#428EFF");
-      px(17, 29, 2, 1, "#3EBC5C");
-      px(19, 30, 1, 1, "#3EBC5C");
-      px(17, 31, 2, 1, "#FFBB00");
-    }
-
-    if (pose !== "seated") {
-      // Shorts (`blackHat.png`)
-      px(10, 33, 12, 4, "#111215");
-      px(11, 33, 10, 3, shorts);
-      px(15, 34, 2, 3, "#111215");
-
-      // Stick Pixel Legs + Pixel Boots (animated on walk1/walk2!)
-      const lOff = pose === "walk1" ? -1 : pose === "walk2" ? 1 : 0;
-      const rOff = -lOff;
-
-      // Left leg & boot
-      px(12, 37, 2, 3 + Math.min(0, lOff), "#111215");
-      px(10, 40 + lOff, 5, 3, "#111215");
-      px(11, 41 + lOff, 2, 1, "#FFFFFF");
-
-      // Right leg & boot
-      px(18, 37, 2, 3 + Math.min(0, rOff), "#111215");
-      px(17, 40 + rOff, 5, 3, "#111215");
-      px(19, 41 + rOff, 2, 1, "#FFFFFF");
-    } else {
-      // Seated lower torso behind desk
-      px(10, 33, 12, 4, "#111215");
-      px(11, 33, 10, 3, shorts);
-    }
-
-    return c;
-  }
-
-  // Exported SVG Avatar for `#people` ID Cards & `#home` Side Panel — Exact Club Mascot Style!
+  // ---------- Exported SVG Avatar (`blackHat` Top Hat + Pixel Hands for ALL 12 Members!) ----------
   function renderPixelCharacterSvg(person, size) {
     const sz = size || 48;
     const zk = getZoneKey(person);
     const pal = ZONE_PALETTES[zk];
-    const hasTopHat = pal.styleType === "tophat" || pal.styleType === "tophat_color";
-    const bg = pal.cssChipBg;
-    const hoodie = pal.hoodieCss;
-    const shorts = pal.shortsCss;
-
     return `
-      <svg viewBox="0 0 32 36" width="${sz}" height="${sz}" aria-hidden="true" style="display:block;shape-rendering:crispEdges;">
-        <rect x="1" y="1" width="30" height="34" rx="3" fill="${bg}" stroke="#1E1F22" stroke-width="1.5" />
-        ${
-          hasTopHat
-            ? `<rect x="10" y="3" width="12" height="8" fill="#111215" />
-               <rect x="17" y="4" width="3" height="1" fill="#FFFFFF" />
-               <rect x="19" y="4" width="1" height="4" fill="#FFFFFF" />
-               <rect x="11" y="9" width="6" height="1" fill="${pal.accentCss}" />
-               <rect x="6" y="11" width="20" height="2" fill="#111215" />
-               <rect x="9" y="13" width="14" height="8" fill="#111215" />
-               <rect x="10" y="14" width="12" height="6" fill="#FFFFFF" />
-               <rect x="13" y="16" width="2" height="3" fill="#111215" />
-               <rect x="17" y="16" width="2" height="3" fill="#111215" />`
-            : `<rect x="9" y="5" width="14" height="15" fill="#111215" />
-               <rect x="10" y="6" width="12" height="13" fill="${hoodie}" />
-               <rect x="11" y="9" width="10" height="8" fill="#FFFFFF" />
-               <rect x="13" y="12" width="2" height="3" fill="#111215" />
-               <rect x="17" y="12" width="2" height="3" fill="#111215" />`
-        }
-        <!-- Pixel Hoodie Body -->
-        <rect x="7" y="21" width="18" height="9" fill="#111215" />
-        <rect x="8" y="22" width="16" height="7" fill="${hoodie}" />
-        <!-- GDG / < > Pixel Chest Emblem -->
-        <rect x="11" y="23" width="2" height="2" fill="#FFFFFF" />
-        <rect x="15" y="23" width="2" height="2" fill="#FFFFFF" />
-        <rect x="19" y="23" width="2" height="2" fill="#FFFFFF" />
-        <rect x="13" y="26" width="2" height="1.5" fill="#FF5145" />
-        <rect x="12" y="27" width="2" height="1.5" fill="#428EFF" />
-        <rect x="17" y="26" width="2" height="1.5" fill="#3EBC5C" />
-        <rect x="18" y="27" width="2" height="1.5" fill="#FFBB00" />
-        <!-- Pixel Shorts & Boots -->
-        <rect x="10" y="30" width="12" height="3" fill="${shorts}" />
-        <rect x="11" y="33" width="4" height="2" fill="#111215" />
-        <rect x="17" y="33" width="4" height="2" fill="#111215" />
+      <svg viewBox="0 0 36 40" width="${sz}" height="${sz}" aria-hidden="true" style="display:block;shape-rendering:crispEdges;">
+        <rect x="1" y="1" width="34" height="38" rx="5" fill="${pal.chipBg}" />
+        <!-- Iconic Pixel Top Hat (All Members!) -->
+        <rect x="12" y="3" width="12" height="8" fill="#18191C" />
+        <rect x="19" y="4" width="3" height="1" fill="#FFFFFF" />
+        <rect x="21" y="4" width="1" height="4" fill="#FFFFFF" />
+        <rect x="13" y="9" width="6" height="1.2" fill="${pal.accentHex}" />
+        <rect x="20" y="9" width="2" height="1.2" fill="#FFFFFF" />
+        <rect x="8" y="11" width="20" height="2" fill="#18191C" />
+        <!-- Pixel White Face + | | Eyes -->
+        <rect x="11" y="13" width="14" height="8" fill="#18191C" />
+        <rect x="12" y="14" width="12" height="6" fill="#FFFFFF" />
+        <rect x="15" y="15.5" width="2" height="3" fill="#18191C" />
+        <rect x="19" y="15.5" width="2" height="3" fill="#18191C" />
+        <!-- Curved Pixel Arms + White Cuffed Hands -->
+        <rect x="6" y="23" width="4" height="8" fill="#18191C" />
+        <rect x="7" y="30" width="3" height="2" fill="#FFFFFF" />
+        <rect x="26" y="23" width="4" height="8" fill="#18191C" />
+        <rect x="26" y="30" width="3" height="2" fill="#FFFFFF" />
+        <!-- GDG Pixel Hoodie -->
+        <rect x="10" y="21" width="16" height="10" fill="#18191C" />
+        <rect x="13" y="23" width="2" height="2" fill="#FFFFFF" />
+        <rect x="17" y="23" width="2" height="2" fill="#FFFFFF" />
+        <rect x="21" y="23" width="2" height="2" fill="#FFFFFF" />
+        <rect x="15" y="27" width="2" height="1.5" fill="#FF5145" />
+        <rect x="14" y="28.5" width="2" height="1.5" fill="#428EFF" />
+        <rect x="19" y="27" width="2" height="1.5" fill="#3EBC5C" />
+        <rect x="20" y="28.5" width="2" height="1.5" fill="#FFBB00" />
+        <!-- Department-Colored Shorts + Pixel Boots -->
+        <rect x="12" y="31" width="12" height="4" fill="${pal.accentHex}" />
+        <rect x="17" y="32.5" width="2" height="2.5" fill="#18191C" />
+        <rect x="12" y="35.5" width="4.5" height="2.5" fill="#18191C" />
+        <rect x="19.5" y="35.5" width="4.5" height="2.5" fill="#18191C" />
       </svg>
     `;
   }
 
-  // ============================================================================
-  // ASSET MANAGER (GLTFLoader + DRACOLoader)
-  // ============================================================================
-  class StudioAssetManager {
-    constructor(THREE) {
-      this.THREE = THREE;
-      const basePrefix = window.location.pathname.includes("/dist/") ? "../" : "";
-      this.basePrefix = basePrefix;
-      this.dracoLoader = new THREE.DRACOLoader();
-      this.dracoLoader.setDecoderPath(basePrefix + "assets/3d/draco/");
-      this.gltfLoader = new THREE.GLTFLoader();
-      this.gltfLoader.setDRACOLoader(this.dracoLoader);
+  // ---------- Composite Official 600x600 Club Character + Arm Layers per Department ----------
+  const tintedFrameCache = {};
+
+  function buildDepartmentFrames(zk, imgBank) {
+    const cacheKey = zk;
+    if (tintedFrameCache[cacheKey]) return tintedFrameCache[cacheKey];
+
+    const nohandImg = imgBank.nohand;
+    const standImg = imgBank.stand;
+    const downImg = imgBank.down;
+    const helloImg = imgBank.hello;
+    const hoorayImg = imgBank.hooray;
+
+    if (!nohandImg || !nohandImg.complete || !nohandImg.naturalWidth) {
+      return null;
     }
 
-    async fetchManifest() {
-      if (window.__GDG_3D_MANIFEST__) return window.__GDG_3D_MANIFEST__;
-      try {
-        const res = await fetch(this.basePrefix + "assets/3d/manifest.json", { cache: "no-store" });
-        if (!res.ok) return null;
-        return await res.json();
-      } catch (_e) {
-        return null;
-      }
-    }
-
-    loadGlbUrl(url) {
-      const resolved = url.startsWith("http") || url.startsWith("blob:") ? url : this.basePrefix + url;
-      return new Promise((resolve, reject) => {
-        this.gltfLoader.load(resolved, (gltf) => resolve(gltf), undefined, (err) => reject(err));
-      });
-    }
-
-    parseGlbBuffer(arrayBuffer) {
-      return new Promise((resolve, reject) => {
-        this.gltfLoader.parse(arrayBuffer, "", (gltf) => resolve(gltf), (err) => reject(err));
-      });
-    }
-
-    dispose() {
-      if (this.dracoLoader) this.dracoLoader.dispose();
-    }
-  }
-
-  // ============================================================================
-  // LIGHT-PIXEL 3D MATERIALS, TEXTURES & VOXEL/PIXEL-CRAFTED BUILDERS
-  // ============================================================================
-  function createMatteMaterial(THREE, hex, opts) {
-    const o = opts || {};
-    return new THREE.MeshStandardMaterial({
-      color: hex,
-      roughness: o.roughness != null ? o.roughness : 0.84,
-      metalness: o.metalness != null ? o.metalness : 0.02,
-      emissive: o.emissive != null ? o.emissive : 0x000000,
-      emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 0,
-      transparent: false,
-      opacity: 1,
-    });
-  }
-
-  function createPixelDotFloorTexture(THREE, baseCss, dotCss) {
-    const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 64;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    g.fillStyle = baseCss;
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = dotCss;
-    for (let y = 8; y < 64; y += 16) {
-      for (let x = 8; x < 64; x += 16) {
-        g.fillRect(x, y, 3, 3);
-      }
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 6);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    return tex;
-  }
-
-  function collectFadeableMaterials(rootObj) {
-    const mats = [];
-    rootObj.traverse((child) => {
-      if (child.isMesh && child.material) {
-        const isShadowDecal = Boolean(child.userData.noCastShadow);
-        child.castShadow = !isShadowDecal;
-        child.receiveShadow = !isShadowDecal;
-        child.material = child.material.clone();
-        child.material.userData = {
-          origTransparent: Boolean(child.material.transparent),
-          origDepthWrite: child.material.depthWrite !== false,
-          origOpacity: child.material.opacity != null ? child.material.opacity : 1,
-        };
-        mats.push(child.material);
-      }
-    });
-    return mats;
-  }
-
-  function createContactShadowTexture(THREE) {
-    const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 64;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    g.fillStyle = "rgba(30, 31, 34, 0.14)";
-    g.fillRect(10, 10, 44, 44);
-    g.fillStyle = "rgba(30, 31, 34, 0.08)";
-    g.fillRect(6, 6, 52, 52);
-    const tex = new THREE.CanvasTexture(c);
-    tex.magFilter = THREE.NearestFilter;
-    return tex;
-  }
-
-  // 1. SINGLE OFFICIAL GDG-HUST PIXEL WALL SIGNBOARD (Mounted on Back-Right Wall ONLY!)
-  function createGdgWallBannerTexture(THREE) {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 128;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-
-    g.fillStyle = "#FFFDF9";
-    g.fillRect(0, 0, 512, 128);
-    g.lineWidth = 8;
-    g.strokeStyle = "#1E1F22";
-    g.strokeRect(4, 4, 504, 120);
-
-    // 4-Color Pixel Bottom Ribbon
-    ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"].forEach((col, i) => {
-      g.fillStyle = col;
-      g.fillRect(8 + i * 124, 110, 124, 10);
-    });
-
-    // Crisp Pixel `< >` GDG Emblem
-    const px = (x, y, w, h, col) => {
-      g.fillStyle = col;
-      g.fillRect(x, y, w, h);
-    };
-    px(44, 34, 24, 12, "#FF5145");
-    px(32, 46, 24, 12, "#FF5145");
-    px(24, 58, 24, 12, "#428EFF");
-    px(36, 70, 28, 12, "#428EFF");
-
-    px(82, 34, 24, 12, "#3EBC5C");
-    px(94, 46, 24, 12, "#3EBC5C");
-    px(102, 58, 24, 12, "#FFBB00");
-    px(86, 70, 28, 12, "#FFBB00");
-
-    g.fillStyle = "#1E1F22";
-    g.font = "900 30px 'Google Sans', 'Plus Jakarta Sans', sans-serif";
-    g.fillText("GDG on Campus · HUST", 148, 60);
-    g.fillStyle = "#494E56";
-    g.font = "800 17px 'Google Sans', 'Plus Jakarta Sans', sans-serif";
-    g.fillText("BAN OPERATION GEN 6 · PIXEL CLUBHOUSE", 150, 90);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
-    return tex;
-  }
-
-  // 2. OFFICIAL HUST UNIVERSITY (`ĐẠI HỌC BÁCH KHOA HÀ NỘI`) PIXEL CREST SIGNBOARD (Mounted on Back-Left Wall!)
-  function createHustUniversityLogoTexture(THREE) {
-    const c = document.createElement("canvas");
-    c.width = 448;
-    c.height = 144;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-
-    // Bách Khoa Crimson-Red & Cream Plaque
-    g.fillStyle = "#FFFDF9";
-    g.fillRect(0, 0, 448, 144);
-    g.lineWidth = 8;
-    g.strokeStyle = "#1E1F22";
-    g.strokeRect(4, 4, 440, 136);
-
-    // Left Crimson HUST Shield Crest with Gold Star, Open Book & Gear/Torch!
-    g.fillStyle = "#C8102E";
-    g.fillRect(22, 20, 88, 96);
-    g.strokeStyle = "#1E1F22";
-    g.lineWidth = 4;
-    g.strokeRect(22, 20, 88, 96);
-
-    // Gold inner crest & pixel torch/book/compass inside HUST shield
-    g.fillStyle = "#FFCC00";
-    g.fillRect(60, 30, 12, 12); // Gold star/flame
-    g.fillRect(54, 42, 24, 8);
-    g.fillStyle = "#FFFFFF";
-    g.fillRect(36, 58, 26, 22); // Left book page
-    g.fillRect(68, 58, 26, 22); // Right book page
-    g.fillStyle = "#FFCC00";
-    g.fillRect(36, 86, 60, 18); // HUST Gold Ribbon
-    g.fillStyle = "#C8102E";
-    g.font = "900 15px sans-serif";
-    g.fillText("1956", 48, 100);
-
-    // Bold HUST Typography on Right
-    g.fillStyle = "#C8102E";
-    g.font = "900 44px 'Google Sans', 'Plus Jakarta Sans', sans-serif";
-    g.fillText("HUST", 130, 66);
-
-    g.fillStyle = "#1E1F22";
-    g.font = "900 18px 'Google Sans', 'Plus Jakarta Sans', sans-serif";
-    g.fillText("ĐẠI HỌC BÁCH KHOA HÀ NỘI", 132, 95);
-
-    g.fillStyle = "#6C727C";
-    g.font = "800 13px 'Google Sans', sans-serif";
-    g.fillText("ONE LOVE · ONE FUTURE", 132, 116);
-
-    // Bottom Bách Khoa Crimson-Gold Bar
-    g.fillStyle = "#C8102E";
-    g.fillRect(8, 126, 320, 10);
-    g.fillStyle = "#FFCC00";
-    g.fillRect(328, 126, 112, 10);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
-    return tex;
-  }
-
-  function createWallBoardHeaderTexture(THREE, title, subtitle, bgHex, accentHex) {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 112;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    g.fillStyle = bgHex;
-    g.fillRect(0, 0, 512, 112);
-    g.fillStyle = accentHex;
-    g.fillRect(0, 0, 512, 22);
-    g.strokeStyle = "#1E1F22";
-    g.lineWidth = 6;
-    g.strokeRect(3, 3, 506, 106);
-
-    g.fillStyle = "#1E1F22";
-    g.font = "900 28px system-ui, sans-serif";
-    g.fillText(title, 20, 62);
-    g.fillStyle = "#475569";
-    g.font = "700 18px system-ui, sans-serif";
-    g.fillText(subtitle, 20, 90);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
-    return tex;
-  }
-
-  // ---------- 2.5D PIXEL-STANDEE 3D CHARACTER (`blackHat` & `hust` facing Isometric Camera!) ----------
-  // Isometric camera sits at (+X, +Y, +Z), so yaw = Math.PI / 4 faces camera orthogonally with ZERO distortion!
-  const ISO_BILLBOARD_YAW = Math.PI / 4;
-  const spriteTexCache = {};
-
-  function getCharacterPoseTexture(THREE, zk, pose) {
-    const key = zk + "_" + pose;
-    if (spriteTexCache[key]) return spriteTexCache[key];
     const pal = ZONE_PALETTES[zk];
-    const canvas = drawClubPixelCharacterCanvas(pal, pose);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    spriteTexCache[key] = tex;
-    return tex;
-  }
+    const [tr, tg, tb] = pal.rgb;
 
-  function buildClubPixelStandee3D(THREE, person, zk, mode) {
-    const isRoaming = mode === "roaming";
-    const group = new THREE.Group();
-    const initialPose = isRoaming ? "idle" : "seated";
-    const tex = getCharacterPoseTexture(THREE, zk, initialPose);
+    // Crop window on 600x600 artboard tightly framing hat + wide arms + boots: x=170..430 (260), y=118..498 (380)
+    const CX = 170;
+    const CY = 118;
+    const CW = 260;
+    const CH = 380;
 
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.45,
-      roughness: 0.85,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-    });
+    function makeComposite(baseImg, armOverlayImg, cropH, legShift) {
+      const c = document.createElement("canvas");
+      c.width = CW;
+      c.height = cropH || CH;
+      const g = c.getContext("2d");
+      g.imageSmoothingEnabled = false;
 
-    const h = isRoaming ? 1.56 : 1.38;
-    const w = h * (32 / 44);
-    const spritePlane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    spritePlane.position.set(0, isRoaming ? h * 0.5 : 0.84, isRoaming ? 0 : 0.34);
-    spritePlane.rotation.y = ISO_BILLBOARD_YAW;
-    spritePlane.castShadow = true;
-    group.add(spritePlane);
-
-    if (isRoaming) {
-      // Pixel Golden Pointer Overhead (`▼ BẠN`) so user spots their roaming character immediately!
-      const crown = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 0.16),
-        createMatteMaterial(THREE, 0xffbb00, { roughness: 0.5, emissive: 0xffbb00, emissiveIntensity: 0.35 })
-      );
-      crown.position.set(0, h + 0.22, 0);
-      crown.rotation.set(Math.PI / 4, Math.PI / 4, 0);
-      group.add(crown);
-      group.userData.selfDiamond = crown;
-    }
-
-    group.userData.spritePlane = spritePlane;
-    group.userData.spriteMat = mat;
-    group.userData.zoneKey = zk;
-    group.userData.mode = mode;
-    group.userData.setPose = (poseName) => {
-      mat.map = getCharacterPoseTexture(THREE, zk, poseName);
-      mat.needsUpdate = true;
-    };
-    return group;
-  }
-
-  // ---------- 2 CUTAWAY WALLS + 1 GDG LOGO + 1 HUST LOGO + PIXEL BOOKSHELVES ----------
-  function buildCutawayWallsAndLibrary3D(THREE) {
-    const Box = THREE.BoxGeometry;
-    const archGroup = new THREE.Group();
-    archGroup.name = "arch_cutaway_walls";
-
-    const wallMat = createMatteMaterial(THREE, 0xfffdf7, { roughness: 0.88 });
-    const trimDarkMat = createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.72 });
-    const oakWoodMat = createMatteMaterial(THREE, 0xe2c290, { roughness: 0.8 });
-    const creamShelfMat = createMatteMaterial(THREE, 0xffffff, { roughness: 0.76 });
-
-    // 1. Back-Right Wall (Z = -8.35)
-    const rightWall = new THREE.Mesh(new Box(20.8, 4.1, 0.34), wallMat);
-    rightWall.position.set(-0.5, 2.02, -8.35);
-    archGroup.add(rightWall);
-
-    const rightTopCap = new THREE.Mesh(new Box(20.88, 0.14, 0.42), trimDarkMat);
-    rightTopCap.position.set(-0.5, 4.10, -8.35);
-    archGroup.add(rightTopCap);
-
-    // 2. Back-Left Wall (X = -10.75)
-    const leftWall = new THREE.Mesh(new Box(0.34, 4.1, 16.7), wallMat);
-    leftWall.position.set(-10.75, 2.02, 0.0);
-    archGroup.add(leftWall);
-
-    const leftTopCap = new THREE.Mesh(new Box(0.42, 0.14, 16.78), trimDarkMat);
-    leftTopCap.position.set(-10.75, 4.10, 0.0);
-    archGroup.add(leftTopCap);
-
-    // Corner Pixel Pillar
-    const cornerPillar = new THREE.Mesh(new Box(0.42, 4.18, 0.42), trimDarkMat);
-    cornerPillar.position.set(-10.75, 2.06, -8.35);
-    archGroup.add(cornerPillar);
-
-    // 4-Color Google Pixel Baseboard Stripe
-    const googleHexes = [0x428eff, 0xff5145, 0xffbb00, 0x3ebc5c];
-    googleHexes.forEach((hex, i) => {
-      const segR = new THREE.Mesh(new Box(5.05, 0.16, 0.08), createMatteMaterial(THREE, hex));
-      segR.position.set(-8.0 + i * 5.05, 0.12, -8.14);
-      archGroup.add(segR);
-
-      const segL = new THREE.Mesh(new Box(0.08, 0.16, 4.05), createMatteMaterial(THREE, hex));
-      segL.position.set(-10.54, 0.12, -6.0 + i * 4.05);
-      archGroup.add(segL);
-    });
-
-    // 3A. ONLY 1 GDG-HUST LOGO SIGNBOARD (On Back-Right Wall!)
-    const gdgFrame = new THREE.Mesh(new Box(5.2, 1.36, 0.14), trimDarkMat);
-    gdgFrame.position.set(-2.5, 2.58, -8.12);
-    archGroup.add(gdgFrame);
-
-    const gdgBannerTex = createGdgWallBannerTexture(THREE);
-    const gdgFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.02, 1.20),
-      new THREE.MeshStandardMaterial({ map: gdgBannerTex, roughness: 0.6 })
-    );
-    gdgFace.position.set(-2.5, 2.58, -8.04);
-    archGroup.add(gdgFace);
-
-    // 3B. OFFICIAL HUST UNIVERSITY (`ĐẠI HỌC BÁCH KHOA HÀ NỘI`) SIGNBOARD ON BACK-LEFT WALL!
-    const hustFrame = new THREE.Mesh(new Box(0.14, 1.28, 3.85), trimDarkMat);
-    hustFrame.position.set(-10.52, 2.76, 3.35);
-    archGroup.add(hustFrame);
-
-    const hustLogoTex = createHustUniversityLogoTexture(THREE);
-    const hustFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.68, 1.14),
-      new THREE.MeshStandardMaterial({ map: hustLogoTex, roughness: 0.6 })
-    );
-    hustFace.position.set(-10.44, 2.76, 3.35);
-    hustFace.rotation.y = Math.PI / 2;
-    archGroup.add(hustFace);
-
-    // Helper: Crisp Voxel Books & Plants on Shelves
-    function addBooksOnPlank(parent, plankLen, isAlongZ) {
-      const bookColors = [0x428eff, 0xff5145, 0xffbb00, 0x3ebc5c, 0xfffdf8, 0x1e1f22];
-      let cursor = -plankLen * 0.42;
-      let bIdx = 0;
-      while (cursor < plankLen * 0.34) {
-        const bw = 0.085 + (bIdx % 3) * 0.025;
-        const bh = 0.28 + (bIdx % 4) * 0.045;
-        const bookMat = createMatteMaterial(THREE, bookColors[bIdx % bookColors.length], { roughness: 0.78 });
-        const book = new THREE.Mesh(new Box(isAlongZ ? 0.22 : bw, bh, isAlongZ ? bw : 0.22), bookMat);
-        if (isAlongZ) book.position.set(0.02, bh / 2 + 0.04, cursor);
-        else book.position.set(cursor, bh / 2 + 0.04, 0.02);
-        parent.add(book);
-        cursor += bw + 0.02;
-        bIdx++;
-      }
-      const pot = new THREE.Mesh(new Box(0.15, 0.14, 0.15), creamShelfMat);
-      const leaf = new THREE.Mesh(new Box(0.19, 0.19, 0.19), createMatteMaterial(THREE, 0x3ebc5c));
-      if (isAlongZ) {
-        pot.position.set(0.02, 0.10, plankLen * 0.39);
-        leaf.position.set(0.02, 0.24, plankLen * 0.39);
+      if (legShift) {
+        // Upper body steady, shift left/right boots oppositely for crisp pixel walk animation!
+        g.drawImage(baseImg, CX, CY, CW, 305, 0, 0, CW, 305);
+        g.drawImage(baseImg, CX + CW / 2, CY + 305, CW / 2, 75, CW / 2 - legShift, 305, CW / 2, 75);
+        g.drawImage(baseImg, CX, CY + 305, CW / 2, 75, legShift, 305, CW / 2, 75);
       } else {
-        pot.position.set(plankLen * 0.39, 0.10, 0.02);
-        leaf.position.set(plankLen * 0.39, 0.24, 0.02);
+        g.drawImage(baseImg, CX, CY, CW, cropH || CH, 0, 0, CW, cropH || CH);
       }
-      parent.add(pot);
-      parent.add(leaf);
-    }
 
-    // 4. Floating Pixel Wall Shelves (`kệ sách treo tường`)
-    [
-      { x: 8.0, y: 2.28, z: -8.02, len: 2.3, alongZ: false },
-      { x: 8.0, y: 3.04, z: -8.02, len: 2.3, alongZ: false },
-      { x: -10.42, y: 2.35, z: -6.1, len: 2.2, alongZ: true },
-      { x: -10.42, y: 3.10, z: -6.1, len: 2.2, alongZ: true },
-      { x: -10.42, y: 2.15, z: 6.4, len: 2.2, alongZ: true },
-    ].forEach((sh) => {
-      const shelfGroup = new THREE.Group();
-      shelfGroup.position.set(sh.x, sh.y, sh.z);
-      const plank = new THREE.Mesh(
-        new Box(sh.alongZ ? 0.34 : sh.len, 0.08, sh.alongZ ? sh.len : 0.34),
-        oakWoodMat
-      );
-      shelfGroup.add(plank);
-      const trim = new THREE.Mesh(
-        new Box(sh.alongZ ? 0.36 : sh.len + 0.02, 0.025, sh.alongZ ? sh.len + 0.02 : 0.36),
-        trimDarkMat
-      );
-      trim.position.y = -0.045;
-      shelfGroup.add(trim);
-      addBooksOnPlank(shelfGroup, sh.len, sh.alongZ);
-      archGroup.add(shelfGroup);
-    });
+      if (armOverlayImg && armOverlayImg.complete && armOverlayImg.naturalWidth) {
+        g.drawImage(armOverlayImg, CX, CY, CW, cropH || CH, 0, 0, CW, cropH || CH);
+      }
 
-    // 5. Tall Voxel Bookcases (`tủ sách lớn` — Warm Oak Body + Colorful GDG Books Visible!)
-    function buildTallBookcase(x, z, alongZ) {
-      const bc = new THREE.Group();
-      bc.position.set(x, 0, z);
-      const w = alongZ ? 0.56 : 1.75;
-      const d = alongZ ? 1.75 : 0.56;
-      const frame = new THREE.Mesh(new Box(w, 2.52, d), oakWoodMat);
-      frame.position.y = 1.26;
-      bc.add(frame);
-
-      const topCap = new THREE.Mesh(new Box(w + 0.06, 0.08, d + 0.06), trimDarkMat);
-      topCap.position.y = 2.55;
-      bc.add(topCap);
-
-      const innerW = alongZ ? 0.14 : 1.52;
-      const innerD = alongZ ? 1.52 : 0.14;
-      const recess = new THREE.Mesh(new Box(innerW, 2.28, innerD), creamShelfMat);
-      recess.position.set(alongZ ? 0.22 : 0, 1.28, alongZ ? 0 : 0.22);
-      bc.add(recess);
-
-      [0.58, 1.24, 1.90].forEach((sy) => {
-        const tier = new THREE.Group();
-        tier.position.set(alongZ ? 0.20 : 0, sy, alongZ ? 0 : 0.20);
-        const divider = new THREE.Mesh(
-          new Box(alongZ ? 0.30 : 1.60, 0.06, alongZ ? 1.60 : 0.30),
-          oakWoodMat
-        );
-        tier.add(divider);
-        addBooksOnPlank(tier, 1.45, alongZ);
-        bc.add(tier);
-      });
-      return bc;
-    }
-
-    archGroup.add(buildTallBookcase(1.05, -7.85, false));
-    archGroup.add(buildTallBookcase(-10.22, 0.25, true));
-
-    archGroup.userData = {
-      baseY: 0,
-      fadeMaterials: collectFadeableMaterials(archGroup),
-    };
-    return archGroup;
-  }
-
-  // ---------- CRISP VOXEL / PIXEL-3D DESK POD + CLUB MASCOT STANDEE ----------
-  function buildProceduralDeskPod3D(THREE, slot, person, zk, pal, shadowTex) {
-    const Box = THREE.BoxGeometry;
-    const pod = new THREE.Group();
-    pod.name = `desk_${slot.code}`;
-    pod.position.set(slot.x, 0, slot.z);
-
-    const darkEdgeMat = createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.72 });
-
-    // Pixel Ground Contact Shadow
-    const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 2.4),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
-    );
-    shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = 0.125;
-    shadowPlane.userData.noCastShadow = true;
-    pod.add(shadowPlane);
-
-    // 1. Pixel-Framed Floor Pad (`pad_<CODE>`)
-    const padBorder = new THREE.Mesh(new Box(2.14, 0.06, 2.20), darkEdgeMat);
-    padBorder.position.set(0, 0.13, 0.05);
-    pod.add(padBorder);
-
-    const padMat = createMatteMaterial(THREE, pal.padHex, { roughness: 0.82 });
-    const padMesh = new THREE.Mesh(new Box(2.04, 0.08, 2.10), padMat);
-    padMesh.name = `pad_${slot.code}`;
-    padMesh.position.set(0, 0.15, 0.05);
-    padMesh.userData.baseY = 0.15;
-    pod.add(padMesh);
-
-    // 2. Crisp Voxel Desk Partition
-    const wallMat = createMatteMaterial(THREE, pal.wallHex, { roughness: 0.85 });
-    const backScreen = new THREE.Mesh(new Box(1.74, 0.60, 0.07), wallMat);
-    backScreen.position.set(0, 0.88, -0.52);
-    pod.add(backScreen);
-    const backTrim = new THREE.Mesh(new Box(1.76, 0.035, 0.09), darkEdgeMat);
-    backTrim.position.set(0, 1.19, -0.52);
-    pod.add(backTrim);
-
-    const sideWing = new THREE.Mesh(new Box(0.07, 0.60, 0.68), wallMat);
-    sideWing.position.set(-0.84, 0.88, -0.20);
-    pod.add(sideWing);
-
-    // 3. Pixel-Block Tabletop + Legs + Drawer
-    const woodMat = createMatteMaterial(THREE, person && person.role === "admin" ? 0xf2d7a8 : 0xfffdf8, {
-      roughness: 0.78,
-    });
-    const legWoodMat = createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.8 });
-    const whiteCabinetMat = createMatteMaterial(THREE, 0xffffff, { roughness: 0.76 });
-
-    const tabletop = new THREE.Mesh(new Box(1.68, 0.08, 0.88), woodMat);
-    tabletop.position.set(0, 0.73, -0.08);
-    pod.add(tabletop);
-
-    [
-      [-0.74, -0.42],
-      [-0.74, 0.24],
-      [0.74, -0.42],
-      [0.74, 0.24],
-    ].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(new Box(0.06, 0.56, 0.06), legWoodMat);
-      leg.position.set(lx, 0.44, lz);
-      pod.add(leg);
-    });
-
-    const drawer = new THREE.Mesh(new Box(0.44, 0.48, 0.70), whiteCabinetMat);
-    drawer.position.set(0.52, 0.44, -0.08);
-    pod.add(drawer);
-
-    // 4. Voxel Swivel Chair
-    const chairGroup = new THREE.Group();
-    chairGroup.position.set(0, 0, 0.42);
-    const chairSeat = new THREE.Mesh(new Box(0.54, 0.08, 0.50), whiteCabinetMat);
-    chairSeat.position.y = 0.43;
-    chairGroup.add(chairSeat);
-    const chairStem = new THREE.Mesh(new Box(0.08, 0.24, 0.08), darkEdgeMat);
-    chairStem.position.y = 0.30;
-    chairGroup.add(chairStem);
-    const chairBack = new THREE.Mesh(new Box(0.52, 0.44, 0.09), padMat);
-    chairBack.position.set(0, 0.68, 0.22);
-    chairGroup.add(chairBack);
-    pod.add(chairGroup);
-
-    // 5. Pixel Monitor + Glowing Screen (`screen_<CODE>`)
-    const activeWorkGroup = new THREE.Group();
-    const stand = new THREE.Mesh(new Box(0.16, 0.20, 0.10), darkEdgeMat);
-    stand.position.set(0, 0.86, -0.32);
-    activeWorkGroup.add(stand);
-
-    const bezel = new THREE.Mesh(new Box(0.82, 0.48, 0.06), darkEdgeMat);
-    bezel.position.set(0, 1.07, -0.30);
-    activeWorkGroup.add(bezel);
-
-    const screenMat = createMatteMaterial(THREE, pal.screenHex, {
-      roughness: 0.35,
-      emissive: pal.screenHex,
-      emissiveIntensity: 0.55,
-    });
-    const screenFace = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.38), screenMat);
-    screenFace.name = `screen_${slot.code}`;
-    screenFace.position.set(0, 1.07, -0.268);
-    activeWorkGroup.add(screenFace);
-
-    const kb = new THREE.Mesh(new Box(0.44, 0.025, 0.16), whiteCabinetMat);
-    kb.position.set(0, 0.78, -0.02);
-    activeWorkGroup.add(kb);
-    pod.add(activeWorkGroup);
-
-    // 6. Closed Folded Laptop (`laptop_closed_<CODE>`)
-    const closedLaptop = new THREE.Mesh(
-      new Box(0.46, 0.04, 0.32),
-      createMatteMaterial(THREE, 0xcbd5e1, { roughness: 0.5 })
-    );
-    closedLaptop.name = `laptop_closed_${slot.code}`;
-    closedLaptop.position.set(0, 0.79, -0.06);
-    pod.add(closedLaptop);
-
-    // 7. Pixel Desk Lamp + Urgent Sticky Notes
-    const lampGroup = new THREE.Group();
-    lampGroup.position.set(-0.60, 0.77, -0.26);
-    const lampMetal = createMatteMaterial(THREE, 0xffbb00, { roughness: 0.65 });
-    const lampBase = new THREE.Mesh(new Box(0.18, 0.04, 0.18), darkEdgeMat);
-    lampGroup.add(lampBase);
-    const lampArm = new THREE.Mesh(new Box(0.04, 0.36, 0.04), lampMetal);
-    lampArm.position.set(0.02, 0.19, 0);
-    lampGroup.add(lampArm);
-    const lampShade = new THREE.Mesh(new Box(0.20, 0.12, 0.20), lampMetal);
-    lampShade.position.set(0.08, 0.36, 0.04);
-    lampGroup.add(lampShade);
-
-    const bulbMat = createMatteMaterial(THREE, 0xfff3c4, {
-      roughness: 0.3,
-      emissive: 0xffa726,
-      emissiveIntensity: 0,
-    });
-    const lampBulb = new THREE.Mesh(new Box(0.09, 0.07, 0.09), bulbMat);
-    lampBulb.name = `lamp_urgent_${slot.code}`;
-    lampBulb.position.set(0.08, 0.30, 0.04);
-    lampGroup.add(lampBulb);
-    pod.add(lampGroup);
-
-    const stickyGroup = new THREE.Group();
-    stickyGroup.name = `sticky_urgent_${slot.code}`;
-    const redNoteMat = createMatteMaterial(THREE, 0xff5145, {
-      roughness: 0.72,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0.25,
-    });
-    const s1 = new THREE.Mesh(new Box(0.12, 0.12, 0.015), redNoteMat);
-    s1.position.set(0.32, 0.96, -0.265);
-    stickyGroup.add(s1);
-    const s2 = new THREE.Mesh(new Box(0.12, 0.018, 0.12), redNoteMat);
-    s2.position.set(-0.34, 0.78, 0.12);
-    stickyGroup.add(s2);
-    pod.add(stickyGroup);
-
-    // 8. Voxel Mug & Plant
-    const mug = new THREE.Mesh(new Box(0.10, 0.12, 0.10), padMat);
-    mug.position.set(0.58, 0.83, 0.08);
-    pod.add(mug);
-
-    // 9. AUTHENTIC CLUB PIXEL CHARACTER STANDEE (`member_<CODE>`)!
-    const charGroup = buildClubPixelStandee3D(THREE, person, zk, "seated");
-    charGroup.name = `member_${slot.code}`;
-    pod.add(charGroup);
-
-    pod.userData = {
-      code: slot.code,
-      person,
-      padMesh,
-      chairGroup,
-      activeWorkGroup,
-      screenMat,
-      closedLaptop,
-      bulbMat,
-      stickyGroup,
-      charGroup,
-      baseY: 0,
-      fadeMaterials: collectFadeableMaterials(pod),
-    };
-
-    return pod;
-  }
-
-  // Build the 5 Functional 3D Props + Official `cat.png` Wizard Cat Standee!
-  function buildProceduralProps3D(THREE, shadowTex, basePrefix) {
-    const Box = THREE.BoxGeometry;
-    const darkFrame = createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.72 });
-    const map = {};
-
-    PERIMETER_PROPS.forEach((p) => {
-      const g = new THREE.Group();
-      g.name = p.meshName;
-      g.position.set(p.x, 0, p.z);
-
-      if (p.id === "vault") {
-        const outer = new THREE.Mesh(new Box(1.62, 1.70, 1.42), darkFrame);
-        outer.position.y = 0.85;
-        g.add(outer);
-        const safe = new THREE.Mesh(
-          new Box(1.52, 1.60, 1.34),
-          createMatteMaterial(THREE, 0xc9dcd3, { roughness: 0.78 })
-        );
-        safe.position.y = 0.85;
-        g.add(safe);
-        const door = new THREE.Mesh(
-          new Box(1.18, 1.26, 0.10),
-          createMatteMaterial(THREE, 0xe8f3ee, { roughness: 0.72 })
-        );
-        door.position.set(0, 0.85, 0.68);
-        g.add(door);
-        const wheel = new THREE.Mesh(
-          new Box(0.36, 0.36, 0.08),
-          createMatteMaterial(THREE, 0xffbb00, { roughness: 0.5 })
-        );
-        wheel.position.set(0, 0.85, 0.74);
-        wheel.rotation.z = Math.PI / 4;
-        g.add(wheel);
-      } else if (p.id === "roadmap") {
-        const frame = new THREE.Mesh(new Box(0.16, 1.82, 3.15), darkFrame);
-        frame.position.set(-0.55, 2.12, 0);
-        g.add(frame);
-
-        const board = new THREE.Mesh(
-          new Box(0.12, 1.68, 3.00),
-          createMatteMaterial(THREE, 0xfffdf8, { roughness: 0.72 })
-        );
-        board.position.set(-0.50, 2.12, 0);
-        g.add(board);
-
-        const headTex = createWallBoardHeaderTexture(
-          THREE,
-          "LỊCH SỰ KIỆN GEN 6",
-          "TIMELINE 12 SỰ KIỆN CLB",
-          "#FFF5CC",
-          "#FFBB00"
-        );
-        const headStrip = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.85, 0.44),
-          new THREE.MeshStandardMaterial({ map: headTex, roughness: 0.6 })
-        );
-        headStrip.position.set(-0.43, 2.68, 0);
-        headStrip.rotation.y = Math.PI / 2;
-        g.add(headStrip);
-
-        [
-          [-0.85, 2.22, 0x428eff, 1.05],
-          [-0.15, 1.90, 0xff5145, 1.25],
-          [0.55, 1.58, 0x3ebc5c, 1.10],
-        ].forEach(([bz, by, col, len]) => {
-          const bar = new THREE.Mesh(new Box(0.06, 0.20, len), createMatteMaterial(THREE, col));
-          bar.position.set(-0.43, by, bz);
-          g.add(bar);
-        });
-      } else if (p.id === "keeptrack") {
-        const cabBorder = new THREE.Mesh(new Box(1.22, 1.68, 1.92), darkFrame);
-        cabBorder.position.set(-0.35, 0.84, -0.15);
-        g.add(cabBorder);
-        const cab = new THREE.Mesh(
-          new Box(1.14, 1.60, 1.84),
-          createMatteMaterial(THREE, 0x9ce3b0, { roughness: 0.8 })
-        );
-        cab.position.set(-0.35, 0.84, -0.15);
-        g.add(cab);
-        [0.42, 0.88, 1.32].forEach((dy) => {
-          const handle = new THREE.Mesh(new Box(0.08, 0.06, 0.48), darkFrame);
-          handle.position.set(0.24, dy, -0.15);
-          g.add(handle);
-        });
-        const pot = new THREE.Mesh(new Box(0.46, 0.42, 0.46), createMatteMaterial(THREE, 0xfffdf8));
-        pot.position.set(-0.2, 0.22, 1.18);
-        g.add(pot);
-        const leaf = new THREE.Mesh(new Box(0.56, 0.56, 0.56), createMatteMaterial(THREE, 0x3ebc5c));
-        leaf.position.set(-0.2, 0.68, 1.18);
-        g.add(leaf);
-      } else if (p.id === "kanban") {
-        const frame = new THREE.Mesh(new Box(4.25, 2.05, 0.16), darkFrame);
-        frame.position.set(0, 2.28, -0.55);
-        g.add(frame);
-
-        const board = new THREE.Mesh(
-          new Box(4.08, 1.90, 0.12),
-          createMatteMaterial(THREE, 0xfffdf8, { roughness: 0.74 })
-        );
-        board.position.set(0, 2.28, -0.50);
-        g.add(board);
-
-        const headTex = createWallBoardHeaderTexture(
-          THREE,
-          "BẢNG VIỆC & THÔNG BÁO",
-          "KANBAN 4 MÀU · BẤM ĐỂ XEM",
-          "#E8F2FF",
-          "#428EFF"
-        );
-        const headBanner = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.86, 0.46),
-          new THREE.MeshStandardMaterial({ map: headTex, roughness: 0.6 })
-        );
-        headBanner.position.set(0, 2.92, -0.42);
-        g.add(headBanner);
-
-        const cols = [0xffbb00, 0x428eff, 0xff5145, 0x3ebc5c];
-        cols.forEach((hex, idx) => {
-          const cx = -1.42 + idx * 0.95;
-          for (let r = 0; r < 2; r++) {
-            const card = new THREE.Mesh(new Box(0.72, 0.36, 0.05), createMatteMaterial(THREE, hex));
-            card.position.set(cx, 2.32 - r * 0.50, -0.41);
-            g.add(card);
+      // Recolor red shorts (`R > 165, G < 105, B < 105`) + hatband (`y: 74..92` white pixels) to department color!
+      const imgData = g.getImageData(0, 0, c.width, c.height);
+      const d = imgData.data;
+      for (let py = 0; py < c.height; py++) {
+        for (let px = 0; px < c.width; px++) {
+          const i = (py * c.width + px) * 4;
+          if (d[i + 3] < 40) continue;
+          const r = d[i];
+          const gr = d[i + 1];
+          const b = d[i + 2];
+          // Shorts region
+          if (r > 165 && gr < 105 && b < 105 && py > 210) {
+            d[i] = tr;
+            d[i + 1] = tg;
+            d[i + 2] = tb;
           }
-        });
-      } else if (p.id === "pr_hub") {
-        const sofaMat = createMatteMaterial(THREE, 0xff8c83, { roughness: 0.84 });
-        const sofaEdge = new THREE.Mesh(new Box(1.92, 0.40, 0.98), darkFrame);
-        sofaEdge.position.set(0, 0.22, 0.35);
-        g.add(sofaEdge);
-        const seat = new THREE.Mesh(new Box(1.84, 0.36, 0.90), sofaMat);
-        seat.position.set(0, 0.25, 0.35);
-        g.add(seat);
-        const back = new THREE.Mesh(new Box(1.84, 0.52, 0.26), sofaMat);
-        back.position.set(0, 0.54, 0.68);
-        g.add(back);
-
-        // OFFICIAL `cat.png` PIXEL WIZARD CAT MASCOT FROM `@[Design]`!
-        const catSrc =
-          window.__GDG_ASSETS__ &&
-          Object.values(window.__GDG_ASSETS__).find((v, idx, arr) => false)
-            ? ""
-            : basePrefix + "assets/club/cat.png";
-        const catTexLoader = new THREE.TextureLoader();
-        // Inline fallback pixel cat canvas in case data-uri lookup is needed, then swapped with exact cat.png!
-        const catCanvas = document.createElement("canvas");
-        catCanvas.width = 24;
-        catCanvas.height = 22;
-        const cg = catCanvas.getContext("2d");
-        cg.fillStyle = "#111215";
-        cg.fillRect(4, 3, 14, 12);
-        cg.fillRect(4, 1, 4, 3);
-        cg.fillRect(14, 1, 4, 3);
-        cg.fillStyle = "#E5B83B";
-        cg.fillRect(6, 7, 5, 4);
-        cg.fillRect(12, 7, 5, 4);
-        cg.fillStyle = "#494E56";
-        cg.fillRect(6, 15, 10, 6);
-        const fallbackCatTex = new THREE.CanvasTexture(catCanvas);
-        fallbackCatTex.magFilter = THREE.NearestFilter;
-
-        const catMat = new THREE.MeshStandardMaterial({
-          map: fallbackCatTex,
-          transparent: true,
-          alphaTest: 0.4,
-          roughness: 0.85,
-          side: THREE.DoubleSide,
-        });
-
-        // Try loading exact `assets/club/cat.png` (or embedded image element)
-        const catImgUrl = "assets/club/cat.png";
-        catTexLoader.load(
-          catImgUrl.startsWith("data:") ? catImgUrl : catSrc,
-          (loadedTex) => {
-            loadedTex.colorSpace = THREE.SRGBColorSpace;
-            loadedTex.magFilter = THREE.NearestFilter;
-            loadedTex.minFilter = THREE.NearestFilter;
-            catMat.map = loadedTex;
-            catMat.needsUpdate = true;
-          },
-          undefined,
-          () => {}
-        );
-
-        const catPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.86), catMat);
-        catPlane.position.set(-0.75, 0.56, -0.45);
-        catPlane.rotation.y = ISO_BILLBOARD_YAW;
-        catPlane.castShadow = true;
-        g.add(catPlane);
-
-        const cTable = new THREE.Mesh(new Box(0.84, 0.08, 0.84), createMatteMaterial(THREE, 0xf2d7a8));
-        cTable.position.set(0.15, 0.36, -0.45);
-        g.add(cTable);
-        const cLeg = new THREE.Mesh(new Box(0.14, 0.32, 0.14), darkFrame);
-        cLeg.position.set(0.15, 0.18, -0.45);
-        g.add(cLeg);
+          // Hatband stripe on Top Hat (around py 74..88, px 95..148)
+          if (py >= 72 && py <= 90 && px >= 95 && px <= 145 && r > 235 && gr > 235 && b > 235) {
+            d[i] = tr;
+            d[i + 1] = tg;
+            d[i + 2] = tb;
+          }
+        }
       }
+      g.putImageData(imgData, 0, 0);
+      return c;
+    }
 
-      g.userData = {
-        propMeta: p,
-        baseY: 0,
-        fadeMaterials: collectFadeableMaterials(g),
-      };
-      map[p.id] = g;
-    });
+    const frames = {
+      stand: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, standImg ? null : downImg, CH, 0),
+      walk1: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, null, CH, -5),
+      walk2: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, null, CH, 5),
+      typing: makeComposite(nohandImg, downImg, 292, 0), // Upper body + `hug_sth_below` typing hands on desk!
+      hello: makeComposite(nohandImg, helloImg, CH, 0),
+      hooray: makeComposite(nohandImg, hoorayImg, CH, 0),
+      seatedHello: makeComposite(nohandImg, helloImg, 292, 0),
+    };
 
-    return map;
+    tintedFrameCache[cacheKey] = frames;
+    return frames;
   }
 
   // ============================================================================
-  // MAIN ENTRY: RENDER PIXEL-HARMONIZED 3D CLUBHOUSE INTO #home
+  // MAIN RENDER ENTRY: COZY ISOMETRIC PIXEL ROLEPLAY OFFICE (#home)
   // ============================================================================
   function renderVirtualOfficeSection(ctx, mountEl) {
     if (!mountEl) return;
 
-    if (runtime.activeEngine && runtime.activeEngine.dispose) {
-      runtime.activeEngine.dispose();
-      runtime.activeEngine = null;
+    if (runtime.activeCleanup) {
+      runtime.activeCleanup();
+      runtime.activeCleanup = null;
     }
 
     const {
@@ -1329,7 +383,6 @@
       nudgeTaskById,
     } = ctx;
 
-    const THREE = window.THREE;
     const gsap = window.gsap;
 
     function buildDeskRecords() {
@@ -1350,7 +403,8 @@
           );
           list.push({
             code: slot.code,
-            slot,
+            gx: slot.gx,
+            gy: slot.gy,
             zoneKey,
             pal: ZONE_PALETTES[zoneKey],
             person,
@@ -1370,672 +424,496 @@
     let deskRecords = buildDeskRecords();
     const myRecord = deskRecords.find((r) => r.person.id === me.id) || deskRecords[0];
 
-    if (runtime.focusedDeskCode) {
-      const rec = deskRecords.find((r) => r.code === runtime.focusedDeskCode);
-      if (!rec || !canAccessDeskData(me, rec.person)) {
-        runtime.focusedDeskCode = null;
-      }
+    if (runtime.meGx == null || runtime.meGy == null) {
+      runtime.meGx = myRecord.gx;
+      runtime.meGy = myRecord.gy + 0.85;
+      runtime.meAtOwnDesk = true;
     }
 
+    const isMeOnlineInit = myRecord.isOnline;
+
     mountEl.innerHTML = `
-      <section class="fg-office-shell" aria-label="Văn phòng Pixel 3D GDG-HUST Operation">
-        <!-- Pixel-Framed Studio Header -->
-        <div class="fg-studio-header">
-          <div class="fg-title-group">
-            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:38px;width:auto;" />
+      <section class="px-office-shell" aria-label="Văn phòng Pixel GDG-HUST Operation">
+        <!-- Preloaded Official Club Sprites from @[Design] -->
+        <div class="hidden" aria-hidden="true">
+          <img id="sp-nohand" src="assets/club/char_nohand.png" alt="" />
+          <img id="sp-stand" src="assets/club/char_stand.png" alt="" />
+          <img id="sp-down" src="assets/club/arms_down.png" alt="" />
+          <img id="sp-hello" src="assets/club/arms_hello.png" alt="" />
+          <img id="sp-hooray" src="assets/club/arms_hooray.png" alt="" />
+          <img id="sp-cat" src="assets/club/cat.png" alt="" />
+          <img id="sp-pc" src="assets/club/computer.png" alt="" />
+          <img id="sp-files" src="assets/club/files.png" alt="" />
+          <img id="sp-doc" src="assets/club/doc.png" alt="" />
+          <img id="sp-hand" src="assets/club/hand_cursor.png" alt="" />
+          <img id="sp-brand" src="assets/brand.svg" alt="" />
+          <img id="sp-hust" src="assets/club/hust_official.png" alt="" />
+        </div>
+
+        <!-- Soft Minimalist Pixel Header -->
+        <div class="px-office-topbar">
+          <div class="px-office-title-wrap">
+            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:36px;width:auto;" />
             <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="fg-pill-kicker">
-                  <i class="fg-live-dot"></i>PIXEL 3D CLUBHOUSE
-                </span>
-                <h1 class="fg-heading">Văn phòng GDG-HUST · Chào ${esc(shortNameOf(me.name))}</h1>
-              </div>
-              <p id="fg-sub-stats" class="fg-subtitle"></p>
+              <h1 class="px-office-heading">Phòng Làm Việc GDG-HUST · Chào ${esc(shortNameOf(me.name))}</h1>
+              <p id="px-office-sub" class="px-office-sub"></p>
             </div>
           </div>
 
-          <div class="fg-header-actions">
-            <button type="button" id="fg-btn-wave-all" class="btn btn-sm" title="Giơ tay Hooray chào cả văn phòng">
-              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:14px;width:auto;" />
+          <div class="px-office-actions">
+            <button type="button" id="px-btn-toggle-me" class="px-soft-btn ${isMeOnlineInit ? "is-online" : ""}">
+              <i style="background:${isMeOnlineInit ? "#3EBC5C" : "#94A3B8"};"></i>
+              <span id="px-toggle-me-txt">${isMeOnlineInit ? "Đang Online tại phòng" : "Đang Rời phòng (+Vào lại)"}</span>
+            </button>
+            <button type="button" id="px-btn-wave-room" class="px-soft-btn">
+              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:13px;width:auto;" />
               <span>Chào cả phòng</span>
             </button>
-            <button type="button" id="fg-btn-my-desk" class="btn btn-yellow btn-sm">
-              <span>Bàn của tôi (${esc(myRecord.code)})</span>
+            <button type="button" id="px-btn-go-mine" class="px-soft-btn px-soft-accent">
+              <span>Về bàn của tôi (${esc(myRecord.code)})</span>
             </button>
           </div>
         </div>
 
-        <!-- 3D Isometric Viewport Framed in Neo-Brutalist Pixel Border -->
-        <div id="fg-stage-container" class="fg-stage-container">
-          <div id="three-canvas-mount" class="three-canvas-mount"></div>
+        <!-- Borderless Cozy Isometric Pixel Viewport -->
+        <div id="px-stage-wrap" class="px-stage-wrap">
+          <div id="px-zoom-layer" class="px-zoom-layer">
+            <canvas id="px-office-canvas" width="1180" height="572" class="px-office-canvas"></canvas>
+          </div>
 
-          <!-- Floating 5 Wall/Corner Prop Pills -->
-          <div id="fg-prop-pills" class="fg-prop-pills"></div>
+          <!-- Subtle Hover Label (Only appears on hover, ZERO permanent floating pills!) -->
+          <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
-          <!-- Live 3D Pixel Speech Bubble -->
-          <div id="fg-speech-bubble" class="fg-3d-speech-bubble hidden" aria-live="polite"></div>
+          <!-- Arrival-Triggered Contextual Drawer / Card (Opens ONLY after walking to target!) -->
+          <aside id="px-context-panel" class="px-context-panel hidden" aria-live="polite"></aside>
 
-          <!-- Hover Pixel Tooltip -->
-          <div id="fg-hover-tooltip" class="fg-hover-tooltip hidden" role="tooltip"></div>
-
-          <!-- Right Pixel-Framed Drawer Panel -->
-          <aside id="fg-focus-panel" class="fg-focus-panel hidden" aria-live="polite"></aside>
-
-          <!-- Bottom-Left Hint -->
-          <div id="fg-camera-hint" class="fg-camera-hint">
-            Bấm sàn hoặc bàn đồng đội để đi bộ sang thăm & chào hỏi · Bấm bảng trên tường để mở lịch/việc
+          <!-- Subtle Roleplay Guide Hint -->
+          <div id="px-rpg-hint" class="px-rpg-hint">
+            Bấm bất kỳ đâu để đi bộ tới đó · Bấm vào bàn của chính bạn (${esc(myRecord.code)}) để mở Không gian làm việc sâu
           </div>
         </div>
 
-        <!-- Bottom 12-Desk Pixel Quick Bar -->
-        <div id="fg-bottom-dock" class="fg-bottom-dock" aria-label="Thanh chọn nhanh 12 bàn làm việc"></div>
+        <!-- Admin-Only Compact Presence Switcher (Hidden 100% for regular members!) -->
+        ${
+          me.role === "admin"
+            ? `<div id="px-admin-dock" class="px-admin-dock" aria-label="Điều phối trạng thái bàn (Chỉ Admin thấy)"></div>`
+            : ""
+        }
       </section>
     `;
 
-    const stageContainer = document.getElementById("fg-stage-container");
-    const canvasMount = document.getElementById("three-canvas-mount");
-    const propPillsEl = document.getElementById("fg-prop-pills");
-    const speechBubbleEl = document.getElementById("fg-speech-bubble");
-    const tooltipEl = document.getElementById("fg-hover-tooltip");
-    const focusPanelEl = document.getElementById("fg-focus-panel");
-    const bottomDockEl = document.getElementById("fg-bottom-dock");
-    const btnMyDesk = document.getElementById("fg-btn-my-desk");
-    const btnWaveAll = document.getElementById("fg-btn-wave-all");
-    const subStatsEl = document.getElementById("fg-sub-stats");
-    const cameraHintEl = document.getElementById("fg-camera-hint");
+    const stageWrap = document.getElementById("px-stage-wrap");
+    const zoomLayer = document.getElementById("px-zoom-layer");
+    const canvas = document.getElementById("px-office-canvas");
+    const g = canvas.getContext("2d");
+    const hoverTag = document.getElementById("px-hover-tag");
+    const contextPanel = document.getElementById("px-context-panel");
+    const rpgHint = document.getElementById("px-rpg-hint");
+    const subEl = document.getElementById("px-office-sub");
+    const btnToggleMe = document.getElementById("px-btn-toggle-me");
+    const txtToggleMe = document.getElementById("px-toggle-me-txt");
+    const btnWaveRoom = document.getElementById("px-btn-wave-room");
+    const btnGoMine = document.getElementById("px-btn-go-mine");
+    const adminDockEl = document.getElementById("px-admin-dock");
 
-    // ---------- Initialize Three.js Orthographic Isometric Studio ----------
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xfaf6ee);
-    scene.fog = new THREE.Fog(0xfaf6ee, 44, 80);
+    const imgBank = {
+      nohand: document.getElementById("sp-nohand"),
+      stand: document.getElementById("sp-stand"),
+      down: document.getElementById("sp-down"),
+      hello: document.getElementById("sp-hello"),
+      hooray: document.getElementById("sp-hooray"),
+      cat: document.getElementById("sp-cat"),
+      pc: document.getElementById("sp-pc"),
+      files: document.getElementById("sp-files"),
+      doc: document.getElementById("sp-doc"),
+      hand: document.getElementById("sp-hand"),
+      brand: document.getElementById("sp-brand"),
+      hust: document.getElementById("sp-hust"),
+    };
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance",
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    canvasMount.appendChild(renderer.domElement);
+    // ---------- Isometric Projection Math ----------
+    // Origin (gx=0, gy=0, gz=0) is the back-top corner where Left Wall & Right Wall meet!
+    const ORIGIN_X = 548;
+    const ORIGIN_Y = 136;
+    const TILE_W = 34; // half-tile X step
+    const TILE_H = 16.4; // half-tile Y step
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    if ("environmentIntensity" in scene) scene.environmentIntensity = 0.34;
-
-    const hemiLight = new THREE.HemisphereLight(0xfffdf9, 0xe8e0cf, 0.96);
-    hemiLight.position.set(0, 20, 0);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.3);
-    dirLight.position.set(16, 23, 14);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
-    dirLight.shadow.camera.near = 2;
-    dirLight.shadow.camera.far = 58;
-    const dCam = 15.8;
-    dirLight.shadow.camera.left = -dCam;
-    dirLight.shadow.camera.right = dCam;
-    dirLight.shadow.camera.top = dCam;
-    dirLight.shadow.camera.bottom = -dCam;
-    dirLight.shadow.bias = -0.0004;
-    dirLight.shadow.radius = 2.5;
-    scene.add(dirLight);
-
-    const BASE_FRUSTUM = 18.0;
-    const OVERVIEW_POS = new THREE.Vector3(18.2, 17.2, 18.2);
-    const OVERVIEW_TARGET = new THREE.Vector3(-0.9, 1.18, -0.45);
-
-    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, -35, 95);
-    camera.position.copy(OVERVIEW_POS);
-    camera.lookAt(OVERVIEW_TARGET);
-
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.copy(OVERVIEW_TARGET);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
-    controls.rotateSpeed = 0.55;
-    controls.panSpeed = 0.6;
-    controls.minZoom = 0.76;
-    controls.maxZoom = 3.4;
-    controls.minPolarAngle = 0.56;
-    controls.maxPolarAngle = 1.04;
-    controls.minAzimuthAngle = Math.PI / 4 - 0.52;
-    controls.maxAzimuthAngle = Math.PI / 4 + 0.52;
-    controls.update();
-
-    function updateCameraFrustum() {
-      const rect = canvasMount.getBoundingClientRect();
-      const w = Math.max(300, rect.width || 960);
-      const h = Math.max(320, rect.height || 560);
-      const aspect = w / h;
-      const frustumH = aspect < 1.15 ? BASE_FRUSTUM / Math.max(0.68, aspect * 0.85) : BASE_FRUSTUM;
-      camera.left = (-frustumH * aspect) / 2;
-      camera.right = (frustumH * aspect) / 2;
-      camera.top = frustumH / 2;
-      camera.bottom = -frustumH / 2;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    }
-    updateCameraFrustum();
-
-    // ---------- Build Pixel Dot-Grid Studio Plinth, 2 Walls (1 GDG + 1 HUST), 4 Islands, 12 Desks & Roaming Mascot ----------
-    const shadowTex = createContactShadowTexture(THREE);
-    const floorDotTex = createPixelDotFloorTexture(THREE, "#F5EFE2", "#DCD2BD");
-    const worldRoot = new THREE.Group();
-    scene.add(worldRoot);
-
-    const plinthBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(22.0, 0.22, 17.4),
-      createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.8 })
-    );
-    plinthBorder.position.set(-0.6, -0.15, 0.0);
-    worldRoot.add(plinthBorder);
-
-    const studioPlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(21.76, 0.24, 17.16),
-      new THREE.MeshStandardMaterial({ map: floorDotTex, roughness: 0.9 })
-    );
-    studioPlinth.name = "studio_floor";
-    studioPlinth.position.set(-0.6, -0.11, 0.0);
-    studioPlinth.receiveShadow = true;
-    worldRoot.add(studioPlinth);
-
-    const archBackdropGroup = buildCutawayWallsAndLibrary3D(THREE);
-    worldRoot.add(archBackdropGroup);
-
-    const zoneMeshes = {};
-    ZONE_ISLANDS_LAYOUT.forEach((z) => {
-      const pal = ZONE_PALETTES[z.key];
-      const islandGroup = new THREE.Group();
-      islandGroup.name = z.meshName;
-      islandGroup.position.set(z.x, 0, z.z);
-
-      const border = new THREE.Mesh(
-        new THREE.BoxGeometry(z.w + 0.12, 0.10, z.d + 0.12),
-        createMatteMaterial(THREE, 0x1e1f22, { roughness: 0.8 })
-      );
-      border.position.y = 0.04;
-      islandGroup.add(border);
-
-      const rug = new THREE.Mesh(
-        new THREE.BoxGeometry(z.w, 0.12, z.d),
-        createMatteMaterial(THREE, pal.islandHex, { roughness: 0.84 })
-      );
-      rug.position.y = 0.06;
-      rug.receiveShadow = true;
-      islandGroup.add(rug);
-
-      islandGroup.userData = {
-        baseY: 0,
-        fadeMaterials: collectFadeableMaterials(islandGroup),
+    function isoProject(gx, gy, gz) {
+      return {
+        x: Math.round(ORIGIN_X + (gx - gy) * TILE_W),
+        y: Math.round(ORIGIN_Y + (gx + gy) * TILE_H - (gz || 0)),
       };
-      worldRoot.add(islandGroup);
-      zoneMeshes[z.key] = islandGroup;
-    });
-
-    const deskPodMap = {};
-    deskRecords.forEach((rec) => {
-      const pod = buildProceduralDeskPod3D(THREE, rec.slot, rec.person, rec.zoneKey, rec.pal, shadowTex);
-      worldRoot.add(pod);
-      deskPodMap[rec.code] = pod;
-    });
-
-    const assetManager = new StudioAssetManager(THREE);
-    const propGroupMap = buildProceduralProps3D(THREE, shadowTex, assetManager.basePrefix);
-    Object.values(propGroupMap).forEach((pg) => worldRoot.add(pg));
-
-    // ---------- Live Roaming Club Pixel Mascot (`meRoamer`) ----------
-    const meRoamer = buildClubPixelStandee3D(THREE, me, myRecord.zoneKey, "roaming");
-    meRoamer.name = "roamer_me";
-    meRoamer.position.set(myRecord.slot.x - 1.16, 0.12, myRecord.slot.z + 0.88);
-    meRoamer.userData.baseY = 0.12;
-    meRoamer.userData.isWalking = false;
-    meRoamer.userData.fadeMaterials = collectFadeableMaterials(meRoamer);
-    worldRoot.add(meRoamer);
-
-    function waveCharacter3D(charObj) {
-      if (!charObj || !charObj.userData) return;
-      if (charObj.userData.setPose) {
-        charObj.userData.setPose("hooray");
-        setTimeout(() => {
-          if (charObj.userData.setPose) {
-            charObj.userData.setPose(charObj === meRoamer ? "idle" : "seated");
-          }
-        }, 1200);
-      }
-      gsap.fromTo(
-        charObj.position,
-        { y: charObj.userData.baseY || 0 },
-        { y: (charObj.userData.baseY || 0) + 0.26, duration: 0.16, yoyo: true, repeat: 3, ease: "power2.out" }
-      );
     }
 
-    function walkMeToSpot(tx, tz, onArrive) {
-      const clampedX = Math.max(-9.2, Math.min(8.4, tx));
-      const clampedZ = Math.max(-6.8, Math.min(6.8, tz));
-      const dist = Math.hypot(clampedX - meRoamer.position.x, clampedZ - meRoamer.position.z);
+    function screenToGrid(sx, sy) {
+      const dx = (sx - ORIGIN_X) / TILE_W;
+      const dy = (sy - ORIGIN_Y) / TILE_H;
+      return {
+        gx: (dy + dx) * 0.5,
+        gy: (dy - dx) * 0.5,
+      };
+    }
 
-      gsap.killTweensOf(meRoamer.position);
-      meRoamer.userData.isWalking = true;
-      const walkDur = Math.min(1.25, Math.max(0.26, dist * 0.11));
+    // ---------- Pixel Drawing Primitives (Soft Pastel Edges, Zero Harsh Black Outlines!) ----------
+    function drawIsoTilePoly(gx, gy, gw, gh, fillStyle, strokeStyle) {
+      const p0 = isoProject(gx, gy, 0);
+      const p1 = isoProject(gx + gw, gy, 0);
+      const p2 = isoProject(gx + gw, gy + gh, 0);
+      const p3 = isoProject(gx, gy + gh, 0);
+      g.beginPath();
+      g.moveTo(p0.x, p0.y);
+      g.lineTo(p1.x, p1.y);
+      g.lineTo(p2.x, p2.y);
+      g.lineTo(p3.x, p3.y);
+      g.closePath();
+      g.fillStyle = fillStyle;
+      g.fill();
+      if (strokeStyle) {
+        g.strokeStyle = strokeStyle;
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
+    }
 
-      gsap.to(meRoamer.position, {
-        x: clampedX,
-        z: clampedZ,
-        duration: walkDur,
-        ease: "power2.inOut",
+    function drawIsoBox(gx, gy, gw, gh, zBottom, heightPx, topCol, leftCol, rightCol) {
+      const t0 = isoProject(gx, gy, zBottom + heightPx);
+      const t1 = isoProject(gx + gw, gy, zBottom + heightPx);
+      const t2 = isoProject(gx + gw, gy + gh, zBottom + heightPx);
+      const t3 = isoProject(gx, gy + gh, zBottom + heightPx);
+
+      const b1 = isoProject(gx + gw, gy, zBottom);
+      const b2 = isoProject(gx + gw, gy + gh, zBottom);
+      const b3 = isoProject(gx, gy + gh, zBottom);
+
+      // Left-front face (t3 -> t2 -> b2 -> b3)
+      g.beginPath();
+      g.moveTo(t3.x, t3.y);
+      g.lineTo(t2.x, t2.y);
+      g.lineTo(b2.x, b2.y);
+      g.lineTo(b3.x, b3.y);
+      g.closePath();
+      g.fillStyle = leftCol;
+      g.fill();
+
+      // Right-front face (t2 -> t1 -> b1 -> b2)
+      g.beginPath();
+      g.moveTo(t2.x, t2.y);
+      g.lineTo(t1.x, t1.y);
+      g.lineTo(b1.x, b1.y);
+      g.lineTo(b2.x, b2.y);
+      g.closePath();
+      g.fillStyle = rightCol;
+      g.fill();
+
+      // Top face
+      g.beginPath();
+      g.moveTo(t0.x, t0.y);
+      g.lineTo(t1.x, t1.y);
+      g.lineTo(t2.x, t2.y);
+      g.lineTo(t3.x, t3.y);
+      g.closePath();
+      g.fillStyle = topCol;
+      g.fill();
+    }
+
+    // Draw skewed wall quad on Left Wall (gx = 0, spanning gy1..gy2, z1..z2)
+    function drawLeftWallQuad(gy1, gy2, z1, z2, fillCol, borderCol) {
+      const p0 = isoProject(0.18, gy1, z2);
+      const p1 = isoProject(0.18, gy2, z2);
+      const p2 = isoProject(0.18, gy2, z1);
+      const p3 = isoProject(0.18, gy1, z1);
+      g.beginPath();
+      g.moveTo(p0.x, p0.y);
+      g.lineTo(p1.x, p1.y);
+      g.lineTo(p2.x, p2.y);
+      g.lineTo(p3.x, p3.y);
+      g.closePath();
+      g.fillStyle = fillCol;
+      g.fill();
+      if (borderCol) {
+        g.strokeStyle = borderCol;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    }
+
+    // Draw skewed wall quad on Right Wall (gy = 0, spanning gx1..gx2, z1..z2)
+    function drawRightWallQuad(gx1, gx2, z1, z2, fillCol, borderCol) {
+      const p0 = isoProject(gx1, 0.18, z2);
+      const p1 = isoProject(gx2, 0.18, z2);
+      const p2 = isoProject(gx2, 0.18, z1);
+      const p3 = isoProject(gx1, 0.18, z1);
+      g.beginPath();
+      g.moveTo(p0.x, p0.y);
+      g.lineTo(p1.x, p1.y);
+      g.lineTo(p2.x, p2.y);
+      g.lineTo(p3.x, p3.y);
+      g.closePath();
+      g.fillStyle = fillCol;
+      g.fill();
+      if (borderCol) {
+        g.strokeStyle = borderCol;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    }
+
+    // Skewed Text / Image onto Isometric Left or Right Wall!
+    function drawOnLeftWall(gyCenter, zCenter, drawFn) {
+      const anchor = isoProject(0.22, gyCenter, zCenter);
+      g.save();
+      g.translate(anchor.x, anchor.y);
+      // Along +gy, screen vector is (-TILE_W, +TILE_H); going left-to-right from gy2 to gy1 is (+TILE_W, -TILE_H)
+      const slope = -TILE_H / TILE_W; // -0.5147
+      g.transform(1, slope, 0, 1, 0, 0);
+      drawFn();
+      g.restore();
+    }
+
+    function drawOnRightWall(gxCenter, zCenter, drawFn) {
+      const anchor = isoProject(gxCenter, 0.22, zCenter);
+      g.save();
+      g.translate(anchor.x, anchor.y);
+      const slope = TILE_H / TILE_W; // +0.5147
+      g.transform(1, slope, 0, 1, 0, 0);
+      drawFn();
+      g.restore();
+    }
+
+    // ---------- Speech Bubble Helper ----------
+    function pushSpeechBubble(gx, gy, author, text, durationMs) {
+      runtime.speechBubbles = runtime.speechBubbles.filter((b) => b.author !== author);
+      runtime.speechBubbles.push({
+        gx,
+        gy,
+        author,
+        text,
+        expiresAt: Date.now() + (durationMs || 4800),
+      });
+    }
+
+    // ---------- Deep Personal Workspace Zoom (`không gian sâu` — ONLY for SELF!) ----------
+    function enterDeepPersonalWorkspace() {
+      runtime.inDeepWorkspace = true;
+      runtime.meAtOwnDesk = true;
+      runtime.meGx = myRecord.gx;
+      runtime.meGy = myRecord.gy + 0.85;
+      runtime.arrivedTarget = { type: "self", code: myRecord.code };
+
+      const deskScreen = isoProject(myRecord.gx, myRecord.gy, 22);
+      const pctX = ((deskScreen.x / canvas.width) * 100).toFixed(1);
+      const pctY = ((deskScreen.y / canvas.height) * 100).toFixed(1);
+      zoomLayer.style.transformOrigin = `${pctX}% ${pctY}%`;
+      gsap.to(zoomLayer, {
+        scale: 1.95,
+        x: -110,
+        duration: 0.65,
+        ease: "power3.out",
+      });
+      rpgHint.textContent = "Đang ở Không gian làm việc riêng của bạn · Nhấn Esc hoặc '← Ra văn phòng chung' để đi dạo";
+      renderContextPanel(true);
+    }
+
+    function exitDeepWorkspace() {
+      if (runtime.inDeepWorkspace) {
+        runtime.inDeepWorkspace = false;
+        gsap.to(zoomLayer, {
+          scale: 1,
+          x: 0,
+          y: 0,
+          duration: 0.55,
+          ease: "power3.out",
+        });
+      }
+      runtime.arrivedTarget = null;
+      contextPanel.classList.add("hidden");
+      rpgHint.textContent = `Bấm bất kỳ đâu để đi bộ tới đó · Bấm vào bàn của chính bạn (${myRecord.code}) để mở Không gian làm việc sâu`;
+    }
+
+    // ---------- True Single-Body RPG Walk Engine ----------
+    let walkTween = null;
+
+    function walkCharacterTo(destGx, destGy, onArrive) {
+      const meNow = deskRecords.find((d) => d.person.id === me.id);
+      if (meNow && !meNow.isOnline) {
+        // Auto-join room when clicking to walk!
+        runtime.simulatedOnline[me.id] = true;
+        syncHeaderAndDock();
+      }
+
+      // Close any previous arrival panel or deep workspace BEFORE walking!
+      if (runtime.inDeepWorkspace) {
+        runtime.inDeepWorkspace = false;
+        gsap.to(zoomLayer, { scale: 1, x: 0, y: 0, duration: 0.45, ease: "power2.out" });
+      }
+      runtime.arrivedTarget = null;
+      contextPanel.classList.add("hidden");
+
+      // CRITICAL: Immediately vacate own desk when walking away -> ZERO duplicate character!
+      if (runtime.meAtOwnDesk) {
+        runtime.meGx = myRecord.gx;
+        runtime.meGy = myRecord.gy + 0.72;
+        runtime.meAtOwnDesk = false;
+      }
+
+      const clampedGx = Math.max(1.2, Math.min(16.8, destGx));
+      const clampedGy = Math.max(1.2, Math.min(13.2, destGy));
+      runtime.clickRipple = { gx: clampedGx, gy: clampedGy, expiresAt: Date.now() + 700 };
+
+      const dist = Math.hypot(clampedGx - runtime.meGx, clampedGy - runtime.meGy);
+      if (walkTween) walkTween.kill();
+
+      if (dist < 0.22) {
+        runtime.meGx = clampedGx;
+        runtime.meGy = clampedGy;
+        runtime.mePose = "stand";
+        if (onArrive) onArrive();
+        return;
+      }
+
+      const dur = Math.min(1.45, Math.max(0.28, dist * 0.12));
+      let stepTick = 0;
+
+      walkTween = gsap.to(runtime, {
+        meGx: clampedGx,
+        meGy: clampedGy,
+        duration: dur,
+        ease: "power1.inOut",
+        onUpdate: () => {
+          stepTick++;
+          runtime.mePose = Math.floor(stepTick / 6) % 2 === 0 ? "walk1" : "walk2";
+        },
         onComplete: () => {
-          meRoamer.userData.isWalking = false;
-          meRoamer.position.y = 0.12;
-          if (meRoamer.userData.setPose) meRoamer.userData.setPose("idle");
+          runtime.mePose = "stand";
           if (onArrive) onArrive();
         },
       });
     }
 
-    function show3DSpeechBubble(worldX, worldY, worldZ, senderName, message) {
-      runtime.activeSpeech = {
-        x: worldX,
-        y: worldY,
-        z: worldZ,
-        senderName,
-        message,
-        expiresAt: Date.now() + 5200,
-      };
-      speechBubbleEl.innerHTML = `
-        <span class="fg-speech-author">${esc(senderName)}:</span>
-        <span class="fg-speech-msg">${esc(message)}</span>
-      `;
-      speechBubbleEl.classList.remove("hidden");
-      gsap.fromTo(
-        speechBubbleEl,
-        { scale: 0.72, opacity: 0 },
-        { scale: 1, opacity: 1, duration: 0.24, ease: "back.out(1.7)" }
-      );
-      updateSpeechBubblePosition();
-    }
-
-    function sendGreetingToColleague(rec, preset) {
-      if (!rec || !rec.person) return;
-      const visitX = rec.slot.x - 1.14;
-      const visitZ = rec.slot.z + 0.78;
-
-      const triggerGreet = () => {
-        waveCharacter3D(meRoamer);
-        const targetPod = deskPodMap[rec.code];
-        if (rec.isOnline && targetPod && targetPod.userData && targetPod.userData.charGroup) {
-          setTimeout(() => waveCharacter3D(targetPod.userData.charGroup), 160);
-        }
-        show3DSpeechBubble(rec.slot.x, 1.98, rec.slot.z, shortNameOf(me.name), preset.text);
-
-        if (!Array.isArray(state.notifications)) state.notifications = [];
-        state.notifications.unshift({
-          id: "greet-" + Date.now(),
-          recipientId: rec.person.id,
-          recipientEmail: "",
-          message: `[Chào hỏi Văn phòng] ${shortNameOf(me.name)} ghé bàn ${rec.code}: "${preset.text}"`,
-          emailSentVia: "Pixel 3D Clubhouse",
-          read: false,
-          createdAt: new Date().toISOString(),
-        });
-        saveState(`Đã giơ tay chào ${shortNameOf(rec.person.name)}!`);
-      };
-
-      if (runtime.focusedDeskCode) triggerGreet();
-      else walkMeToSpot(visitX, visitZ, triggerGreet);
-    }
-
-    // Optional Blender .glb support
-    assetManager.fetchManifest().then((manifest) => {
-      if (manifest && manifest.sceneGlb) {
-        assetManager.loadGlbUrl(manifest.sceneGlb).catch(() => {});
-      }
-    });
-
-    // ---------- Sync Real App Data -> 3D Desk Objects ----------
-    function syncAll3DDataStates() {
-      deskRecords = buildDeskRecords();
-      const onlineCount = deskRecords.filter((d) => d.isOnline).length;
-      const emptyCount = deskRecords.length - onlineCount;
-      const meRecNow = deskRecords.find((d) => d.person.id === me.id);
-      if (meRoamer && !runtime.focusedDeskCode) {
-        meRoamer.visible = meRecNow ? meRecNow.isOnline : true;
-      }
-
-      if (subStatsEl) {
-        subStatsEl.innerHTML =
-          me.role === "admin"
-            ? `<strong>${onlineCount}</strong> đang ngồi bàn · <strong>${emptyCount}</strong> bàn trống · Bấm bàn bất kỳ để điều phối hoặc đi bộ sang chào hỏi.`
-            : `<strong>${onlineCount}</strong> đang online · Bấm bàn đồng đội để đi bộ sang thăm & chào hỏi · Dữ liệu riêng được bảo mật (${esc(myRecord.code)}).`;
-      }
-
-      deskRecords.forEach((rec) => {
-        const pod = deskPodMap[rec.code];
-        if (!pod || !pod.userData) return;
-        const ud = pod.userData;
-
-        if (ud.charGroup) ud.charGroup.visible = rec.isOnline;
-        if (ud.activeWorkGroup) ud.activeWorkGroup.visible = rec.isOnline;
-        if (ud.closedLaptop) ud.closedLaptop.visible = !rec.isOnline;
-        if (ud.chairGroup) {
-          ud.chairGroup.rotation.y = rec.isOnline ? 0 : 0.28;
-          ud.chairGroup.position.z = rec.isOnline ? 0.42 : 0.30;
-        }
-        if (ud.screenMat) {
-          ud.screenMat.color.setHex(rec.isOnline ? rec.pal.screenHex : 0x353a46);
-          ud.screenMat.emissive.setHex(rec.isOnline ? rec.pal.screenHex : 0x000000);
-          ud.screenMat.emissiveIntensity = rec.isOnline ? 0.58 : 0;
-        }
-
-        const showUrgentVisual = rec.hasUrgent && canAccessDeskData(me, rec.person);
-        if (ud.stickyGroup) ud.stickyGroup.visible = showUrgentVisual;
-        if (ud.bulbMat) {
-          ud.bulbMat.emissiveIntensity = showUrgentVisual ? 1.25 : 0;
-          ud.bulbMat.color.setHex(showUrgentVisual ? 0xffe082 : 0xf4efe6);
-        }
-      });
-
-      renderBottomDock();
-      renderPerimeterPropPills();
-      if (runtime.focusedDeskCode || runtime.visitingDeskCode || runtime.activePropId) {
-        renderFrostedSidePanel(false);
-      }
-    }
-
-    // ---------- 3-BEAT GSAP ISOLATION, SOCIAL VISIT & CAMERA TRANSITIONS ----------
-    function animateGroupVisibility(obj3D, show, duration) {
-      if (!obj3D || !obj3D.userData) return;
-      const mats = obj3D.userData.fadeMaterials || [];
-      const baseY = obj3D.userData.baseY || 0;
-      const dur = duration || 0.72;
-
-      gsap.killTweensOf(obj3D.position);
-      mats.forEach((m) => gsap.killTweensOf(m));
-
-      if (show) {
-        obj3D.visible = true;
-        gsap.to(obj3D.position, { y: baseY, duration: dur, ease: "power2.out" });
-        mats.forEach((m) => {
-          const meta = m.userData || { origTransparent: false, origDepthWrite: true, origOpacity: 1 };
-          m.transparent = true;
-          gsap.to(m, {
-            opacity: meta.origOpacity,
-            duration: dur,
-            ease: "power2.out",
-            onComplete: () => {
-              m.transparent = meta.origTransparent;
-              m.depthWrite = meta.origDepthWrite;
-              m.needsUpdate = true;
-            },
-          });
-        });
-      } else {
-        mats.forEach((m) => {
-          m.transparent = true;
-          m.depthWrite = false;
-          m.needsUpdate = true;
-          gsap.to(m, {
-            opacity: 0,
-            duration: dur * 0.85,
-            ease: "power2.inOut",
-          });
-        });
-        gsap.to(obj3D.position, {
-          y: baseY - 0.24,
-          duration: dur,
-          ease: "power2.inOut",
-          onComplete: () => {
-            if (runtime.focusedDeskCode && obj3D.name !== `desk_${runtime.focusedDeskCode}`) {
-              obj3D.visible = false;
-            }
-          },
-        });
-      }
-    }
-
-    function visitColleagueDesk(code) {
+    // ---------- Handle Clicking Desks, Stations & Floor ----------
+    function triggerGoToDesk(code) {
       const rec = deskRecords.find((r) => r.code === code);
       if (!rec) return;
 
-      if (runtime.focusedDeskCode) {
-        runtime.focusedDeskCode = null;
-        animateGroupVisibility(archBackdropGroup, true, 0.65);
-        Object.values(zoneMeshes).forEach((zm) => animateGroupVisibility(zm, true, 0.65));
-        Object.values(propGroupMap).forEach((pg) => animateGroupVisibility(pg, true, 0.65));
-        Object.values(deskPodMap).forEach((dp) => animateGroupVisibility(dp, true, 0.65));
-        animateGroupVisibility(meRoamer, true, 0.65);
+      // CASE 1: Clicking YOUR OWN Desk -> Walk home, sit down, & enter Deep Personal Workspace!
+      if (rec.person.id === me.id) {
+        if (runtime.meAtOwnDesk && runtime.inDeepWorkspace) return;
+        walkCharacterTo(rec.gx, rec.gy + 0.72, () => {
+          enterDeepPersonalWorkspace();
+        });
+        return;
       }
 
-      runtime.activePropId = null;
-      runtime.visitingDeskCode = code;
-      propPillsEl.classList.remove("is-faded");
-      cameraHintEl.textContent = `Đang ghé thăm bàn ${rec.code} của ${shortNameOf(rec.person.name)} · Chọn lời chào bên phải hoặc nhấn Esc để quay lại`;
+      // CASE 2: Clicking ANOTHER Teammate's Desk -> Walk over to stand beside them; DO NOT enter Deep Workspace!
+      const visitGx = rec.gx - 0.85;
+      const visitGy = rec.gy + 0.65;
 
-      walkMeToSpot(rec.slot.x - 1.14, rec.slot.z + 0.78, () => {
-        waveCharacter3D(meRoamer);
-        const pod = deskPodMap[code];
-        if (rec.isOnline && pod && pod.userData && pod.userData.charGroup) {
-          setTimeout(() => waveCharacter3D(pod.userData.charGroup), 160);
+      walkCharacterTo(visitGx, visitGy, () => {
+        const freshRec = deskRecords.find((r) => r.code === code);
+        if (!freshRec) return;
+
+        if (me.role === "admin") {
+          // Admin arrives at member's desk -> Open Contextual Admin Action Card!
+          runtime.mePose = "hello";
+          setTimeout(() => {
+            if (runtime.mePose === "hello") runtime.mePose = "stand";
+          }, 1100);
+          if (freshRec.isOnline) {
+            runtime.colleagueWaveCode = code;
+            setTimeout(() => {
+              runtime.colleagueWaveCode = null;
+            }, 1200);
+          }
+          runtime.arrivedTarget = { type: "admin_visit_desk", code };
+          renderContextPanel(true);
+        } else {
+          // Regular Member arrives at colleague's desk!
+          if (freshRec.isOnline) {
+            // Both online -> Wave & open Live Quick Chat / Social Card!
+            runtime.mePose = "hello";
+            runtime.colleagueWaveCode = code;
+            setTimeout(() => {
+              if (runtime.mePose === "hello") runtime.mePose = "stand";
+              runtime.colleagueWaveCode = null;
+            }, 1300);
+            pushSpeechBubble(
+              runtime.meGx,
+              runtime.meGy,
+              shortNameOf(me.name),
+              `Chào ${shortNameOf(freshRec.person.name)} nhé!`
+            );
+            runtime.arrivedTarget = { type: "member_chat_desk", code };
+            renderContextPanel(true);
+          } else {
+            // Colleague is offline -> Just show natural RPG empty-desk speech bubble!
+            pushSpeechBubble(
+              runtime.meGx,
+              runtime.meGy,
+              shortNameOf(me.name),
+              `Bàn ${freshRec.code} của ${shortNameOf(freshRec.person.name)} đang trống (chưa online)!`
+            );
+          }
         }
-        show3DSpeechBubble(
-          rec.slot.x,
-          1.98,
-          rec.slot.z,
-          shortNameOf(me.name),
-          `Chào ${shortNameOf(rec.person.name)} nhé!`
-        );
       });
-
-      const isNarrow = stageContainer.clientWidth < 860;
-      const targetX = rec.slot.x + (isNarrow ? 0 : 1.2);
-      const targetZ = rec.slot.z + (isNarrow ? 0 : -1.0);
-      const nextCamPos = new THREE.Vector3(targetX, 0.55, targetZ).add(new THREE.Vector3(16.2, 14.8, 16.2));
-
-      gsap.to(controls.target, {
-        x: targetX,
-        y: 0.6,
-        z: targetZ,
-        duration: 0.9,
-        ease: "power3.out",
-        onUpdate: () => controls.update(),
-      });
-      gsap.to(camera.position, {
-        x: nextCamPos.x,
-        y: nextCamPos.y,
-        z: nextCamPos.z,
-        duration: 0.9,
-        ease: "power3.out",
-      });
-      gsap.to(camera, {
-        zoom: isNarrow ? 1.28 : 1.52,
-        duration: 0.9,
-        ease: "power3.out",
-        onUpdate: () => camera.updateProjectionMatrix(),
-      });
-
-      renderBottomDock();
-      renderFrostedSidePanel(true);
     }
 
-    function handleSelectDesk(code, instant) {
-      const rec = deskRecords.find((r) => r.code === code);
-      if (!rec) return;
+    function triggerGoToStation(stationId) {
+      const st = WALL_STATIONS.find((s) => s.id === stationId);
+      if (!st) return;
 
-      if (!canAccessDeskData(me, rec.person)) {
-        visitColleagueDesk(code);
-        return;
-      }
-
-      if (!instant && rec.person.id !== me.id) {
-        meRoamer.position.set(rec.slot.x - 1.14, 0.12, rec.slot.z + 0.78);
-      }
-
-      runtime.activePropId = null;
-      runtime.visitingDeskCode = null;
-      runtime.focusedDeskCode = code;
-      propPillsEl.classList.add("is-faded");
-      cameraHintEl.textContent = "Chế độ Cận cảnh Bàn 3D · Nhấn Esc hoặc '← Về toàn cảnh Office' để quay lại";
-
-      const selectedPod = deskPodMap[code];
-      if (selectedPod && selectedPod.userData.padMesh && !instant) {
-        const pm = selectedPod.userData.padMesh;
-        gsap.killTweensOf(pm.position);
-        gsap
-          .timeline()
-          .to(pm.position, { y: pm.userData.baseY - 0.035, duration: 0.09, ease: "power1.in" })
-          .to(pm.position, { y: pm.userData.baseY + 0.10, duration: 0.18, ease: "power2.out" })
-          .to(pm.position, { y: pm.userData.baseY, duration: 0.24, ease: "power2.inOut" });
-      }
-
-      const dur = instant ? 0.01 : 0.72;
-      animateGroupVisibility(archBackdropGroup, false, dur);
-      animateGroupVisibility(meRoamer, false, dur);
-      Object.values(zoneMeshes).forEach((zm) => animateGroupVisibility(zm, false, dur));
-      Object.values(propGroupMap).forEach((pg) => animateGroupVisibility(pg, false, dur));
-      Object.keys(deskPodMap).forEach((k) => {
-        animateGroupVisibility(deskPodMap[k], k === code, dur);
+      walkCharacterTo(st.standGx, st.standGy, () => {
+        if (stationId === "pr_hub") {
+          pushSpeechBubble(15.9, 10.8, "Mèo CLB", "Meow! Chúc Ban Operation Gen 6 chạy sự kiện rực rỡ!");
+        }
+        if (!canAccessPropData(me, stationId)) {
+          const msgMap = {
+            vault: "Két Phân Quyền chỉ dành cho Trưởng ban (Admin)!",
+            keeptrack: "Tủ KeepTrack 117 TV chỉ dành cho mảng HR và Admin!",
+            pr_hub: "Hồ sơ BGK & Biên bản họp chỉ dành cho mảng PR và Admin!",
+          };
+          pushSpeechBubble(runtime.meGx, runtime.meGy, "Hệ thống", msgMap[stationId] || "Mục này đang khóa quyền xem");
+          return;
+        }
+        runtime.arrivedTarget = { type: "station", id: stationId };
+        renderContextPanel(true);
       });
-
-      const isNarrow = stageContainer.clientWidth < 860;
-      const panOffsetX = isNarrow ? 0 : 0.85;
-      const panOffsetZ = isNarrow ? 0 : -0.85;
-      const targetX = rec.slot.x + panOffsetX;
-      const targetZ = rec.slot.z + panOffsetZ;
-      const targetZoom = isNarrow ? 2.15 : 2.85;
-
-      const camOffset = new THREE.Vector3(11.5, 10.2, 11.5);
-      const nextCamPos = new THREE.Vector3(targetX, 0.55, targetZ).add(camOffset);
-
-      gsap.killTweensOf(camera);
-      gsap.killTweensOf(camera.position);
-      gsap.killTweensOf(controls.target);
-
-      gsap.to(controls.target, {
-        x: targetX,
-        y: 0.62,
-        z: targetZ,
-        duration: instant ? 0.05 : 1.05,
-        ease: "power3.inOut",
-        onUpdate: () => controls.update(),
-      });
-      gsap.to(camera.position, {
-        x: nextCamPos.x,
-        y: nextCamPos.y,
-        z: nextCamPos.z,
-        duration: instant ? 0.05 : 1.05,
-        ease: "power3.inOut",
-      });
-      gsap.to(camera, {
-        zoom: targetZoom,
-        duration: instant ? 0.05 : 1.05,
-        ease: "power3.inOut",
-        onUpdate: () => camera.updateProjectionMatrix(),
-      });
-
-      renderBottomDock();
-      renderFrostedSidePanel(true);
     }
 
-    function returnToOverview() {
-      runtime.focusedDeskCode = null;
-      runtime.visitingDeskCode = null;
-      runtime.activePropId = null;
-      propPillsEl.classList.remove("is-faded");
-      focusPanelEl.classList.add("hidden");
-      cameraHintEl.textContent =
-        "Bấm sàn hoặc bàn đồng đội để đi bộ sang thăm & chào hỏi · Bấm bảng trên tường để mở lịch/việc";
+    function sendLiveChatToColleague(rec, textMsg, useHooray) {
+      const clean = String(textMsg || "").trim();
+      if (!clean || !rec) return;
 
-      animateGroupVisibility(archBackdropGroup, true, 0.8);
-      animateGroupVisibility(meRoamer, true, 0.8);
-      Object.values(zoneMeshes).forEach((zm) => animateGroupVisibility(zm, true, 0.8));
-      Object.values(propGroupMap).forEach((pg) => animateGroupVisibility(pg, true, 0.8));
-      Object.values(deskPodMap).forEach((dp) => animateGroupVisibility(dp, true, 0.8));
+      runtime.mePose = useHooray ? "hooray" : "hello";
+      runtime.colleagueWaveCode = rec.code;
+      setTimeout(() => {
+        runtime.mePose = "stand";
+        runtime.colleagueWaveCode = null;
+      }, 1400);
 
-      gsap.killTweensOf(camera);
-      gsap.killTweensOf(camera.position);
-      gsap.killTweensOf(controls.target);
+      pushSpeechBubble(runtime.meGx, runtime.meGy, shortNameOf(me.name), clean, 5500);
+      if (rec.isOnline) {
+        setTimeout(() => {
+          pushSpeechBubble(
+            rec.gx,
+            rec.gy,
+            shortNameOf(rec.person.name),
+            "Okela cậu ơi! Đã nhận tín hiệu nha!",
+            4500
+          );
+        }, 650);
+      }
 
-      gsap.to(controls.target, {
-        x: OVERVIEW_TARGET.x,
-        y: OVERVIEW_TARGET.y,
-        z: OVERVIEW_TARGET.z,
-        duration: 1.0,
-        ease: "power3.inOut",
-        onUpdate: () => controls.update(),
+      if (!Array.isArray(state.notifications)) state.notifications = [];
+      state.notifications.unshift({
+        id: "chat-" + Date.now(),
+        recipientId: rec.person.id,
+        recipientEmail: "",
+        message: `[Chat tại bàn ${rec.code}] ${shortNameOf(me.name)}: "${clean}"`,
+        emailSentVia: "Phòng làm việc Pixel",
+        read: false,
+        createdAt: new Date().toISOString(),
       });
-      gsap.to(camera.position, {
-        x: OVERVIEW_POS.x,
-        y: OVERVIEW_POS.y,
-        z: OVERVIEW_POS.z,
-        duration: 1.0,
-        ease: "power3.inOut",
-      });
-      gsap.to(camera, {
-        zoom: 1,
-        duration: 1.0,
-        ease: "power3.inOut",
-        onUpdate: () => camera.updateProjectionMatrix(),
-      });
-
-      renderBottomDock();
-      renderPerimeterPropPills();
-    }
-
-    function openPerimeterPropDrawer(propId) {
-      if (propId === "pr_hub") {
-        // Mèo phù thủy CLB chào ngay cả khi ghé qua!
-        show3DSpeechBubble(6.2, 1.35, 4.0, "Mèo Phù Thủy CLB", "Meow! Chúc Ban Operation Gen 6 chạy sự kiện đại thắng!");
-      }
-      if (!canAccessPropData(me, propId)) {
-        const lockMessages = {
-          vault: "Chỉ Trưởng ban (Admin) mới có quyền mở Két Phân Quyền & Dữ liệu Thành viên",
-          keeptrack: "Bảo mật nhân sự: Tủ KeepTrack 117 TV chỉ dành cho Admin và thành viên mảng HR",
-          pr_hub: "Bảo mật đối tác: Hồ sơ BGK & Biên bản họp chỉ dành cho Admin và thành viên mảng PR",
-        };
-        showToast(lockMessages[propId] || "Bạn không có quyền truy cập mục này");
-        return;
-      }
-
-      if (runtime.focusedDeskCode) {
-        runtime.focusedDeskCode = null;
-        animateGroupVisibility(archBackdropGroup, true, 0.65);
-        animateGroupVisibility(meRoamer, true, 0.65);
-        Object.values(zoneMeshes).forEach((zm) => animateGroupVisibility(zm, true, 0.65));
-        Object.values(propGroupMap).forEach((pg) => animateGroupVisibility(pg, true, 0.65));
-        Object.values(deskPodMap).forEach((dp) => animateGroupVisibility(dp, true, 0.65));
-      }
-
-      runtime.visitingDeskCode = null;
-      runtime.activePropId = propId;
-      propPillsEl.classList.remove("is-faded");
-
-      const propMeta = PERIMETER_PROPS.find((p) => p.id === propId);
-      if (propMeta) {
-        walkMeToSpot(propMeta.x * 0.72, propMeta.z * 0.72);
-        gsap.to(controls.target, {
-          x: propMeta.x * 0.42,
-          y: 0.9,
-          z: propMeta.z * 0.42,
-          duration: 0.85,
-          ease: "power3.out",
-          onUpdate: () => controls.update(),
-        });
-        gsap.to(camera, {
-          zoom: 1.34,
-          duration: 0.85,
-          ease: "power3.out",
-          onUpdate: () => camera.updateProjectionMatrix(),
-        });
-      }
-
-      renderPerimeterPropPills();
-      renderBottomDock();
-      renderFrostedSidePanel(true);
+      saveState(`Đã nhắn nhanh cho ${shortNameOf(rec.person.name)}`);
     }
 
     function statusToneCls(st) {
@@ -2046,272 +924,288 @@
       return "tone-st-todo";
     }
 
-    // ---------- Render Pixel-Framed Side Panel ----------
-    function renderFrostedSidePanel(animateIn) {
-      if (!runtime.focusedDeskCode && !runtime.visitingDeskCode && !runtime.activePropId) {
-        focusPanelEl.classList.add("hidden");
+    // ---------- Render Arrival-Triggered Contextual Panel ----------
+    function renderContextPanel(animateIn) {
+      const target = runtime.arrivedTarget;
+      if (!target) {
+        contextPanel.classList.add("hidden");
         return;
       }
-      focusPanelEl.classList.remove("hidden");
-      if (animateIn) {
+      contextPanel.classList.remove("hidden");
+      if (animateIn && gsap) {
         gsap.fromTo(
-          focusPanelEl,
-          { opacity: 0, x: 20 },
-          { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }
+          contextPanel,
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" }
         );
       }
 
-      // CASE A1: SOCIAL VISIT & GREETING MODE
-      if (runtime.visitingDeskCode) {
-        const rec = deskRecords.find((r) => r.code === runtime.visitingDeskCode);
-        if (!rec) {
-          focusPanelEl.classList.add("hidden");
-          return;
-        }
-        const target = rec.person;
-        const sameDeptSharedTasks =
-          target.role !== "admin" && target.team === me.team
-            ? state.tasks.filter(
-                (t) =>
-                  t.team === me.team &&
-                  t.audience === "team" &&
-                  t.status !== "Hoàn thành" &&
-                  t.status !== "Hủy"
-              )
-            : [];
+      // 1. SELF DEEP WORKSPACE (`không gian sâu` — ONLY when clicking yourself!)
+      if (target.type === "self") {
+        const rec = deskRecords.find((r) => r.code === target.code) || myRecord;
+        const tab = runtime.panelTab || "personal";
+        const personalTasks =
+          me.role === "admin"
+            ? state.tasks.filter((t) => isTaskAssignedToPerson(t, me) || (t.status !== "Hoàn thành" && t.status !== "Hủy"))
+            : state.tasks.filter((t) => isTaskAssignedToPerson(t, me));
+        const sharedTasks =
+          me.role === "admin"
+            ? state.tasks.filter((t) => t.audience === "team" && t.status !== "Hoàn thành")
+            : state.tasks.filter((t) => t.team === me.team && t.audience === "team");
+        const activeList = tab === "personal" ? personalTasks : sharedTasks;
 
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <span class="fg-presence-switch ${rec.isOnline ? "is-on" : ""}" style="cursor:default;">
-              <i style="background:${rec.isOnline ? "#3EBC5C" : "#94A3B8"};"></i>
-              <span>${rec.isOnline ? "Đang ngồi bàn" : "Đang rời bàn"}</span>
-            </span>
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <button type="button" class="px-back-btn" id="px-close-panel">← Ra văn phòng chung</button>
+            <span class="badge ${rec.pal.badgeCls}">Không gian riêng · ${esc(rec.code)}</span>
           </div>
 
-          <div class="fg-person-card">
-            <div class="fg-person-avatar">${renderPixelCharacterSvg(target, 48)}</div>
+          <div class="px-profile-strip">
+            ${renderPixelCharacterSvg(me, 46)}
             <div style="min-width:0;flex:1;">
-              <span class="fg-zone-chip" style="background:${rec.pal.cssChipBg};">
-                <i style="background:${rec.pal.cssDot};"></i>${esc(rec.code)} · ${esc(rec.pal.title)}
-              </span>
-              <h2 class="fg-person-name">${esc(target.name)}</h2>
-              <div class="fg-person-mail">Đang ghé thăm góc làm việc</div>
+              <strong style="font-size:15px;display:block;">${esc(me.name)}</strong>
+              <span style="font-size:12px;color:var(--ink-secondary);">Bàn làm việc cá nhân · ${esc(rec.pal.title)}</span>
             </div>
           </div>
 
-          <div class="fg-greet-box">
-            <div class="fg-greet-label">CHÀO HỎI & TƯƠNG TÁC TẠI BÀN</div>
-            <div class="fg-greet-grid">
-              ${GREETING_PRESETS.map(
-                (g) => `<button type="button" class="fg-greet-btn js-send-greet" data-gid="${esc(g.id)}">${esc(g.btn)}</button>`
-              ).join("")}
+          <form id="px-self-add-form" class="px-inline-form">
+            <input id="px-self-title" type="text" required placeholder="+ Ghi thêm đầu việc mới tại bàn của bạn..." />
+            <div style="display:flex;gap:6px;">
+              <input id="px-self-due" type="date" class="date-pick-inp" title="Chọn hạn hoàn thành" />
+              <label class="fg-urgent-toggle"><input id="px-self-urg" type="checkbox" /><span>Gấp</span></label>
+              <button type="submit" class="btn btn-yellow btn-sm">Thêm</button>
             </div>
-          </div>
+          </form>
 
-          <div class="fg-privacy-banner">
-            <strong>🔒 Bảo mật dữ liệu cá nhân:</strong> Việc riêng & tiến độ cá nhân của ${esc(
-              shortNameOf(target.name)
-            )} chỉ hiển thị với chính chủ và Trưởng ban (Admin).
+          <div class="fg-seg-bar" role="tablist">
+            <button type="button" class="fg-seg-tab ${tab === "personal" ? "is-active" : ""}" data-tab="personal">Việc của tôi (${personalTasks.length})</button>
+            <button type="button" class="fg-seg-tab ${tab === "shared" ? "is-active" : ""}" data-tab="shared">Việc chung (${sharedTasks.length})</button>
           </div>
 
           <div class="fg-task-scroll">
-            <div style="font-size:11px;font-weight:900;letter-spacing:0.05em;color:var(--ink-secondary);margin-bottom:4px;">
-              ${
-                target.team === me.team
-                  ? `VIỆC CHUNG MẢNG ${esc(me.team)} (${sameDeptSharedTasks.length})`
-                  : "KHÁC MẢNG CHUYÊN MÔN"
-              }
-            </div>
             ${
-              sameDeptSharedTasks.length === 0
-                ? `<div class="fg-empty-note">${
-                    target.team === me.team
-                      ? "Chưa có việc chung nào đang mở của mảng bạn."
-                      : `Hãy vẫy tay chào ${esc(shortNameOf(target.name))} nhé!`
-                  }</div>`
-                : sameDeptSharedTasks
-                    .map(
-                      (t) => `
-                      <div class="fg-task-item">
-                        <div class="fg-task-row-top">
-                          <span class="badge ${rec.pal.badgeCls}">${esc(t.team)} · Chung</span>
-                          <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
-                        </div>
-                        <div class="fg-task-title">${esc(t.title)}</div>
-                      </div>`
-                    )
+              activeList.length === 0
+                ? `<div class="fg-empty-note">Bàn làm việc đang thông thoáng, chưa có việc tồn đọng!</div>`
+                : activeList
+                    .map((t) => {
+                      const eff =
+                        (t.audience === "team" || (Array.isArray(t.assignees) && t.assignees.length > 1)) &&
+                        me.role === "member" &&
+                        t.progress &&
+                        t.progress[me.id]
+                          ? t.progress[me.id]
+                          : t.status;
+                      const done = eff === "Hoàn thành";
+                      return `
+                        <div class="fg-task-item ${done ? "is-done" : ""}">
+                          <div class="fg-task-row-top">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                              <input type="checkbox" class="tick-box js-px-tick" data-tid="${esc(t.id)}" data-pid="${esc(me.id)}" ${done ? "checked" : ""} />
+                              <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                            </div>
+                            <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa chốt hạn"}</span>
+                          </div>
+                          <div class="fg-task-title js-px-open" data-tid="${esc(t.id)}">${esc(t.title)}</div>
+                          <div class="fg-task-row-foot">
+                            <select class="fg-status-select ${statusToneCls(eff)} js-px-status" data-tid="${esc(t.id)}" data-pid="${esc(me.id)}">
+                              ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
+                                .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
+                                .join("")}
+                            </select>
+                          </div>
+                        </div>`;
+                    })
                     .join("")
             }
           </div>
         `;
 
-        document.getElementById("fg-panel-back").addEventListener("click", returnToOverview);
-        focusPanelEl.querySelectorAll(".js-send-greet").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const preset = GREETING_PRESETS.find((p) => p.id === btn.dataset.gid) || GREETING_PRESETS[0];
-            sendGreetingToColleague(rec, preset);
+        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
+        bindPanelTaskControls(me.id);
+        const selfForm = document.getElementById("px-self-add-form");
+        const dueInp = document.getElementById("px-self-due");
+        if (dueInp) dueInp.addEventListener("click", () => dueInp.showPicker && dueInp.showPicker());
+        selfForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const titleVal = document.getElementById("px-self-title").value.trim();
+          if (!titleVal) return;
+          pushUndo(`Đã thêm "${titleVal}"`);
+          state.tasks.unshift({
+            id: `T-${Date.now().toString().slice(-5)}`,
+            title: titleVal,
+            team: me.role === "admin" ? "Event" : me.team || "Event",
+            audience: "person",
+            assignees: [me.id],
+            owner: me.id,
+            support: "",
+            due: dueInp.value || "",
+            priority: document.getElementById("px-self-urg").checked ? "Cao" : "Trung bình",
+            eventId: "",
+            status: "Chưa bắt đầu",
+            detail: "Tạo trong Không gian làm việc riêng",
+            progress: {},
           });
+          saveState();
+          syncHeaderAndDock();
+          renderContextPanel(false);
         });
         return;
       }
 
-      // CASE A2: FULL DESK FOCUS MODE
-      if (runtime.focusedDeskCode) {
-        const rec = deskRecords.find((r) => r.code === runtime.focusedDeskCode);
-        if (!rec || !canAccessDeskData(me, rec.person)) {
-          focusPanelEl.classList.add("hidden");
-          return;
-        }
-        const target = rec.person;
-        const isMeDesk = target.id === me.id;
-        const canEdit = isMeDesk || me.role === "admin";
-        const tab = runtime.panelTab || "personal";
+      // 2. MEMBER ARRIVED AT ONLINE COLLEAGUE'S DESK -> WAVE & QUICK CHAT!
+      if (target.type === "member_chat_desk") {
+        const rec = deskRecords.find((r) => r.code === target.code);
+        if (!rec) return;
+        const person = rec.person;
 
-        const personalTasks =
-          target.role === "admin"
-            ? state.tasks.filter(
-                (t) =>
-                  isTaskAssignedToPerson(t, target) || (isMeDesk && t.status !== "Hoàn thành" && t.status !== "Hủy")
-              )
-            : state.tasks.filter((t) => isTaskAssignedToPerson(t, target));
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <span class="badge ${rec.pal.badgeCls}">Đang đứng cạnh bàn ${esc(rec.code)}</span>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
+          </div>
 
-        const sharedTasks =
-          target.role === "admin"
-            ? state.tasks.filter((t) => t.status !== "Hoàn thành" && t.status !== "Hủy")
-            : state.tasks.filter((t) => t.team === target.team && t.audience === "team");
+          <div class="px-profile-strip">
+            ${renderPixelCharacterSvg(person, 44)}
+            <div style="min-width:0;flex:1;">
+              <strong style="font-size:14.5px;display:block;">${esc(person.name)}</strong>
+              <span style="font-size:12px;color:#187935;font-weight:700;">● Đang cùng Online tại văn phòng</span>
+            </div>
+          </div>
 
-        const activeTasks = tab === "personal" ? personalTasks : sharedTasks;
-
-        // Co-assignees quick chips from the same department!
-        const deptPeers = state.people.filter(
-          (p) => p.role === "member" && p.id !== target.id && (target.role === "admin" || p.team === target.team)
-        );
-
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <button type="button" class="fg-presence-switch ${rec.isOnline ? "is-on" : ""}" id="fg-panel-toggle-seat">
-              <i style="background:${rec.isOnline ? "#3EBC5C" : "#94A3B8"};"></i>
-              <span>${rec.isOnline ? "Đang +Vào bàn" : "Đang Rời bàn"}</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-yellow btn-sm" style="flex:1;" id="px-act-wave">
+              <img src="assets/club/hello.png" alt="" class="px-art" style="height:13px;width:auto;" />
+              <span>Vẫy tay chào</span>
+            </button>
+            <button type="button" class="btn btn-green btn-sm" style="flex:1;" id="px-act-hooray">
+              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:13px;width:auto;" />
+              <span>Tung Hooray!</span>
             </button>
           </div>
 
-          <div class="fg-person-card">
-            <div class="fg-person-avatar">${renderPixelCharacterSvg(target, 48)}</div>
+          <form id="px-live-chat-form" class="px-inline-form">
+            <label style="font-size:11px;font-weight:800;color:var(--ink-secondary);">CHAT NHANH TẠI BÀN</label>
+            <div style="display:flex;gap:6px;">
+              <input id="px-chat-inp" type="text" required placeholder="Gõ lời nhắn cho ${esc(shortNameOf(person.name))}..." style="flex:1;" />
+              <button type="submit" class="btn btn-blue btn-sm">Gửi</button>
+            </div>
+          </form>
+
+          <div style="display:grid;gap:5px;">
+            <span style="font-size:10.5px;font-weight:800;color:var(--ink-muted);">CÂU NHẮN NHANH:</span>
+            ${QUICK_CHAT_PRESETS.map(
+              (msg) => `<button type="button" class="px-preset-chat js-preset-chat" data-msg="${esc(msg)}">“${esc(msg)}”</button>`
+            ).join("")}
+          </div>
+        `;
+
+        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
+        document.getElementById("px-act-wave").addEventListener("click", () => {
+          sendLiveChatToColleague(rec, `Hello ${shortNameOf(person.name)} nha!`, false);
+        });
+        document.getElementById("px-act-hooray").addEventListener("click", () => {
+          sendLiveChatToColleague(rec, `Hooray! Cùng chiến hết mình nhé ${shortNameOf(person.name)}!`, true);
+        });
+        document.getElementById("px-live-chat-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const inp = document.getElementById("px-chat-inp");
+          sendLiveChatToColleague(rec, inp.value, false);
+          inp.value = "";
+        });
+        contextPanel.querySelectorAll(".js-preset-chat").forEach((btn) => {
+          btn.addEventListener("click", () => sendLiveChatToColleague(rec, btn.dataset.msg, false));
+        });
+        return;
+      }
+
+      // 3. ADMIN ARRIVED AT MEMBER'S DESK -> CONTEXTUAL DISPATCH, TASKS & CHAT (NO Deep Isolation!)
+      if (target.type === "admin_visit_desk") {
+        const rec = deskRecords.find((r) => r.code === target.code);
+        if (!rec) return;
+        const person = rec.person;
+        const memberTasks = state.tasks.filter((t) => isTaskAssignedToPerson(t, person));
+        const deptPeers = state.people.filter(
+          (p) => p.role === "member" && p.id !== person.id && p.team === person.team
+        );
+
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <span class="badge ${rec.pal.badgeCls}">Đứng cạnh bàn ${esc(rec.code)}</span>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
+          </div>
+
+          <div class="px-profile-strip">
+            ${renderPixelCharacterSvg(person, 44)}
             <div style="min-width:0;flex:1;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span class="fg-zone-chip" style="background:${rec.pal.cssChipBg};">
-                  <i style="background:${rec.pal.cssDot};"></i>${esc(rec.code)} · ${esc(rec.pal.title)}
-                </span>
-                ${rec.hasUrgent ? `<span class="fg-urgent-chip">Đèn báo Gấp</span>` : ""}
-              </div>
-              <h2 class="fg-person-name">${esc(target.name)}</h2>
-              <div class="fg-person-mail">${esc(target.email || "")}</div>
+              <strong style="font-size:14.5px;display:block;">${esc(person.name)}</strong>
+              <span style="font-size:11.5px;color:var(--ink-secondary);">${esc(rec.pal.title)} · ${rec.isOnline ? "Đang ngồi bàn" : "Đang rời bàn"}</span>
             </div>
           </div>
 
           ${
-            !isMeDesk
-              ? `<div class="fg-greet-box">
-                   <div class="fg-greet-label">CHÀO HỎI ĐỒNG ĐỘI TẠI BÀN</div>
-                   <div class="fg-greet-grid">
-                     ${GREETING_PRESETS.slice(0, 2)
-                       .map(
-                         (g) => `<button type="button" class="fg-greet-btn js-send-greet" data-gid="${esc(g.id)}">${esc(g.btn)}</button>`
-                       )
-                       .join("")}
-                   </div>
-                 </div>`
-              : ""
-          }
-
-          ${
-            canEdit
-              ? `<form id="fg-quick-assign" class="fg-quick-form">
-                   <input
-                     id="fg-quick-title"
-                     type="text"
-                     required
-                     placeholder="${isMeDesk ? "+ Thêm việc mới tại bàn..." : `+ Giao việc nhanh cho ${shortNameOf(target.name)}...`}"
-                   />
-                   ${
-                     me.role === "admin" && deptPeers.length > 0
-                       ? `<div class="mp-inline-peers">
-                            <span style="font-size:10.5px;font-weight:800;color:var(--ink-muted);">Làm cùng (${esc(target.role === "admin" ? "Operation" : target.team)}):</span>
-                            <div class="mp-chip-wrap">
-                              ${deptPeers
-                                .map(
-                                  (p) =>
-                                    `<label class="mp-mini-chip"><input type="checkbox" class="js-fg-co" value="${esc(p.id)}" /><span>${esc(shortNameOf(p.name))}</span></label>`
-                                )
-                                .join("")}
-                            </div>
-                          </div>`
-                       : ""
-                   }
-                   <div style="display:flex;gap:6px;">
-                     <input id="fg-quick-due" type="date" min="${new Date().toISOString().slice(0, 10)}" title="Chọn lịch hạn chót" />
-                     <label class="fg-urgent-toggle" title="Đánh dấu Gấp">
-                       <input id="fg-quick-urgent" type="checkbox" />
-                       <span>Gấp</span>
-                     </label>
-                     <button type="submit" class="fg-submit-btn">Giao</button>
-                   </div>
+            rec.isOnline
+              ? `<form id="px-admin-chat-form" style="display:flex;gap:6px;">
+                   <input id="px-admin-chat-inp" type="text" placeholder="Chat / vẫy chào ${esc(shortNameOf(person.name))}..." style="flex:1;height:31px;padding:0 9px;border:1.5px solid var(--border-strong);border-radius:6px;font-size:12px;" />
+                   <button type="submit" class="btn btn-sm">Chào</button>
                  </form>`
               : ""
           }
 
-          <div class="fg-seg-bar" role="tablist">
-            <button type="button" class="fg-seg-tab ${tab === "personal" ? "is-active" : ""}" data-tab="personal">
-              Việc tại bàn (${personalTasks.length})
-            </button>
-            <button type="button" class="fg-seg-tab ${tab === "shared" ? "is-active" : ""}" data-tab="shared">
-              Việc chung (${sharedTasks.length})
-            </button>
-          </div>
+          <form id="px-admin-assign-form" class="px-inline-form">
+            <label style="font-size:10.5px;font-weight:900;color:var(--ink-secondary);">GIAO VIỆC TẠI CHỖ CHO ${esc(shortNameOf(person.name).toUpperCase())}</label>
+            <input id="px-adm-title" type="text" required placeholder="+ Nhập tên công việc cần giao..." />
+            ${
+              deptPeers.length > 0
+                ? `<div class="mp-inline-peers">
+                     <span style="font-size:10.5px;font-weight:800;color:var(--ink-muted);">Chọn làm cùng (${esc(person.team)}):</span>
+                     <div class="mp-chip-wrap">
+                       ${deptPeers
+                         .map(
+                           (p) =>
+                             `<label class="mp-mini-chip"><input type="checkbox" class="js-adm-co" value="${esc(p.id)}" /><span>${esc(shortNameOf(p.name))}</span></label>`
+                         )
+                         .join("")}
+                     </div>
+                   </div>`
+                : ""
+            }
+            <div style="display:flex;gap:6px;">
+              <input id="px-adm-due" type="date" class="date-pick-inp" style="flex:1;" title="Chọn hạn chót" />
+              <label class="fg-urgent-toggle"><input id="px-adm-urg" type="checkbox" /><span>Gấp</span></label>
+              <button type="submit" class="btn btn-blue btn-sm">Giao</button>
+            </div>
+          </form>
 
+          <div style="font-size:11px;font-weight:900;color:var(--ink-secondary);">VIỆC ĐANG PHỤ TRÁCH (${memberTasks.length})</div>
           <div class="fg-task-scroll">
             ${
-              activeTasks.length === 0
-                ? `<div class="fg-empty-note">Chưa có công việc nào trong mục này.</div>`
-                : activeTasks
+              memberTasks.length === 0
+                ? `<div class="fg-empty-note">Chưa có đầu việc riêng tại bàn này.</div>`
+                : memberTasks
                     .map((t) => {
                       const eff =
                         (t.audience === "team" || (Array.isArray(t.assignees) && t.assignees.length > 1)) &&
-                        target.role === "member" &&
                         t.progress &&
-                        t.progress[target.id]
-                          ? t.progress[target.id]
+                        t.progress[person.id]
+                          ? t.progress[person.id]
                           : t.status;
                       const done = eff === "Hoàn thành";
-                      const isUrg = !done && (t.priority === "Cao" || eff === "Bị chặn" || !t.due);
                       return `
-                        <div class="fg-task-item ${done ? "is-done" : ""} ${isUrg ? "is-urgent" : ""}">
+                        <div class="fg-task-item ${done ? "is-done" : ""}">
                           <div class="fg-task-row-top">
-                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                              <input type="checkbox" class="tick-box js-fg-tick" data-tid="${esc(t.id)}" data-pid="${esc(target.id)}" ${done ? "checked" : ""} ${canEdit ? "" : "disabled"} />
-                              <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                              ${t.priority === "Cao" ? `<span class="fg-urgent-chip">Gấp</span>` : ""}
-                            </div>
+                            <span class="badge ${rec.pal.badgeCls}">${esc(t.team)}</span>
                             <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
                           </div>
-
-                          <div class="fg-task-title js-fg-open-task" data-tid="${esc(t.id)}">${esc(t.title)}</div>
-
+                          <div class="fg-task-title js-px-open" data-tid="${esc(t.id)}">${esc(t.title)}</div>
                           <div class="fg-task-row-foot">
+                            <select class="fg-status-select ${statusToneCls(eff)} js-px-status" data-tid="${esc(t.id)}" data-pid="${esc(person.id)}">
+                              ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
+                                .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
+                                .join("")}
+                            </select>
                             ${
-                              canEdit
-                                ? `<select class="fg-status-select ${statusToneCls(eff)} js-fg-status" data-tid="${esc(t.id)}" data-pid="${esc(target.id)}">
-                                    ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
-                                      .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
-                                      .join("")}
-                                  </select>`
-                                : `<span class="badge ${badgeClass(eff)}">${esc(eff)}</span>`
-                            }
-                            ${
-                              me.role === "admin" && !done
-                                ? `<button type="button" class="fg-mail-btn js-fg-nudge" data-tid="${esc(t.id)}" title="Nhắc việc Gmail">${ICONS.mail}<span>Nhắc Gmail</span></button>`
+                              !done
+                                ? `<button type="button" class="fg-mail-btn js-px-nudge" data-tid="${esc(t.id)}">${ICONS.mail}<span>Nhắc</span></button>`
                                 : ""
                             }
                           </div>
@@ -2322,128 +1216,62 @@
           </div>
         `;
 
-        document.getElementById("fg-panel-back").addEventListener("click", returnToOverview);
-        document.getElementById("fg-panel-toggle-seat").addEventListener("click", () => {
-          toggleSeatPresence(target.id);
-        });
+        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
+        bindPanelTaskControls(person.id);
 
-        focusPanelEl.querySelectorAll(".js-send-greet").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const preset = GREETING_PRESETS.find((p) => p.id === btn.dataset.gid) || GREETING_PRESETS[0];
-            sendGreetingToColleague(rec, preset);
-          });
-        });
-
-        const qForm = document.getElementById("fg-quick-assign");
-        if (qForm) {
-          const dueInp = document.getElementById("fg-quick-due");
-          if (dueInp) {
-            dueInp.addEventListener("click", () => {
-              if (dueInp.showPicker) {
-                try { dueInp.showPicker(); } catch (_e) {}
-              }
-            });
-          }
-          qForm.addEventListener("submit", (e) => {
+        const chatF = document.getElementById("px-admin-chat-form");
+        if (chatF) {
+          chatF.addEventListener("submit", (e) => {
             e.preventDefault();
-            const titleVal = document.getElementById("fg-quick-title").value.trim();
-            const dueVal = document.getElementById("fg-quick-due").value;
-            const isUrg = document.getElementById("fg-quick-urgent").checked;
-            if (!titleVal) return;
-
-            const extraIds = Array.from(qForm.querySelectorAll(".js-fg-co:checked")).map((cb) => cb.value);
-            const assignees = [target.id, ...extraIds];
-
-            pushUndo(`Đã giao "${titleVal}" tại bàn ${rec.code}`);
-            state.tasks.unshift({
-              id: `T-${Date.now().toString().slice(-5)}`,
-              title: titleVal,
-              team: target.role === "admin" ? "Event" : target.team || "Event",
-              audience: "person",
-              assignees,
-              owner: assignees[0],
-              support: assignees[1] || "",
-              due: dueVal || "",
-              priority: isUrg ? "Cao" : "Trung bình",
-              eventId: "",
-              status: "Chưa bắt đầu",
-              detail: "Giao tại bàn Văn phòng Pixel 3D",
-              progress: {},
-            });
-            saveState();
-            syncAll3DDataStates();
+            const inp = document.getElementById("px-admin-chat-inp");
+            sendLiveChatToColleague(rec, inp.value || `Chào ${shortNameOf(person.name)} nhé!`, false);
+            inp.value = "";
           });
         }
 
-        focusPanelEl.querySelectorAll(".fg-seg-tab").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            runtime.panelTab = btn.dataset.tab;
-            renderFrostedSidePanel(false);
+        const admForm = document.getElementById("px-admin-assign-form");
+        const dueInp = document.getElementById("px-adm-due");
+        if (dueInp) dueInp.addEventListener("click", () => dueInp.showPicker && dueInp.showPicker());
+        admForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const titleVal = document.getElementById("px-adm-title").value.trim();
+          if (!titleVal) return;
+          const coIds = Array.from(admForm.querySelectorAll(".js-adm-co:checked")).map((c) => c.value);
+          const assignees = [person.id, ...coIds];
+          pushUndo(`Đã giao "${titleVal}" cho ${shortNameOf(person.name)}`);
+          state.tasks.unshift({
+            id: `T-${Date.now().toString().slice(-5)}`,
+            title: titleVal,
+            team: person.team || "Event",
+            audience: "person",
+            assignees,
+            owner: assignees[0],
+            support: assignees[1] || "",
+            due: dueInp.value || "",
+            priority: document.getElementById("px-adm-urg").checked ? "Cao" : "Trung bình",
+            eventId: "",
+            status: "Chưa bắt đầu",
+            detail: `Trưởng ban đi tới bàn ${rec.code} giao trực tiếp`,
+            progress: {},
           });
-        });
-
-        focusPanelEl.querySelectorAll(".js-fg-tick").forEach((cb) => {
-          cb.addEventListener("change", () => {
-            const task = state.tasks.find((t) => t.id === cb.dataset.tid);
-            if (!task) return;
-            const nextSt = cb.checked ? "Hoàn thành" : "Đang làm";
-            pushUndo(`${cb.checked ? "Hoàn thành" : "Mở lại"}: "${task.title}"`);
-            const pid = cb.dataset.pid;
-            const pObj = state.people.find((p) => p.id === pid);
-            if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
-              if (!task.progress) task.progress = {};
-              task.progress[pid] = nextSt;
-            } else {
-              task.status = nextSt;
-            }
-            saveState();
-            syncAll3DDataStates();
-          });
-        });
-
-        focusPanelEl.querySelectorAll(".js-fg-status").forEach((sel) => {
-          sel.addEventListener("change", () => {
-            const task = state.tasks.find((t) => t.id === sel.dataset.tid);
-            if (!task) return;
-            pushUndo(`Đổi "${task.title}" → ${sel.value}`);
-            const pid = sel.dataset.pid;
-            const pObj = state.people.find((p) => p.id === pid);
-            if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
-              if (!task.progress) task.progress = {};
-              task.progress[pid] = sel.value;
-            } else {
-              task.status = sel.value;
-            }
-            saveState();
-            syncAll3DDataStates();
-          });
-        });
-
-        focusPanelEl.querySelectorAll(".js-fg-open-task").forEach((el) => {
-          el.addEventListener("click", () => openTaskEdit && openTaskEdit(el.dataset.tid));
-        });
-
-        focusPanelEl.querySelectorAll(".js-fg-nudge").forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (nudgeTaskById) nudgeTaskById(btn.dataset.tid);
-          });
+          saveState();
+          pushSpeechBubble(runtime.meGx, runtime.meGy, shortNameOf(me.name), `Mình vừa giao việc "${titleVal}" nhé!`);
+          syncHeaderAndDock();
+          renderContextPanel(false);
         });
         return;
       }
 
-      // CASE B: 5 Wall-Mounted / Corner Functional Props Drawer
-      const pid = runtime.activePropId;
-      if (pid === "roadmap") {
-        const evList = state.events.filter(
-          (e) => me.role === "admin" || (!e.lockedForMembers && me.canViewEvents !== false)
-        );
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
+      // 4. ARRIVED AT A WALL STATION (`roadmap`, `kanban`, `keeptrack`, `pr_hub`, `vault`)
+      const sid = target.id;
+      if (sid === "roadmap") {
+        const evList = state.events.filter((e) => me.role === "admin" || (!e.lockedForMembers && me.canViewEvents !== false));
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
             <a href="#events" class="fg-link-pill">Mở Hộp Hồ Sơ →</a>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
           </div>
-          <h2 class="fg-person-name" style="margin:4px 0 8px;">Bảng Lịch Sự Kiện Trên Tường (${evList.length})</h2>
+          <strong style="font-size:15px;">Bảng Lịch Sự Kiện Trên Tường (${evList.length})</strong>
           <div class="fg-task-scroll">
             ${evList
               .map(
@@ -2459,7 +1287,7 @@
               .join("")}
           </div>
         `;
-      } else if (pid === "kanban") {
+      } else if (sid === "kanban") {
         const visibleTasks =
           me.role === "admin"
             ? state.tasks.filter((t) => t.status !== "Hoàn thành" && t.status !== "Hủy")
@@ -2469,64 +1297,38 @@
                   t.status !== "Hủy" &&
                   (isTaskAssignedToPerson(t, me) || (t.audience === "team" && t.team === me.team))
               );
-        const recentNotifs = (state.notifications || [])
-          .filter((n) => me.role === "admin" || !n.recipientId || n.recipientId === me.id)
-          .slice(0, 3);
-
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <a href="${me.role === "admin" ? "#tasks" : "#mine"}" class="fg-link-pill">Mở Bảng lớn →</a>
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <a href="${me.role === "admin" ? "#tasks" : "#mine"}" class="fg-link-pill">Mở Bảng Lớn →</a>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
           </div>
-          <h2 class="fg-person-name" style="margin:4px 0 6px;">Bảng Việc & Thông Báo Tường</h2>
-          ${
-            recentNotifs.length > 0
-              ? `<div style="display:grid;gap:5px;margin-bottom:6px;">
-                   ${recentNotifs
-                     .map(
-                       (n) =>
-                         `<div style="font-size:11.5px;padding:7px 9px;border-radius:6px;background:var(--g-yellow-soft);border:1.5px solid var(--ink);font-weight:700;">${esc(
-                           n.message
-                         )}</div>`
-                     )
-                     .join("")}
-                 </div>`
-              : ""
-          }
+          <strong style="font-size:15px;">Bảng Việc & Thông Báo Tường (${visibleTasks.length})</strong>
           <div class="fg-task-scroll">
-            ${
-              visibleTasks.length === 0
-                ? `<div class="fg-empty-note">Không có đầu việc đang mở.</div>`
-                : visibleTasks
-                    .map(
-                      (t) => `
-                      <div class="fg-task-item js-fg-open-task" data-tid="${esc(t.id)}">
-                        <div class="fg-task-row-top">
-                          <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                          <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
-                        </div>
-                        <div class="fg-task-title">${esc(t.title)}</div>
-                      </div>`
-                    )
-                    .join("")
-            }
+            ${visibleTasks
+              .map(
+                (t) => `
+                <div class="fg-task-item js-px-open" data-tid="${esc(t.id)}">
+                  <div class="fg-task-row-top">
+                    <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                    <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
+                  </div>
+                  <div class="fg-task-title">${esc(t.title)}</div>
+                </div>`
+              )
+              .join("")}
           </div>
         `;
-        focusPanelEl.querySelectorAll(".js-fg-open-task").forEach((el) => {
-          el.addEventListener("click", () => openTaskEdit && openTaskEdit(el.dataset.tid));
-        });
-      } else if (pid === "keeptrack") {
-        const cols = state.hrTracker.columns || [];
-        const c1 = cols[0];
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <a href="#HR/keeptrack" class="fg-link-pill">Mở Bảng 117 TV →</a>
+      } else if (sid === "keeptrack") {
+        const c1 = (state.hrTracker.columns || [])[0];
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <a href="#HR/keeptrack" class="fg-link-pill">Mở Sheet 117 TV →</a>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
           </div>
-          <h2 class="fg-person-name" style="margin:4px 0 8px;">Tủ Sách & KeepTrack (${state.clubRoster.length} TV)</h2>
+          <strong style="font-size:15px;">Tủ KeepTrack Nhân Sự (${state.clubRoster.length} TV)</strong>
           <div class="fg-task-scroll">
             ${state.clubRoster
-              .slice(0, 16)
+              .slice(0, 14)
               .map((m) => {
                 const checked = c1 && state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][c1.id];
                 return `
@@ -2535,26 +1337,26 @@
                       <div class="fg-task-title">${esc(m.name)}</div>
                       <div class="fg-due-txt">${esc(m.ban)} · ${esc(m.mssv)}</div>
                     </div>
-                    ${c1 ? `<input type="checkbox" class="tick-box js-fg-kt" data-mid="${esc(m.id)}" data-cid="${esc(c1.id)}" ${checked ? "checked" : ""} />` : ""}
+                    ${c1 ? `<input type="checkbox" class="tick-box js-px-kt" data-mid="${esc(m.id)}" data-cid="${esc(c1.id)}" ${checked ? "checked" : ""} />` : ""}
                   </label>`;
               })
               .join("")}
           </div>
         `;
-        focusPanelEl.querySelectorAll(".js-fg-kt").forEach((cb) => {
+        contextPanel.querySelectorAll(".js-px-kt").forEach((cb) => {
           cb.addEventListener("change", () => {
             if (!state.hrTracker.checks[cb.dataset.mid]) state.hrTracker.checks[cb.dataset.mid] = {};
             state.hrTracker.checks[cb.dataset.mid][cb.dataset.cid] = cb.checked;
             saveState("Đã lưu KeepTrack");
           });
         });
-      } else if (pid === "pr_hub") {
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <a href="#PR/partners" class="fg-link-pill">Mở Đối tác & Họp →</a>
+      } else if (sid === "pr_hub") {
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <a href="#PR/partners" class="fg-link-pill">Mở Đối Tác & Họp →</a>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
           </div>
-          <h2 class="fg-person-name" style="margin:4px 0 8px;">Góc Họp & BGK (${state.prPartners.length} đối tác)</h2>
+          <strong style="font-size:15px;">Góc Họp & BGK (${state.prPartners.length} đối tác)</strong>
           <div class="fg-task-scroll">
             ${state.prPartners
               .map(
@@ -2573,444 +1375,594 @@
         `;
       } else {
         const lockedEvs = state.events.filter((e) => e.lockedForMembers).length;
-        const hrLocked = !!(state.accessControl && state.accessControl.hrKeepTrackReadOnly);
-        const prLocked = !!(state.accessControl && state.accessControl.prSheetReadOnly);
-        focusPanelEl.innerHTML = `
-          <div class="fg-panel-top">
-            <button type="button" class="fg-back-pill" id="fg-panel-back">← Về toàn cảnh</button>
-            <a href="#people" class="fg-link-pill">Quản lý Thẻ ID →</a>
+        contextPanel.innerHTML = `
+          <div class="px-panel-head">
+            <a href="#people" class="fg-link-pill">Quản Lý Thẻ TV →</a>
+            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
           </div>
-          <h2 class="fg-person-name" style="margin:4px 0 8px;">Két Phân Quyền & Thẻ TV</h2>
+          <strong style="font-size:15px;">Két Phân Quyền Admin</strong>
           <div class="fg-task-scroll">
-            <div class="fg-task-item">
-              <div class="fg-task-title">Sự kiện hoàn thành đã khóa TV: ${lockedEvs}/${state.events.length}</div>
-            </div>
-            <button type="button" id="fg-lock-hr" class="btn" style="width:100%;justify-content:space-between;">
-              <span>Quyền sửa HR KeepTrack</span>
-              <strong>${hrLocked ? "Đang khóa TV" : "Mở cho HR"}</strong>
-            </button>
-            <button type="button" id="fg-lock-pr" class="btn" style="width:100%;justify-content:space-between;">
-              <span>Quyền sửa Sheet PR</span>
-              <strong>${prLocked ? "Đang khóa TV" : "Mở cho PR"}</strong>
-            </button>
+            <div class="fg-task-item"><div class="fg-task-title">Sự kiện đang khóa TV: ${lockedEvs}/${state.events.length}</div></div>
           </div>
         `;
-        document.getElementById("fg-lock-hr").addEventListener("click", () => {
-          state.accessControl.hrKeepTrackReadOnly = !state.accessControl.hrKeepTrackReadOnly;
-          saveState("Đã cập nhật khóa HR KeepTrack");
-          renderFrostedSidePanel(false);
-        });
-        document.getElementById("fg-lock-pr").addEventListener("click", () => {
-          state.accessControl.prSheetReadOnly = !state.accessControl.prSheetReadOnly;
-          saveState("Đã cập nhật khóa Sheet PR");
-          renderFrostedSidePanel(false);
-        });
       }
 
-      const backBtn = document.getElementById("fg-panel-back");
-      if (backBtn) backBtn.addEventListener("click", returnToOverview);
+      const closeBtn = document.getElementById("px-close-panel");
+      if (closeBtn) closeBtn.addEventListener("click", exitDeepWorkspace);
+      bindPanelTaskControls(me.id);
     }
 
-    function toggleSeatPresence(personId) {
-      if (me.role !== "admin" && personId !== me.id) {
-        showToast("Chỉ Trưởng ban mới có thể đổi trạng thái bàn của thành viên khác");
-        return;
-      }
-      const curSet = getOnlineSet(me.id);
-      const nextOnline = !curSet.has(personId);
-      runtime.simulatedOnline[personId] = nextOnline;
-
-      const pod = Object.values(deskPodMap).find(
-        (p) => p.userData && p.userData.person && p.userData.person.id === personId
-      );
-      if (pod && pod.userData && pod.userData.charGroup && nextOnline) {
-        pod.userData.charGroup.scale.set(0.01, 0.01, 0.01);
-        gsap.to(pod.userData.charGroup.scale, {
-          x: 1,
-          y: 1,
-          z: 1,
-          duration: 0.4,
-          ease: "back.out(1.6)",
+    function bindPanelTaskControls(defaultPid) {
+      contextPanel.querySelectorAll(".fg-seg-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          runtime.panelTab = btn.dataset.tab;
+          renderContextPanel(false);
         });
-      }
-
-      const pObj = state.people.find((p) => p.id === personId);
-      showToast(
-        nextOnline
-          ? `${shortNameOf(pObj ? pObj.name : "")} đã +Vào bàn làm việc`
-          : `${shortNameOf(pObj ? pObj.name : "")} đã Rời bàn (Laptop gập)`
-      );
-      if (presenceBus) presenceBus.postMessage({ type: "sync" });
-      syncAll3DDataStates();
-    }
-
-    function renderBottomDock() {
-      bottomDockEl.innerHTML = deskRecords
-        .map((rec) => {
-          const allowed = canAccessDeskData(me, rec.person);
-          const isFocused = runtime.focusedDeskCode === rec.code || runtime.visitingDeskCode === rec.code;
-          const isSelf = rec.person.id === me.id;
-          return `
-            <div class="fg-dock-chip dock-zone-${esc(rec.zoneKey)} ${rec.isOnline ? "is-online" : "is-offline"} ${isFocused ? "is-focused" : ""}">
-              <button
-                type="button"
-                class="fg-dock-select js-dock-desk"
-                data-code="${esc(rec.code)}"
-                title="${
-                  allowed
-                    ? `Bấm để mở bàn ${esc(rec.code)} của ${esc(rec.person.name)}`
-                    : `Bấm để đi bộ sang thăm & chào hỏi ${esc(rec.person.name)} (${esc(rec.code)})`
-                }"
-              >
-                <span class="fg-dock-dot" style="background:${rec.isOnline ? rec.pal.cssDot : "#CBD5E1"};"></span>
-                <span class="fg-dock-info">
-                  <span class="fg-dock-name">${esc(shortNameOf(rec.person.name))}${isSelf ? " (Bạn)" : ""}</span>
-                  <span class="fg-dock-code">${esc(rec.code)}${
-                    allowed && rec.openTasks.length ? ` · ${rec.openTasks.length} việc` : !allowed ? " · Ghé chào" : ""
-                  }</span>
-                </span>
-              </button>
-              ${
-                allowed
-                  ? `<button type="button" class="fg-dock-toggle js-dock-toggle" data-pid="${esc(rec.person.id)}">
-                       ${rec.isOnline ? "Rời" : "+Vào"}
-                     </button>`
-                  : ""
-              }
-            </div>
-          `;
-        })
-        .join("");
-
-      bottomDockEl.querySelectorAll(".js-dock-desk").forEach((btn) => {
-        btn.addEventListener("click", () => handleSelectDesk(btn.dataset.code, false));
       });
-      bottomDockEl.querySelectorAll(".js-dock-toggle").forEach((btn) => {
+
+      contextPanel.querySelectorAll(".js-px-tick").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const task = state.tasks.find((t) => t.id === cb.dataset.tid);
+          if (!task) return;
+          const nextSt = cb.checked ? "Hoàn thành" : "Đang làm";
+          pushUndo(`${cb.checked ? "Hoàn thành" : "Mở lại"}: "${task.title}"`);
+          const pid = cb.dataset.pid || defaultPid;
+          const pObj = state.people.find((p) => p.id === pid);
+          if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
+            if (!task.progress) task.progress = {};
+            task.progress[pid] = nextSt;
+          } else {
+            task.status = nextSt;
+          }
+          saveState();
+          syncHeaderAndDock();
+          renderContextPanel(false);
+        });
+      });
+
+      contextPanel.querySelectorAll(".js-px-status").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const task = state.tasks.find((t) => t.id === sel.dataset.tid);
+          if (!task) return;
+          pushUndo(`Đổi "${task.title}" → ${sel.value}`);
+          const pid = sel.dataset.pid || defaultPid;
+          const pObj = state.people.find((p) => p.id === pid);
+          if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
+            if (!task.progress) task.progress = {};
+            task.progress[pid] = sel.value;
+          } else {
+            task.status = sel.value;
+          }
+          saveState();
+          syncHeaderAndDock();
+          renderContextPanel(false);
+        });
+      });
+
+      contextPanel.querySelectorAll(".js-px-open").forEach((el) => {
+        el.addEventListener("click", () => openTaskEdit && openTaskEdit(el.dataset.tid));
+      });
+
+      contextPanel.querySelectorAll(".js-px-nudge").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          toggleSeatPresence(btn.dataset.pid);
+          if (nudgeTaskById) nudgeTaskById(btn.dataset.tid);
         });
       });
     }
 
-    const tmpProj = new THREE.Vector3();
-    function projectToStage(x, y, z) {
-      tmpProj.set(x, y, z);
-      tmpProj.project(camera);
-      return {
-        xPct: (tmpProj.x * 0.5 + 0.5) * 100,
-        yPct: (-tmpProj.y * 0.5 + 0.5) * 100,
-      };
-    }
+    function syncHeaderAndDock() {
+      deskRecords = buildDeskRecords();
+      const onlineCount = deskRecords.filter((d) => d.isOnline).length;
+      const myNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
 
-    function renderPerimeterPropPills() {
-      propPillsEl.innerHTML = PERIMETER_PROPS.map((p) => {
-        const allowed = canAccessPropData(me, p.id);
-        const isActive = runtime.activePropId === p.id;
-        return `
-          <button
-            type="button"
-            class="fg-prop-pill ${isActive ? "is-active" : ""} ${!allowed ? "is-locked" : ""}"
-            data-prop-id="${p.id}"
-          >
-            <i style="background:${p.dot};"></i>
-            <span>${esc(p.label)}${!allowed ? " 🔒" : ""}</span>
-          </button>
-        `;
-      }).join("");
-
-      propPillsEl.querySelectorAll(".fg-prop-pill").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openPerimeterPropDrawer(btn.dataset.propId);
-        });
-      });
-      updatePropPillPositions();
-    }
-
-    function updatePropPillPositions() {
-      if (!propPillsEl || runtime.focusedDeskCode) return;
-      const pills = propPillsEl.querySelectorAll(".fg-prop-pill");
-      pills.forEach((btn) => {
-        const meta = PERIMETER_PROPS.find((p) => p.id === btn.dataset.propId);
-        if (!meta) return;
-        const pos = projectToStage(meta.x, meta.yPill || 2.1, meta.z);
-        const cx = Math.max(8, Math.min(92, pos.xPct));
-        const cy = Math.max(9, Math.min(89, pos.yPct));
-        btn.style.left = `${cx.toFixed(2)}%`;
-        btn.style.top = `${cy.toFixed(2)}%`;
-      });
-    }
-
-    function updateSpeechBubblePosition() {
-      if (!runtime.activeSpeech) return;
-      if (Date.now() > runtime.activeSpeech.expiresAt) {
-        runtime.activeSpeech = null;
-        speechBubbleEl.classList.add("hidden");
-        return;
+      if (subEl) {
+        subEl.innerHTML =
+          me.role === "admin"
+            ? `Đang có <strong>${onlineCount}</strong> thành viên trong phòng · Bấm đến bàn đồng đội để giao việc/chào hỏi, bấm bàn mình (${esc(myRecord.code)}) để mở góc làm việc sâu.`
+            : `Đang có <strong>${onlineCount}</strong> bạn cùng online · Bấm đi bộ sang bàn bạn đang online để vẫy chào & chat nhanh, bấm bàn của bạn (${esc(myRecord.code)}) để làm việc riêng.`;
       }
-      const pos = projectToStage(runtime.activeSpeech.x, runtime.activeSpeech.y, runtime.activeSpeech.z);
-      const cx = Math.max(12, Math.min(88, pos.xPct));
-      const cy = Math.max(10, Math.min(84, pos.yPct));
-      speechBubbleEl.style.left = `${cx.toFixed(2)}%`;
-      speechBubbleEl.style.top = `${cy.toFixed(2)}%`;
+
+      if (btnToggleMe && txtToggleMe) {
+        btnToggleMe.classList.toggle("is-online", myNow.isOnline);
+        btnToggleMe.querySelector("i").style.background = myNow.isOnline ? "#3EBC5C" : "#94A3B8";
+        txtToggleMe.textContent = myNow.isOnline ? "Đang Online tại phòng" : "Đang Rời phòng (+Vào lại)";
+      }
+
+      if (adminDockEl && me.role === "admin") {
+        adminDockEl.innerHTML =
+          `<span class="px-dock-title">Trạng thái 12 bàn (Admin):</span>` +
+          deskRecords
+            .map(
+              (rec) => `
+              <div class="px-admin-pill ${rec.isOnline ? "is-on" : ""}">
+                <button type="button" class="px-adm-walk js-adm-walk" data-code="${esc(rec.code)}" title="Đi bộ tới bàn ${esc(rec.code)}">
+                  <i style="background:${rec.isOnline ? rec.pal.accentHex : "#CBD5E1"};"></i>
+                  <span>${esc(shortNameOf(rec.person.name))} (${esc(rec.code)})</span>
+                </button>
+                <button type="button" class="px-adm-seat js-adm-seat" data-pid="${esc(rec.person.id)}">${rec.isOnline ? "Rời" : "+Vào"}</button>
+              </div>`
+            )
+            .join("");
+
+        adminDockEl.querySelectorAll(".js-adm-walk").forEach((b) => {
+          b.addEventListener("click", () => triggerGoToDesk(b.dataset.code));
+        });
+        adminDockEl.querySelectorAll(".js-adm-seat").forEach((b) => {
+          b.addEventListener("click", () => {
+            const pid = b.dataset.pid;
+            const cur = getOnlineSet(me.id).has(pid);
+            runtime.simulatedOnline[pid] = !cur;
+            if (pid === me.id && !runtime.simulatedOnline[pid]) exitDeepWorkspace();
+            if (presenceBus) presenceBus.postMessage({ type: "sync" });
+            syncHeaderAndDock();
+          });
+        });
+      }
     }
 
-    // ---------- Raycasting ----------
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2(-99, -99);
-    let hoveredCode = null;
-    let pointerDownPos = { x: 0, y: 0 };
-
-    function resolveHitTarget(hitObject, hitPoint) {
-      let cur = hitObject;
-      while (cur && cur !== worldRoot) {
-        if (cur.name && cur.name.startsWith("desk_")) {
-          return { type: "desk", id: cur.name.slice(5) };
+    // ---------- Canvas Hit-Testing ----------
+    function hitTestCanvas(sx, sy) {
+      // 1. Check desks
+      for (let i = deskRecords.length - 1; i >= 0; i--) {
+        const rec = deskRecords[i];
+        const center = isoProject(rec.gx, rec.gy, 22);
+        if (Math.abs(sx - center.x) < 48 && Math.abs(sy - center.y) < 42) {
+          return { type: "desk", code: rec.code, label: `${shortNameOf(rec.person.name)} (${rec.code})` };
         }
-        if (cur.name && cur.name.startsWith("prop_")) {
-          const found = PERIMETER_PROPS.find((p) => p.meshName === cur.name);
-          if (found) return { type: "prop", id: found.id };
+      }
+      // 2. Check wall & corner stations
+      const stationScreenBoxes = [
+        { id: "roadmap", gx: 0.3, gy: 4.3, gz: 68, hw: 62, hh: 48, label: "Bảng Lịch Sự Kiện" },
+        { id: "keeptrack", gx: 0.7, gy: 7.1, gz: 36, hw: 44, hh: 42, label: "Tủ Sách KeepTrack" },
+        { id: "vault", gx: 1.5, gy: 1.3, gz: 38, hw: 42, hh: 40, label: "Két Phân Quyền Admin" },
+        { id: "kanban", gx: 12.8, gy: 0.3, gz: 68, hw: 86, hh: 48, label: "Bảng Việc & Thông Báo" },
+        { id: "pr_hub", gx: 15.8, gy: 10.8, gz: 26, hw: 56, hh: 42, label: "Góc Họp & Mèo CLB" },
+      ];
+      for (let i = 0; i < stationScreenBoxes.length; i++) {
+        const sb = stationScreenBoxes[i];
+        const pt = isoProject(sb.gx, sb.gy, sb.gz);
+        if (Math.abs(sx - pt.x) < sb.hw && Math.abs(sy - pt.y) < sb.hh) {
+          return { type: "station", id: sb.id, label: sb.label };
         }
-        if (cur.name === "studio_floor" || (cur.name && cur.name.startsWith("zone_"))) {
-          return { type: "floor", point: hitPoint };
-        }
-        cur = cur.parent;
+      }
+      // 3. Check walkable isometric floor
+      const grid = screenToGrid(sx, sy);
+      if (grid.gx >= 0.8 && grid.gx <= 17.4 && grid.gy >= 0.8 && grid.gy <= 13.5) {
+        return { type: "floor", gx: grid.gx, gy: grid.gy };
       }
       return null;
     }
 
-    function setHoveredDesk(nextCode) {
-      if (hoveredCode === nextCode) return;
-      if (hoveredCode && deskPodMap[hoveredCode]) {
-        const prevPad = deskPodMap[hoveredCode].userData.padMesh;
-        if (prevPad) gsap.to(prevPad.position, { y: prevPad.userData.baseY, duration: 0.2, ease: "power2.out" });
-      }
-      hoveredCode = nextCode;
-      if (hoveredCode && deskPodMap[hoveredCode]) {
-        const nextPad = deskPodMap[hoveredCode].userData.padMesh;
-        if (nextPad) gsap.to(nextPad.position, { y: nextPad.userData.baseY + 0.08, duration: 0.2, ease: "power2.out" });
-      }
+    function eventToCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        sx: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
+        sy: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height,
+        relX: ((e.clientX - stageWrap.getBoundingClientRect().left) / Math.max(1, stageWrap.clientWidth)) * 100,
+        relY: ((e.clientY - stageWrap.getBoundingClientRect().top) / Math.max(1, stageWrap.clientHeight)) * 100,
+      };
     }
 
-    renderer.domElement.addEventListener("pointermove", (e) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(worldRoot.children, true);
-      let found = null;
-      for (let i = 0; i < hits.length; i++) {
-        let vis = true;
-        let p = hits[i].object;
-        while (p) {
-          if (!p.visible) { vis = false; break; }
-          p = p.parent;
-        }
-        if (!vis) continue;
-        const resolved = resolveHitTarget(hits[i].object, hits[i].point);
-        if (resolved) { found = resolved; break; }
+    canvas.addEventListener("pointermove", (e) => {
+      if (runtime.inDeepWorkspace) {
+        hoverTag.classList.add("hidden");
+        return;
       }
-
-      if (found && found.type === "desk") {
-        setHoveredDesk(found.id);
-        renderer.domElement.style.cursor = "pointer";
-        const rec = deskRecords.find((r) => r.code === found.id);
-        if (rec) {
-          const allowed = canAccessDeskData(me, rec.person);
-          const anchor = projectToStage(rec.slot.x, 1.72, rec.slot.z);
-          tooltipEl.style.left = `${anchor.xPct.toFixed(2)}%`;
-          tooltipEl.style.top = `${anchor.yPct.toFixed(2)}%`;
-          tooltipEl.innerHTML = allowed
-            ? `<span class="fg-tip-dot" style="background:${rec.pal.cssDot};"></span>
-               <strong>${esc(shortNameOf(rec.person.name))}</strong>
-               <span class="fg-tip-meta">${esc(rec.code)} · ${rec.openTasks.length} việc mở</span>`
-            : `<span class="fg-tip-dot" style="background:${rec.pal.cssDot};"></span>
-               <strong>${esc(shortNameOf(rec.person.name))}</strong>
-               <span class="fg-tip-meta">${esc(rec.code)} · Sang thăm & chào hỏi</span>`;
-          tooltipEl.classList.remove("hidden");
-        }
-      } else if (found && found.type === "prop" && !runtime.focusedDeskCode) {
-        setHoveredDesk(null);
-        renderer.domElement.style.cursor = "pointer";
-        tooltipEl.classList.add("hidden");
+      const { sx, sy, relX, relY } = eventToCanvasCoords(e);
+      const hit = hitTestCanvas(sx, sy);
+      if (hit && (hit.type === "desk" || hit.type === "station")) {
+        canvas.style.cursor = "pointer";
+        hoverTag.textContent = hit.label;
+        hoverTag.style.left = `${Math.min(90, Math.max(10, relX)).toFixed(1)}%`;
+        hoverTag.style.top = `${Math.max(8, relY - 3).toFixed(1)}%`;
+        hoverTag.classList.remove("hidden");
+      } else if (hit && hit.type === "floor") {
+        canvas.style.cursor = "pointer";
+        hoverTag.classList.add("hidden");
       } else {
-        setHoveredDesk(null);
-        renderer.domElement.style.cursor = "grab";
-        tooltipEl.classList.add("hidden");
+        canvas.style.cursor = "default";
+        hoverTag.classList.add("hidden");
       }
     });
 
-    renderer.domElement.addEventListener("pointerleave", () => {
-      setHoveredDesk(null);
-      tooltipEl.classList.add("hidden");
+    canvas.addEventListener("pointerleave", () => hoverTag.classList.add("hidden"));
+
+    canvas.addEventListener("click", (e) => {
+      const { sx, sy } = eventToCanvasCoords(e);
+      const hit = hitTestCanvas(sx, sy);
+      if (!hit) return;
+      if (hit.type === "desk") triggerGoToDesk(hit.code);
+      else if (hit.type === "station") triggerGoToStation(hit.id);
+      else if (hit.type === "floor") walkCharacterTo(hit.gx, hit.gy);
     });
 
-    renderer.domElement.addEventListener("pointerdown", (e) => {
-      pointerDownPos = { x: e.clientX, y: e.clientY };
-    });
-
-    renderer.domElement.addEventListener("pointerup", (e) => {
-      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-
-      const hits = raycaster.intersectObjects(worldRoot.children, true);
-      for (let i = 0; i < hits.length; i++) {
-        let vis = true;
-        let p = hits[i].object;
-        while (p) {
-          if (!p.visible) { vis = false; break; }
-          p = p.parent;
-        }
-        if (!vis) continue;
-        const resolved = resolveHitTarget(hits[i].object, hits[i].point);
-        if (resolved) {
-          if (resolved.type === "desk") {
-            handleSelectDesk(resolved.id, false);
-            return;
-          }
-          if (resolved.type === "prop" && !runtime.focusedDeskCode) {
-            openPerimeterPropDrawer(resolved.id);
-            return;
-          }
-          if (resolved.type === "floor" && !runtime.focusedDeskCode && resolved.point) {
-            walkMeToSpot(resolved.point.x, resolved.point.z);
-            return;
-          }
-        }
+    // Header Controls
+    btnToggleMe.addEventListener("click", () => {
+      const cur = getOnlineSet(me.id).has(me.id);
+      runtime.simulatedOnline[me.id] = !cur;
+      if (cur) exitDeepWorkspace();
+      else {
+        runtime.meAtOwnDesk = true;
+        runtime.meGx = myRecord.gx;
+        runtime.meGy = myRecord.gy + 0.85;
       }
+      if (presenceBus) presenceBus.postMessage({ type: "sync" });
+      syncHeaderAndDock();
     });
 
-    btnMyDesk.addEventListener("click", () => handleSelectDesk(myRecord.code, false));
+    btnGoMine.addEventListener("click", () => triggerGoToDesk(myRecord.code));
 
-    btnWaveAll.addEventListener("click", () => {
-      if (runtime.focusedDeskCode) returnToOverview();
-      walkMeToSpot(0.0, 0.9, () => {
-        waveCharacter3D(meRoamer);
-        deskRecords.forEach((rec, i) => {
-          const pod = deskPodMap[rec.code];
-          if (rec.isOnline && pod && pod.userData && pod.userData.charGroup) {
-            setTimeout(() => waveCharacter3D(pod.userData.charGroup), 90 + i * 45);
-          }
-        });
-        show3DSpeechBubble(
-          meRoamer.position.x,
-          1.98,
-          meRoamer.position.z,
+    btnWaveRoom.addEventListener("click", () => {
+      walkCharacterTo(8.0, 6.8, () => {
+        runtime.mePose = "hooray";
+        setTimeout(() => {
+          runtime.mePose = "stand";
+        }, 1600);
+        pushSpeechBubble(
+          runtime.meGx,
+          runtime.meGy,
           shortNameOf(me.name),
-          "Hooray! Chào cả đại gia đình Operation Gen 6 nhé!"
+          "Hooray! Chào cả nhà GDG-HUST Operation nha!"
         );
       });
     });
 
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && (runtime.focusedDeskCode || runtime.visitingDeskCode || runtime.activePropId)) {
-        returnToOverview();
+      if (e.key === "Escape" && (runtime.inDeepWorkspace || runtime.arrivedTarget)) {
+        exitDeepWorkspace();
       }
     };
     window.addEventListener("keydown", onKeyDown);
 
-    const onResize = () => {
-      if (!document.body.contains(canvasMount)) return;
-      updateCameraFrustum();
-      updatePropPillPositions();
-      updateSpeechBubblePosition();
-    };
-    window.addEventListener("resize", onResize);
-
     if (presenceBus) {
       presenceBus.onmessage = () => {
-        if (document.body.contains(canvasMount)) syncAll3DDataStates();
+        if (document.body.contains(canvas)) syncHeaderAndDock();
       };
       presenceBus.postMessage({ type: "hello" });
     }
 
-    // ---------- 60fps Render, Pixel Walk Step Cycle & Billboard Camera Sync ----------
-    let animId = null;
-    const clock = new THREE.Clock();
-    let lastStepFrame = -1;
+    // ---------- Cozy Isometric Pixel-Art Render Loop ----------
+    let rafId = null;
 
-    function animate() {
-      if (!document.body.contains(canvasMount)) {
-        disposeEngine();
-        return;
+    function drawPixelBookshelfOnLeftWall(gyStart, zBase) {
+      drawIsoBox(0.18, gyStart, 0.55, 2.0, zBase, 6, "#E3C391", "#CFA972", "#BD965E");
+      const colors = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C", "#6366F1"];
+      for (let i = 0; i < 5; i++) {
+        drawIsoBox(0.22, gyStart + 0.2 + i * 0.32, 0.38, 0.24, zBase + 6, 15 + (i % 2) * 4, colors[i], colors[i], "#D9D9D9");
       }
-      animId = requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
+    }
 
-      // Keep 2.5D pixel sprites facing camera azimuth crisply even when user orbits slightly!
-      const camAzimuth = Math.atan2(
-        camera.position.x - controls.target.x,
-        camera.position.z - controls.target.z
-      );
+    function drawPixelBookshelfOnRightWall(gxStart, zBase) {
+      drawIsoBox(gxStart, 0.18, 2.1, 0.55, zBase, 6, "#E3C391", "#BD965E", "#CFA972");
+      const colors = ["#FF5145", "#428EFF", "#3EBC5C", "#FFBB00", "#EC4899"];
+      for (let i = 0; i < 5; i++) {
+        drawIsoBox(gxStart + 0.22 + i * 0.34, 0.22, 0.26, 0.38, zBase + 6, 15 + (i % 2) * 4, colors[i], "#D9D9D9", colors[i]);
+      }
+    }
 
-      deskRecords.forEach((rec, idx) => {
-        if (!rec.isOnline) return;
-        const pod = deskPodMap[rec.code];
-        const ch = pod && pod.userData && pod.userData.charGroup;
-        if (ch && ch.visible && ch.userData.spritePlane) {
-          ch.userData.spritePlane.rotation.y = camAzimuth;
-          ch.userData.spritePlane.position.y = 0.84 + Math.sin(elapsed * 2.6 + idx) * 0.015;
+    function renderPixelDesk(rec, tick) {
+      const { gx, gy, pal, person } = rec;
+      const isSelf = person.id === me.id;
+      // CRITICAL: Your own desk is ONLY occupied when you are online AND actually sitting at your desk (`meAtOwnDesk`)!
+      const isOccupiedNow = isSelf ? rec.isOnline && runtime.meAtOwnDesk : rec.isOnline;
+      const showUrgent = rec.hasUrgent && (me.role === "admin" || isSelf);
+
+      // 1. Soft Pixel Desk Pad Shadow
+      drawIsoTilePoly(gx - 0.85, gy - 0.75, 1.75, 1.65, "rgba(120, 105, 85, 0.10)", null);
+
+      // 2. Isometric Honey-Wood Desk Legs & Tabletop (Warm Pixel Wood, NO black borders!)
+      const topCol = person.role === "admin" ? "#F7DFB2" : "#FFFDF8";
+      const sideL = person.role === "admin" ? "#DFBE86" : "#EAE2D3";
+      const sideR = person.role === "admin" ? "#CFA96E" : "#DCD1BE";
+      drawIsoBox(gx - 0.68, gy - 0.52, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
+      drawIsoBox(gx + 0.52, gy - 0.52, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
+      drawIsoBox(gx - 0.68, gy + 0.18, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
+      drawIsoBox(gx + 0.32, gy - 0.45, 0.36, 0.72, 0, 20, "#FFFFFF", "#EDEFF2", "#DFE3E8"); // White drawer unit
+
+      // Soft Pastel Privacy Partition behind desk
+      drawIsoBox(gx - 0.72, gy - 0.58, 1.44, 0.10, 20, 18, pal.rugFill, pal.rugEdge, pal.rugDot);
+
+      // Desk Tabletop
+      drawIsoBox(gx - 0.72, gy - 0.54, 1.44, 0.84, 20, 5, topCol, sideL, sideR);
+
+      // 3. Monitor (`computer.png` when occupied!) vs Folded Laptop (when empty!)
+      const deskTopPt = isoProject(gx + 0.18, gy - 0.34, 26);
+      if (isOccupiedNow) {
+        if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
+          g.drawImage(imgBank.pc, deskTopPt.x - 16, deskTopPt.y - 26, 33, 29);
+        } else {
+          drawIsoBox(gx - 0.10, gy - 0.44, 0.56, 0.10, 25, 18, pal.accentHex, "#334155", "#475569");
+        }
+      } else {
+        // Sleek Closed Silver Pixel Laptop
+        drawIsoBox(gx - 0.24, gy - 0.28, 0.46, 0.34, 25, 3, "#E2E8F0", "#CBD5E1", "#94A3B8");
+      }
+
+      // Urgent Lamp / Red Sticky Note (RBAC protected!)
+      if (showUrgent) {
+        const pulse = 0.75 + Math.sin(tick * 0.09) * 0.25;
+        g.save();
+        g.globalAlpha = pulse;
+        drawIsoBox(gx - 0.58, gy - 0.36, 0.18, 0.18, 25, 12, "#FF5145", "#E03126", "#C81E14");
+        g.restore();
+      }
+
+      // 4. Pixel Swivel Chair + Seated Official `blackHat` Character (ONLY if `isOccupiedNow`!)
+      const chairGx = gx - 0.06;
+      const chairGy = gy + (isOccupiedNow ? 0.48 : 0.26);
+      drawIsoBox(chairGx - 0.26, chairGy - 0.22, 0.52, 0.46, 6, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB");
+
+      if (isOccupiedNow) {
+        const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+        const seatScreen = isoProject(chairGx, chairGy, 12);
+        const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.2);
+        if (frames) {
+          const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
+          g.drawImage(sprite, seatScreen.x - 30, seatScreen.y - 56 + bob, 60, 68);
+        }
+        // Chair backrest softly cradling behind seated character
+        drawIsoBox(chairGx - 0.24, chairGy + 0.18, 0.48, 0.10, 11, 14, pal.rugEdge, pal.accentHex, pal.rugEdge);
+      } else {
+        // Empty chair backrest
+        drawIsoBox(chairGx - 0.24, chairGy + 0.14, 0.48, 0.10, 11, 16, pal.rugEdge, pal.accentHex, pal.rugEdge);
+      }
+    }
+
+    function renderRoamerCharacter(tick) {
+      const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
+      if (!meRecNow.isOnline || runtime.meAtOwnDesk) return;
+
+      const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
+      const footPt = isoProject(runtime.meGx, runtime.meGy, 0);
+
+      // Pixel ground shadow oval
+      g.fillStyle = "rgba(60, 50, 40, 0.18)";
+      g.beginPath();
+      g.ellipse(footPt.x, footPt.y + 2, 16, 8, 0, 0, Math.PI * 2);
+      g.fill();
+
+      if (frames) {
+        const sprite = frames[runtime.mePose] || frames.stand;
+        const hop = runtime.mePose === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
+        g.drawImage(sprite, footPt.x - 33, footPt.y - 84 + hop, 66, 92);
+      }
+
+      // Small Golden Pixel Crown Indicator (`BẠN`) above your roaming character
+      const bounce = Math.round(Math.sin(tick * 0.12) * 2);
+      g.fillStyle = "#FFBB00";
+      g.fillRect(footPt.x - 15, footPt.y - 102 + bounce, 30, 13);
+      g.fillStyle = "#1E1F22";
+      g.font = "900 9px 'Google Sans', sans-serif";
+      g.textAlign = "center";
+      g.fillText("BẠN", footPt.x, footPt.y - 92 + bounce);
+    }
+
+    function renderFrame(ts) {
+      if (!document.body.contains(canvas)) return;
+      rafId = requestAnimationFrame(renderFrame);
+      const tick = Math.floor((ts || 0) / 16);
+
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Warm Cream Pixel Studio Plinth & Subtle Pixel Tile Checkerboard (NO black outlines!)
+      drawIsoBox(0, 0, 18, 14, -8, 8, "#F7F1E5", "#E5D8C3", "#D9C9B0");
+      for (let ix = 0; ix < 18; ix++) {
+        for (let iy = 0; iy < 14; iy++) {
+          if ((ix + iy) % 2 === 0) {
+            drawIsoTilePoly(ix, iy, 1, 1, "#F2E9D9", null);
+          }
+        }
+      }
+
+      // 2. 2 Cutaway Isometric Pixel Walls (Warm Ivory + Honey Wood Wainscoting, NO black beams!)
+      drawIsoBox(0, 0, 0.22, 14, 0, 128, "#F2E7D5", "#EFE5D4", "#FFFDF9"); // Left Wall
+      drawIsoBox(0, 0, 18, 0.22, 0, 128, "#F2E7D5", "#FFFDF9", "#F7F2E7"); // Right Wall
+      // Warm Honey-Wood Baseboard Trim along both walls
+      drawLeftWallQuad(0.2, 13.9, 0, 10, "#E3C391", null);
+      drawRightWallQuad(0.2, 17.9, 0, 10, "#D8B57E", null);
+
+      // 3A. LEFT WALL: Official HUST Bách Khoa Logo + Wall Event Calendar (`LỊCH SỰ KIỆN` on wall!) + Shelves
+      drawPixelBookshelfOnLeftWall(1.0, 74);
+      drawPixelBookshelfOnLeftWall(11.4, 66);
+
+      // Wall Event Schedule Board (`LỊCH SỰ KIỆN` painted directly on top of the wall board!)
+      drawLeftWallQuad(2.9, 5.9, 34, 108, "#FFFDF9", "#D4C5AE");
+      drawLeftWallQuad(2.9, 5.9, 90, 108, "#FFE484", null);
+      drawOnLeftWall(4.4, 98, () => {
+        g.fillStyle = "#1E1F22";
+        g.font = "900 11px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("LỊCH SỰ KIỆN", 0, 4);
+      });
+      drawLeftWallQuad(3.3, 5.4, 72, 81, "#428EFF", null);
+      drawLeftWallQuad(3.1, 4.9, 57, 66, "#FF5145", null);
+      drawLeftWallQuad(3.5, 5.6, 42, 51, "#3EBC5C", null);
+
+      // OFFICIAL HUST BÁCH KHOA LOGO (`assets/club/hust_official.png`) ON LEFT WALL!
+      drawLeftWallQuad(8.4, 10.7, 36, 114, "#FFFDF9", "#E3C391");
+      drawOnLeftWall(9.55, 75, () => {
+        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(imgBank.hust, -28, -36, 56, 74);
+          g.imageSmoothingEnabled = false;
         }
       });
 
-      if (meRoamer && meRoamer.visible) {
-        if (meRoamer.userData.spritePlane) {
-          meRoamer.userData.spritePlane.rotation.y = camAzimuth;
+      // Mint KeepTrack Cabinet against Left Wall (`KEEPTRACK` painted on wall above it!)
+      drawOnLeftWall(7.1, 74, () => {
+        g.fillStyle = "#0D6625";
+        g.font = "900 10px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("TỦ KEEPTRACK", 0, 0);
+      });
+      drawIsoBox(0.28, 6.3, 1.05, 1.65, 0, 48, "#BCEBD0", "#95DBAE", "#7ECFA0");
+      // Potted Pixel Plant next to KeepTrack
+      drawIsoBox(0.45, 8.1, 0.55, 0.55, 0, 16, "#FFFDF8", "#EAE2D3", "#DCD1BE");
+      drawIsoBox(0.38, 8.03, 0.68, 0.68, 16, 18, "#52CC70", "#3EBC5C", "#2EA048");
+
+      // 3B. RIGHT WALL: 1 Single `GDG on Campus · HUST` Logo + Tall Bookcase + Wall Kanban (`BẢNG VIỆC & THÔNG BÁO` on wall!)
+      drawRightWallQuad(3.4, 8.2, 52, 108, "#FFFFFF", "#E2D6C3");
+      drawOnRightWall(5.8, 80, () => {
+        if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(imgBank.brand, -74, -18, 148, 34);
+          g.imageSmoothingEnabled = false;
         }
-        if (meRoamer.userData.selfDiamond) {
-          meRoamer.userData.selfDiamond.rotation.y = elapsed * 2.4;
+      });
+
+      // Tall Honey-Oak Bookcase between GDG Logo & Kanban
+      drawIsoBox(8.7, 0.24, 1.85, 0.65, 0, 78, "#E3C391", "#CFA972", "#BD965E");
+      [18, 42, 62].forEach((bz, tierIdx) => {
+        const bCols = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
+        for (let b = 0; b < 4; b++) {
+          const col = bCols[(b + tierIdx) % 4];
+          drawIsoBox(8.92 + b * 0.36, 0.34, 0.26, 0.42, bz, 14, col, col, "#FFFFFF");
         }
-        if (meRoamer.userData.isWalking) {
-          const stepIdx = Math.floor(elapsed * 9) % 2;
-          if (stepIdx !== lastStepFrame) {
-            lastStepFrame = stepIdx;
-            if (meRoamer.userData.setPose) {
-              meRoamer.userData.setPose(stepIdx === 0 ? "walk1" : "walk2");
-            }
-          }
-          meRoamer.position.y = 0.12 + Math.abs(Math.sin(elapsed * 14)) * 0.06;
-        }
+      });
+
+      // Wall Kanban & Notification Board (`BẢNG VIỆC & THÔNG BÁO` painted directly on top of board!)
+      drawRightWallQuad(10.9, 15.1, 34, 110, "#FFFDF9", "#D4C5AE");
+      drawRightWallQuad(10.9, 15.1, 92, 110, "#DCEBFF", null);
+      drawOnRightWall(13.0, 100, () => {
+        g.fillStyle = "#124AB0";
+        g.font = "900 11px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("BẢNG VIỆC & THÔNG BÁO", 0, 4);
+      });
+      ["#FFBB00", "#428EFF", "#FF5145", "#3EBC5C"].forEach((col, cIdx) => {
+        const gx0 = 11.2 + cIdx * 0.92;
+        drawRightWallQuad(gx0, gx0 + 0.72, 68, 84, col, null);
+        drawRightWallQuad(gx0, gx0 + 0.72, 46, 62, col, null);
+      });
+
+      drawPixelBookshelfOnRightWall(15.4, 70);
+
+      // 3C. Back Corner Safe Vault (`KÉT ADMIN` painted above)
+      drawOnRightWall(1.7, 74, () => {
+        g.fillStyle = "#704B00";
+        g.font = "900 10px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("KÉT ADMIN", 0, 0);
+      });
+      drawIsoBox(0.9, 0.6, 1.35, 1.25, 0, 50, "#D6E6DE", "#BBD2C7", "#A5C0B3");
+      drawIsoBox(1.35, 1.82, 0.42, 0.10, 18, 18, "#FFBB00", "#E5A500", "#CC9200");
+
+      // 4. 4 Soft Pastel Pixel Department Rugs
+      ZONE_RUGS.forEach((zr) => {
+        const pal = ZONE_PALETTES[zr.key];
+        drawIsoTilePoly(zr.gx, zr.gy, zr.gw, zr.gh, pal.rugFill, pal.rugEdge);
+      });
+
+      // Click Walk Target Ripple (`hand_cursor.png` or pixel ring!)
+      if (runtime.clickRipple && Date.now() < runtime.clickRipple.expiresAt) {
+        const rp = isoProject(runtime.clickRipple.gx, runtime.clickRipple.gy, 0);
+        g.strokeStyle = "#428EFF";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(rp.x, rp.y, 14, 7, 0, 0, Math.PI * 2);
+        g.stroke();
       }
 
-      controls.update();
-      updatePropPillPositions();
-      updateSpeechBubblePosition();
-      renderer.render(scene, camera);
+      // 5. Depth-Sorted Render of all 12 Desks, PR Lounge + Club Cat, and Single Roaming Character!
+      const renderables = [];
+
+      deskRecords.forEach((rec) => {
+        renderables.push({
+          depth: rec.gx + rec.gy,
+          draw: () => renderPixelDesk(rec, tick),
+        });
+      });
+
+      // PR Lounge Sofa + Round Table + Official `cat.png` Mascot
+      renderables.push({
+        depth: 15.8 + 10.8,
+        draw: () => {
+          drawIsoBox(15.1, 9.9, 1.8, 0.95, 0, 16, "#FFB4AC", "#FF988E", "#F28277");
+          drawIsoBox(16.5, 9.9, 0.4, 0.95, 16, 16, "#FF988E", "#F28277", "#E06D62");
+          drawIsoBox(14.9, 11.2, 0.85, 0.85, 0, 14, "#F5DFB8", "#DFC292", "#CDAE7A");
+          const catPt = isoProject(15.7, 10.3, 20);
+          if (imgBank.cat && imgBank.cat.complete && imgBank.cat.naturalWidth) {
+            g.drawImage(imgBank.cat, catPt.x - 18, catPt.y - 30, 36, 33);
+          }
+        },
+      });
+
+      // Roaming `me` Character (ONLY drawn here when `me` is NOT sitting at `myDesk`!)
+      if (!runtime.meAtOwnDesk) {
+        renderables.push({
+          depth: runtime.meGx + runtime.meGy + 0.15,
+          draw: () => renderRoamerCharacter(tick),
+        });
+      }
+
+      renderables.sort((a, b) => a.depth - b.depth);
+      renderables.forEach((item) => item.draw());
+
+      // 5B. Crisp Unobstructed Desk Name Tags (Drawn after desks so front-row desks never clip labels!)
+      g.font = "800 10.5px 'Google Sans', sans-serif";
+      g.textAlign = "center";
+      g.lineJoin = "round";
+      deskRecords.forEach((rec) => {
+        const isSelf = rec.person.id === me.id;
+        const tagPt = isoProject(rec.gx + 0.06, rec.gy + 0.82, 0);
+        const labelTxt = `${rec.code} · ${shortNameOf(rec.person.name)}`;
+        g.strokeStyle = "rgba(247, 241, 229, 0.94)";
+        g.lineWidth = 3.2;
+        g.strokeText(labelTxt, tagPt.x, tagPt.y + 7);
+        g.fillStyle = isSelf ? "#18191C" : "#374151";
+        g.fillText(labelTxt, tagPt.x, tagPt.y + 7);
+      });
+
+      // 6. Live Overhead Pixel Speech Bubbles
+      const now = Date.now();
+      runtime.speechBubbles = runtime.speechBubbles.filter((b) => now < b.expiresAt);
+      runtime.speechBubbles.forEach((b) => {
+        const pt = isoProject(b.gx, b.gy, 98);
+        g.font = "700 12px 'Google Sans', sans-serif";
+        const fullTxt = `${b.author}: ${b.text}`;
+        const tw = Math.min(310, g.measureText(fullTxt).width + 22);
+        const bx = Math.max(12, Math.min(canvas.width - tw - 12, pt.x - tw / 2));
+        const by = Math.max(14, pt.y - 26);
+
+        g.fillStyle = "#FFFDF9";
+        g.strokeStyle = "#494E56";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.roundRect(bx, by, tw, 28, 7);
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = "#1E1F22";
+        g.textAlign = "center";
+        g.fillText(fullTxt.length > 44 ? fullTxt.slice(0, 43) + "…" : fullTxt, bx + tw / 2, by + 18);
+      });
     }
 
-    function disposeEngine() {
-      if (animId) cancelAnimationFrame(animId);
-      animId = null;
-      window.removeEventListener("resize", onResize);
+    syncHeaderAndDock();
+    if (runtime.inDeepWorkspace) {
+      enterDeepPersonalWorkspace();
+    } else if (runtime.arrivedTarget) {
+      renderContextPanel(false);
+    }
+    rafId = requestAnimationFrame(renderFrame);
+
+    runtime.activeCleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (walkTween) walkTween.kill();
       window.removeEventListener("keydown", onKeyDown);
-      controls.dispose();
-      assetManager.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-    }
-
-    runtime.activeEngine = { dispose: disposeEngine };
-
-    syncAll3DDataStates();
-    if (runtime.focusedDeskCode) {
-      handleSelectDesk(runtime.focusedDeskCode, true);
-    }
-    animate();
+    };
   }
 
   function resetOfficeEntrance() {
     clearTabPresence();
-    runtime.focusedDeskCode = null;
-    runtime.visitingDeskCode = null;
-    runtime.activePropId = null;
-    runtime.activeSpeech = null;
+    runtime.meAtOwnDesk = true;
+    runtime.meGx = null;
+    runtime.meGy = null;
+    runtime.inDeepWorkspace = false;
+    runtime.arrivedTarget = null;
+    runtime.speechBubbles = [];
     runtime.panelTab = "personal";
   }
 

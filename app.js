@@ -1004,6 +1004,15 @@
     header.classList.remove("hidden");
     footer.classList.remove("hidden");
 
+    const footerAdminLinks = document.getElementById("footer-admin-links");
+    const footerInner = document.getElementById("footer-inner");
+    if (footerAdminLinks) {
+      footerAdminLinks.classList.toggle("hidden", me.role !== "admin");
+    }
+    if (footerInner) {
+      footerInner.classList.toggle("is-member-footer", me.role !== "admin");
+    }
+
     const issueCount =
       me.role === "admin" ? state.tasks.filter((t) => getTaskFlags(t).length > 0).length : 0;
 
@@ -1910,18 +1919,17 @@
       return;
     }
 
-    // 3. #Event — Interactive Vertical Pixel Timeline Accordion (Blueprint opens RIGHT BELOW clicked event!)
+    // 3. #Event — Vertical Left Timeline List + Horizontal Side-by-Side Detail Panel!
     if (route === "Event") {
       const accessibleEvents = sortEventsChronologically(state.events).filter(
         (ev) => me.role === "admin" || !ev.lockedForMembers
       );
-      if (
-        filters.selectedBlueprintEventId !== "__none__" &&
-        (!filters.selectedBlueprintEventId || !accessibleEvents.some((e) => e.id === filters.selectedBlueprintEventId))
-      ) {
+      if (!filters.selectedBlueprintEventId || !accessibleEvents.some((e) => e.id === filters.selectedBlueprintEventId)) {
         const firstUpcoming = getUpcomingEvents().find((ev) => me.role === "admin" || !ev.lockedForMembers);
         filters.selectedBlueprintEventId = (firstUpcoming || accessibleEvents[0] || {}).id || "";
       }
+      const activeEv =
+        accessibleEvents.find((e) => e.id === filters.selectedBlueprintEventId) || accessibleEvents[0];
 
       appEl.innerHTML = `
         <section class="dossier-hero dossier-blue">
@@ -1929,7 +1937,7 @@
           <div class="dossier-hero-top">
             <div>
               <h1 class="page-title">Mảng Event · Timeline & Blueprint Sự kiện</h1>
-              <p class="dossier-sub">Bấm vào mốc ngày / tên sự kiện bất kỳ để mở ngay Blueprint 5 phân hệ ở ngay bên dưới dòng đó.</p>
+              <p class="dossier-sub">Chọn từng sự kiện theo danh sách dọc bên trái để xem ngay chi tiết 5 phân hệ ở khung ngang bên phải.</p>
             </div>
             ${me.role === "admin" ? `<button type="button" class="btn btn-blue js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
           </div>
@@ -1951,109 +1959,105 @@
       });
 
       const body = document.getElementById("event-tab-body");
-      if (filters.eventTeamTab === "workspaces") {
+      if (filters.eventTeamTab === "workspaces" && activeEv) {
         const dotPalette = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
-        body.innerHTML = `
-          <div class="ev-vtimeline-list">
-            ${accessibleEvents
-              .map((ev, idx) => {
-                const isOpen = ev.id === filters.selectedBlueprintEventId;
-                const dotHex =
-                  ev.status === "Hoàn thành"
-                    ? "#3EBC5C"
-                    : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
-                    ? "#FFBB00"
-                    : dotPalette[idx % 4];
-                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-                const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
-                const act = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
-                const doneCk = wb.checklist.filter((c) => c.done).length;
-                const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
-                const evGuests = state.prPartners.filter((p) => p.eventId === ev.id);
+        const wb = state.eventWorkbooks[activeEv.id] || createDefaultEventWorkbook(activeEv);
+        const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+        const act = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
+        const doneCk = wb.checklist.filter((c) => c.done).length;
+        const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
+        const evGuests = state.prPartners.filter((p) => p.eventId === activeEv.id);
 
-                return `
-                  <div class="ev-vtl-item ${isOpen ? "is-open" : ""}">
+        body.innerHTML = `
+          <div class="ev-sidebyside-layout">
+            <!-- Left: Vertical Event Timeline Rail -->
+            <div class="ev-vrail-col" role="listbox" aria-label="Danh sách sự kiện theo thời gian">
+              ${accessibleEvents
+                .map((ev, idx) => {
+                  const isCur = ev.id === activeEv.id;
+                  const dotHex =
+                    ev.status === "Hoàn thành"
+                      ? "#3EBC5C"
+                      : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
+                      ? "#FFBB00"
+                      : dotPalette[idx % 4];
+                  return `
                     <button
                       type="button"
-                      class="ev-vtl-trigger js-pick-blueprint"
+                      class="ev-vrail-btn ${isCur ? "is-active" : ""} js-pick-blueprint"
                       data-ev-id="${esc(ev.id)}"
-                      aria-expanded="${isOpen ? "true" : "false"}"
                     >
                       <span class="ev-vtl-node" style="background:${dotHex};"></span>
                       <span class="ev-vtl-date">${esc(formatShortDateVN(ev.date))}</span>
-                      <span class="ev-vtl-title">${esc(ev.name)}</span>
-                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                      <span class="ev-vtl-chevron">${isOpen ? "▲ Thu gọn" : "▼ Xem Blueprint"}</span>
+                      <span class="ev-vrail-name">${esc(ev.name)}</span>
                     </button>
+                  `;
+                })
+                .join("")}
+            </div>
 
-                    ${
-                      isOpen
-                        ? `<div class="blueprint-window-card ev-vtl-inline-panel">
-                             <div class="blueprint-window-tabs">
-                               <a href="#event/${esc(ev.id)}/timeline" class="bp-tab bp-blue">Timeline (${wb.timeline.length})</a>
-                               <a href="#event/${esc(ev.id)}/budget" class="bp-tab bp-yellow">Thu chi</a>
-                               <a href="#event/${esc(ev.id)}/risks" class="bp-tab bp-red">Rủi ro (${wb.risks.length})</a>
-                               <a href="#event/${esc(ev.id)}/checklist" class="bp-tab bp-green">Checklist (${ckPct}%)</a>
-                             </div>
-                             <div class="blueprint-window-body">
-                               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                                 <div>
-                                   <div style="font-size:13px;font-weight:700;color:var(--ink-secondary);">${esc(formatRangeVN(ev.date, ev.endDate))}${ev.phase ? " · " + esc(ev.phase) : ""}</div>
-                                   ${ev.note ? `<div style="font-size:13px;color:var(--ink);margin-top:4px;">${esc(ev.note)}</div>` : ""}
-                                 </div>
-                                 <a href="#event/${esc(ev.id)}/overview" class="btn btn-blue btn-sm">
-                                   <span>Mở Sổ Hồ Sơ 6 Phân Hệ</span>${ICONS.arrowRight}
-                                 </a>
-                               </div>
-
-                               <div class="bp-metrics-grid">
-                                 <a href="#event/${esc(ev.id)}/timeline" class="bp-metric-box bpm-blue">
-                                   <div class="bpm-val">${wb.timeline.length} mốc</div>
-                                   <div class="bpm-lbl">Kịch bản khung giờ</div>
-                                 </a>
-                                 <a href="#event/${esc(ev.id)}/budget" class="bp-metric-box bpm-yellow">
-                                   <div class="bpm-val">${(est / 1000000).toFixed(2)}M đ</div>
-                                   <div class="bpm-lbl">Dự trù (Chi ${(act / 1000000).toFixed(2)}M)</div>
-                                 </a>
-                                 <a href="#event/${esc(ev.id)}/checklist" class="bp-metric-box bpm-green">
-                                   <div class="bpm-val">${doneCk}/${wb.checklist.length}</div>
-                                   <div class="bpm-lbl">Checklist (${ckPct}%)</div>
-                                 </a>
-                                 <a href="#event/${esc(ev.id)}/guests" class="bp-metric-box bpm-red">
-                                   <div class="bpm-val">${evGuests.length} khách</div>
-                                   <div class="bpm-lbl">BGK · Diễn giả · Mentor</div>
-                                 </a>
-                               </div>
-
-                               <div class="bp-preview-timeline">
-                                 <div style="font-size:11px;font-weight:900;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:6px;">TRÍCH ĐOẠN TIMELINE</div>
-                                 ${wb.timeline
-                                   .slice(0, 4)
-                                   .map(
-                                     (r) => `
-                                     <div class="bp-tl-row">
-                                       <span class="bp-tl-time">${esc(r.time || "—")}</span>
-                                       <span class="bp-tl-item">${esc(r.item || "Hoạt động")}</span>
-                                       <span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span>
-                                     </div>`
-                                   )
-                                   .join("")}
-                               </div>
-                             </div>
-                           </div>`
-                        : ""
-                    }
+            <!-- Right: Sticky Horizontal Detail Blueprint Card -->
+            <div class="blueprint-window-card ev-sticky-detail">
+              <div class="blueprint-window-tabs">
+                <a href="#event/${esc(activeEv.id)}/timeline" class="bp-tab bp-blue">Timeline (${wb.timeline.length})</a>
+                <a href="#event/${esc(activeEv.id)}/budget" class="bp-tab bp-yellow">Thu chi</a>
+                <a href="#event/${esc(activeEv.id)}/risks" class="bp-tab bp-red">Rủi ro (${wb.risks.length})</a>
+                <a href="#event/${esc(activeEv.id)}/checklist" class="bp-tab bp-green">Checklist (${ckPct}%)</a>
+              </div>
+              <div class="blueprint-window-body">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                  <div>
+                    <span class="badge ${badgeClass(activeEv.status)}">${esc(activeEv.status)}</span>
+                    <h2 style="margin:6px 0 4px;font-size:20px;font-weight:800;">${esc(activeEv.name)}</h2>
+                    <div style="font-size:13px;color:var(--ink-secondary);">${esc(formatRangeVN(activeEv.date, activeEv.endDate))}${activeEv.phase ? " · " + esc(activeEv.phase) : ""}</div>
+                    ${activeEv.note ? `<div style="font-size:13px;color:var(--ink);margin-top:4px;">${esc(activeEv.note)}</div>` : ""}
                   </div>
-                `;
-              })
-              .join("")}
+                  <a href="#event/${esc(activeEv.id)}/overview" class="btn btn-blue btn-sm">
+                    <span>Mở Sổ Hồ Sơ 6 Phân Hệ</span>${ICONS.arrowRight}
+                  </a>
+                </div>
+
+                <div class="bp-metrics-grid">
+                  <a href="#event/${esc(activeEv.id)}/timeline" class="bp-metric-box bpm-blue">
+                    <div class="bpm-val">${wb.timeline.length} mốc</div>
+                    <div class="bpm-lbl">Kịch bản khung giờ</div>
+                  </a>
+                  <a href="#event/${esc(activeEv.id)}/budget" class="bp-metric-box bpm-yellow">
+                    <div class="bpm-val">${(est / 1000000).toFixed(2)}M đ</div>
+                    <div class="bpm-lbl">Dự trù (Chi ${(act / 1000000).toFixed(2)}M)</div>
+                  </a>
+                  <a href="#event/${esc(activeEv.id)}/checklist" class="bp-metric-box bpm-green">
+                    <div class="bpm-val">${doneCk}/${wb.checklist.length}</div>
+                    <div class="bpm-lbl">Checklist (${ckPct}%)</div>
+                  </a>
+                  <a href="#event/${esc(activeEv.id)}/guests" class="bp-metric-box bpm-red">
+                    <div class="bpm-val">${evGuests.length} khách</div>
+                    <div class="bpm-lbl">BGK · Diễn giả · Mentor</div>
+                  </a>
+                </div>
+
+                <div class="bp-preview-timeline">
+                  <div style="font-size:11px;font-weight:900;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:6px;">TRÍCH ĐOẠN KỊCH BẢN TIMELINE</div>
+                  ${wb.timeline
+                    .slice(0, 4)
+                    .map(
+                      (r) => `
+                      <div class="bp-tl-row">
+                        <span class="bp-tl-time">${esc(r.time || "—")}</span>
+                        <span class="bp-tl-item">${esc(r.item || "Hoạt động")}</span>
+                        <span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span>
+                      </div>`
+                    )
+                    .join("")}
+                </div>
+              </div>
+            </div>
           </div>
         `;
 
         body.querySelectorAll(".js-pick-blueprint").forEach((btn) => {
           btn.addEventListener("click", () => {
-            filters.selectedBlueprintEventId =
-              filters.selectedBlueprintEventId === btn.dataset.evId ? "__none__" : btn.dataset.evId;
+            filters.selectedBlueprintEventId = btn.dataset.evId;
             renderTaskOrDeptPage(me, "Event");
           });
         });

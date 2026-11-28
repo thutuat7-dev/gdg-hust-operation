@@ -4865,3 +4865,401 @@ textarea.cell-textarea:focus {
     margin-left: 0;
   }
 }
+
+
+/* ============================================================================
+   11. V17 UPGRADES: LARGER SINGLE-ROW HEADER LOGO, MEMBER LOGO-ONLY FOOTER,
+       COZY BORDERLESS ISOMETRIC PIXEL ROLEPLAY OFFICE & SIDE-BY-SIDE #EVENT
+   ============================================================================ */
+
+/* 1. Larger Top Club Logo + Nav Tabs Strictly on Same Single Row! */
+.page-shell {
+  max-width: 1320px;
+}
+.site-header {
+  padding: 10px 18px;
+}
+.header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap !important;
+}
+.brand-img {
+  height: 36px !important;
+  width: auto;
+}
+.nav-desktop {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap !important;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  order: 0 !important;
+  flex-basis: auto !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+.nav-desktop::-webkit-scrollbar {
+  display: none;
+}
+.nav-tab {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 880px) {
+  .nav-desktop {
+    display: none !important;
+  }
+  .menu-toggle {
+    display: inline-flex !important;
+  }
+  .brand-img {
+    height: 30px !important;
+  }
+}
+
+/* 2. Footer: Prominent Club Logo, Logo-Only for Regular Members! */
+.footer-brand-logo {
+  height: 32px;
+  width: auto;
+}
+.footer-inner.is-member-footer {
+  justify-content: center;
+}
+
+/* 3. Cozy Borderless Isometric Pixel Roleplay Office (#home — Zero Heavy Black Borders!) */
+.px-office-shell {
+  display: grid;
+  gap: 12px;
+}
+
+.px-office-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  background: #FFFDF9;
+  border: 1.5px solid #DFD5C3;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(120, 105, 80, 0.06);
+}
+.px-office-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.px-office-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.px-office-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+.px-office-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.px-soft-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1.5px solid #D8CEBC;
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.px-soft-btn:hover {
+  background: #FFF9E6;
+  transform: translateY(-1px);
+}
+.px-soft-btn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.px-soft-accent {
+  background: #FFE484;
+  border-color: #E2BD45;
+  font-weight: 800;
+}
+
+.px-stage-wrap {
+  position: relative;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 42%, #FFFDF8 0%, #F5EFE2 100%);
+  border: 1.5px solid #DFD5C3;
+  box-shadow: 0 10px 28px rgba(110, 95, 70, 0.08);
+  overflow: hidden;
+}
+.px-zoom-layer {
+  width: 100%;
+  will-change: transform;
+}
+.px-office-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.px-hover-tag {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -100%);
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(30, 31, 34, 0.86);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.px-rpg-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 5;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(255, 253, 249, 0.88);
+  border: 1px solid #DFD5C3;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Arrival-Triggered Contextual Card */
+.px-context-panel {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: 348px;
+  max-width: calc(100% - 28px);
+  z-index: 8;
+  background: rgba(255, 253, 249, 0.97);
+  border: 1.5px solid #D5C8B2;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(55, 45, 30, 0.14);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.px-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.px-back-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid #D5C8B2;
+  background: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.px-back-btn:hover {
+  background: #FAF3E3;
+}
+.px-profile-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #FAF6EE;
+  border-radius: 10px;
+}
+.px-inline-form {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2D8C7;
+  border-radius: 10px;
+}
+.px-inline-form input[type="text"] {
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #D5C8B2;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.px-preset-chat {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #E2D8C7;
+  background: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.px-preset-chat:hover {
+  background: #FFF9E6;
+  border-color: #E2BD45;
+}
+
+/* Admin-Only Compact Presence Strip (Completely absent for regular members!) */
+.px-admin-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #FFFDF9;
+  border: 1px solid #E2D8C7;
+  border-radius: 11px;
+}
+.px-dock-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+.px-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px 2px 7px;
+  border-radius: 7px;
+  background: #F8F4EC;
+  border: 1px solid #E2D8C7;
+}
+.px-adm-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 3px;
+}
+.px-adm-walk i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.px-adm-seat {
+  border: 1px solid #D5C8B2;
+  background: #FFFFFF;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+
+/* 4. #Event Side-by-Side Layout: Vertical Left Rail + Sticky Horizontal Right Detail! */
+.ev-sidebyside-layout {
+  display: grid;
+  grid-template-columns: 315px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ev-vrail-col {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding-left: 10px;
+}
+.ev-vrail-col::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: 14px;
+  bottom: 14px;
+  width: 2.5px;
+  background: var(--ink);
+}
+.ev-vrail-btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  background: #FFFFFF;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.ev-vrail-btn:hover {
+  transform: translateX(2px);
+  background: #FFFDF4;
+}
+.ev-vrail-btn.is-active {
+  background: var(--g-blue-soft);
+  box-shadow: 3px 3px 0 var(--g-blue-card), 3px 3px 0 1.5px var(--ink);
+}
+.ev-vrail-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.3;
+  word-break: break-word;
+}
+.ev-sticky-detail {
+  position: sticky;
+  top: 84px;
+}
+
+/* Fix native + custom double arrow on <select> across tables & filters */
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+@media (max-width: 860px) {
+  .ev-sidebyside-layout {
+    grid-template-columns: 1fr;
+  }
+  .ev-sticky-detail {
+    position: static;
+  }
+  .px-context-panel {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-height: 62%;
+  }
+  .px-rpg-hint {
+    display: none;
+  }
+}
