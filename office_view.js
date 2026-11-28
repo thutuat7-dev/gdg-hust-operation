@@ -78,6 +78,16 @@
       noteHeader: "#FFB8B1",
       badgeCls: "badge-red",
     },
+    Inno: {
+      title: "Mảng Inno",
+      rugFill: "#FFF6D6",
+      rugEdge: "#E5BE42",
+      accentHex: "#FFBB00",
+      rgb: [255, 187, 0],
+      chipBg: "#FFF5CC",
+      noteHeader: "#FFE078",
+      badgeCls: "badge-yellow",
+    },
     gen6: {
       title: "Bàn dài Gen 6",
       rugFill: "#F5EFE2",
@@ -1290,7 +1300,7 @@
           const title = document.getElementById("md-task-title").value.trim();
           const due = document.getElementById("md-task-due").value;
           if (!title) return;
-          const teamCode = ["HR", "PR", "Event"].includes(targetRec.person.team) ? targetRec.person.team : "Event";
+          const teamCode = ["HR", "PR", "Event", "Inno"].includes(targetRec.person.team) ? targetRec.person.team : "Event";
           const nextNum =
             state.tasks.reduce((mx, item) => {
               const m = /^t(\d+)$/.exec(item.id);
@@ -1731,7 +1741,7 @@
         e.preventDefault();
         const title = document.getElementById("px-note-inp").value.trim();
         if (!title) return;
-        const teamCode = ["HR", "PR", "Event"].includes(me.team) ? me.team : "Event";
+        const teamCode = ["HR", "PR", "Event", "Inno"].includes(me.team) ? me.team : "Event";
         const nextNum =
           state.tasks.reduce((mx, item) => {
             const m = /^t(\d+)$/.exec(item.id);

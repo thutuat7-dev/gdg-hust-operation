@@ -69,6 +69,7 @@
     if (team === "Event") return "tone-tm-blue";
     if (team === "HR") return "tone-tm-green";
     if (team === "PR") return "tone-tm-red";
+    if (team === "Inno") return "tone-tm-yellow";
     return "tone-tm-yellow";
   }
 
@@ -175,7 +176,7 @@
 
   function openInlineMemberPopover(anchorBtn, state, esc, defaultDept, currentStr, onChangeNames) {
     closeMemberPopover();
-    const validDepts = ["Event", "HR", "PR", "admin", "all"];
+    const validDepts = ["Event", "HR", "PR", "Inno", "all"];
     let activeDept = validDepts.includes(defaultDept) ? defaultDept : "Event";
 
     const selectedSet = new Set(
@@ -210,18 +211,24 @@
     }
 
     function getDeptPeople(dept) {
-      if (dept === "all") return state.people;
-      if (dept === "admin") return state.people.filter((p) => p.role === "admin");
-      return state.people.filter((p) => p.role !== "admin" && p.team === dept);
+      const basePool = state.people.filter(
+        (p) => p.active && !p.isTester && !p.isClubAccount && p.id !== "CLB-01"
+      );
+      if (dept === "all") return basePool;
+      if (dept === "Inno") {
+        return basePool.filter((p) => p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02");
+      }
+      return basePool.filter((p) => p.team === dept);
     }
 
     function draw() {
       const list = getDeptPeople(activeDept);
+      const innoCnt = getDeptPeople("Inno").length;
       const deptTabs = [
-        { id: "Event", label: "Event (6)", dot: "dot-blue" },
-        { id: "HR", label: "HR (2)", dot: "dot-green" },
-        { id: "PR", label: "PR (2)", dot: "dot-red" },
-        { id: "admin", label: "Trưởng ban", dot: "dot-yellow" },
+        { id: "Event", label: `Event (${getDeptPeople("Event").length})`, dot: "dot-blue" },
+        { id: "HR", label: `HR (${getDeptPeople("HR").length})`, dot: "dot-green" },
+        { id: "PR", label: `PR (${getDeptPeople("PR").length})`, dot: "dot-red" },
+        { id: "Inno", label: `Inno (${innoCnt})`, dot: "dot-yellow" },
         { id: "all", label: "Tất cả", dot: "" },
       ];
 
@@ -411,7 +418,7 @@
           >${esc(entry.title || "Tài liệu chưa đặt tên")}</a>
           <div class="fpk-caption-meta">
             ${sourceBadge}
-            ${entry.team && entry.team !== "Chung" ? `<span class="fpk-dept-dot tone-tm-${entry.team === "HR" ? "green" : entry.team === "PR" ? "red" : "blue"}">${esc(entry.team)}</span>` : ""}
+            ${entry.team && entry.team !== "Chung" ? `<span class="fpk-dept-dot ${teamSelectTone(entry.team)}">${esc(entry.team)}</span>` : ""}
           </div>
           ${entry.note ? `<div class="fpk-caption-note">${esc(entry.note)}</div>` : ""}
           <div class="fpk-caption-actions">
@@ -881,7 +888,7 @@
                         const tDoc = t.docUrl ? detectDocMeta(t.docUrl) : null;
                         return `
                           <div class="dossier-task-chip">
-                            <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                            <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : t.team === "Inno" ? "badge-yellow" : "badge-blue"}">${esc(t.team)}</span>
                             <span style="flex:1;font-weight:700;word-break:break-word;">${esc(t.title)}</span>
                             ${
                               t.docUrl
@@ -1042,7 +1049,7 @@
                      ${DOC_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
                    </select>
                    <select id="gw-new-team" class="sheet-sel">
-                     ${["Chung", "Event", "HR", "PR"].map((tm) => `<option value="${tm}">${tm === "Chung" ? "Cả ban" : tm}</option>`).join("")}
+                     ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}">${tm === "Chung" ? "Cả ban" : tm}</option>`).join("")}
                    </select>
                    ${
                      me.role === "admin"
@@ -1100,7 +1107,7 @@
                         </td>
                         <td>
                           <select class="cell-select ${teamSelectTone(doc.team)} js-doc-cell" data-idx="${origIdx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Chung", "Event", "HR", "PR"].map((tm) => `<option value="${tm}" ${(doc.team || "Chung") === tm ? "selected" : ""}>${tm}</option>`).join("")}
+                            ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}" ${(doc.team || "Chung") === tm ? "selected" : ""}>${tm}</option>`).join("")}
                           </select>
                         </td>
                         ${
@@ -1151,7 +1158,7 @@
                 ${wb.timeline
                   .map((row, idx) => {
                     const tr = parseTimeSlotRange(row.time);
-                    const deptDefault = ["Event", "HR", "PR"].includes(row.team) ? row.team : "Event";
+                    const deptDefault = ["Event", "HR", "PR", "Inno"].includes(row.team) ? row.team : "Event";
                     return `
                       <tr>
                         <td>
@@ -1164,7 +1171,7 @@
                         <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="item" rows="1" placeholder="Nhập hoạt động..." ${canEdit ? "" : "disabled"}>${esc(row.item)}</textarea></td>
                         <td>
                           <select class="cell-select ${teamSelectTone(row.team)} js-tl-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Event", "HR", "PR", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                            ${["Event", "HR", "PR", "Inno", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
                           </select>
                         </td>
                         <td>
@@ -1311,14 +1318,14 @@
               <tbody>
                 ${wb.checklist
                   .map((row, idx) => {
-                    const deptDefault = ["Event", "HR", "PR"].includes(row.team) ? row.team : "Event";
+                    const deptDefault = ["Event", "HR", "PR", "Inno"].includes(row.team) ? row.team : "Event";
                     return `
                       <tr class="${row.done ? "row-is-done" : ""}">
                         <td class="tick-cell"><input type="checkbox" class="tick-box js-ck-toggle" data-idx="${idx}" ${row.done ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="title" rows="1" style="${row.done ? "text-decoration:line-through;opacity:0.6;" : ""}" ${canEdit ? "" : "disabled"}>${esc(row.title)}</textarea></td>
                         <td>
                           <select class="cell-select ${teamSelectTone(row.team)} js-ck-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Event", "HR", "PR", "Marcom"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                            ${["Event", "HR", "PR", "Inno", "Marcom"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
                           </select>
                         </td>
                         <td>
@@ -1528,7 +1535,7 @@
           if (f === "team") {
             const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
             if (mpBtn) {
-              mpBtn.dataset.dept = ["Event", "HR", "PR"].includes(el.value) ? el.value : "Event";
+              mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
             }
           }
         }
@@ -1605,7 +1612,7 @@
           applyLiveSelectTone(el, true);
           const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
           if (mpBtn) {
-            mpBtn.dataset.dept = ["Event", "HR", "PR"].includes(el.value) ? el.value : "Event";
+            mpBtn.dataset.dept = ["Event", "HR", "PR", "Inno"].includes(el.value) ? el.value : "Event";
           }
         }
         saveState("Đã lưu Checklist");

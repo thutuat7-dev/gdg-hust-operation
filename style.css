@@ -9688,3 +9688,300 @@ a.gw-badge:hover {
     transform: translateY(-2px);
   }
 }
+
+
+/* ==========================================================================
+   v33: Colorful Multi-Line Zero-Truncation Task Coordination Sheet & Inno Team
+   ========================================================================== */
+.task-sheet-card.is-colorful-sheet {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 2px solid #18191C;
+  box-shadow: 5px 5px 0 rgba(24, 25, 28, 0.16);
+}
+
+.ts-rainbow-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 5px;
+  border-bottom: 1.5px solid #18191C;
+}
+
+.ts-legend-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ts-legend-pills i {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.4px solid #18191C;
+}
+.ts-legend-pills i.tone-tm-blue   { background: #DBEAFE; color: #1E3A8A; }
+.ts-legend-pills i.tone-tm-green  { background: #DCFCE7; color: #14532D; }
+.ts-legend-pills i.tone-tm-red    { background: #FEE2E2; color: #991B1B; }
+.ts-legend-pills i.tone-tm-yellow { background: #FEF08A; color: #78350F; }
+
+.task-sheet-table.is-multiline-sheet th {
+  background: linear-gradient(180deg, #FBF6E9 0%, #EFE6D2 100%);
+  color: #18191C;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 10px 8px;
+  border-bottom: 2px solid #18191C;
+}
+
+.task-sheet-table.is-multiline-sheet td {
+  vertical-align: top;
+  padding: 9px 8px;
+  border-bottom: 1.2px solid rgba(24, 25, 28, 0.13);
+}
+
+/* Department Color-Coded Row Stripes & Pastel Washes */
+.tsheet-row.ts-dept-Event {
+  border-left: 5px solid #4285F4;
+  background: #FAFCFF;
+}
+.tsheet-row.ts-dept-Event:hover {
+  background: #EFF6FF;
+}
+.tsheet-row.ts-dept-HR {
+  border-left: 5px solid #34A853;
+  background: #FAFEFB;
+}
+.tsheet-row.ts-dept-HR:hover {
+  background: #ECFDF3;
+}
+.tsheet-row.ts-dept-PR {
+  border-left: 5px solid #EA4335;
+  background: #FFFAFA;
+}
+.tsheet-row.ts-dept-PR:hover {
+  background: #FFF1F2;
+}
+.tsheet-row.ts-dept-Inno {
+  border-left: 5px solid #FBBC04;
+  background: #FFFDF6;
+}
+.tsheet-row.ts-dept-Inno:hover {
+  background: #FEF9C3;
+}
+.tsheet-row.is-done-row {
+  background: #F0FDF4 !important;
+  opacity: 0.88;
+}
+
+/* Multi-Line Auto-Growing Task Title Textarea (Zero Cut-Off Text!) */
+.task-sheet-table.is-multiline-sheet .ts-title-ta,
+.task-sheet-table.is-multiline-sheet .ts-new-title-inp {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.42;
+  color: #18191C;
+  white-space: pre-wrap !important;
+  word-break: break-word;
+  overflow: hidden;
+  resize: none;
+  border-radius: 8px;
+  border: 1.5px solid rgba(24, 25, 28, 0.22);
+  background: #FFFFFF;
+}
+.task-sheet-table.is-multiline-sheet .ts-title-ta:focus,
+.task-sheet-table.is-multiline-sheet .ts-new-title-inp:focus {
+  border-color: #1D4ED8;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+  outline: none;
+}
+.task-sheet-table.is-multiline-sheet .ts-title-ta.is-strike {
+  text-decoration: line-through;
+  color: #64748B;
+}
+
+.ts-detail-sub {
+  margin-top: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.78);
+  border-left: 3px solid #94A3B8;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #475569;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Vivid Color-Filled Select Pills (Mảng / Ưu tiên / Tiến độ) */
+.task-sheet-table.is-multiline-sheet .ts-pill-sel {
+  font-weight: 800 !important;
+  border: 1.6px solid #23262B !important;
+  border-radius: 8px !important;
+  height: 34px;
+}
+.ts-pill-sel.tone-tm-blue   { background-color: #DBEAFE !important; color: #1E3A8A !important; }
+.ts-pill-sel.tone-tm-green  { background-color: #DCFCE7 !important; color: #14532D !important; }
+.ts-pill-sel.tone-tm-red    { background-color: #FEE2E2 !important; color: #991B1B !important; }
+.ts-pill-sel.tone-tm-yellow { background-color: #FEF08A !important; color: #78350F !important; }
+
+.ts-pill-sel.tone-st-doing   { background-color: #DBEAFE !important; color: #1D4ED8 !important; }
+.ts-pill-sel.tone-st-done    { background-color: #BBF7D0 !important; color: #14532D !important; }
+.ts-pill-sel.tone-st-blocked { background-color: #FECDD3 !important; color: #9F1239 !important; }
+.ts-pill-sel.tone-st-wait    { background-color: #FDE68A !important; color: #78350F !important; }
+.ts-pill-sel.tone-st-todo    { background-color: #F1F5F9 !important; color: #334155 !important; }
+
+/* Wrapping Multi-Line Cell Trigger Buttons ("Giao cho ai" & "Sự kiện") */
+.ts-wrap-cell-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(35, 38, 43, 0.28);
+  background: #FFFFFF;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.ts-wrap-cell-btn:hover {
+  border-color: #18191C;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.14);
+}
+
+.ts-unassigned-chip {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #B45309;
+  background: #FEF3C7;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px dashed #D97706;
+}
+
+.ts-ev-cell-btn.has-ev {
+  background: #F5F3FF;
+  border-color: #7C3AED;
+}
+.ts-ev-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #4C1D95;
+  line-height: 1.34;
+  word-break: break-word;
+}
+.ts-ev-none {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+/* Wrapping File Badges & Quick Link Button in "Tài liệu" Column */
+.ts-doc-badges-col {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.ts-doc-wrap-badge {
+  white-space: normal !important;
+  line-height: 1.25;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+.ts-doc-edit-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1.3px dashed rgba(35, 38, 43, 0.4);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+}
+.ts-doc-edit-btn:hover {
+  border-style: solid;
+  border-color: #18191C;
+  background: #FFFBEB;
+}
+
+/* Due Date Color Highlights */
+.ts-due-inp {
+  height: 34px !important;
+  border-radius: 8px !important;
+  border: 1.5px solid rgba(35, 38, 43, 0.28) !important;
+  font-weight: 700;
+  background: #FFFFFF;
+}
+.ts-due-inp.is-overdue-inp {
+  background: #FFE4E6 !important;
+  border-color: #E11D48 !important;
+  color: #9F1239 !important;
+}
+.ts-due-inp.is-soon-inp {
+  background: #FEF3C7 !important;
+  border-color: #D97706 !important;
+  color: #92400E !important;
+}
+
+/* Floating Sheet Popover Extras */
+.ts-sheet-pop {
+  z-index: 1200;
+  min-width: 295px;
+  max-width: 350px;
+}
+.ts-pop-team-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px 4px;
+  border-bottom: 1px dashed rgba(35, 38, 43, 0.16);
+}
+.ts-ev-pop-list {
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ts-ev-pop-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1.3px solid transparent;
+  background: #FFFDF9;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: #18191C;
+}
+.ts-ev-pop-opt:hover {
+  background: #EEF2FF;
+  border-color: #6366F1;
+}
+.ts-ev-pop-opt.is-picked {
+  background: #FEF08A;
+  border-color: #18191C;
+}
+.ts-ev-pop-opt span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  flex-shrink: 0;
+}

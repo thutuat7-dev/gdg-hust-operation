@@ -68,6 +68,14 @@
       tagline: "Mini-Sheet Sự kiện & Hậu cần",
       desc: "Timeline, Dự trù tài chính, Rủi ro và Checklist hậu cần.",
     },
+    Inno: {
+      code: "Inno",
+      letter: "I",
+      label: "Mảng Inno",
+      color: "yellow",
+      tagline: "Đổi mới · Ý tưởng & Điều phối",
+      desc: "Nghiên cứu ý tưởng sáng tạo, đổi mới quy trình và điều phối chiến lược CLB.",
+    },
   };
 
   const MEMBERS = window.GDG_MEMBERS || {

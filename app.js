@@ -306,7 +306,17 @@
     }
   }
 
+  function normalizeInnoProfiles(st) {
+    if (!st || !Array.isArray(st.people)) return;
+    st.people.forEach((p) => {
+      if (p && (p.id === "NS-01" || p.id === "NS-02") && (!p.team || p.team === "Chung")) {
+        p.team = "Inno";
+      }
+    });
+  }
+
   let state = loadState();
+  normalizeInnoProfiles(state);
   const undoStack = [];
   let syncTimer = null;
 
@@ -457,9 +467,14 @@
   }
 
   function getTeamMembers(teamCode, activeOnly) {
-    return state.people.filter(
-      (p) => p.role === "member" && p.team === teamCode && (!activeOnly || p.active)
-    );
+    return state.people.filter((p) => {
+      if (!p || p.isTester || p.isClubAccount || p.id === "CLB-01") return false;
+      if (activeOnly && !p.active) return false;
+      if (teamCode === "Inno") {
+        return p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02";
+      }
+      return p.team === teamCode;
+    });
   }
 
   function getTeamCompletion(task) {
@@ -1777,7 +1792,13 @@
     const hasRecipient = task.audience === "team" || assigneeIds.length > 0;
     const canNudge = me.role === "admin" && isOpenTask(task) && hasRecipient;
     const tapeColor =
-      task.team === "HR" ? "#3EBC5C" : task.team === "PR" ? "#FF5145" : "#428EFF";
+      task.team === "HR"
+        ? "#3EBC5C"
+        : task.team === "PR"
+        ? "#FF5145"
+        : task.team === "Inno"
+        ? "#FFBB00"
+        : "#428EFF";
 
     return `
       <article class="task-item postit-card ${canEdit ? "js-edit-task" : ""}" data-task-id="${esc(task.id)}" ${canEdit ? 'role="button" tabindex="0"' : ""}>
@@ -1964,9 +1985,10 @@
             route === "tasks"
               ? `<select id="task-team-select" class="select-clean" aria-label="Lọc theo mảng">
                   <option value="all" ${filters.taskTeam === "all" ? "selected" : ""}>Tất cả mảng</option>
+                  <option value="Event" ${filters.taskTeam === "Event" ? "selected" : ""}>Mảng Event</option>
                   <option value="HR" ${filters.taskTeam === "HR" ? "selected" : ""}>Mảng HR</option>
                   <option value="PR" ${filters.taskTeam === "PR" ? "selected" : ""}>Mảng PR</option>
-                  <option value="Event" ${filters.taskTeam === "Event" ? "selected" : ""}>Mảng Event</option>
+                  <option value="Inno" ${filters.taskTeam === "Inno" ? "selected" : ""}>Mảng Inno</option>
                 </select>`
               : ""
           }
@@ -1997,6 +2019,19 @@
       <section id="task-results" aria-live="polite"></section>
     `;
 
+    function teamToneClassForSheet(teamCode) {
+      if (teamCode === "HR") return "tone-tm-green";
+      if (teamCode === "PR") return "tone-tm-red";
+      if (teamCode === "Inno") return "tone-tm-yellow";
+      return "tone-tm-blue";
+    }
+
+    function prioToneClassForSheet(prio) {
+      if (prio === "Cao") return "tone-st-blocked";
+      if (prio === "Thấp") return "tone-st-done";
+      return "tone-st-wait";
+    }
+
     function buildAssigneeSelectHtml(selectCls, taskIdAttr, currentVal, assignableMembers) {
       return `
         <select class="${selectCls}" ${taskIdAttr}>
@@ -2005,15 +2040,16 @@
             <option value="team:Event" data-team="Event" ${currentVal === "team:Event" ? "selected" : ""}>Cả mảng Event</option>
             <option value="team:HR" data-team="HR" ${currentVal === "team:HR" ? "selected" : ""}>Cả mảng HR</option>
             <option value="team:PR" data-team="PR" ${currentVal === "team:PR" ? "selected" : ""}>Cả mảng PR</option>
+            <option value="team:Inno" data-team="Inno" ${currentVal === "team:Inno" ? "selected" : ""}>Cả mảng Inno</option>
           </optgroup>
           <optgroup label="Giao đích danh thành viên">
             ${assignableMembers
-              .map(
-                (m) =>
-                  `<option value="person:${esc(m.id)}" data-team="${esc(m.team)}" ${
-                    currentVal === `person:${m.id}` ? "selected" : ""
-                  }>${esc(getShortName(m.name))} (${esc(m.team)})</option>`
-              )
+              .map((m) => {
+                const mTeam = m.id === "NS-01" || m.id === "NS-02" ? "Inno" : m.team;
+                return `<option value="person:${esc(m.id)}" data-team="${esc(mTeam)}" ${
+                  currentVal === `person:${m.id}` ? "selected" : ""
+                }>${esc(getShortName(m.name))} (${esc(mTeam)})</option>`;
+              })
               .join("")}
           </optgroup>
           ${
@@ -2025,6 +2061,26 @@
       `;
     }
 
+    // Floating Popovers for Multi-Line Wrapping Sheet Cells (Who / Event / Doc URL)
+    let activeTaskSheetPop = null;
+    function closeTaskSheetPop() {
+      if (activeTaskSheetPop) {
+        activeTaskSheetPop.remove();
+        activeTaskSheetPop = null;
+      }
+    }
+
+    function positionFloatingSheetPop(popEl, anchorBtn, widthPx) {
+      const rect = anchorBtn.getBoundingClientRect();
+      const top = rect.bottom + window.scrollY + 5;
+      const left = Math.min(
+        window.scrollX + window.innerWidth - (widthPx + 18),
+        Math.max(12, rect.left + window.scrollX)
+      );
+      popEl.style.top = `${top}px`;
+      popEl.style.left = `${left}px`;
+    }
+
     function renderAdminTaskSheetHtml(list) {
       const defaultTeam = isTeamRoute
         ? route
@@ -2033,12 +2089,12 @@
         : "Event";
       const defaultWho = isTeamRoute ? `team:${route}` : "";
       const assignableMembers = state.people.filter(
-        (p) => p.role === "member" && p.active && !p.isTester
+        (p) => p.active && !p.isTester && !p.isClubAccount && p.id !== "CLB-01"
       );
 
       const doneTotal = list.filter((t) => t.status === "Hoàn thành").length;
 
-      // Gather all known Google Docs / Sheets / Drive links for 1-click autocomplete in the Sheet!
+      // Gather all known Google Docs / Sheets / Drive links for 1-click autocomplete
       const knownDocOptions = [];
       const seenUrls = new Set();
       if (state.adminLinks && Array.isArray(state.adminLinks.sharedVault)) {
@@ -2068,11 +2124,23 @@
             .join("")}
         </datalist>
 
-        <div class="sheet-card task-sheet-card">
+        <div class="sheet-card task-sheet-card is-colorful-sheet">
+          <div class="ts-rainbow-bar" aria-hidden="true">
+            <span style="background:#4285F4"></span>
+            <span style="background:#EA4335"></span>
+            <span style="background:#FBBC04"></span>
+            <span style="background:#34A853"></span>
+          </div>
+
           <div class="task-sheet-toolbar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:13.5px;">Bảng Sheet Giao Việc & KeepTrack (${doneTotal}/${list.length} hoàn thành)</strong>
-              <span class="badge badge-yellow">Điền dòng đầu + đính kèm Google Doc/Sheet + nhấn Enter</span>
+              <strong style="font-size:14px;">Bảng Sheet Điều Phối Công Việc (${doneTotal}/${list.length} hoàn thành)</strong>
+              <span class="ts-legend-pills">
+                <i class="tone-tm-blue">Event</i>
+                <i class="tone-tm-green">HR</i>
+                <i class="tone-tm-red">PR</i>
+                <i class="tone-tm-yellow">Inno</i>
+              </span>
               <a href="#events/docs" class="btn btn-subtle btn-sm" style="padding:3px 9px;font-size:11.5px;">Kho Tài Liệu Drive ↗</a>
             </div>
             <div id="ts-bulk-bar" class="ts-bulk-bar hidden">
@@ -2082,39 +2150,38 @@
           </div>
 
           <div class="sheet-scroll">
-            <table class="sheet-table task-sheet-table">
+            <table class="sheet-table task-sheet-table is-multiline-sheet">
               <thead>
                 <tr>
                   <th style="width:36px;text-align:center;">
                     <input type="checkbox" id="ts-check-all" class="tick-box" aria-label="Chọn tất cả" />
                   </th>
-                  <th style="min-width:225px;">Tên công việc</th>
-                  <th style="width:96px;">Mảng</th>
-                  <th style="width:172px;">Giao cho ai</th>
-                  <th style="width:152px;">Sự kiện</th>
-                  <th style="min-width:178px;">File Doc / Sheet</th>
-                  <th style="width:128px;">Hạn chót</th>
-                  <th style="width:98px;">Ưu tiên</th>
-                  <th style="width:138px;">Tiến độ</th>
-                  <th style="width:92px;text-align:right;">Thao tác</th>
+                  <th style="min-width:250px;width:28%;">Tên công việc &amp; Đầu ra</th>
+                  <th style="width:94px;">Mảng</th>
+                  <th style="min-width:155px;width:15%;">Giao cho ai</th>
+                  <th style="min-width:155px;width:15%;">Sự kiện</th>
+                  <th style="min-width:136px;width:12%;">Tài liệu</th>
+                  <th style="width:120px;">Hạn chót</th>
+                  <th style="width:96px;">Ưu tiên</th>
+                  <th style="width:124px;">Tiến độ</th>
+                  <th style="width:86px;text-align:right;">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                <!-- Quick-Add Spreadsheet Row: Type & Press Enter -> Instant Task! -->
+                <!-- Quick-Add Spreadsheet Row: Multi-Line Textarea + Instant Enter -->
                 <tr class="tsheet-quick-row">
                   <td style="text-align:center;"><span class="ts-plus-pill">+</span></td>
                   <td>
-                    <input
+                    <textarea
                       id="ts-new-title"
-                      type="text"
-                      class="sheet-inp ts-new-title-inp"
-                      placeholder="+ Nhập đầu việc mới rồi nhấn Enter..."
-                      autocomplete="off"
-                    />
+                      rows="1"
+                      class="cell-textarea ts-new-title-inp"
+                      placeholder="+ Nhập đầu việc mới (tự xuống dòng) rồi nhấn Enter..."
+                    ></textarea>
                   </td>
                   <td>
-                    <select id="ts-new-team" class="sheet-sel">
-                      ${["Event", "HR", "PR"]
+                    <select id="ts-new-team" class="sheet-sel ts-pill-sel ${teamToneClassForSheet(defaultTeam)}">
+                      ${["Event", "HR", "PR", "Inno"]
                         .map((tm) => `<option value="${tm}" ${defaultTeam === tm ? "selected" : ""}>${tm}</option>`)
                         .join("")}
                     </select>
@@ -2136,14 +2203,14 @@
                       type="url"
                       list="ts-doc-datalist"
                       class="sheet-inp"
-                      placeholder="Dán / chọn link Doc, Sheet..."
+                      placeholder="+ Link Doc/Sheet..."
                     />
                   </td>
                   <td>
                     <input id="ts-new-due" type="date" class="sheet-inp" aria-label="Hạn mới" />
                   </td>
                   <td>
-                    <select id="ts-new-prio" class="sheet-sel">
+                    <select id="ts-new-prio" class="sheet-sel ts-pill-sel tone-st-wait">
                       <option value="Trung bình" selected>Trung bình</option>
                       <option value="Cao">Cao (Gấp)</option>
                       <option value="Thấp">Thấp</option>
@@ -2162,103 +2229,123 @@
                     : list
                         .map((task) => {
                           const ids = getTaskAssigneeIds(task);
-                          let whoVal = "";
-                          if (task.audience === "team") {
-                            whoVal = `team:${task.team}`;
-                          } else if (ids.length === 1) {
-                            whoVal = `person:${ids[0]}`;
-                          } else if (ids.length > 1) {
-                            const names = ids
-                              .map((pid) => getPersonById(pid))
-                              .filter(Boolean)
-                              .map((p) => getShortName(p.name))
-                              .join(", ");
-                            whoVal = `multi:${names} (${ids.length})`;
-                          }
-
                           const left = daysLeft(task.due);
                           const isOverdue = left !== null && left < 0 && isOpenTask(task);
+                          const isSoon = left !== null && left >= 0 && left <= 3 && isOpenTask(task);
                           const teamDoneInfo = task.audience === "team" ? getTeamCompletion(task) : null;
                           const isDone = task.status === "Hoàn thành";
                           const docMeta = task.docUrl && window.GDG_DATA.detectGoogleDocKind
                             ? window.GDG_DATA.detectGoogleDocKind(task.docUrl)
                             : null;
+                          const tmTone = teamToneClassForSheet(task.team);
+                          const prTone = prioToneClassForSheet(task.priority || "Trung bình");
+                          const evObj = task.eventId ? state.events.find((e) => e.id === task.eventId) : null;
+
+                          // Multi-line wrapping Assignee Pills!
+                          let whoPillsHtml = "";
+                          if (task.audience === "team") {
+                            whoPillsHtml = `<span class="mp-person-pill ${tmTone}">Cả mảng ${esc(task.team)}${
+                              teamDoneInfo ? ` (${teamDoneInfo.done}/${teamDoneInfo.total})` : ""
+                            }</span>`;
+                          } else if (ids.length > 0) {
+                            whoPillsHtml = ids
+                              .map((pid) => {
+                                const pObj = getPersonById(pid);
+                                if (!pObj) return "";
+                                const pTm = pObj.id === "NS-01" || pObj.id === "NS-02" ? "Inno" : pObj.team;
+                                return `<span class="mp-person-pill ${teamToneClassForSheet(pTm)}">${esc(
+                                  getShortName(pObj.name)
+                                )}</span>`;
+                              })
+                              .join("");
+                          } else {
+                            whoPillsHtml = `<span class="ts-unassigned-chip">+ Chọn người nhận</span>`;
+                          }
+
+                          const dueStateCls = isOverdue
+                            ? "is-overdue-inp"
+                            : isSoon
+                            ? "is-soon-inp"
+                            : "";
 
                           return `
-                            <tr class="tsheet-row ${isDone ? "is-done-row" : ""}" data-row-tid="${esc(task.id)}">
+                            <tr class="tsheet-row ts-dept-${esc(task.team || "Event")} ${isDone ? "is-done-row" : ""}" data-row-tid="${esc(task.id)}">
                               <td style="text-align:center;">
                                 <input type="checkbox" class="tick-box js-ts-check" data-task-id="${esc(task.id)}" aria-label="Chọn việc" />
                               </td>
                               <td>
-                                <input
-                                  type="text"
-                                  class="sheet-inp js-ts-title ${isDone ? "is-strike" : ""}"
+                                <textarea
+                                  rows="1"
+                                  class="cell-textarea ts-title-ta js-ts-title ${isDone ? "is-strike" : ""}"
                                   data-task-id="${esc(task.id)}"
-                                  value="${esc(task.title)}"
-                                />
+                                >${esc(task.title)}</textarea>
+                                ${
+                                  task.detail
+                                    ? `<div class="ts-detail-sub">${esc(task.detail)}</div>`
+                                    : ""
+                                }
                               </td>
                               <td>
-                                <select class="sheet-sel js-ts-team" data-task-id="${esc(task.id)}">
-                                  ${["Event", "HR", "PR"]
+                                <select class="sheet-sel ts-pill-sel ${tmTone} js-ts-team" data-task-id="${esc(task.id)}">
+                                  ${["Event", "HR", "PR", "Inno"]
                                     .map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>${tm}</option>`)
                                     .join("")}
                                 </select>
                               </td>
                               <td>
-                                ${buildAssigneeSelectHtml(
-                                  "sheet-sel js-ts-who",
-                                  `data-task-id="${esc(task.id)}"`,
-                                  whoVal,
-                                  assignableMembers
-                                )}
+                                <button
+                                  type="button"
+                                  class="ts-wrap-cell-btn js-ts-who-pop"
+                                  data-task-id="${esc(task.id)}"
+                                  title="Bấm để chọn 1 người, nhiều người hoặc cả mảng"
+                                >
+                                  ${whoPillsHtml}
+                                </button>
                               </td>
                               <td>
-                                <select class="sheet-sel js-ts-ev" data-task-id="${esc(task.id)}">
-                                  <option value="">— Chung —</option>
-                                  ${state.events
-                                    .map(
-                                      (ev) =>
-                                        `<option value="${esc(ev.id)}" ${task.eventId === ev.id ? "selected" : ""}>${esc(
-                                          ev.name
-                                        )}</option>`
-                                    )
-                                    .join("")}
-                                </select>
+                                <button
+                                  type="button"
+                                  class="ts-wrap-cell-btn ts-ev-cell-btn ${evObj ? "has-ev" : ""} js-ts-ev-pop"
+                                  data-task-id="${esc(task.id)}"
+                                  title="Bấm để đổi sự kiện gắn kèm"
+                                >
+                                  ${
+                                    evObj
+                                      ? `<span class="ts-ev-tag">${esc(evObj.name)}</span>`
+                                      : `<span class="ts-ev-none">— Chung —</span>`
+                                  }
+                                </button>
                               </td>
                               <td>
-                                <div class="ts-doc-cell-wrap">
-                                  <input
-                                    type="url"
-                                    list="ts-doc-datalist"
-                                    class="sheet-inp js-ts-doc"
-                                    data-task-id="${esc(task.id)}"
-                                    value="${esc(task.docUrl || "")}"
-                                    placeholder="+ Link Doc/Sheet"
-                                  />
+                                <div class="ts-doc-badges-col">
                                   ${
                                     task.docUrl && docMeta
-                                      ? `<a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${docMeta.cls} ts-doc-mini-btn" title="${esc(docMeta.cta)}">↗</a>`
+                                      ? `<a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${docMeta.cls} ts-doc-wrap-badge" title="${esc(docMeta.cta)}">${esc(docMeta.short)} ↗</a>`
                                       : ""
                                   }
                                   ${
                                     task.outputUrl
-                                      ? `<a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet ts-doc-mini-btn" title="Mở file kết quả thành viên bàn giao">KQ↗</a>`
+                                      ? `<a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet ts-doc-wrap-badge" title="Mở file kết quả thành viên bàn giao">KQ nộp ↗</a>`
                                       : ""
                                   }
-                                </div>
-                              </td>
-                              <td>
-                                <div style="display:flex;align-items:center;gap:4px;">
-                                  <input
-                                    type="date"
-                                    class="sheet-inp js-ts-due ${isOverdue ? "is-overdue-inp" : ""}"
+                                  <button
+                                    type="button"
+                                    class="ts-doc-edit-btn js-ts-doc-pop"
                                     data-task-id="${esc(task.id)}"
-                                    value="${esc(task.due || "")}"
-                                  />
+                                    title="Dán hoặc sửa link Google Doc / Sheet"
+                                  >${task.docUrl ? "✎ Sửa link" : "+ Gắn file"}</button>
                                 </div>
                               </td>
                               <td>
-                                <select class="sheet-sel js-ts-prio" data-task-id="${esc(task.id)}">
+                                <input
+                                  type="date"
+                                  class="sheet-inp ts-due-inp js-ts-due ${dueStateCls}"
+                                  data-task-id="${esc(task.id)}"
+                                  value="${esc(task.due || "")}"
+                                />
+                              </td>
+                              <td>
+                                <select class="sheet-sel ts-pill-sel ${prTone} js-ts-prio" data-task-id="${esc(task.id)}">
                                   ${TASK_PRIORITIES.map(
                                     (pr) =>
                                       `<option value="${esc(pr)}" ${(task.priority || "Trung bình") === pr ? "selected" : ""}>${esc(
@@ -2268,26 +2355,19 @@
                                 </select>
                               </td>
                               <td>
-                                <div style="display:flex;align-items:center;gap:5px;">
-                                  <select class="sheet-sel ${statusSelectTone(task.status)} js-ts-status" data-task-id="${esc(task.id)}">
-                                    ${TASK_STATUSES.map(
-                                      (st) =>
-                                        `<option value="${esc(st)}" ${task.status === st ? "selected" : ""}>${esc(
-                                          st
-                                        )}</option>`
-                                    ).join("")}
-                                  </select>
-                                  ${
-                                    teamDoneInfo
-                                      ? `<span class="ts-team-prog" title="Tiến độ thành viên trong mảng">${teamDoneInfo.done}/${teamDoneInfo.total}</span>`
-                                      : ""
-                                  }
-                                </div>
+                                <select class="sheet-sel ts-pill-sel ${statusSelectTone(task.status)} js-ts-status" data-task-id="${esc(task.id)}">
+                                  ${TASK_STATUSES.map(
+                                    (st) =>
+                                      `<option value="${esc(st)}" ${task.status === st ? "selected" : ""}>${esc(
+                                        st
+                                      )}</option>`
+                                  ).join("")}
+                                </select>
                               </td>
                               <td style="text-align:right;white-space:nowrap;">
                                 <div class="ts-row-actions">
                                   <button type="button" class="px-icon-btn js-nudge-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Nhắc việc">${ICONS.mail}</button>
-                                  <button type="button" class="px-icon-btn js-open-task-modal" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Chi tiết / Chọn nhiều người">${ICONS.edit}</button>
+                                  <button type="button" class="px-icon-btn js-open-task-modal" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Chi tiết đầy đủ">${ICONS.edit}</button>
                                   <button type="button" class="px-icon-btn is-del-task-btn js-delete-task" style="width:26px;height:26px;" data-task-id="${esc(task.id)}" title="Xóa công việc này">${ICONS.trash}</button>
                                 </div>
                               </td>
@@ -2304,6 +2384,7 @@
     }
 
     function updateTaskResults() {
+      closeTaskSheetPop();
       const q = normText(filters.taskQuery.trim());
       let list = getVisibleTasks(me);
 
@@ -2359,8 +2440,10 @@
 
       if (modeNow === "sheet" && me.role === "admin") {
         resultsEl.innerHTML = renderAdminTaskSheetHtml(list);
+        if (SHEETS && SHEETS.bindAutoGrowTextareas) {
+          SHEETS.bindAutoGrowTextareas(resultsEl);
+        }
 
-        // Quick-entry row auto-sync team when picking a member/team
         const newTitleInp = document.getElementById("ts-new-title");
         const newTeamSel = document.getElementById("ts-new-team");
         const newWhoSel = document.getElementById("ts-new-who");
@@ -2370,12 +2453,30 @@
         const newPrioSel = document.getElementById("ts-new-prio");
         const newSubmitBtn = document.getElementById("ts-new-submit");
 
+        if (newTeamSel) {
+          newTeamSel.addEventListener("change", () => {
+            ["tone-tm-blue", "tone-tm-green", "tone-tm-red", "tone-tm-yellow"].forEach((c) =>
+              newTeamSel.classList.remove(c)
+            );
+            newTeamSel.classList.add(teamToneClassForSheet(newTeamSel.value));
+          });
+        }
+        if (newPrioSel) {
+          newPrioSel.addEventListener("change", () => {
+            ["tone-st-blocked", "tone-st-wait", "tone-st-done"].forEach((c) =>
+              newPrioSel.classList.remove(c)
+            );
+            newPrioSel.classList.add(prioToneClassForSheet(newPrioSel.value));
+          });
+        }
+
         if (newWhoSel && newTeamSel) {
           newWhoSel.addEventListener("change", () => {
             const opt = newWhoSel.options[newWhoSel.selectedIndex];
             const tm = opt && opt.dataset ? opt.dataset.team : "";
-            if (tm && ["Event", "HR", "PR"].includes(tm)) {
+            if (tm && ["Event", "HR", "PR", "Inno"].includes(tm)) {
               newTeamSel.value = tm;
+              newTeamSel.dispatchEvent(new Event("change"));
             }
           });
         }
@@ -2397,8 +2498,9 @@
             const pid = whoVal.slice(7);
             assignees = [pid];
             const pObj = getPersonById(pid);
-            if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) {
-              team = pObj.team;
+            if (pObj) {
+              const pTm = pObj.id === "NS-01" || pObj.id === "NS-02" ? "Inno" : pObj.team;
+              if (["Event", "HR", "PR", "Inno"].includes(pTm)) team = pTm;
             }
           }
 
@@ -2439,7 +2541,7 @@
 
         if (newTitleInp) {
           newTitleInp.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter") {
+            if (ev.key === "Enter" && !ev.shiftKey) {
               ev.preventDefault();
               submitQuickSheetRow();
             }
@@ -2457,7 +2559,7 @@
           newSubmitBtn.addEventListener("click", submitQuickSheetRow);
         }
 
-        // Inline Row Editing
+        // Inline Multi-Line Title Editing
         resultsEl.querySelectorAll(".js-ts-title").forEach((inp) => {
           inp.addEventListener("change", () => {
             const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
@@ -2468,7 +2570,10 @@
             saveState();
           });
           inp.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter") inp.blur();
+            if (ev.key === "Enter" && !ev.shiftKey) {
+              ev.preventDefault();
+              inp.blur();
+            }
           });
         });
 
@@ -2483,62 +2588,270 @@
           });
         });
 
-        resultsEl.querySelectorAll(".js-ts-who").forEach((sel) => {
-          sel.addEventListener("change", () => {
-            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+        // Instant Multi-Member & Whole-Team Popover on "Giao cho ai" Cell!
+        resultsEl.querySelectorAll(".js-ts-who-pop").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeTaskSheetPop();
+            const t = state.tasks.find((x) => x.id === btn.dataset.taskId);
             if (!t) return;
-            const v = sel.value;
-            if (v.startsWith("multi:")) return;
-            pushUndo(`Đổi người phụ trách "${t.title}"`);
-            if (!v) {
-              t.audience = "person";
-              t.assignees = [];
-              t.owner = "";
-              t.support = "";
-            } else if (v.startsWith("team:")) {
-              t.team = v.slice(5);
-              t.audience = "team";
-              t.assignees = [];
-              t.owner = "";
-              t.support = "";
-              dispatchTaskNotification(me, t, false);
-            } else if (v.startsWith("person:")) {
-              const pid = v.slice(7);
-              const pObj = getPersonById(pid);
-              if (pObj && ["Event", "HR", "PR"].includes(pObj.team)) t.team = pObj.team;
-              t.audience = "person";
-              t.assignees = [pid];
-              t.owner = pid;
-              t.support = "";
-              dispatchTaskNotification(me, t, false);
+
+            const pop = document.createElement("div");
+            pop.className = "mp-floating-popover ts-sheet-pop";
+            document.body.appendChild(pop);
+            activeTaskSheetPop = pop;
+            pop.addEventListener("click", (e) => e.stopPropagation());
+
+            const allPool = state.people.filter(
+              (p) => p.active && !p.isTester && !p.isClubAccount && p.id !== "CLB-01"
+            );
+            let tabNow = ["Event", "HR", "PR", "Inno"].includes(t.team) ? t.team : "Event";
+            const pickedIds = new Set(getTaskAssigneeIds(t));
+
+            function drawWhoPop() {
+              const inDept = (d) =>
+                d === "Inno"
+                  ? allPool.filter((p) => p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02")
+                  : d === "all"
+                  ? allPool
+                  : allPool.filter((p) => p.team === d);
+              const tabs = [
+                { id: "Event", label: `Event (${inDept("Event").length})`, dot: "dot-blue" },
+                { id: "HR", label: `HR (${inDept("HR").length})`, dot: "dot-green" },
+                { id: "PR", label: `PR (${inDept("PR").length})`, dot: "dot-red" },
+                { id: "Inno", label: `Inno (${inDept("Inno").length})`, dot: "dot-yellow" },
+                { id: "all", label: "Tất cả", dot: "" },
+              ];
+              const listPpl = inDept(tabNow);
+
+              pop.innerHTML = `
+                <div class="mp-pop-head">
+                  <span>GIAO CHO AI (CHỌN NHIỀU NGƯỜI HOẶC CẢ MẢNG)</span>
+                  <button type="button" class="mp-close-x">✕</button>
+                </div>
+                <div class="ts-pop-team-row">
+                  ${["Event", "HR", "PR", "Inno"]
+                    .map(
+                      (tm) => `
+                      <button type="button" class="mp-choice-chip ${teamToneClassForSheet(tm)} ${
+                        t.audience === "team" && t.team === tm ? "is-picked" : ""
+                      }" data-whole-team="${tm}">
+                        <span>Cả mảng ${tm}</span>
+                      </button>`
+                    )
+                    .join("")}
+                </div>
+                <div class="mp-dept-tabs">
+                  ${tabs
+                    .map(
+                      (tb) => `
+                      <button type="button" class="mp-dept-tab ${tabNow === tb.id ? "is-active" : ""}" data-dept="${tb.id}">
+                        ${tb.dot ? `<span class="nav-dot ${tb.dot}"></span>` : ""}
+                        <span>${esc(tb.label)}</span>
+                      </button>`
+                    )
+                    .join("")}
+                </div>
+                <div class="mp-people-grid">
+                  ${listPpl
+                    .map((p) => {
+                      const pTm = p.id === "NS-01" || p.id === "NS-02" ? "Inno" : p.team;
+                      const isChecked = t.audience !== "team" && pickedIds.has(p.id);
+                      return `
+                        <button type="button" class="mp-choice-chip ${teamToneClassForSheet(pTm)} ${
+                        isChecked ? "is-picked" : ""
+                      }" data-pid="${esc(p.id)}">
+                          <span class="mp-check-mark">${isChecked ? "✓" : "+"}</span>
+                          <span>${esc(p.name)}</span>
+                        </button>`;
+                    })
+                    .join("")}
+                </div>
+                <div class="mp-pop-foot">
+                  <button type="button" class="text-link-btn js-who-clear">Bỏ gán người</button>
+                  <button type="button" class="btn btn-primary btn-sm js-who-done" style="padding:3px 11px;">Xong ✓</button>
+                </div>
+              `;
+
+              pop.querySelector(".mp-close-x").onclick = () => {
+                closeTaskSheetPop();
+                updateTaskResults();
+              };
+              pop.querySelector(".js-who-done").onclick = () => {
+                closeTaskSheetPop();
+                dispatchTaskNotification(me, t, false);
+                saveState("Đã lưu người nhận việc!");
+                renderHeader(me, route);
+                updateTaskResults();
+              };
+              pop.querySelector(".js-who-clear").onclick = () => {
+                t.audience = "person";
+                t.assignees = [];
+                t.owner = "";
+                t.support = "";
+                pickedIds.clear();
+                saveState();
+                drawWhoPop();
+              };
+              pop.querySelectorAll("[data-whole-team]").forEach((wBtn) => {
+                wBtn.onclick = () => {
+                  t.team = wBtn.dataset.wholeTeam;
+                  t.audience = "team";
+                  t.assignees = [];
+                  t.owner = "";
+                  t.support = "";
+                  pickedIds.clear();
+                  dispatchTaskNotification(me, t, false);
+                  saveState(`Đã giao cho Cả mảng ${t.team}!`);
+                  closeTaskSheetPop();
+                  renderHeader(me, route);
+                  updateTaskResults();
+                };
+              });
+              pop.querySelectorAll(".mp-dept-tab").forEach((tBtn) => {
+                tBtn.onclick = () => {
+                  tabNow = tBtn.dataset.dept;
+                  drawWhoPop();
+                };
+              });
+              pop.querySelectorAll("[data-pid]").forEach((pBtn) => {
+                pBtn.onclick = () => {
+                  const pid = pBtn.dataset.pid;
+                  t.audience = "person";
+                  if (pickedIds.has(pid)) pickedIds.delete(pid);
+                  else pickedIds.add(pid);
+                  const arr = Array.from(pickedIds);
+                  t.assignees = arr;
+                  t.owner = arr[0] || "";
+                  t.support = arr[1] || "";
+                  if (arr.length === 1) {
+                    const pObj = getPersonById(arr[0]);
+                    const pTm = pObj && (pObj.id === "NS-01" || pObj.id === "NS-02") ? "Inno" : pObj ? pObj.team : "";
+                    if (["Event", "HR", "PR", "Inno"].includes(pTm)) t.team = pTm;
+                  }
+                  saveState();
+                  drawWhoPop();
+                };
+              });
             }
-            saveState("Đã cập nhật người nhận việc!");
-            renderHeader(me, route);
-            updateTaskResults();
+
+            drawWhoPop();
+            positionFloatingSheetPop(pop, btn, 330);
           });
         });
 
-        resultsEl.querySelectorAll(".js-ts-ev").forEach((sel) => {
-          sel.addEventListener("change", () => {
-            const t = state.tasks.find((x) => x.id === sel.dataset.taskId);
+        // Instant Event Picker Popover on "Sự kiện" Cell!
+        resultsEl.querySelectorAll(".js-ts-ev-pop").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeTaskSheetPop();
+            const t = state.tasks.find((x) => x.id === btn.dataset.taskId);
             if (!t) return;
-            t.eventId = sel.value;
-            saveState();
+
+            const pop = document.createElement("div");
+            pop.className = "mp-floating-popover ts-sheet-pop";
+            document.body.appendChild(pop);
+            activeTaskSheetPop = pop;
+            pop.addEventListener("click", (e) => e.stopPropagation());
+
+            pop.innerHTML = `
+              <div class="mp-pop-head">
+                <span>CHỌN SỰ KIỆN GẮN KÈM</span>
+                <button type="button" class="mp-close-x">✕</button>
+              </div>
+              <div class="ts-ev-pop-list">
+                <button type="button" class="ts-ev-pop-opt ${!t.eventId ? "is-picked" : ""}" data-ev="">
+                  — Không gắn sự kiện (Việc chung) —
+                </button>
+                ${state.events
+                  .map(
+                    (eItem) => `
+                    <button type="button" class="ts-ev-pop-opt ${t.eventId === eItem.id ? "is-picked" : ""}" data-ev="${esc(eItem.id)}">
+                      <strong>${esc(eItem.name)}</strong>
+                      <span>${esc(formatShortDateVN(eItem.date))}</span>
+                    </button>`
+                  )
+                  .join("")}
+              </div>
+            `;
+
+            pop.querySelector(".mp-close-x").onclick = closeTaskSheetPop;
+            pop.querySelectorAll("[data-ev]").forEach((optBtn) => {
+              optBtn.onclick = () => {
+                t.eventId = optBtn.dataset.ev;
+                saveState();
+                closeTaskSheetPop();
+                updateTaskResults();
+              };
+            });
+            positionFloatingSheetPop(pop, btn, 290);
           });
         });
 
-        resultsEl.querySelectorAll(".js-ts-doc").forEach((inp) => {
-          inp.addEventListener("change", () => {
-            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+        // Instant Google Doc / Sheet Link Popover on "Tài liệu" Cell!
+        resultsEl.querySelectorAll(".js-ts-doc-pop").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeTaskSheetPop();
+            const t = state.tasks.find((x) => x.id === btn.dataset.taskId);
             if (!t) return;
-            t.docUrl = inp.value.trim();
-            saveState("Đã cập nhật link Google Doc / Sheet cho công việc!");
-            updateTaskResults();
-          });
-          inp.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter") inp.blur();
+
+            const pop = document.createElement("div");
+            pop.className = "mp-floating-popover ts-sheet-pop";
+            document.body.appendChild(pop);
+            activeTaskSheetPop = pop;
+            pop.addEventListener("click", (e) => e.stopPropagation());
+
+            pop.innerHTML = `
+              <div class="mp-pop-head">
+                <span>GẮN LINK GOOGLE DOC / SHEET / DRIVE</span>
+                <button type="button" class="mp-close-x">✕</button>
+              </div>
+              <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+                <input
+                  id="ts-pop-doc-inp"
+                  type="url"
+                  list="ts-doc-datalist"
+                  class="sheet-inp"
+                  value="${esc(t.docUrl || "")}"
+                  placeholder="Dán link Google Docs, Sheets, Drive Folder..."
+                />
+                <div style="display:flex;justify-content:space-between;gap:6px;">
+                  <button type="button" class="text-link-btn" id="ts-pop-doc-clear">Xóa link</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="ts-pop-doc-save">Lưu link ✓</button>
+                </div>
+              </div>
+            `;
+
+            pop.querySelector(".mp-close-x").onclick = closeTaskSheetPop;
+            const dInp = document.getElementById("ts-pop-doc-inp");
+            const saveDocFn = () => {
+              t.docUrl = dInp ? dInp.value.trim() : "";
+              saveState("Đã lưu link tài liệu cho công việc!");
+              closeTaskSheetPop();
+              updateTaskResults();
+            };
+            document.getElementById("ts-pop-doc-save").onclick = saveDocFn;
+            document.getElementById("ts-pop-doc-clear").onclick = () => {
+              t.docUrl = "";
+              saveState("Đã gỡ link tài liệu");
+              closeTaskSheetPop();
+              updateTaskResults();
+            };
+            if (dInp) {
+              dInp.focus();
+              dInp.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  saveDocFn();
+                }
+              });
+            }
+            positionFloatingSheetPop(pop, btn, 310);
           });
         });
+
+        document.addEventListener("click", closeTaskSheetPop, { once: true });
 
         resultsEl.querySelectorAll(".js-ts-due").forEach((inp) => {
           inp.addEventListener("change", () => {
@@ -2557,6 +2870,7 @@
             if (!t) return;
             t.priority = sel.value;
             saveState();
+            updateTaskResults();
           });
         });
 
@@ -3468,10 +3782,10 @@
             </div>
 
             <div class="segmented">
-              ${(filters.peopleTab === "operation" ? ["all", "Chung", "Event", "HR", "PR"] : ["all", "Operation", "Developer", "Marcom", "Inno"])
+              ${(filters.peopleTab === "operation" ? ["all", "Inno", "Event", "HR", "PR", "Chung"] : ["all", "Operation", "Developer", "Marcom", "Inno"])
                 .map(
                   (t) =>
-                    `<button type="button" class="seg-btn js-ppl-seg ${filters.peopleTeam === t ? "is-active" : ""}" data-team="${esc(t)}">${t === "all" ? "Tất cả" : t === "Chung" ? "Trưởng ban" : t}</button>`
+                    `<button type="button" class="seg-btn js-ppl-seg ${filters.peopleTeam === t ? "is-active" : ""}" data-team="${esc(t)}">${t === "all" ? "Tất cả" : t === "Chung" ? "Tài khoản CLB" : t}</button>`
                 )
                 .join("")}
             </div>
@@ -3535,13 +3849,20 @@
                     ? window.GDG_OFFICE.getDeskCodeForPerson(state, p.id)
                     : "DESK";
                 const bandCls =
-                  p.role === "admin"
+                  p.team === "Inno" || p.role === "admin"
                     ? "idband-yellow"
                     : p.team === "HR"
                     ? "idband-green"
                     : p.team === "PR"
                     ? "idband-red"
                     : "idband-blue";
+                const headerBandLabel = p.isClubAccount
+                  ? "TÀI KHOẢN CLB GDG-HUST"
+                  : p.role === "admin" && p.team === "Inno"
+                  ? "TRƯỞNG BAN · MẢNG INNO"
+                  : p.role === "admin"
+                  ? "TRƯỞNG BAN OPERATION"
+                  : "MẢNG " + esc(p.team.toUpperCase());
                 const portraitHtml =
                   window.GDG_OFFICE && window.GDG_OFFICE.renderPixelCharacterSvg
                     ? window.GDG_OFFICE.renderPixelCharacterSvg(p, 52)
@@ -3551,7 +3872,7 @@
                   <article class="club-id-card js-edit-person" data-person-id="${esc(p.id)}" role="button" tabindex="0">
                     <div class="id-lanyard-slot" aria-hidden="true"></div>
                     <div class="id-header-band ${bandCls}">
-                      <span>${p.role === "admin" ? "TRƯỞNG BAN OPERATION" : "MẢNG " + esc(p.team.toUpperCase())}</span>
+                      <span>${headerBandLabel}</span>
                       <span class="id-desk-code">${esc(deskCode)}</span>
                     </div>
 
@@ -3647,7 +3968,7 @@
   function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting, defaultOwnerId, prefillFromDoc) {
     const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
     const docPrefTeam =
-      prefillFromDoc && prefillFromDoc.doc && ["Event", "HR", "PR"].includes(prefillFromDoc.doc.team)
+      prefillFromDoc && prefillFromDoc.doc && ["Event", "HR", "PR", "Inno"].includes(prefillFromDoc.doc.team)
         ? prefillFromDoc.doc.team
         : "";
     const task = existing
@@ -3689,7 +4010,7 @@
         };
 
     const pickedSet = new Set(getTaskAssigneeIds(task));
-    let activePickerTab = ["Event", "HR", "PR"].includes(task.team) ? task.team : "Event";
+    let activePickerTab = ["Event", "HR", "PR", "Inno"].includes(task.team) ? task.team : "Event";
 
     openModal(
       existing ? "Chỉnh sửa công việc" : "Giao việc mới",
@@ -3704,7 +4025,7 @@
             <div class="field">
               <label for="f-task-team">Mảng chuyên môn</label>
               <select id="f-task-team">
-                ${["Event", "HR", "PR"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>Mảng ${tm}</option>`).join("")}
+                ${["Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>Mảng ${tm}</option>`).join("")}
               </select>
             </div>
             <div class="field">
@@ -3852,10 +4173,19 @@
         }
 
         function drawTaskMemberPicker() {
+          const allAssignable = state.people.filter(
+            (p) => !p.isTester && !p.isClubAccount && p.id !== "CLB-01" && (p.active || pickedSet.has(p.id))
+          );
+          const countInDept = (dept) =>
+            dept === "Inno"
+              ? allAssignable.filter((p) => p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02").length
+              : allAssignable.filter((p) => p.team === dept).length;
+
           const deptTabs = [
-            { id: "Event", label: "Event (6)", dot: "dot-blue" },
-            { id: "HR", label: "HR (2)", dot: "dot-green" },
-            { id: "PR", label: "PR (2)", dot: "dot-red" },
+            { id: "Event", label: `Event (${countInDept("Event")})`, dot: "dot-blue" },
+            { id: "HR", label: `HR (${countInDept("HR")})`, dot: "dot-green" },
+            { id: "PR", label: `PR (${countInDept("PR")})`, dot: "dot-red" },
+            { id: "Inno", label: `Inno (${countInDept("Inno")})`, dot: "dot-yellow" },
             { id: "all", label: "Tất cả", dot: "" },
           ];
           tabsEl.innerHTML = deptTabs
@@ -3868,18 +4198,23 @@
             )
             .join("");
 
-          const members = state.people.filter(
-            (p) =>
-              p.role === "member" &&
-              (p.active || pickedSet.has(p.id)) &&
-              (activePickerTab === "all" || p.team === activePickerTab)
-          );
+          const members = allAssignable.filter((p) => {
+            if (activePickerTab === "all") return true;
+            if (activePickerTab === "Inno") return p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02";
+            return p.team === activePickerTab;
+          });
 
           chipsEl.innerHTML = members
             .map((m) => {
               const checked = pickedSet.has(m.id);
               const tone =
-                m.team === "HR" ? "tone-tm-green" : m.team === "PR" ? "tone-tm-red" : "tone-tm-blue";
+                m.team === "HR"
+                  ? "tone-tm-green"
+                  : m.team === "PR"
+                  ? "tone-tm-red"
+                  : m.team === "Inno" || m.id === "NS-01" || m.id === "NS-02"
+                  ? "tone-tm-yellow"
+                  : "tone-tm-blue";
               return `
                 <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" data-pid="${esc(m.id)}">
                   <span class="mp-check-mark">${checked ? "✓" : "+"}</span>
@@ -4214,7 +4549,7 @@
             <div class="field">
               <label for="f-p-team">Mảng</label>
               <select id="f-p-team">
-                ${["Chung", "HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${p.team === tm ? "selected" : ""}>${tm === "Chung" ? "Admin / BĐH" : tm}</option>`).join("")}
+                ${["Event", "HR", "PR", "Inno", "Chung"].map((tm) => `<option value="${tm}" ${p.team === tm ? "selected" : ""}>${tm === "Chung" ? "Tài khoản CLB / Chung" : `Mảng ${tm}`}</option>`).join("")}
               </select>
             </div>
             <div class="field">
@@ -4484,7 +4819,7 @@
         showAdminTaskModal(me, null, actionItem.team || "PR", { meeting, actionItem });
       },
       openTaskModalFromDoc: (evObj, docItem) => {
-        const tm = docItem && ["Event", "HR", "PR"].includes(docItem.team) ? docItem.team : "Event";
+        const tm = docItem && ["Event", "HR", "PR", "Inno"].includes(docItem.team) ? docItem.team : "Event";
         showAdminTaskModal(me, null, tm, null, "", { ev: evObj, doc: docItem });
       },
     };
@@ -4492,6 +4827,7 @@
 
   // ---------- Main Router & Bootstrap ----------
   function renderApp() {
+    normalizeInnoProfiles(state);
     const me = getCurrentUser();
     if (!me) {
       renderLoginView();
