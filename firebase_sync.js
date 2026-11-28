@@ -1,8 +1,8 @@
 // ============================================================================
-// GDG-HUST · Operation (v21) — Real-Time Cloud Sync & Multi-Device Presence
-// Powered by Google Firebase (Spark $0/month) · Firestore (asia-southeast1)
-// Primary: Official Modular SDK v11.1.0 WebChannel (`onSnapshot` <150ms push)
-// Fallback: Direct HTTPS IdentityToolkit + Firestore v1 REST (if gstatic blocked)
+// GDG-HUST · Operation (v22) — Zero-PII Vault + Real-Time Multi-Device Sync
+// - Strictly requires Firebase Email/Password Auth (`sign_in_provider == 'password'`)
+// - Zero club member PII in frontend HTML/JS; 10 slices load ONLY after sign-in
+// - Dual-mode transport: Official Modular SDK v11.1.0 WebChannel + HTTPS REST fallback
 // ============================================================================
 (function () {
   "use strict";
@@ -17,8 +17,10 @@
   };
 
   const REST_FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+  const SESSION_AUTH_KEY = "gdg_hust_fb_session_v22";
 
   const SLICE_IDS = [
+    "clubRoster",
     "people",
     "tasks",
     "events",
@@ -34,14 +36,27 @@
   const HEARTBEAT_MS = 25 * 1000;
   const CLIENT_ID = "cl_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
 
-  let mode = "none"; // 'sdk' | 'rest' | 'none'
+  let sdkAppMod = null;
+  let sdkAuthMod = null;
+  let sdkFsMod = null;
+  let fbApp = null;
+  let fbAuth = null;
   let db = null;
+  let sdkInitPromise = null;
+
+  let mode = "none"; // 'sdk' | 'rest' | 'none'
   let authUid = null;
-  let firestoreMod = null;
+  let authEmail = null;
   let restIdToken = null;
   let restRefreshToken = null;
   let isReady = false;
   let initialSlicesLoaded = false;
+
+  let unsubSlices = null;
+  let unsubPresence = null;
+  let restPollTimer = null;
+  let restRefreshTimer = null;
+  let initialLoadWaiters = [];
 
   const lastSyncedJson = {};
   const remotePeers = {};
@@ -78,9 +93,66 @@
         officeMoods: state.officeMoods || {},
         userPrefs: state.userPrefs || {},
         gameLeaderboard: state.gameLeaderboard || {},
+        adminLinks: state.adminLinks || {},
       };
     }
+    if (sliceId === "people" && Array.isArray(state.people)) {
+      return state.people.map((p) => {
+        const c = Object.assign({}, p);
+        delete c.passwordHash;
+        return c;
+      });
+    }
     return state[sliceId];
+  }
+
+  async function ensureSdkLoaded() {
+    if (fbAuth && db) return true;
+    if (!sdkInitPromise) {
+      sdkInitPromise = (async () => {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"),
+        ]);
+        sdkAppMod = appMod;
+        sdkAuthMod = authMod;
+        sdkFsMod = fsMod;
+        fbApp = appMod.initializeApp(FIREBASE_CONFIG);
+        fbAuth = authMod.getAuth(fbApp);
+        db = fsMod.getFirestore(fbApp);
+        return true;
+      })();
+    }
+    try {
+      return await sdkInitPromise;
+    } catch (_err) {
+      sdkInitPromise = null;
+      return false;
+    }
+  }
+
+  function resolveInitialWaiters() {
+    const waiters = initialLoadWaiters.slice();
+    initialLoadWaiters = [];
+    waiters.forEach((fn) => {
+      try {
+        fn(true);
+      } catch (_e) {}
+    });
+  }
+
+  function waitForInitialSlices(timeoutMs) {
+    if (initialSlicesLoaded) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        resolve(initialSlicesLoaded);
+      }, timeoutMs || 8000);
+      initialLoadWaiters.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
   }
 
   async function writeSliceDoc(sliceId, jsonStr, updatedBy) {
@@ -91,8 +163,8 @@
     const cid = CLIENT_ID.slice(0, 64);
 
     try {
-      if (mode === "sdk" && db && firestoreMod) {
-        const { doc, setDoc } = firestoreMod;
+      if (mode === "sdk" && db && sdkFsMod) {
+        const { doc, setDoc } = sdkFsMod;
         await setDoc(doc(db, "op_slices", sliceId), {
           sliceId,
           json: jsonStr,
@@ -166,8 +238,8 @@
     };
 
     try {
-      if (mode === "sdk" && db && firestoreMod) {
-        const { doc, setDoc } = firestoreMod;
+      if (mode === "sdk" && db && sdkFsMod) {
+        const { doc, setDoc } = sdkFsMod;
         await setDoc(doc(db, "op_presence", personId), docBody);
       } else if (mode === "rest" && restIdToken) {
         await fetch(`${REST_FS_BASE}/op_presence/${encodeURIComponent(personId)}`, {
@@ -242,7 +314,7 @@
       online: false,
       atOwnDesk: true,
     });
-    flushPresenceNow();
+    return flushPresenceNow();
   }
 
   function getLiveOnlineIds() {
@@ -270,10 +342,7 @@
 
   function ingestSliceDocs(docEntries) {
     const changedSlices = [];
-    const existingIds = new Set();
-
     docEntries.forEach(({ sliceId, data }) => {
-      existingIds.add(sliceId);
       if (!data || typeof data.json !== "string") return;
       if (!SLICE_IDS.includes(sliceId)) return;
       if (lastSyncedJson[sliceId] === data.json) return;
@@ -290,20 +359,7 @@
 
     if (!initialSlicesLoaded) {
       initialSlicesLoaded = true;
-      if (appHooks && typeof appHooks.getState === "function") {
-        const curState = appHooks.getState();
-        const curMeId = (appHooks.getCurrentUserId && appHooks.getCurrentUserId()) || "seed";
-        SLICE_IDS.forEach((sliceId) => {
-          if (!existingIds.has(sliceId)) {
-            const val = extractSliceValue(curState, sliceId);
-            if (val !== undefined) {
-              const jsonStr = JSON.stringify(val);
-              lastSyncedJson[sliceId] = jsonStr;
-              writeSliceDoc(sliceId, jsonStr, curMeId);
-            }
-          }
-        });
-      }
+      resolveInitialWaiters();
       if (pendingPushArgs) {
         const args = pendingPushArgs;
         pendingPushArgs = null;
@@ -368,58 +424,82 @@
     return out;
   }
 
-  async function bootRestFallback() {
-    const authRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_CONFIG.apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ returnSecureToken: true }),
+  function teardownListeners() {
+    if (unsubSlices) {
+      try {
+        unsubSlices();
+      } catch (_e) {}
+      unsubSlices = null;
+    }
+    if (unsubPresence) {
+      try {
+        unsubPresence();
+      } catch (_e) {}
+      unsubPresence = null;
+    }
+    if (restPollTimer) {
+      clearInterval(restPollTimer);
+      restPollTimer = null;
+    }
+    if (restRefreshTimer) {
+      clearInterval(restRefreshTimer);
+      restRefreshTimer = null;
+    }
+  }
+
+  function startSdkListeners() {
+    teardownListeners();
+    unsubSlices = sdkFsMod.onSnapshot(
+      sdkFsMod.collection(db, "op_slices"),
+      (snap) => {
+        const entries = snap.docs.map((d) => ({ sliceId: d.id, data: d.data() }));
+        ingestSliceDocs(entries);
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_slices warning:", err && err.message ? err.message : err);
       }
     );
-    if (!authRes.ok) throw new Error("Auth REST failed");
-    const authJson = await authRes.json();
-    authUid = authJson.localId;
-    restIdToken = authJson.idToken;
-    restRefreshToken = authJson.refreshToken;
-    mode = "rest";
-    isReady = Boolean(authUid && restIdToken);
-    if (!isReady) return;
 
-    const pollOnce = async () => {
-      if (!restIdToken) return;
-      try {
-        const [slRes, prRes] = await Promise.all([
-          fetch(`${REST_FS_BASE}/op_slices`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
-          fetch(`${REST_FS_BASE}/op_presence`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
-        ]);
-        if (slRes.ok) {
-          const slJson = await slRes.json();
-          const docs = (slJson.documents || []).map((d) => ({
-            sliceId: d.name.split("/").pop(),
-            data: unwrapRestFields(d.fields),
-          }));
-          ingestSliceDocs(docs);
-        }
-        if (prRes.ok) {
-          const prJson = await prRes.json();
-          const list = (prJson.documents || []).map((d) => unwrapRestFields(d.fields));
-          ingestPresenceDocs(list);
-        }
-      } catch (_e) {}
-    };
+    unsubPresence = sdkFsMod.onSnapshot(
+      sdkFsMod.collection(db, "op_presence"),
+      (snap) => {
+        const rawList = snap.docs.map((d) => d.data());
+        ingestPresenceDocs(rawList);
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_presence warning:", err && err.message ? err.message : err);
+      }
+    );
+  }
 
-    await pollOnce();
-    if (latestLocalPresence && latestLocalPresence.online) {
-      await flushPresenceNow();
-    }
-    if (appHooks && typeof appHooks.onCloudConnected === "function") {
-      appHooks.onCloudConnected();
-    }
+  async function pollRestOnce() {
+    if (!restIdToken) return;
+    try {
+      const [slRes, prRes] = await Promise.all([
+        fetch(`${REST_FS_BASE}/op_slices`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+        fetch(`${REST_FS_BASE}/op_presence`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+      ]);
+      if (slRes.ok) {
+        const slJson = await slRes.json();
+        const docs = (slJson.documents || []).map((d) => ({
+          sliceId: d.name.split("/").pop(),
+          data: unwrapRestFields(d.fields),
+        }));
+        ingestSliceDocs(docs);
+      }
+      if (prRes.ok) {
+        const prJson = await prRes.json();
+        const list = (prJson.documents || []).map((d) => unwrapRestFields(d.fields));
+        ingestPresenceDocs(list);
+      }
+    } catch (_e) {}
+  }
 
-    setInterval(pollOnce, 2500);
-    // Refresh 1-hour ID token every 50 minutes
-    setInterval(async () => {
+  function startRestListeners() {
+    teardownListeners();
+    pollRestOnce();
+    restPollTimer = setInterval(pollRestOnce, 2500);
+    restRefreshTimer = setInterval(async () => {
       if (!restRefreshToken) return;
       try {
         const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`, {
@@ -436,74 +516,292 @@
     }, 50 * 60 * 1000);
   }
 
-  async function bootFirebase() {
-    try {
-      const [appMod, authMod, fsMod] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"),
-      ]);
-
-      firestoreMod = fsMod;
-      const fbApp = appMod.initializeApp(FIREBASE_CONFIG);
-      const auth = authMod.getAuth(fbApp);
-      db = fsMod.getFirestore(fbApp);
-
-      const cred = await authMod.signInAnonymously(auth);
-      authUid = cred && cred.user ? cred.user.uid : null;
-      authMod.onAuthStateChanged(auth, (u) => {
-        if (u && u.uid) authUid = u.uid;
-      });
-
-      mode = "sdk";
-      isReady = Boolean(authUid);
-      if (!isReady) return;
-
-      fsMod.onSnapshot(
-        fsMod.collection(db, "op_slices"),
-        (snap) => {
-          const entries = snap.docs.map((d) => ({ sliceId: d.id, data: d.data() }));
-          ingestSliceDocs(entries);
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_slices listener warning:", err && err.message ? err.message : err);
-        }
-      );
-
-      fsMod.onSnapshot(
-        fsMod.collection(db, "op_presence"),
-        (snap) => {
-          const rawList = snap.docs.map((d) => d.data());
-          ingestPresenceDocs(rawList);
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_presence listener warning:", err && err.message ? err.message : err);
-        }
-      );
-
-      if (latestLocalPresence && latestLocalPresence.online) {
-        flushPresenceNow();
-      }
-      if (appHooks && typeof appHooks.onCloudConnected === "function") {
-        appHooks.onCloudConnected();
-      }
-    } catch (_sdkErr) {
+  async function trySignInSingleCredential(cleanEmail, secret) {
+    const hasSdk = await ensureSdkLoaded();
+    if (hasSdk && sdkAuthMod && fbAuth) {
       try {
-        await bootRestFallback();
-      } catch (restErr) {
-        console.warn("[GDG_CLOUD] Running in local offline mode:", restErr && restErr.message ? restErr.message : restErr);
+        const cred = await sdkAuthMod.signInWithEmailAndPassword(fbAuth, cleanEmail, secret);
+        if (cred && cred.user && cred.user.uid) {
+          mode = "sdk";
+          authUid = cred.user.uid;
+          authEmail = cleanEmail;
+          isReady = true;
+          try {
+            sessionStorage.setItem(
+              SESSION_AUTH_KEY,
+              JSON.stringify({ email: cleanEmail, uid: authUid, mode: "sdk" })
+            );
+          } catch (_e) {}
+          startSdkListeners();
+          await waitForInitialSlices(8000);
+          if (appHooks && typeof appHooks.onCloudConnected === "function") {
+            appHooks.onCloudConnected();
+          }
+          return { ok: true, email: cleanEmail, uid: authUid };
+        }
+      } catch (err) {
+        const code = (err && err.code) || "";
+        if (
+          code.includes("invalid-credential") ||
+          code.includes("wrong-password") ||
+          code.includes("user-not-found") ||
+          code.includes("invalid-email")
+        ) {
+          return { ok: false, code: "INVALID_CREDENTIALS" };
+        }
+        if (code.includes("too-many-requests")) {
+          return { ok: false, code: "TOO_MANY_ATTEMPTS" };
+        }
+        // If network/gstatic failed, fall through to direct HTTPS REST below
       }
     }
 
-    setInterval(() => {
-      if (isReady && latestLocalPresence && latestLocalPresence.online) {
-        flushPresenceNow();
+    // Direct HTTPS IdentityToolkit fallback
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: secret,
+          returnSecureToken: true,
+        }),
       }
-      if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
-        appHooks.onPresenceSnapshot(remotePeers, []);
-      }
-    }, HEARTBEAT_MS);
+    );
+    const j = await res.json();
+    if (!res.ok || !j.idToken) {
+      const msg = (j.error && j.error.message) || "";
+      if (msg.includes("TOO_MANY_ATTEMPTS")) return { ok: false, code: "TOO_MANY_ATTEMPTS" };
+      return { ok: false, code: "INVALID_CREDENTIALS" };
+    }
+
+    mode = "rest";
+    authUid = j.localId;
+    authEmail = cleanEmail;
+    restIdToken = j.idToken;
+    restRefreshToken = j.refreshToken;
+    isReady = true;
+    try {
+      sessionStorage.setItem(
+        SESSION_AUTH_KEY,
+        JSON.stringify({ email: cleanEmail, uid: authUid, refreshToken: restRefreshToken, mode: "rest" })
+      );
+    } catch (_e) {}
+    startRestListeners();
+    await waitForInitialSlices(8000);
+    if (appHooks && typeof appHooks.onCloudConnected === "function") {
+      appHooks.onCloudConnected();
+    }
+    return { ok: true, email: cleanEmail, uid: authUid };
   }
+
+  async function signInMember(email, rawPassword, hashedPassword) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !hashedPassword) return { ok: false, code: "MISSING_INPUT" };
+
+    // 1. Primary attempt: 64-char salted SHA-256 (all club-provisioned accounts)
+    const first = await trySignInSingleCredential(cleanEmail, hashedPassword);
+    if (first.ok || first.code === "TOO_MANY_ATTEMPTS") return first;
+
+    // 2. Secondary attempt: raw password (for accounts reset via official Google Gmail link)
+    if (rawPassword && rawPassword.length >= 6 && rawPassword !== hashedPassword) {
+      const second = await trySignInSingleCredential(cleanEmail, rawPassword);
+      if (second.ok) return second;
+    }
+
+    return first;
+  }
+
+  async function signOutMember(personId) {
+    try {
+      await markOffline(personId);
+    } catch (_e) {}
+    teardownListeners();
+    isReady = false;
+    initialSlicesLoaded = false;
+    authUid = null;
+    authEmail = null;
+    restIdToken = null;
+    restRefreshToken = null;
+    Object.keys(lastSyncedJson).forEach((k) => delete lastSyncedJson[k]);
+    Object.keys(remotePeers).forEach((k) => delete remotePeers[k]);
+    try {
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+    } catch (_e) {}
+    if (fbAuth && sdkAuthMod && sdkAuthMod.signOut) {
+      try {
+        await sdkAuthMod.signOut(fbAuth);
+      } catch (_e) {}
+    }
+  }
+
+  async function changeMemberPassword(email, oldRawPw, oldHashedPw, newHashedPw) {
+    const cleanEmail = String(email || authEmail || "").trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, message: "Không xác định được email tài khoản." };
+
+    let verifyRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password: oldHashedPw, returnSecureToken: true }),
+      }
+    );
+    if (!verifyRes.ok && oldRawPw && oldRawPw.length >= 6) {
+      verifyRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password: oldRawPw, returnSecureToken: true }),
+        }
+      );
+    }
+    if (!verifyRes.ok) {
+      return { ok: false, message: "Mật khẩu hiện tại không khớp." };
+    }
+    const verifyJson = await verifyRes.json();
+
+    const updRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idToken: verifyJson.idToken,
+          password: newHashedPw,
+          returnSecureToken: true,
+        }),
+      }
+    );
+    if (!updRes.ok) {
+      return { ok: false, message: "Không thể cập nhật mật khẩu lúc này, vui lòng thử lại." };
+    }
+    const updJson = await updRes.json();
+    if (mode === "rest" && updJson.idToken) {
+      restIdToken = updJson.idToken;
+      if (updJson.refreshToken) restRefreshToken = updJson.refreshToken;
+    }
+    return { ok: true };
+  }
+
+  async function provisionNewMemberAuth(email, hashedPw, displayName) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !hashedPw) return { ok: false };
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password: hashedPw,
+            displayName: String(displayName || ""),
+            returnSecureToken: false,
+          }),
+        }
+      );
+      if (res.ok) return { ok: true, created: true };
+      const j = await res.json();
+      if (j.error && j.error.message === "EMAIL_EXISTS") {
+        return { ok: true, created: false, exists: true };
+      }
+      return { ok: false };
+    } catch (_e) {
+      return { ok: false };
+    }
+  }
+
+  async function sendPasswordResetGmail(email) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) return { ok: false };
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestType: "PASSWORD_RESET",
+            email: cleanEmail,
+          }),
+        }
+      );
+      return { ok: res.ok };
+    } catch (_e) {
+      return { ok: false };
+    }
+  }
+
+  async function tryResumeTabSession() {
+    let saved = null;
+    try {
+      const raw = sessionStorage.getItem(SESSION_AUTH_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (_e) {
+      saved = null;
+    }
+    if (!saved || !saved.email) return;
+
+    const hasSdk = await ensureSdkLoaded();
+    if (hasSdk && fbAuth && sdkAuthMod) {
+      const restoredUser = await new Promise((resolve) => {
+        const unsub = sdkAuthMod.onAuthStateChanged(fbAuth, (u) => {
+          unsub();
+          resolve(u);
+        });
+      });
+      if (restoredUser && restoredUser.uid && restoredUser.email) {
+        mode = "sdk";
+        authUid = restoredUser.uid;
+        authEmail = restoredUser.email.toLowerCase();
+        isReady = true;
+        startSdkListeners();
+        await waitForInitialSlices(8000);
+        if (appHooks && typeof appHooks.onSessionRestored === "function") {
+          appHooks.onSessionRestored(authEmail);
+        }
+        return;
+      }
+    }
+
+    if (saved.refreshToken) {
+      try {
+        const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`,
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (j.id_token) {
+            mode = "rest";
+            authUid = j.user_id || saved.uid;
+            authEmail = saved.email;
+            restIdToken = j.id_token;
+            restRefreshToken = j.refresh_token || saved.refreshToken;
+            isReady = true;
+            startRestListeners();
+            await waitForInitialSlices(8000);
+            if (appHooks && typeof appHooks.onSessionRestored === "function") {
+              appHooks.onSessionRestored(authEmail);
+            }
+          }
+        }
+      } catch (_e) {}
+    }
+  }
+
+  setInterval(() => {
+    if (isReady && latestLocalPresence && latestLocalPresence.online) {
+      flushPresenceNow();
+    }
+    if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
+      appHooks.onPresenceSnapshot(remotePeers, []);
+    }
+  }, HEARTBEAT_MS);
 
   window.addEventListener("pagehide", () => {
     if (latestLocalPresence && latestLocalPresence.online) {
@@ -514,6 +812,11 @@
   window.GDG_CLOUD = {
     CLIENT_ID,
     registerAppHooks,
+    signInMember,
+    signOutMember,
+    changeMemberPassword,
+    provisionNewMemberAuth,
+    sendPasswordResetGmail,
     pushState,
     publishPresence,
     markOffline,
@@ -522,5 +825,5 @@
     isConnected: () => isReady,
   };
 
-  bootFirebase();
+  tryResumeTabSession();
 })();

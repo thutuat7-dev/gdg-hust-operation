@@ -4,18 +4,23 @@ rules_version = '2';
 // Assumed Data Model — GDG-HUST Operation Workspace
 // ===============================================================
 //
-// Authentication:
-//   - All clients sign in via Firebase Anonymous Authentication
-//     (request.auth != null) paired with the club workspace's
-//     salted SHA-256 member login.
-//   - Unauthenticated access (request.auth == null) is strictly
-//     denied across the entire database.
+// Authentication (Zero-PII Unauthenticated / Anonymous-Blocked):
+//   - All clients MUST sign in via Firebase Email/Password
+//     Authentication (request.auth != null &&
+//     request.auth.token.firebase.sign_in_provider == 'password' &&
+//     request.auth.token.email is string &&
+//     request.auth.token.email.size() >= 5).
+//   - Unauthenticated requests (request.auth == null) AND
+//     Anonymous Auth tokens (sign_in_provider == 'anonymous') are
+//     strictly rejected (403) across all reads and writes.
 //
 // Collection 1: /op_slices/{sliceId}
-//   Shared club workspace state slices. Deletions are forbidden.
-//   Document ID: sliceId in ['people', 'tasks', 'events',
-//     'eventWorkbooks', 'hrTracker', 'prPartners', 'meetings',
-//     'notifications', 'meta']
+//   Shared club workspace state slices (including clubRoster PII
+//   stored exclusively server-side behind Email/Password Auth).
+//   Deletions are forbidden.
+//   Document ID: sliceId in ['clubRoster', 'people', 'tasks',
+//     'events', 'eventWorkbooks', 'hrTracker', 'prPartners',
+//     'meetings', 'notifications', 'meta']
 //   Fields (all 5 required, no extraneous fields):
 //     - sliceId:   string (required, immutable, must equal {sliceId})
 //     - json:      string (required, length 2..750000) - serialized slice state
@@ -26,9 +31,9 @@ rules_version = '2';
 // Collection 2: /op_presence/{personId}
 //   Real-time online presence, 3D pixel-office coordinates, and
 //   ephemeral speech-bubble signals per club member ID (e.g., NS-01, CLB-01).
-//   Multi-device note: A member may sign into their personId across multiple
-//   devices/browsers (different anonymous UIDs), so updates allow taking over
-//   presence for personId provided request.resource.data.uid == request.auth.uid.
+//   Multi-device note: Updates allow taking over presence for personId
+//   provided the caller is Email/Password-authenticated and sets
+//   request.resource.data.uid == request.auth.uid.
 //   Deletions require resource.data.uid == request.auth.uid.
 //   Document ID: personId (string, length 1..40)
 //   Fields (all 12 required, no extraneous fields):
@@ -55,7 +60,13 @@ service cloud.firestore {
     // ===============================================================
 
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+             'firebase' in request.auth.token &&
+             request.auth.token.firebase.sign_in_provider == 'password' &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() >= 5 &&
+             request.auth.token.email.size() <= 254;
     }
 
     function isOwner(userId) {
@@ -103,6 +114,7 @@ service cloud.firestore {
 
     function isValidSliceId(sliceId) {
       return sliceId in [
+        'clubRoster',
         'people',
         'tasks',
         'events',

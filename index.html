@@ -97,10 +97,12 @@
       <div id="footer-inner" class="footer-inner">
         <img src="assets/brand.svg" alt="GDG on Campus · HUST" class="footer-brand-logo" />
         <div id="footer-admin-links" class="footer-links">
-          <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
-          <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <a id="footer-roadmap-link" href="#" class="hidden" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
+          <a id="footer-sheet-link" href="#" class="hidden" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <button id="footer-backup-btn" type="button" class="text-link-btn">Sao lưu (.json)</button>
+          <button id="footer-restore-btn" type="button" class="text-link-btn">Khôi phục (.json)</button>
+          <input id="backup-file-input" type="file" accept=".json,application/json" class="hidden" />
           <button id="footer-help-btn" type="button" class="text-link-btn">Hướng dẫn (?)</button>
-          <button id="reset-demo-btn" type="button" class="text-link-btn">Khôi phục dữ liệu gốc</button>
         </div>
       </div>
     </footer>

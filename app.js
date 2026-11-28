@@ -22,8 +22,11 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v12";
+  const STORAGE_KEY = "gdg-hust-ope-v22";
   const AUTH_SALT = "gdg-hust-ope-2026:";
+  try {
+    localStorage.removeItem("gdg-hust-ope-v12");
+  } catch (_e) {}
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const SHEET_URL_RE = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//;
@@ -269,14 +272,8 @@
       personalNotes: {},
       officeMoods: {},
       userPrefs: {},
-      gameLeaderboard: {
-        "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
-        "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
-        "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
-        "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
-        "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
-        "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
-      },
+      gameLeaderboard: {},
+      adminLinks: {},
       settings: {
         googleClientId: "",
         emailWebhookUrl: "",
@@ -286,44 +283,23 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        const seeded = createSeedState();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
+      // Only restore cached state if this browser tab has an active authenticated session!
+      if (!sessionStorage.getItem(STORAGE_KEY)) {
+        return createSeedState();
       }
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createSeedState();
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.people) || !Array.isArray(parsed.clubRoster)) {
-        const seeded = createSeedState();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
+        return createSeedState();
       }
       if (!parsed.accessControl) parsed.accessControl = { hrKeepTrackReadOnly: false, prSheetReadOnly: false };
       if (!parsed.personalNotes) parsed.personalNotes = {};
       if (!parsed.officeMoods) parsed.officeMoods = {};
       if (!parsed.userPrefs) parsed.userPrefs = {};
-      if (!parsed.gameLeaderboard) {
-        parsed.gameLeaderboard = {
-          "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
-          "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
-          "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
-          "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
-          "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
-          "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
-        };
-      }
+      if (!parsed.gameLeaderboard) parsed.gameLeaderboard = {};
+      if (!parsed.adminLinks) parsed.adminLinks = {};
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
-      // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
-      SEED_PROFILES.forEach((sp) => {
-        const existing = parsed.people.find(
-          (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
-        );
-        if (!existing) {
-          parsed.people.splice(2, 0, deepClone(sp));
-        } else if (!existing.passwordHash && sp.passwordHash) {
-          existing.passwordHash = sp.passwordHash;
-        }
-      });
       return parsed;
     } catch (_err) {
       return createSeedState();
@@ -676,7 +652,7 @@
     const roleSteps = !me
       ? [
           { bg: "#FFE078", text: "Đăng nhập bằng đúng <strong>Gmail CLB đã đăng ký</strong> trong danh sách Operation Gen 6 và mật khẩu cá nhân." },
-          { bg: "#E6F7EB", text: "Nếu quên mật khẩu hoặc đổi Gmail, nhắn 2 Trưởng ban Operation (Thùy Dương / Tâm Thư) cấp lại trong mục <strong>Thành viên</strong>." },
+          { bg: "#E6F7EB", text: "Quên mật khẩu? Điền Gmail CLB bên dưới và bấm <strong>Gửi link đặt lại qua Gmail</strong> hoặc nhắn Trưởng ban Operation." },
         ]
       : me.role === "admin"
       ? [
@@ -722,6 +698,20 @@
               .join("")}
           </div>
 
+          ${
+            !me
+              ? `
+            <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#FFFDF9;padding:12px;">
+              <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">QUÊN MẬT KHẨU? ĐẶT LẠI QUA GMAIL</div>
+              <div style="display:flex;gap:8px;">
+                <input id="reset-pw-email" type="email" placeholder="Nhập Gmail CLB của bạn..." style="flex:1;" />
+                <button type="button" id="btn-send-pw-reset" class="btn btn-primary btn-sm">Gửi link Gmail</button>
+              </div>
+              <div id="reset-pw-msg" style="font-size:12px;margin-top:6px;color:var(--ink-secondary);"></div>
+            </div>`
+              : ""
+          }
+
           <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#ffffff;padding:6px 10px;">
             <div style="font-size:12px;font-weight:800;padding:4px 10px;color:var(--ink-secondary);">PHÍM TẮT NHANH</div>
             <div class="kbd-row"><span>Tìm kiếm nhanh trên trang hiện tại</span><span class="kbd-key">/</span></div>
@@ -733,7 +723,29 @@
         </div>
       `,
       null,
-      null,
+      () => {
+        const sendBtn = document.getElementById("btn-send-pw-reset");
+        if (sendBtn) {
+          sendBtn.onclick = async () => {
+            const em = (document.getElementById("reset-pw-email").value || "").trim();
+            const msgEl = document.getElementById("reset-pw-msg");
+            if (!em || !em.includes("@")) {
+              msgEl.textContent = "Vui lòng nhập đúng địa chỉ Gmail đã đăng ký.";
+              return;
+            }
+            sendBtn.disabled = true;
+            msgEl.textContent = "Đang gửi email đặt lại mật khẩu...";
+            const r =
+              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
+                ? await window.GDG_CLOUD.sendPasswordResetGmail(em)
+                : { ok: false };
+            sendBtn.disabled = false;
+            msgEl.textContent = r.ok
+              ? "Đã gửi! Hãy kiểm tra hộp thư đến (hoặc mục Quảng cáo/Spam) trong Gmail của bạn."
+              : "Không gửi được lúc này, hãy kiểm tra lại Gmail hoặc nhắn Trưởng ban Operation.";
+          };
+        }
+      },
       `<button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
     );
   }
@@ -1201,7 +1213,13 @@
         </button>
         ${
           me.role === "admin"
-            ? `<button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
+            ? `<button type="button" id="menu-backup-json" class="menu-item" role="menuitem">
+                 ${ICONS.download || ICONS.settings}<span>Sao lưu dữ liệu (.json)</span>
+               </button>
+               <button type="button" id="menu-restore-json" class="menu-item" role="menuitem">
+                 ${ICONS.upload || ICONS.settings}<span>Khôi phục bản sao lưu</span>
+               </button>
+               <button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
                  ${ICONS.settings}<span>Cấu hình OAuth & Mail</span>
                </button>`
             : ""
@@ -1227,6 +1245,25 @@
       showChangePasswordModal(me);
     });
 
+    const bkpBtn = document.getElementById("menu-backup-json");
+    if (bkpBtn) {
+      bkpBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        exportClubBackupJson();
+      });
+    }
+
+    const rstBtn = document.getElementById("menu-restore-json");
+    if (rstBtn) {
+      rstBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        const inp = document.getElementById("backup-file-input");
+        if (inp) inp.click();
+      });
+    }
+
     const cfgBtn = document.getElementById("menu-oauth-cfg");
     if (cfgBtn) {
       cfgBtn.addEventListener("click", () => {
@@ -1236,19 +1273,24 @@
       });
     }
 
-    document.getElementById("menu-logout").addEventListener("click", () => {
+    document.getElementById("menu-logout").addEventListener("click", async () => {
       const prevId = me && me.id ? me.id : null;
       sessionStorage.removeItem(STORAGE_KEY);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_e) {}
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
         window.GDG_OFFICE.resetOfficeEntrance(prevId);
-      } else if (prevId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
-        window.GDG_CLOUD.markOffline(prevId);
       }
+      if (window.GDG_CLOUD && window.GDG_CLOUD.signOutMember) {
+        await window.GDG_CLOUD.signOutMember(prevId);
+      }
+      state = createSeedState();
       profileOpen = false;
       notifOpen = false;
       mobileMenuOpen = false;
       pop.classList.add("hidden");
-      showToast("Đã đăng xuất");
+      showToast("Đã đăng xuất an toàn");
       renderApp();
     });
   }
@@ -1269,6 +1311,18 @@
     const footerInner = document.getElementById("footer-inner");
     if (footerAdminLinks) {
       footerAdminLinks.classList.toggle("hidden", me.role !== "admin");
+      if (me.role === "admin" && state.adminLinks) {
+        const rmLink = document.getElementById("footer-roadmap-link");
+        const shLink = document.getElementById("footer-sheet-link");
+        if (rmLink && state.adminLinks.roadmapUrl) {
+          rmLink.href = state.adminLinks.roadmapUrl;
+          rmLink.classList.remove("hidden");
+        }
+        if (shLink && state.adminLinks.memberSheetUrl) {
+          shLink.href = state.adminLinks.memberSheetUrl;
+          shLink.classList.remove("hidden");
+        }
+      }
     }
     if (footerInner) {
       footerInner.classList.toggle("is-member-footer", me.role !== "admin");
@@ -1298,203 +1352,146 @@
     renderProfilePopover(me);
   }
 
-  // ---------- Pixel-Framed Login View + Floating Clouds + Diagnostic Errors (#9, #10) ----------
+  // ---------- Pixel-Framed Login View + Zero-PII Cloud Authentication ----------
   function renderLoginView() {
     renderHeader(null, "login");
-    let showLocalPicker = false;
     const appEl = document.getElementById("app");
 
-    function drawLogin() {
-      const registeredOp = state.people.filter((p) => p.active);
-
-      const localDevSection = IS_LOCAL_DEV
-        ? `
-          <div class="local-switcher">
-            <button id="btn-local-picker" type="button" class="btn btn-subtle btn-sm" style="width:100%;justify-content:space-between;">
-              <span>Localhost: Chuyển nhanh ${registeredOp.length} tài khoản</span>
-              <span>${showLocalPicker ? "Thu gọn" : "Mở"}</span>
-            </button>
-            <div class="${showLocalPicker ? "" : "hidden"}">
-              <div class="search-field" style="width:100%;margin-top:9px;">
-                <span class="search-field-icon">${ICONS.search}</span>
-                <input id="chooser-search" type="search" placeholder="Lọc nhanh tên hoặc Gmail..." />
-              </div>
-              <div id="chooser-list" class="chooser-list"></div>
+    appEl.innerHTML = `
+      <div class="login-shell">
+        <section class="login-box" aria-labelledby="login-heading">
+          ${ART.loginClubScene()}
+          <div class="login-head">
+            <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
+            ${ART.loginDoodleBadge()}
+            <div>
+              <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
+              <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
             </div>
           </div>
-        `
-        : "";
 
-      appEl.innerHTML = `
-        <div class="login-shell">
-          <section class="login-box" aria-labelledby="login-heading">
-            ${ART.loginClubScene()}
-            <div class="login-head">
-              <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
-              ${ART.loginDoodleBadge()}
-              <div>
-                <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
-                <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
+          <form id="secure-login-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="login-gmail-input">Gmail thành viên Operation</label>
+              <input
+                id="login-gmail-input"
+                name="email"
+                type="email"
+                autocomplete="username"
+                placeholder="tenban@gmail.com"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <label for="login-password-input">Mật khẩu</label>
+                <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
+              </div>
+              <div class="pw-wrap">
+                <input
+                  id="login-password-input"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Nhập mật khẩu cá nhân..."
+                  required
+                />
+                <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
               </div>
             </div>
 
-            <form id="secure-login-form" class="form-stack" novalidate>
-              <div class="field">
-                <label for="login-gmail-input">Gmail thành viên Operation</label>
-                <input
-                  id="login-gmail-input"
-                  name="email"
-                  type="email"
-                  autocomplete="username"
-                  placeholder="tenban@gmail.com"
-                  required
-                />
-              </div>
+            <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <div class="field">
-                <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <label for="login-password-input">Mật khẩu</label>
-                  <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
-                </div>
-                <div class="pw-wrap">
-                  <input
-                    id="login-password-input"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="Nhập mật khẩu cá nhân..."
-                    required
-                  />
-                  <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
-                </div>
-              </div>
+            <button id="login-submit-btn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
+              ${ART.googleGIcon()}
+              <span id="login-submit-label">Đăng nhập Operation</span>
+              ${ICONS.arrowRight}
+            </button>
+          </form>
+        </section>
+      </div>
+    `;
 
-              <div id="login-error" class="form-alert hidden" role="alert"></div>
+    document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
 
-              <button type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
-                ${ART.googleGIcon()}
-                <span>Đăng nhập Operation</span>
-                ${ICONS.arrowRight}
-              </button>
-            </form>
+    const pwInput = document.getElementById("login-password-input");
+    const togglePwBtn = document.getElementById("toggle-login-pw");
+    togglePwBtn.addEventListener("click", () => {
+      const isText = pwInput.type === "text";
+      pwInput.type = isText ? "password" : "text";
+      togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
+    });
 
-            ${localDevSection}
-          </section>
-        </div>
-      `;
+    document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById("login-gmail-input");
+      const emailVal = emailInput.value.trim().toLowerCase();
+      const pwVal = pwInput.value;
+      const errBox = document.getElementById("login-error");
+      const submitBtn = document.getElementById("login-submit-btn");
+      const submitLabel = document.getElementById("login-submit-label");
 
-      document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
-
-      const pwInput = document.getElementById("login-password-input");
-      const togglePwBtn = document.getElementById("toggle-login-pw");
-      togglePwBtn.addEventListener("click", () => {
-        const isText = pwInput.type === "text";
-        pwInput.type = isText ? "password" : "text";
-        togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
-      });
-
-      document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const emailInput = document.getElementById("login-gmail-input");
-        const emailVal = emailInput.value.trim();
-        const pwVal = pwInput.value;
-        const errBox = document.getElementById("login-error");
-
-        if (!emailVal) {
-          errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB (VD: tenban@gmail.com).";
-          errBox.classList.remove("hidden");
-          emailInput.focus();
-          return;
-        }
-        if (!pwVal) {
-          errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
-          errBox.classList.remove("hidden");
-          pwInput.focus();
-          return;
-        }
-
-        const found = findAccountByEmail(emailVal);
-        if (!found) {
-          errBox.textContent = "Không tìm thấy Gmail này trong Ban Operation Gen 6: Kiểm tra lại chính tả Gmail hoặc liên hệ Trưởng ban Operation để thêm tài khoản.";
-          errBox.classList.remove("hidden");
-          emailInput.focus();
-          return;
-        }
-
-        const inputHash = await hashPassword(pwVal);
-        if (!found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Mật khẩu chưa đúng: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt để xem lại hoặc nhờ Trưởng ban cấp lại mật khẩu.";
-          errBox.classList.remove("hidden");
-          pwInput.focus();
-          return;
-        }
-
-        if (!found.active) {
-          errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
-          errBox.classList.remove("hidden");
-          return;
-        }
-
-        sessionStorage.setItem(STORAGE_KEY, found.id);
-        if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-          window.GDG_OFFICE.resetOfficeEntrance();
-        }
-        window.location.hash = "#home";
-        showToast(`Đã đăng nhập: ${found.name}`);
-        renderApp();
-      });
-
-      if (IS_LOCAL_DEV) {
-        document.getElementById("btn-local-picker").addEventListener("click", () => {
-          showLocalPicker = !showLocalPicker;
-          drawLogin();
-        });
-
-        if (showLocalPicker) {
-          const renderChooserList = (query) => {
-            const q = normText(query || "");
-            const listEl = document.getElementById("chooser-list");
-            const matched = registeredOp.filter((p) => {
-              if (!q) return true;
-              return [p.name, p.email, p.team].map(normText).join(" ").includes(q);
-            });
-            listEl.innerHTML = matched
-              .map(
-                (p) => `
-                <button type="button" class="chooser-row js-pick-local" data-id="${esc(p.id)}">
-                  <div style="min-width:0;">
-                    <div style="font-weight:700;color:var(--ink);">${esc(p.name)}</div>
-                    <div style="font-size:11.5px;color:var(--ink-muted);">${esc(p.email)}</div>
-                  </div>
-                  <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">
-                    ${p.role === "admin" ? "Admin" : esc(p.team)}
-                  </span>
-                </button>`
-              )
-              .join("");
-
-            listEl.querySelectorAll(".js-pick-local").forEach((btn) => {
-              btn.addEventListener("click", () => {
-                const person = getPersonById(btn.dataset.id);
-                if (!person) return;
-                sessionStorage.setItem(STORAGE_KEY, person.id);
-                if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-                  window.GDG_OFFICE.resetOfficeEntrance();
-                }
-                window.location.hash = "#home";
-                showToast(`Đã chuyển sang ${person.name}`);
-                renderApp();
-              });
-            });
-          };
-          renderChooserList("");
-          const searchEl = document.getElementById("chooser-search");
-          if (searchEl) searchEl.addEventListener("input", (ev) => renderChooserList(ev.target.value));
-        }
+      if (!emailVal) {
+        errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB.";
+        errBox.classList.remove("hidden");
+        emailInput.focus();
+        return;
       }
-    }
+      if (!pwVal) {
+        errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
 
-    drawLogin();
+      errBox.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitLabel.textContent = "Đang xác thực bảo mật...";
+
+      const inputHash = await hashPassword(pwVal);
+      const authResult =
+        window.GDG_CLOUD && window.GDG_CLOUD.signInMember
+          ? await window.GDG_CLOUD.signInMember(emailVal, pwVal, inputHash)
+          : { ok: false, code: "OFFLINE" };
+
+      submitBtn.disabled = false;
+      submitLabel.textContent = "Đăng nhập Operation";
+
+      if (!authResult.ok) {
+        if (authResult.code === "TOO_MANY_ATTEMPTS") {
+          errBox.textContent = "Nhập sai quá nhiều lần liên tiếp: Vui lòng đợi ít phút hoặc bấm 'Cần trợ giúp?' để đặt lại mật khẩu qua Gmail.";
+        } else {
+          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt hoặc bấm 'Cần trợ giúp?' để đặt lại qua Gmail.";
+        }
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
+
+      const found = findAccountByEmail(emailVal);
+      if (!found) {
+        errBox.textContent = "Tài khoản chưa có trong danh sách phân quyền Ban Operation: Liên hệ Trưởng ban Operation.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!found.active) {
+        errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      sessionStorage.setItem(STORAGE_KEY, found.id);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_e) {}
+      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+        window.GDG_OFFICE.resetOfficeEntrance();
+      }
+      window.location.hash = "#home";
+      showToast(`Đã đăng nhập: ${found.name}`);
+      renderApp();
+    });
   }
 
   function showChangePasswordModal(me) {
@@ -1529,12 +1526,6 @@
           const cfPw = document.getElementById("f-confirm-pw").value;
           const errEl = document.getElementById("form-error");
 
-          const oldHash = await hashPassword(oldPw);
-          if (oldHash !== account.passwordHash) {
-            errEl.textContent = "Mật khẩu hiện tại không khớp: Hãy nhập lại mật khẩu bạn vừa dùng để đăng nhập.";
-            errEl.classList.remove("hidden");
-            return;
-          }
           if (newPw.length < 6) {
             errEl.textContent = "Mật khẩu mới quá ngắn: Hãy đặt tối thiểu 6 ký tự để đảm bảo an toàn.";
             errEl.classList.remove("hidden");
@@ -1545,8 +1536,19 @@
             errEl.classList.remove("hidden");
             return;
           }
-          account.passwordHash = await hashPassword(newPw);
-          saveState("Đã cập nhật mật khẩu mới");
+
+          const oldHash = await hashPassword(oldPw);
+          const newHash = await hashPassword(newPw);
+
+          if (window.GDG_CLOUD && window.GDG_CLOUD.changeMemberPassword) {
+            const res = await window.GDG_CLOUD.changeMemberPassword(account.email, oldPw, oldHash, newHash);
+            if (!res.ok) {
+              errEl.textContent = res.message || "Mật khẩu hiện tại không khớp.";
+              errEl.classList.remove("hidden");
+              return;
+            }
+          }
+          saveState("Đã cập nhật mật khẩu mới an toàn");
           mDialog.close();
         };
       }
@@ -3326,8 +3328,12 @@
             </div>
           </div>
           <div class="field">
-            <label for="f-p-pw">${existing ? "Cấp lại mật khẩu (để trống nếu giữ nguyên)" : "Mật khẩu ban đầu *"}</label>
-            <input id="f-p-pw" type="text" placeholder="${existing ? "Nhập mật khẩu mới..." : "VD: Ope@2026"}" ${existing ? "" : "required"} />
+            <label for="f-p-pw">${existing ? "Đặt lại mật khẩu qua Gmail" : "Mật khẩu ban đầu (tối thiểu 6 ký tự) *"}</label>
+            ${
+              existing
+                ? `<button type="button" id="btn-admin-send-reset" class="btn btn-subtle btn-sm" style="width:100%;justify-content:center;">Gửi link đặt lại mật khẩu vào ${esc(p.email)}</button>`
+                : `<input id="f-p-pw" type="text" placeholder="VD: Ope@2026" required />`
+            }
           </div>
           <label class="check-line">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
@@ -3346,11 +3352,27 @@
       `,
       "Lưu tài khoản",
       (mForm, mDialog) => {
+        const sendResetBtn = document.getElementById("btn-admin-send-reset");
+        if (sendResetBtn && existing) {
+          sendResetBtn.onclick = async () => {
+            sendResetBtn.disabled = true;
+            sendResetBtn.textContent = "Đang gửi link qua Gmail...";
+            const r =
+              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
+                ? await window.GDG_CLOUD.sendPasswordResetGmail(existing.email)
+                : { ok: false };
+            sendResetBtn.textContent = r.ok
+              ? `Đã gửi link đặt lại tới ${existing.email}!`
+              : "Chưa gửi được, thử lại sau ít giây";
+          };
+        }
+
         mForm.onsubmit = async (e) => {
           e.preventDefault();
           const name = document.getElementById("f-p-name").value.trim();
           const email = document.getElementById("f-p-email").value.trim().toLowerCase();
-          const pwReset = document.getElementById("f-p-pw").value;
+          const pwInp = document.getElementById("f-p-pw");
+          const pwReset = pwInp ? pwInp.value : "";
           const err = document.getElementById("form-error");
 
           if (!name || !email || !email.includes("@")) {
@@ -3358,10 +3380,17 @@
             err.classList.remove("hidden");
             return;
           }
-          if (!existing && (!pwReset || pwReset.length < 4)) {
-            err.textContent = "Mật khẩu ban đầu quá ngắn: Vui lòng đặt ít nhất 4 ký tự.";
+          if (!existing && (!pwReset || pwReset.length < 6)) {
+            err.textContent = "Mật khẩu ban đầu cần tối thiểu 6 ký tự.";
             err.classList.remove("hidden");
             return;
+          }
+
+          if (!existing) {
+            const initialHash = await hashPassword(pwReset);
+            if (window.GDG_CLOUD && window.GDG_CLOUD.provisionNewMemberAuth) {
+              await window.GDG_CLOUD.provisionNewMemberAuth(email, initialHash, name);
+            }
           }
 
           pushUndo(existing ? `Đã cập nhật quyền của ${name}` : `Đã thêm tài khoản ${name}`);
@@ -3378,9 +3407,6 @@
             canEditSheets: document.getElementById("f-p-edit-sheets").checked,
             canViewEvents: document.getElementById("f-p-view-events").checked,
           };
-          if (pwReset) {
-            payload.passwordHash = await hashPassword(pwReset);
-          }
 
           if (existing) {
             Object.assign(existing, payload);
@@ -3398,6 +3424,58 @@
         };
       }
     );
+  }
+
+  // ---------- 1-Click Club Data Backup (.json) & Restore ----------
+  function exportClubBackupJson() {
+    const me = getCurrentUser();
+    if (!me || me.role !== "admin") return;
+    const stamp = todayIsoVN();
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      club: "GDG on Campus HUST · Operation",
+      version: "v22",
+      data: deepClone(state),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gdg-hust-operation-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast("Đã tải bản sao lưu toàn bộ dữ liệu CLB (.json)");
+  }
+
+  function importClubBackupJson(file) {
+    const me = getCurrentUser();
+    if (!me || me.role !== "admin" || !file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const incoming = parsed && parsed.data && Array.isArray(parsed.data.people) ? parsed.data : parsed;
+        if (!incoming || !Array.isArray(incoming.people) || !Array.isArray(incoming.events)) {
+          showToast("File sao lưu không đúng định dạng GDG-HUST Operation");
+          return;
+        }
+        pushUndo("Đã khôi phục dữ liệu từ bản sao lưu");
+        state = Object.assign(createSeedState(), incoming);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_e) {}
+        if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+          window.GDG_CLOUD.pushState(state, me.id, true);
+        }
+        showToast("Đã khôi phục & đồng bộ bản sao lưu lên Cloud!");
+        renderApp();
+      } catch (_err) {
+        showToast("Không đọc được file JSON, vui lòng kiểm tra lại file");
+      }
+    };
+    reader.readAsText(file, "utf-8");
   }
 
   // Heuristic #5: Confirm Destructive Reset + Allow Undo!
@@ -3636,9 +3714,23 @@
     }
   });
 
-  document.getElementById("reset-demo-btn").addEventListener("click", confirmResetDemoData);
+  const footerBkpBtn = document.getElementById("footer-backup-btn");
+  if (footerBkpBtn) footerBkpBtn.addEventListener("click", exportClubBackupJson);
 
-  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore) ----------
+  const footerRstBtn = document.getElementById("footer-restore-btn");
+  const backupFileInp = document.getElementById("backup-file-input");
+  if (footerRstBtn && backupFileInp) {
+    footerRstBtn.addEventListener("click", () => backupFileInp.click());
+  }
+  if (backupFileInp) {
+    backupFileInp.addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (f) importClubBackupJson(f);
+      backupFileInp.value = "";
+    });
+  }
+
+  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore Vault) ----------
   let knownUnreadCount = -1;
   if (window.GDG_CLOUD && window.GDG_CLOUD.registerAppHooks) {
     window.GDG_CLOUD.registerAppHooks({
@@ -3655,29 +3747,35 @@
           if (parsed.officeMoods) state.officeMoods = parsed.officeMoods;
           if (parsed.userPrefs) state.userPrefs = parsed.userPrefs;
           if (parsed.gameLeaderboard) state.gameLeaderboard = parsed.gameLeaderboard;
+          if (parsed.adminLinks) state.adminLinks = parsed.adminLinks;
         } else if (sliceId === "people" && Array.isArray(parsed)) {
           state.people = parsed;
-          SEED_PROFILES.forEach((sp) => {
-            const existing = state.people.find(
-              (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
-            );
-            if (!existing) {
-              state.people.splice(2, 0, deepClone(sp));
-            } else if (!existing.passwordHash && sp.passwordHash) {
-              existing.passwordHash = sp.passwordHash;
-            }
-          });
+        } else if (sliceId === "clubRoster" && Array.isArray(parsed)) {
+          state.clubRoster = parsed;
         } else {
           state[sliceId] = parsed;
         }
       },
+      onSessionRestored: (restoredEmail) => {
+        const found = findAccountByEmail(restoredEmail);
+        if (found && found.active) {
+          sessionStorage.setItem(STORAGE_KEY, found.id);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_e) {}
+          knownUnreadCount = getMyNotifications(found).filter((n) => !n.read).length;
+          flashSyncStatus("Đồng bộ Live");
+          renderApp();
+        }
+      },
       onAfterRemoteBatch: (changedSlices) => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (_e) {}
-        flashSyncStatus("Đồng bộ Live");
-
         const me = getCurrentUser();
+        if (me) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_e) {}
+        }
+        flashSyncStatus("Đồng bộ Live");
         if (!me) return;
 
         const parsedRoute = parseRoute(me);

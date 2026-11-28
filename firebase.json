@@ -1,7 +1,8 @@
 {
   "auth": {
     "providers": {
-      "anonymous": true
+      "anonymous": false,
+      "emailPassword": true
     }
   },
   "firestore": {
@@ -9,5 +10,31 @@
     "indexes": "firestore.indexes.json",
     "database": "(default)",
     "location": "asia-southeast1"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true,
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
   }
 }

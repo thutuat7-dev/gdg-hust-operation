@@ -7291,10 +7291,12 @@ select {
       <div id="footer-inner" class="footer-inner">
         <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDAgNTIiIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iR29vZ2xlIERldmVsb3BlciBHcm91cHMgT24gQ2FtcHVzIC0gSGFub2kgVW5pdmVyc2l0eSBvZiBTY2llbmNlIGFuZCBUZWNobm9sb2d5Ij4KICA8IS0tIEdERyA0LWNvbG9yIGNhcHN1bGUgY2hldnJvbnMgLS0+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMiwgNikiPgogICAgPGxpbmUgeDE9IjI1IiB5MT0iOSIgeDI9IjgiIHkyPSIyMCIgc3Ryb2tlPSIjRUE0MzM1IiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPgogICAgPGxpbmUgeDE9IjgiIHkxPSIyMCIgeDI9IjI1IiB5Mj0iMzEiIHN0cm9rZT0iIzQyODVGNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICAgIDxsaW5lIHgxPSIzOSIgeTE9IjkiIHgyPSI1NiIgeTI9IjIwIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iNy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+CiAgICA8bGluZSB4MT0iNTYiIHkxPSIyMCIgeDI9IjM5IiB5Mj0iMzEiIHN0cm9rZT0iI0ZCQkMwNCIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICA8L2c+CiAgPCEtLSBDbHViIGxvY2t1cCB0eXBvZ3JhcGh5IC0tPgogIDx0ZXh0IHg9Ijc0IiB5PSIyMyIgZm9udC1mYW1pbHk9IidCZSBWaWV0bmFtIFBybycsICdOdW5pdG8nLCAtYXBwbGUtc3lzdGVtLCBCbGlua01hY1N5c3RlbUZvbnQsICdTZWdvZSBVSScsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTguNSIgZm9udC13ZWlnaHQ9IjYwMCIgZmlsbD0iIzNDNDA0MyIgbGV0dGVyLXNwYWNpbmc9Ii0wLjIiPgogICAgR29vZ2xlIERldmVsb3BlciBHcm91cHMKICA8L3RleHQ+CiAgPHRleHQgeD0iNzQiIHk9IjQwIiBmb250LWZhbWlseT0iJ0JlIFZpZXRuYW0gUHJvJywgJ051bml0bycsIC1hcHBsZS1zeXN0ZW0sIEJsaW5rTWFjU3lzdGVtRm9udCwgJ1NlZ29lIFVJJywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMS41Ij4KICAgIDx0c3BhbiBmaWxsPSIjNDI4NUY0IiBmb250LXdlaWdodD0iNzAwIj5PbiBDYW1wdXM8L3RzcGFuPjx0c3BhbiBmaWxsPSIjNUY2MzY4IiBmb250LXdlaWdodD0iNTAwIj4g4oCiIEhhbm9pIFVuaXZlcnNpdHkgb2YgU2NpZW5jZSBhbmQgVGVjaG5vbG9neTwvdHNwYW4+CiAgPC90ZXh0Pgo8L3N2Zz4K" alt="GDG on Campus · HUST" class="footer-brand-logo" />
         <div id="footer-admin-links" class="footer-links">
-          <a href="https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
-          <a href="https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <a id="footer-roadmap-link" href="#" class="hidden" target="_blank" rel="noopener noreferrer">Roadmap HK1 ↗</a>
+          <a id="footer-sheet-link" href="#" class="hidden" target="_blank" rel="noopener noreferrer">Sheet Nhân sự ↗</a>
+          <button id="footer-backup-btn" type="button" class="text-link-btn">Sao lưu (.json)</button>
+          <button id="footer-restore-btn" type="button" class="text-link-btn">Khôi phục (.json)</button>
+          <input id="backup-file-input" type="file" accept=".json,application/json" class="hidden" />
           <button id="footer-help-btn" type="button" class="text-link-btn">Hướng dẫn (?)</button>
-          <button id="reset-demo-btn" type="button" class="text-link-btn">Khôi phục dữ liệu gốc</button>
         </div>
       </div>
     </footer>
@@ -15623,2573 +15625,11 @@ G.THREE.OrbitControls = OrbitControls;
 (function () {
   "use strict";
 
-  const CLUB_ROSTER = [
-  {
-    "id": "GDG-001",
-    "stt": 1,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Hà Tiến Khiêm",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416246",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "hatienkhiem06@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/khiem.tien.739",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-002",
-    "stt": 2,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Gia Minh",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202400111",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "ngminh209206@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/hikari.yumesaki209206",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-003",
-    "stt": 3,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Trần Trung",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202400117",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "trung7clqd@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/tran.trung.535892",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-004",
-    "stt": 4,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Trần Phong Quân",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416739",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "tranphongquan06@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/phongquan.tran.1",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-005",
-    "stt": 5,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Trịnh Nhật Hưng",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202400107",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "tnhungdiamond@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/ilovehotococoa",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-006",
-    "stt": 6,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Cao Văn Khánh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516572",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "khawnskaoo@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/khanh.cao.467269",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-007",
-    "stt": 7,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Hà Duyên Hải Anh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202515991",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "haduyenhaianh2007@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/haiahn1907",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-008",
-    "stt": 8,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Hoàng Văn Trà",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516623",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "bestharithbg@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/ville.hvt",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-009",
-    "stt": 9,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Lê Minh Tuấn",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516630",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "ugactye12@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/leminh2027",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-010",
-    "stt": 10,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Lê Tiến Hưng",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202517000",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "ongbivlog3107@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/le.tien.hung.486583",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-011",
-    "stt": 11,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Lê Văn Đông",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516043",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "hamdienv34@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/ham.dien.568",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-012",
-    "stt": 12,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Bá Hoàng Vũ",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202517117",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-013",
-    "stt": 13,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Công Hùng",
-    "gen": 5,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416702",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "nguyenconghung1210@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/nguyen.cong.hung.hust",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-014",
-    "stt": 14,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Đức Hoài Anh",
-    "gen": 5,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416662",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-015",
-    "stt": 15,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Phú Minh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516599",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "nguyenphuminh09876543@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/npminh.hello",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-016",
-    "stt": 16,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Quốc Thái",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516480",
-    "major": "IT2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "thaiquocnguyen2409@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/nqt240607",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-017",
-    "stt": 17,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Xuân Minh Đức",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516054",
-    "major": "IT-TN",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "minhducht2007@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/nguyen.minh.uc.523428",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-018",
-    "stt": 18,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Phạm Đình Nhật Minh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516602",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "phamdinhnhatminh1007@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/pham.inh.nhat.minh.632700",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-019",
-    "stt": 19,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Bùi Việt Hoàng",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616814",
-    "major": "ITTN",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-06",
-    "email": "viethoangbui06012008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/bui.viet.hoang.509213",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-020",
-    "stt": 20,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Đặng Gia Hiển",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202614090",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-09-27",
-    "email": "danggiahien2008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/anghien.45043",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-021",
-    "stt": 21,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Đào Trọng Sơn",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615674",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-22",
-    "email": "controltrongson@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1EHbq94hU4/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-022",
-    "stt": 22,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Đỗ Khánh Phương",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516224",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-02-12",
-    "email": "kalivaphosphate@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/pkiskpee",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-023",
-    "stt": 23,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Hoàng Văn Quyền",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615498",
-    "major": "ITTN",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-02-04",
-    "email": "quyenhoangvan2008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/jeremymath0402/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-024",
-    "stt": 24,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Cảnh Thọ",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202514611",
-    "major": "ET-E16",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-08-08",
-    "email": "csatcoding2@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/T2UH.Eleese/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-025",
-    "stt": 25,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Đình Đức Anh",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202610061",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-05-09",
-    "email": "ducanhlqd2008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/nguyen.inh.uc.anh.713313?locale=vi_VN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-026",
-    "stt": 26,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Minh Quân",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202612519",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-06-08",
-    "email": "ngminhquan8686@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1DqNxHJs6j/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-027",
-    "stt": 27,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Quốc Mạnh",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619958",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-12",
-    "email": "nguyenquocmanh12012008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1MDokmXspv/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-028",
-    "stt": 28,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Nguyễn Quốc Phong",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619395",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-10-02",
-    "email": "phongquocng0210@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1awqon8rbG/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-029",
-    "stt": 29,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Phạm Tiến Dũng",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516544",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-03-24",
-    "email": "dungpt2007@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/dung.phamtien.18007218/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-030",
-    "stt": 30,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Phan Hoàng Long",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202611694",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-14",
-    "email": "longph140108@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/hoanglong.phan.10441",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-031",
-    "stt": 31,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Thái Bá Việt An",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619838",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-12-19",
-    "email": "thaibavietan@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/thai.ba.viet.an/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-032",
-    "stt": 32,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Thái Huy Tuấn Anh",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619925",
-    "major": "EE2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-10-16",
-    "email": "tuananh161008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/tuananh.thaihuy.9/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-033",
-    "stt": 33,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Trần Anh Nghĩa",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202613824",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-29",
-    "email": "anhnghia0081970@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/19Wf7oL8ws/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-034",
-    "stt": 34,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Trần Đại Nghĩa",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202617134",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-03-13",
-    "email": "trdnghia1338@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/14odYVHyY5j/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-035",
-    "stt": 35,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Trần Hà Đan",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202617140",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-11-27",
-    "email": "dantran.work27@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1Eivwdex1i/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-036",
-    "stt": 36,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Võ Thảo Nguyên",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616196",
-    "major": "BF1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-04-30",
-    "email": "bltvkthaonguyen@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/19j1CKSzuF/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-037",
-    "stt": 37,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Võ Xuân Cường",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202610394",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-11-27",
-    "email": "cuonghk1108@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/cuonghk1108/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-038",
-    "stt": 38,
-    "ban": "Developer",
-    "mang": "Data & AI",
-    "name": "Vũ Mạnh Hùng",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616581",
-    "major": "MI1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-07-16",
-    "email": "hung5c5dtd@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/hung.vu.859945/?locale=vi_VN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-039",
-    "stt": 39,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Hoàng Bình Phương",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0833526030",
-    "mssv": "202417010",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-09-25",
-    "email": "hereda.unknown@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "phuong.hb2417010@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/retrograderz#",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-040",
-    "stt": 40,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Bùi Việt Hà",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202514101",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "http://facebook.com/bui.viet.ha.237125#",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-041",
-    "stt": 41,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Nguyễn Đức Huy Anh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202518566",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/nguyen.duc.huy.anh.2025#",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-042",
-    "stt": 42,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Bùi Gia Huy",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516799",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-06-04",
-    "email": "huyggk7@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/huy.gia.967939",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-043",
-    "stt": 43,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Hoàng Đức Mạnh",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516420",
-    "major": "IT2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-08-07",
-    "email": "wlanhuxx1@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "fb.com/ducmanhk7",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-044",
-    "stt": 44,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Nguyễn Anh Tuấn",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202617744",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-05-04",
-    "email": "anhtuanng04050405@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/nat4528/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-045",
-    "stt": 45,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Nguyễn Đình Tuệ Lâm",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202610969",
-    "major": "IT-EP",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-08-09",
-    "email": "nguyendinhtuelam1@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1CLqKq3L2Z/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-046",
-    "stt": 46,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Phạm Công Duy Quyền",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202511240",
-    "major": "CH1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-08-21",
-    "email": "phmdquyen2108@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/hiquyenok.hust/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-047",
-    "stt": 47,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Trần Trí Kiên",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202618856",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-08-10",
-    "email": "kientran108208@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/t.trikien1008",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-048",
-    "stt": 48,
-    "ban": "Developer",
-    "mang": "Mobile",
-    "name": "Trương Đức Minh",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202517098",
-    "major": "IT-EP",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-03-10",
-    "email": "megaminh1234@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/im.truongdm/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-049",
-    "stt": 49,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Đặng Minh Hoàng",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416798",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-050",
-    "stt": 50,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Trương Nguyễn Bình Minh",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0943569670",
-    "mssv": "202416280",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-05-02",
-    "email": "tnbminh@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "minh.tnb2416280@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/tnb...",
-    "github": "tnbminh020506",
-    "active": true
-  },
-  {
-    "id": "GDG-051",
-    "stt": 51,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Vũ Phúc Hưng",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416512",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-052",
-    "stt": 52,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Đỗ Mạnh Hiệp",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516085",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "ddooxmanhhiep@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "do-manh-hiep",
-    "active": true
-  },
-  {
-    "id": "GDG-053",
-    "stt": 53,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Lưu Ngọc Dũng",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516057",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "chogsama123@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "ChogSama",
-    "active": true
-  },
-  {
-    "id": "GDG-054",
-    "stt": 54,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Quang Minh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516183",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "quangminh-dev",
-    "active": true
-  },
-  {
-    "id": "GDG-055",
-    "stt": 55,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Quý Trung",
-    "gen": 5,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416756",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-056",
-    "stt": 56,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Thị Phương Thảo",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516264",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "nguyenthao10042007@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "nthao1007",
-    "active": true
-  },
-  {
-    "id": "GDG-057",
-    "stt": 57,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Phạm Thanh Phong",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202512656",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "phamthanhphong160607@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "Fong-25",
-    "active": true
-  },
-  {
-    "id": "GDG-058",
-    "stt": 58,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Hồ Thị Thảo Ngân",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619808",
-    "major": "MI1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-08-03",
-    "email": "hothithaongan3808@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/ho.thi.thao.ngan.413947/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-059",
-    "stt": 59,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Lê Quốc Việt",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202515505",
-    "major": "FL1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-05-29",
-    "email": "quoccvietle@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/abczyxd",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-060",
-    "stt": 60,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Lê Văn Hưng",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202610488",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-03-21",
-    "email": "chipmax08@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/hung.le.van.449272",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-061",
-    "stt": 61,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Ngô Trần Bách",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619841",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-14",
-    "email": "ngotranbach@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/198P5VD3Qb/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-062",
-    "stt": 62,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Anh Duy",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202610307",
-    "major": "IT-EP",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-02-19",
-    "email": "duyna1902@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/profile.php?id=61584973594186",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-063",
-    "stt": 63,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Anh Hào",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202617098",
-    "major": "IT2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-07-09",
-    "email": "nguyenanhhao090708@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/hao.nguyen.470573?locale=vi_VN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-064",
-    "stt": 64,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Thanh Tú",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615411",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-08-26",
-    "email": "saethanhtu2608@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/thanh.tu.856392/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-065",
-    "stt": 65,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Nguyễn Thảo Phương",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202613757",
-    "major": "ET-E16",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-26",
-    "email": "ilikeredvelvetthecake@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/dabirx?",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-066",
-    "stt": 66,
-    "ban": "Developer",
-    "mang": "Web",
-    "name": "Trần Trung Hiếu",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202614481",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-06-03",
-    "email": "bluekezzy@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/KezzyBlueVN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-067",
-    "stt": 67,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Nguyễn Văn Khiêm",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202416529",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-068",
-    "stt": 68,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Ninh Minh Hiếu",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0886305066",
-    "mssv": "202416688",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-06-26",
-    "email": "maytinhcn@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "hieu.nm241688@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/min...",
-    "github": "aspiringcoder6",
-    "active": true
-  },
-  {
-    "id": "GDG-069",
-    "stt": 69,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Bùi Minh Thái",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516250",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-070",
-    "stt": 70,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Hoàng Minh Đức",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516538",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "hoangminhduc.als@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "hmd-dsai",
-    "active": true
-  },
-  {
-    "id": "GDG-071",
-    "stt": 71,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Lê Minh Phi",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202512648",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-072",
-    "stt": 72,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Nguyễn Minh Quân",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202517102",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-073",
-    "stt": 73,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Nguyễn Quang Trung",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516277",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "ngqtrung22.17@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "ngqtrung2217",
-    "active": true
-  },
-  {
-    "id": "GDG-074",
-    "stt": 74,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Nguyễn Thị Tâm Thư",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202518799",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "tamthu.gdghust@gmail.com",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-075",
-    "stt": 75,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Ninh Thị Thùy Dương",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202513644",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "duongninh225@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-076",
-    "stt": 76,
-    "ban": "Inno",
-    "mang": "",
-    "name": "Trần Ánh Dương",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516548",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-077",
-    "stt": 77,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Đinh Phương Mai",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0794854794",
-    "mssv": "202417162",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-04-21",
-    "email": "hangmai501h6@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "mai.dp2417162@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/pro...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-078",
-    "stt": 78,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Đỗ Xuân An",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202515980",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-079",
-    "stt": 79,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Đỗ Trần Khương Duy",
-    "gen": 6,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202515346",
-    "major": "FL1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2007-06-28",
-    "email": "bdo479370@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/otrankhuongduy",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-080",
-    "stt": 80,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Ngô Thị Thu Phương",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202619074",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-12-10",
-    "email": "puddingsquirel@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1HNhMhUZ9H/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-081",
-    "stt": 81,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Nguyễn Chí Trung",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615789",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-12-15",
-    "email": "nt20081215@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/19aUDfe3CT/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-082",
-    "stt": 82,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Nguyễn Khánh Chi",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202617558",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-13",
-    "email": "khanhchinguyen.work@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/nguyen.khanh.chi.632458?locale=vi_VN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-083",
-    "stt": 83,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Nguyễn Phương Linh",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616419",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-10-16",
-    "email": "phuonglinh16102008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/19STZMfhS3/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-084",
-    "stt": 84,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Trần Lê Thùy Dương",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202612953",
-    "major": "EM-E13",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-27",
-    "email": "thuyduong271708@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/19K5C2k1ni/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-085",
-    "stt": 85,
-    "ban": "Marcom",
-    "mang": "Content",
-    "name": "Trần Minh Khôi",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615818",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-10-01",
-    "email": "thatsailamkhi01102008@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1Bxdy84SFs/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-086",
-    "stt": 86,
-    "ban": "Marcom",
-    "mang": "Design",
-    "name": "Phạm Hiền Minh",
-    "gen": 3,
-    "khoa": "K68",
-    "phone": "",
-    "mssv": "20235977",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "hienminh1495@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-087",
-    "stt": 87,
-    "ban": "Marcom",
-    "mang": "Design",
-    "name": "Nguyễn Đình Nam Khánh",
-    "gen": 5,
-    "khoa": "K69",
-    "phone": "",
-    "mssv": "202417242",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-088",
-    "stt": 88,
-    "ban": "Marcom",
-    "mang": "Design",
-    "name": "Nguyễn Thủy Tiên",
-    "gen": 5,
-    "khoa": "",
-    "phone": "",
-    "mssv": "",
-    "major": "",
-    "school": "Đại học Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-089",
-    "stt": 89,
-    "ban": "Marcom",
-    "mang": "Design",
-    "name": "Lê Thu Hà",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202614292",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-05-27",
-    "email": "mayyintech@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/ha.le.204979/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-090",
-    "stt": 90,
-    "ban": "Marcom",
-    "mang": "Design",
-    "name": "Nguyễn Phương Thảo",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202613798",
-    "major": "ET-E16",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-02-11",
-    "email": "1102.npthao@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/npthao1102/?locale=vi_VN",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-091",
-    "stt": 91,
-    "ban": "Marcom",
-    "mang": "Photo",
-    "name": "Phạm Đức Trí",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0966968706",
-    "mssv": "202417207",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-07-21",
-    "email": "phamductri2107@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "tri.pd2417207@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/tri...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-092",
-    "stt": 92,
-    "ban": "Marcom",
-    "mang": "Photo",
-    "name": "Chu Trọng Anh",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202618825",
-    "major": "IT-E6",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-14",
-    "email": "chutronganh0108@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1Bu1WEJ6cU/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-093",
-    "stt": 93,
-    "ban": "Marcom",
-    "mang": "Photo",
-    "name": "Lê Minh Quang",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616100",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-21",
-    "email": "quangminhle2101@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/brianthecrab21/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-094",
-    "stt": 94,
-    "ban": "Marcom",
-    "mang": "Photo",
-    "name": "Nguyễn Bình Dương",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202618882",
-    "major": "ET1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-06-07",
-    "email": "bduong6688@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/duongg.nguyen.668257/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-095",
-    "stt": 95,
-    "ban": "Marcom",
-    "mang": "Photo",
-    "name": "Nguyễn Minh Vy",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615204",
-    "major": "ED2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-01-20",
-    "email": "ngminhvy08@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/mvy.80/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-096",
-    "stt": 96,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Lê Phạm Anh Quân",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0968238939",
-    "mssv": "202417533",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-12-13",
-    "email": "quanlp2006@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "quan.lpa2417533@sis.hust.edu.vn",
-    "fbUrl": "[suspicious link removed]...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-097",
-    "stt": 97,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Nguyễn Đăng Dương",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0376477388",
-    "mssv": "202417117",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-03-30",
-    "email": "dangduong300306@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "duong.nd2417117@sis.hust.edu.vn",
-    "fbUrl": "https://facebook.com/buymeac...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-098",
-    "stt": 98,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Nguyễn Ngọc Quý",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0342486907",
-    "mssv": "202416742",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-01-11",
-    "email": "nguyenngocquy1101206@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "quy.nn2416742@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/pro...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-099",
-    "stt": 99,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Lưu Bảo Ngọc",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516607",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-100",
-    "stt": 100,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Nguyễn Diệu Ánh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202511764",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-101",
-    "stt": 101,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Trần Đoàn Việt",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516635",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-102",
-    "stt": 102,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Vũ Khánh Toàn",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516920",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-103",
-    "stt": 103,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Đào Nguyễn Tuấn Nghĩa",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202618893",
-    "major": "IT1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-04-10",
-    "email": "nghiatuandao@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://web.facebook.com/aonghia.675606/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-104",
-    "stt": 104,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Hoàng Dạ Ngọc",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202613399",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-08-03",
-    "email": "someonenamesngoc@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/dangoc.hoang.31/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-105",
-    "stt": 105,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Ngô Hoàng Gia Nhi",
-    "gen": 6,
-    "khoa": "",
-    "phone": "",
-    "mssv": "",
-    "major": "CTRINH ĐHNNQT TÀI CHÍNH CÔNG NGHỆ VÀ TÀI CHÍNH BỀN VỮNG",
-    "school": "ĐẠI HỌC NGOẠI THƯƠNG",
-    "dob": "2008-08-30",
-    "email": "gianhi3008208@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "[suspicious link removed]re/1Dsdz9UZ44/?mibextid=wwXIfr",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-106",
-    "stt": 106,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Phạm Khánh Ly",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616926",
-    "major": "ME-E1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-10-10",
-    "email": "a5phamkhanhly.c2tl@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/lypham101008/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-107",
-    "stt": 107,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Phạm Thế Trường",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615414",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-11-01",
-    "email": "phamtruong5111@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/brawl.truong",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-108",
-    "stt": 108,
-    "ban": "Operation",
-    "mang": "Event",
-    "name": "Phan Nhật Phúc",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202618646",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-05-12",
-    "email": "phannhatphuc12528@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/phuc.phan.17944/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-109",
-    "stt": 109,
-    "ban": "Operation",
-    "mang": "HR",
-    "name": "Bùi Trần Phương Anh",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0789310706",
-    "mssv": "202417227",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-07-31",
-    "email": "buitranphuonganh317@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "anh.btp2417227@sis.hust.edu.vn",
-    "fbUrl": "https://www.facebook.com/pan...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-110",
-    "stt": 110,
-    "ban": "Operation",
-    "mang": "HR",
-    "name": "Nguyễn Quang Trung Hiếu",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516561",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-111",
-    "stt": 111,
-    "ban": "Operation",
-    "mang": "HR",
-    "name": "Trịnh Hữu Khánh",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202517015",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-112",
-    "stt": 112,
-    "ban": "Operation",
-    "mang": "HR",
-    "name": "Nguyễn Đăng Khoa",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616387",
-    "major": "IT-E7",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-12-14",
-    "email": "khoapolyglot@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/nguyen.khoa.521040",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-113",
-    "stt": 113,
-    "ban": "Operation",
-    "mang": "HR",
-    "name": "Phạm Lê An Nhân",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202612085",
-    "major": "IT-E10",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-07-06",
-    "email": "nhan678n@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/share/1JmnjR6HVg/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-114",
-    "stt": 114,
-    "ban": "Operation",
-    "mang": "PR",
-    "name": "Nguyễn Vũ Trung Kiên",
-    "gen": 4,
-    "khoa": "K69",
-    "phone": "0971947505",
-    "mssv": "202416713",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2006-08-03",
-    "email": "ngkienn89@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "kien.nvt2416713@hust.sis.edu.vn",
-    "fbUrl": "https://www.facebook.com/kie...",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-115",
-    "stt": 115,
-    "ban": "Operation",
-    "mang": "PR",
-    "name": "Trương Bảo Ngọc",
-    "gen": 5,
-    "khoa": "K70",
-    "phone": "",
-    "mssv": "202516865",
-    "major": "",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "",
-    "emailVerified": false,
-    "schoolEmail": "",
-    "fbUrl": "",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-116",
-    "stt": 116,
-    "ban": "Operation",
-    "mang": "PR",
-    "name": "Nguyễn Anh Kiệt",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202615903",
-    "major": "IT2",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "2008-06-20",
-    "email": "kietn6670@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/nguyen.kiet.680547/",
-    "github": "",
-    "active": true
-  },
-  {
-    "id": "GDG-117",
-    "stt": 117,
-    "ban": "Operation",
-    "mang": "PR",
-    "name": "Trần Trọng Đạt",
-    "gen": 6,
-    "khoa": "K71",
-    "phone": "",
-    "mssv": "202616881",
-    "major": "MI1",
-    "school": "Đại học Bách Khoa Hà Nội",
-    "dob": "",
-    "email": "dat6a7ntl@gmail.com",
-    "emailVerified": true,
-    "schoolEmail": "",
-    "fbUrl": "https://www.facebook.com/tran.trong.at.621638",
-    "github": "",
-    "active": true
-  }
-];
-
-  const OPERATION_PROFILES = [
-  {
-    "id": "NS-01",
-    "name": "Ninh Thị Thùy Dương",
-    "email": "duongninh225@gmail.com",
-    "emailPending": false,
-    "role": "admin",
-    "team": "Chung",
-    "title": "Trưởng ban Operation",
-    "gen": 5,
-    "khoa": "K70",
-    "mssv": "202513644",
-    "phone": "",
-    "major": "",
-    "fbUrl": "",
-    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
-    "active": true
-  },
-  {
-    "id": "NS-02",
-    "name": "Nguyễn Thị Tâm Thư",
-    "email": "tamthu.gdghust@gmail.com",
-    "emailPending": true,
-    "role": "admin",
-    "team": "Chung",
-    "title": "Trưởng ban Operation",
-    "gen": 5,
-    "khoa": "K70",
-    "mssv": "202518799",
-    "phone": "",
-    "major": "",
-    "fbUrl": "",
-    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
-    "active": true
-  },
-  {
-    "id": "CLB-01",
-    "name": "GDG on Campus HUST",
-    "email": "gdgoc.hust@gmail.com",
-    "emailPending": false,
-    "role": "admin",
-    "team": "Chung",
-    "isClubAccount": true,
-    "title": "Tài khoản CLB · GDG-HUST",
-    "gen": 6,
-    "khoa": "HUST",
-    "mssv": "",
-    "phone": "",
-    "major": "",
-    "fbUrl": "",
-    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
-    "active": true
-  },
-  {
-    "id": "NS-10",
-    "name": "Đào Nguyễn Tuấn Nghĩa",
-    "email": "nghiatuandao@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202618893",
-    "phone": "",
-    "major": "IT1",
-    "fbUrl": "https://web.facebook.com/aonghia.675606/",
-    "passwordHash": "baf4294b87a6de5da6de415330bf2d5b800ba08358b5b003a67cff132afe2f23",
-    "active": true
-  },
-  {
-    "id": "NS-11",
-    "name": "Hoàng Dạ Ngọc",
-    "email": "someonenamesngoc@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202613399",
-    "phone": "",
-    "major": "IT-E7",
-    "fbUrl": "https://www.facebook.com/dangoc.hoang.31/",
-    "passwordHash": "74e8ed30abe3b23a7865617ccc2a42d2c53a294c137ffb3856892363862af405",
-    "active": true
-  },
-  {
-    "id": "NS-12",
-    "name": "Ngô Hoàng Gia Nhi",
-    "email": "gianhi3008208@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "",
-    "mssv": "",
-    "phone": "",
-    "major": "CTRINH ĐHNNQT TÀI CHÍNH CÔNG NGHỆ VÀ TÀI CHÍNH BỀN VỮNG",
-    "fbUrl": "[suspicious link removed]re/1Dsdz9UZ44/?mibextid=wwXIfr",
-    "passwordHash": "2b5348cecd9f65abea0d74dc6e7a3d9b47b4f3d63168e3ea71a3ae28aaebd56a",
-    "active": true
-  },
-  {
-    "id": "NS-13",
-    "name": "Phạm Khánh Ly",
-    "email": "a5phamkhanhly.c2tl@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202616926",
-    "phone": "",
-    "major": "ME-E1",
-    "fbUrl": "https://www.facebook.com/lypham101008/",
-    "passwordHash": "74631d039aaa697565c411e15d1eabafa92b1502edb32cfccbf5da922edfb6f3",
-    "active": true
-  },
-  {
-    "id": "NS-14",
-    "name": "Phạm Thế Trường",
-    "email": "phamtruong5111@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202615414",
-    "phone": "",
-    "major": "IT-E10",
-    "fbUrl": "https://www.facebook.com/brawl.truong",
-    "passwordHash": "73f2162f287d9278b1f8d15d23d2a5935a411769a365ea36be8eb9e4d7882a3e",
-    "active": true
-  },
-  {
-    "id": "NS-15",
-    "name": "Phan Nhật Phúc",
-    "email": "phannhatphuc12528@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "Event",
-    "title": "Thành viên Event · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202618646",
-    "phone": "",
-    "major": "IT-E10",
-    "fbUrl": "https://www.facebook.com/phuc.phan.17944/",
-    "passwordHash": "c0dfe2f21a3bf3a4910eb4f800485703acd0f458f1526a3e7fb1cdec71449f06",
-    "active": true
-  },
-  {
-    "id": "NS-19",
-    "name": "Nguyễn Đăng Khoa",
-    "email": "khoapolyglot@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "HR",
-    "title": "Thành viên HR · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202616387",
-    "phone": "",
-    "major": "IT-E7",
-    "fbUrl": "https://www.facebook.com/nguyen.khoa.521040",
-    "passwordHash": "03616388eac05c240a454102a346571f1afcb374227859e8f9b804e62d3157ce",
-    "active": true
-  },
-  {
-    "id": "NS-20",
-    "name": "Phạm Lê An Nhân",
-    "email": "nhan678n@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "HR",
-    "title": "Thành viên HR · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202612085",
-    "phone": "",
-    "major": "IT-E10",
-    "fbUrl": "https://www.facebook.com/share/1JmnjR6HVg/",
-    "passwordHash": "636dbdbd5aa7f7bf17f93333ac1ec45cce34b02d867db383c180aaf83af8e4c2",
-    "active": true
-  },
-  {
-    "id": "NS-23",
-    "name": "Nguyễn Anh Kiệt",
-    "email": "kietn6670@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "PR",
-    "title": "Thành viên PR · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202615903",
-    "phone": "",
-    "major": "IT2",
-    "fbUrl": "https://www.facebook.com/nguyen.kiet.680547/",
-    "passwordHash": "ea980bb3acf123f738f1ebde189b786fab20c550ddde9596dabdf2aacc3f6624",
-    "active": true
-  },
-  {
-    "id": "NS-24",
-    "name": "Trần Trọng Đạt",
-    "email": "dat6a7ntl@gmail.com",
-    "emailPending": false,
-    "role": "member",
-    "team": "PR",
-    "title": "Thành viên PR · Gen 6",
-    "gen": 6,
-    "khoa": "K71",
-    "mssv": "202616881",
-    "phone": "",
-    "major": "MI1",
-    "fbUrl": "https://www.facebook.com/tran.trong.at.621638",
-    "passwordHash": "25db1240bc2a83221ca75d965acc50d19e828a3d9e4e96fcdcb2d9e1d34d0f43",
-    "active": true
-  }
-];
+  // Zero-PII Frontend: All club roster & member profiles are stored exclusively
+  // in Cloud Firestore (/op_slices/clubRoster & /op_slices/people) behind
+  // Firebase Email/Password Authentication.
+  const CLUB_ROSTER = [];
+  const OPERATION_PROFILES = [];
 
   window.GDG_MEMBERS = { CLUB_ROSTER, OPERATION_PROFILES };
 })();
@@ -18199,14 +15639,9 @@ G.THREE.OrbitControls = OrbitControls;
 (function () {
   "use strict";
 
-  const ROADMAP_URL =
-    "https://docs.google.com/spreadsheets/d/1mcC2i4sPh64Bk3qGGMUzCI1mVGeCCc8qZ9B12QtUGCM/edit";
-
-  const MEMBER_SHEET_URL =
-    "https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit";
-
-  const DESIGN_FOLDER_URL =
-    "https://drive.google.com/drive/folders/1R17EX0CUI819TxS3r4-54jcf73_BMfD6";
+  const ROADMAP_URL = "";
+  const MEMBER_SHEET_URL = "";
+  const DESIGN_FOLDER_URL = "";
 
   const TASK_STATUSES = [
     "Chưa bắt đầu",
@@ -18253,7 +15688,7 @@ G.THREE.OrbitControls = OrbitControls;
       label: "Mảng HR",
       color: "green",
       tagline: "KeepTrack & Gắn kết CLB",
-      desc: "Bảng KeepTrack 117 thành viên (tick cmt bài, điểm danh họp/sự kiện, tiền áo) và chăm sóc nhân sự.",
+      desc: "Bảng KeepTrack thành viên và chăm sóc nhân sự.",
     },
     PR: {
       code: "PR",
@@ -18261,7 +15696,7 @@ G.THREE.OrbitControls = OrbitControls;
       label: "Mảng PR",
       color: "red",
       tagline: "BGK · Mentor & Biên bản họp",
-      desc: "Sheet quản lý Mentor, BGK, khách mời theo từng sự kiện và lưu lịch sử + báo cáo cuộc họp CLB.",
+      desc: "Quản lý Mentor, BGK, khách mời theo từng sự kiện và biên bản cuộc họp CLB.",
     },
     Event: {
       code: "Event",
@@ -18269,7 +15704,7 @@ G.THREE.OrbitControls = OrbitControls;
       label: "Mảng Event",
       color: "blue",
       tagline: "Mini-Sheet Sự kiện & Hậu cần",
-      desc: "Mỗi sự kiện có sẵn trang Timeline, Dự trù tài chính, Rủi ro và Checklist hậu cần để điều phối.",
+      desc: "Timeline, Dự trù tài chính, Rủi ro và Checklist hậu cần.",
     },
   };
 
@@ -18278,411 +15713,52 @@ G.THREE.OrbitControls = OrbitControls;
     OPERATION_PROFILES: [],
   };
 
-  const HK1_EVENTS = [
-    {
-      id: "hk1-2",
-      name: "Bonding tổng kết nhiệm kỳ",
-      date: "2026-09-05",
-      endDate: "2026-09-06",
-      status: "Hoàn thành",
-      type: "Key event",
-      phase: "Chuẩn bị năm học mới",
-      note: "",
-      url: "",
-      lockedForMembers: true,
-    },
-    {
-      id: "hk1-7",
-      name: "Tuyển thành viên Gen 6 · Mở đơn",
-      date: "2026-09-14",
-      endDate: "2026-09-27",
-      status: "Hoàn thành",
-      type: "Key event",
-      phase: "Tuyển thành viên Gen 6",
-      note: "",
-      url: "",
-      lockedForMembers: true,
-    },
-    {
-      id: "hk1-4",
-      name: "HUST Club Day",
-      date: "2026-09-26",
-      endDate: "2026-09-26",
-      status: "Hoàn thành",
-      type: "Key event",
-      phase: "Tuyển thành viên Gen 6",
-      note: "",
-      url: "",
-      lockedForMembers: true,
-    },
-    {
-      id: "hk1-9",
-      name: "Phỏng vấn tuyển Gen 6",
-      date: "2026-10-01",
-      endDate: "2026-10-04",
-      status: "Hoàn thành",
-      type: "Key event",
-      phase: "Tuyển thành viên Gen 6",
-      note: "",
-      url: "",
-      lockedForMembers: true,
-    },
-    {
-      id: "hk1-12",
-      name: "Kick-off Probation Gen 6",
-      date: "2026-10-12",
-      endDate: "2026-10-12",
-      status: "Hoàn thành",
-      type: "Key event",
-      phase: "Probation trước giữa kỳ",
-      note: "",
-      url: "",
-      lockedForMembers: true,
-    },
-    {
-      id: "hk1-36",
-      name: "Onboarding Gen 6",
-      date: "2026-12-01",
-      endDate: "2026-12-01",
-      status: "Đang chuẩn bị",
-      type: "Key event",
-      phase: "Chụp ảnh, kiện toàn và Sinh nhật CLB, Giáng sinh",
-      note: "Cần chốt phòng B1/D3 và chuẩn bị bộ welcome kit cho Gen 6.",
-      url: "",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-38",
-      name: "Chụp ảnh CLB",
-      date: "2026-12-06",
-      endDate: "2026-12-06",
-      status: "Chưa bắt đầu",
-      type: "Deadline",
-      phase: "Chụp ảnh, kiện toàn và Sinh nhật CLB, Giáng sinh",
-      note: "HR tổng hợp size áo & xác nhận quân số chụp ảnh tại khuôn viên B1 – Thư viện.",
-      url: "",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-40",
-      name: "Kiện toàn + Sinh nhật CLB",
-      date: "2026-12-10",
-      endDate: "2026-12-10",
-      status: "Chờ chốt ngày",
-      type: "Key event",
-      phase: "Chụp ảnh, kiện toàn và Sinh nhật CLB, Giáng sinh",
-      note: "Roadmap ghi 10/12, bảng hành chính ghi 19/12 · Chờ chốt.",
-      url: "",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-33",
-      name: "Internal Hackathon · Demo Day",
-      date: "2026-12-15",
-      endDate: "2026-12-15",
-      status: "Đang chuẩn bị",
-      type: "Key event",
-      phase: "Internal Hackathon",
-      note: "Roadmap và timeline chi tiết ghi 15/12, bảng hành chính ghi 13/12.",
-      url: "https://docs.google.com/spreadsheets/d/186i0NOKTBJ_IStpO9hA2Y-lG7c2trUY_2NWc54Lynps/edit",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-35",
-      name: "MiniHack HUST × VinUni",
-      date: "2026-12-19",
-      endDate: "2026-12-19",
-      status: "Chưa bắt đầu",
-      type: "Key event",
-      phase: "Minihack GDG HUST x GDG Vinuni",
-      note: "",
-      url: "",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-42",
-      name: "Giáng sinh CLB",
-      date: "2026-12-22",
-      endDate: "2026-12-22",
-      status: "Chưa bắt đầu",
-      type: "Event",
-      phase: "Chụp ảnh, kiện toàn và Sinh nhật CLB, Giáng sinh",
-      note: "",
-      url: "",
-      lockedForMembers: false,
-    },
-    {
-      id: "hk1-45",
-      name: "Bonding HK1",
-      date: "2027-01-23",
-      endDate: "2027-01-24",
-      status: "Dự kiến",
-      type: "Dự kiến",
-      phase: "Sau thi cuối kỳ",
-      note: "",
-      url: "",
-      lockedForMembers: false,
-    },
-  ];
+  const HK1_EVENTS = [];
 
   function createDefaultEventWorkbook(ev) {
-    const isHack = /hackathon|minihack/i.test(ev.name);
-    const isOnboarding = /onboarding/i.test(ev.name);
-    const isBirthday = /sinh nhật|kiện toàn/i.test(ev.name);
+    const timeline = [
+      {
+        id: `${ev.id}-tl-1`,
+        time: "08:00 – 09:00",
+        item: "Check-in & chuẩn bị không gian sự kiện",
+        team: "Event",
+        owner: "",
+        status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
+        note: "",
+      },
+      {
+        id: `${ev.id}-tl-2`,
+        time: "09:00 – 11:00",
+        item: "Nội dung chính chương trình",
+        team: "Event",
+        owner: "",
+        status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
+        note: "",
+      },
+    ];
 
-    const timeline = isHack
-      ? [
-          {
-            id: `${ev.id}-tl-1`,
-            time: "08:00 – 08:30",
-            item: "Check-in thí sinh, BGK & Mentor, phát thẻ tên",
-            team: "HR",
-            owner: "Nguyễn Đăng Khoa",
-            status: "Chưa bắt đầu",
-            note: "Chuẩn bị 2 bàn check-in tại sảnh B1",
-          },
-          {
-            id: `${ev.id}-tl-2`,
-            time: "08:30 – 09:00",
-            item: "Khai mạc, giới thiệu thể lệ & Ban Giám Khảo",
-            team: "PR",
-            owner: "Nguyễn Anh Kiệt",
-            status: "Chưa bắt đầu",
-            note: "Đón BGK vào hàng ghế đầu, kiểm tra mic",
-          },
-          {
-            id: `${ev.id}-tl-3`,
-            time: "09:00 – 11:30",
-            item: "Pitching & Demo sản phẩm các đội thi",
-            team: "Event",
-            owner: "Đào Nguyễn Tuấn Nghĩa",
-            status: "Chưa bắt đầu",
-            note: "5 phút demo + 3 phút Q&A mỗi đội",
-          },
-          {
-            id: `${ev.id}-tl-4`,
-            time: "11:30 – 12:00",
-            item: "Tổng kết điểm, trao giải & chụp ảnh lưu niệm",
-            team: "Event",
-            owner: "Phạm Khánh Ly",
-            status: "Chưa bắt đầu",
-            note: "Chuẩn bị giấy chứng nhận và quà BGK",
-          },
-        ]
-      : isOnboarding
-      ? [
-          {
-            id: `${ev.id}-tl-1`,
-            time: "18:00 – 18:20",
-            item: "Check-in thành viên Gen 6 & phát sticker GDG-HUST",
-            team: "HR",
-            owner: "Nguyễn Đăng Khoa",
-            status: "Đang làm",
-            note: "Tick danh sách điểm danh trực tiếp trên HR KeepTrack",
-          },
-          {
-            id: `${ev.id}-tl-2`,
-            time: "18:20 – 19:00",
-            item: "Giới thiệu văn hóa CLB, cơ cấu 4 Ban & lộ trình HK1",
-            team: "Event",
-            owner: "Hoàng Dạ Ngọc",
-            status: "Đang làm",
-            note: "Slide giới thiệu + video recap nhiệm kỳ",
-          },
-          {
-            id: `${ev.id}-tl-3`,
-            time: "19:00 – 19:45",
-            item: "Mini-game phá băng & giao lưu giữa các mảng",
-            team: "Event",
-            owner: "Đào Nguyễn Tuấn Nghĩa",
-            status: "Chưa bắt đầu",
-            note: "Chia nhóm ngẫu nhiên trộn Gen 4-5-6",
-          },
-          {
-            id: `${ev.id}-tl-4`,
-            time: "19:45 – 20:15",
-            item: "Chụp ảnh ra mắt Gen 6 & dọn dẹp phòng",
-            team: "HR",
-            owner: "Phạm Lê An Nhân",
-            status: "Chưa bắt đầu",
-            note: "Bàn giao phòng sạch trước 20:30",
-          },
-        ]
-      : [
-          {
-            id: `${ev.id}-tl-1`,
-            time: "T-7 ngày",
-            item: "Chốt địa điểm, nhân sự trực & kịch bản chi tiết",
-            team: "Event",
-            owner: "Đào Nguyễn Tuấn Nghĩa",
-            status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
-            note: "Xác nhận với Ban Điều Hành",
-          },
-          {
-            id: `${ev.id}-tl-2`,
-            time: "T-3 ngày",
-            item: "Chốt danh sách tham gia & xác nhận khách mời / mentor",
-            team: "PR",
-            owner: "Nguyễn Anh Kiệt",
-            status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
-            note: "Gửi mail nhắc lịch & bản đồ phòng",
-          },
-          {
-            id: `${ev.id}-tl-3`,
-            time: "Ngày diễn ra",
-            item: "Check-in, vận hành chương trình & chụp ảnh truyền thông",
-            team: "Event",
-            owner: "Phạm Thế Trường",
-            status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
-            note: "Kiểm tra âm thanh, máy chiếu trước 45 phút",
-          },
-          {
-            id: `${ev.id}-tl-4`,
-            time: "T+2 ngày",
-            item: "Quyết toán thu chi & viết báo cáo tổng kết sự kiện",
-            team: "HR",
-            owner: "Nguyễn Đăng Khoa",
-            status: ev.status === "Hoàn thành" ? "Hoàn thành" : "Chưa bắt đầu",
-            note: "Lưu hóa đơn & rút kinh nghiệm",
-          },
-        ];
-
-    const budget = isHack
-      ? [
-          {
-            id: `${ev.id}-bg-1`,
-            item: "In ấn Standee, Backdrop & Thẻ tên BTC/Thí sinh",
-            category: "In ấn",
-            qty: 1,
-            unitPrice: 850000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Gửi file in cho Marcom trước T-4",
-          },
-          {
-            id: `${ev.id}-bg-2`,
-            item: "Teabreak & Nước uống (Thí sinh + BGK + BTC)",
-            category: "Hậu cần",
-            qty: 60,
-            unitPrice: 25000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Bánh ngọt + nước suối",
-          },
-          {
-            id: `${ev.id}-bg-3`,
-            item: "Quà cảm ơn BGK & Mentor (5 suất)",
-            category: "Quà tặng",
-            qty: 5,
-            unitPrice: 180000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "PR phối hợp chuẩn bị thiệp cảm ơn",
-          },
-          {
-            id: `${ev.id}-bg-4`,
-            item: "Giải thưởng Nhất / Nhì / Ba Hackathon",
-            category: "Giải thưởng",
-            qty: 1,
-            unitPrice: 2500000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Cân đối quỹ CLB & nhà tài trợ",
-          },
-        ]
-      : isBirthday
-      ? [
-          {
-            id: `${ev.id}-bg-1`,
-            item: "Bánh sinh nhật GDG-HUST & nến",
-            category: "Hậu cần",
-            qty: 1,
-            unitPrice: 650000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Đặt bánh tone 4 màu Google",
-          },
-          {
-            id: `${ev.id}-bg-2`,
-            item: "Đồ ăn nhẹ, nước ngọt & trang trí phòng",
-            category: "Hậu cần",
-            qty: 50,
-            unitPrice: 30000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Bóng bay, dây đèn, banner",
-          },
-          {
-            id: `${ev.id}-bg-3`,
-            item: "In ấn giấy chứng nhận kiện toàn & sticker",
-            category: "In ấn",
-            qty: 40,
-            unitPrice: 15000,
-            actual: 0,
-            status: "Chờ duyệt",
-            note: "Bản mềm từ Marcom Design",
-          },
-        ]
-      : [
-          {
-            id: `${ev.id}-bg-1`,
-            item: "Nước uống & đồ ăn nhẹ cho thành viên",
-            category: "Hậu cần",
-            qty: 40,
-            unitPrice: 20000,
-            actual: ev.status === "Hoàn thành" ? 780000 : 0,
-            status: ev.status === "Hoàn thành" ? "Đã quyết toán" : "Chờ duyệt",
-            note: "Mua tại siêu thị gần Bách Khoa",
-          },
-          {
-            id: `${ev.id}-bg-2`,
-            item: "In ấn sticker, thẻ tên & tài liệu",
-            category: "In ấn",
-            qty: 1,
-            unitPrice: 350000,
-            actual: ev.status === "Hoàn thành" ? 320000 : 0,
-            status: ev.status === "Hoàn thành" ? "Đã quyết toán" : "Chờ duyệt",
-            note: "Kiểm tra số lượng trước T-2",
-          },
-          {
-            id: `${ev.id}-bg-3`,
-            item: "Dự phòng phát sinh (10%)",
-            category: "Dự phòng",
-            qty: 1,
-            unitPrice: 200000,
-            actual: 0,
-            status: "Dự phòng",
-            note: "Chỉ chi khi có xác nhận Trưởng ban Operation",
-          },
-        ];
+    const budget = [
+      {
+        id: `${ev.id}-bg-1`,
+        item: "Hậu cần & nước uống sự kiện",
+        category: "Hậu cần",
+        qty: 1,
+        unitPrice: 500000,
+        actual: 0,
+        status: "Chờ duyệt",
+        note: "",
+      },
+    ];
 
     const risks = [
       {
         id: `${ev.id}-rk-1`,
-        risk: "Trễ giờ check-in hoặc trục trặc máy chiếu / micro / HDMI",
-        level: "Cao",
-        prevention: "Đến sớm 45 phút test thiết bị, chuẩn bị sẵn 2 dây HDMI + bộ chuyển Type-C",
-        planB: "Dùng loa di động dự phòng & chiếu slide qua laptop backup đã tải offline",
-        owner: "Phạm Thế Trường",
-        status: "Đang theo dõi",
-      },
-      {
-        id: `${ev.id}-rk-2`,
-        risk: "Thành viên / Khách mời xác nhận trễ hoặc đột xuất vắng mặt",
+        risk: "Trục trặc thiết bị âm thanh / máy chiếu",
         level: "Trung bình",
-        prevention: "Gửi email nhắc lịch trước 48h và 6h, xác nhận lại qua Messenger/SĐT",
-        planB: "Sắp xếp danh sách nhân sự/mentor dự bị từ Core Gen 4-5",
-        owner: "Nguyễn Anh Kiệt",
+        prevention: "Kiểm tra thiết bị trước giờ bắt đầu 45 phút",
+        planB: "Chuẩn bị dây nối & loa dự phòng",
+        owner: "",
         status: "Đang theo dõi",
-      },
-      {
-        id: `${ev.id}-rk-3`,
-        risk: "Chi phí hậu cần vượt dự trù ban đầu",
-        level: "Thấp",
-        prevention: "Khảo sát báo giá tối thiểu 2 nhà cung cấp trước khi đặt cọc",
-        planB: "Cắt giảm hạng mục trang trí phụ và dùng quỹ dự phòng 10%",
-        owner: "Ninh Thị Thùy Dương",
-        status: "Đã kiểm soát",
       },
     ];
 
@@ -18690,107 +15766,18 @@ G.THREE.OrbitControls = OrbitControls;
       {
         id: `${ev.id}-ck-1`,
         done: ev.status === "Hoàn thành",
-        title: "Đăng ký mượn phòng / xác nhận địa điểm tổ chức",
+        title: "Xác nhận phòng & cơ sở vật chất",
         team: "Event",
-        owner: "Đào Nguyễn Tuấn Nghĩa",
+        owner: "",
         due: ev.date || "",
-        note: "Nộp giấy mượn phòng trước 5 ngày",
-      },
-      {
-        id: `${ev.id}-ck-2`,
-        done: ev.status === "Hoàn thành",
-        title: "Chốt danh sách tham gia & gửi form điểm danh",
-        team: "HR",
-        owner: "Nguyễn Đăng Khoa",
-        due: ev.date || "",
-        note: "Đồng bộ với bảng HR KeepTrack",
-      },
-      {
-        id: `${ev.id}-ck-3`,
-        done: ev.status === "Hoàn thành",
-        title: "Gửi thư mời & xác nhận lịch BGK / Mentor / Khách mời",
-        team: "PR",
-        owner: "Nguyễn Anh Kiệt",
-        due: ev.date || "",
-        note: "Cập nhật trạng thái ở tab BGK & Mentor",
-      },
-      {
-        id: `${ev.id}-ck-4`,
-        done: ev.status === "Hoàn thành",
-        title: "Chuẩn bị thiết bị (dây nối, loa, nước, thẻ tên, quà)",
-        team: "Event",
-        owner: "Phạm Khánh Ly",
-        due: ev.date || "",
-        note: "Đóng gói sẵn vào tối hôm trước",
+        note: "",
       },
     ];
 
     return { timeline, budget, risks, checklist };
   }
 
-  const SEED_TASKS = [
-    {
-      id: "t1",
-      title: "Theo dõi tương tác bài đăng CLB",
-      team: "HR",
-      audience: "person",
-      owner: "NS-19",
-      support: "NS-20",
-      due: "2026-12-03",
-      priority: "Cao",
-      eventId: "hk1-36",
-      status: "Đang làm",
-      detail: "Tổng hợp những bạn chưa tương tác trên HR KeepTrack và nhắc theo mốc.",
-      progress: {},
-      lastNudgedAt: "2026-11-27T13:00:00Z",
-    },
-    {
-      id: "t2",
-      title: "Đối soát tiền áo CLB Gen 6",
-      team: "HR",
-      audience: "team",
-      owner: "",
-      support: "",
-      due: "",
-      priority: "Trung bình",
-      eventId: "hk1-38",
-      status: "Chưa bắt đầu",
-      detail: "Cập nhật danh sách đã nộp và các khoản còn thiếu trước buổi chụp ảnh CLB.",
-      progress: {},
-      lastNudgedAt: "",
-    },
-    {
-      id: "t3",
-      title: "Theo dõi & xác nhận BGK và Mentor Hackathon",
-      team: "PR",
-      audience: "person",
-      owner: "NS-23",
-      support: "NS-24",
-      due: "",
-      priority: "Cao",
-      eventId: "hk1-33",
-      status: "Chưa bắt đầu",
-      detail: "Lên danh sách BGK/Mentor, chốt lịch và cập nhật trạng thái vào Sheet PR.",
-      progress: {},
-      lastNudgedAt: "2026-11-27T13:15:00Z",
-    },
-    {
-      id: "t4",
-      title: "Lập timeline & dự trù hậu cần Onboarding Gen 6",
-      team: "Event",
-      audience: "person",
-      owner: "NS-10",
-      support: "NS-11",
-      due: "2026-11-29",
-      priority: "Cao",
-      eventId: "hk1-36",
-      status: "Đang làm",
-      detail: "Hoàn thiện Run of Show và checklist thiết bị trong Mini-Sheet sự kiện Onboarding Gen 6.",
-      progress: {},
-      lastNudgedAt: "",
-    },
-  ];
-
+  const SEED_TASKS = [];
   const SEED_HR_TRACKER = {
     columns: [
       { id: "col_cmt1", label: "Cmt bài Onboarding", type: "Bài đăng", date: "2026-11-24", locked: false },
@@ -18802,177 +15789,9 @@ G.THREE.OrbitControls = OrbitControls;
     checks: {},
     notes: {},
   };
-
-  // Seed realistic initial ticks for a subset of members so HR sees live percentages immediately
-  (MEMBERS.CLUB_ROSTER || []).forEach((m, idx) => {
-    const isOp = m.ban === "Operation" || m.ban === "Inno";
-    SEED_HR_TRACKER.checks[m.id] = {
-      col_cmt1: isOp ? idx % 4 !== 0 : idx % 3 !== 0,
-      col_cmt2: isOp ? idx % 3 !== 0 : idx % 2 === 0,
-      col_meet1: isOp ? true : idx % 5 !== 0,
-      col_photo: idx % 3 !== 1,
-      col_shirt: m.gen !== 6 ? true : idx % 2 === 0,
-    };
-  });
-
-  const SEED_PR_PARTNERS = [
-    {
-      id: "pr-1",
-      eventId: "hk1-33",
-      name: "Anh Nguyễn Minh Hoàng",
-      role: "Ban Giám Khảo",
-      org: "Google Developer Expert · Cloud",
-      contact: "hoang.gde@example.com",
-      status: "Đã xác nhận",
-      prOwner: "Nguyễn Anh Kiệt",
-      note: "Xác nhận chấm Demo Day 15/12, cần gửi bộ tiêu chí chấm điểm trước T-3.",
-    },
-    {
-      id: "pr-2",
-      eventId: "hk1-33",
-      name: "Chị Lê Thảo Vy",
-      role: "Mentor",
-      org: "Alumni GDG-HUST Gen 2 · Tech Lead",
-      contact: "vy.le@example.com",
-      status: "Đã gửi thư mời",
-      prOwner: "Trần Trọng Đạt",
-      note: "Hỗ trợ review kiến trúc & pitch deck cho các đội Mobile/Web.",
-    },
-    {
-      id: "pr-3",
-      eventId: "hk1-35",
-      name: "Ban Điều Hành GDG on Campus VinUni",
-      role: "Support / Đối tác",
-      org: "GDG on Campus VinUni",
-      contact: "gdg.vinuni@example.com",
-      status: "Đang trao đổi",
-      prOwner: "Nguyễn Anh Kiệt",
-      note: "Thống nhất khung giờ MiniHack chung 19/12 và chia sẻ đầu mối truyền thông.",
-    },
-    {
-      id: "pr-4",
-      eventId: "hk1-40",
-      name: "Đại diện Alumni Gen 1 – Gen 3",
-      role: "Khách mời / Diễn giả",
-      org: "Cựu thành viên GDG-HUST",
-      contact: "alumni.gdghust@example.com",
-      status: "Đã lên list",
-      prOwner: "Trần Trọng Đạt",
-      note: "Gửi thiệp mời ngay sau khi chốt ngày 10/12 hay 19/12.",
-    },
-  ];
-
-  const SEED_MEETINGS = [
-    {
-      id: "mt-1",
-      date: "2026-11-25",
-      title: "Họp Ban Operation chuẩn bị chuỗi sự kiện Tháng 12",
-      scope: "Ban Operation",
-      recorder: "Nguyễn Anh Kiệt (PR)",
-      attendees: "Ninh Thị Thùy Dương, Nguyễn Thị Tâm Thư, toàn bộ Gen 4–6 mảng HR · PR · Event (18/22)",
-      summary:
-        "Rà soát toàn bộ 6 mốc sự kiện tháng 12 gồm Onboarding Gen 6 (01/12), Chụp ảnh CLB (06/12), Kiện toàn + Sinh nhật CLB, Internal Hackathon (15/12), MiniHack HUST × VinUni (19/12) và Giáng sinh CLB (22/12).",
-      decisions:
-        "1) Chốt Onboarding Gen 6 diễn ra tối 01/12.\n2) HR triển khai bảng KeepTrack 117 thành viên để theo dõi tương tác & tiền áo.\n3) PR gửi thư mời BGK/Mentor Hackathon trước 02/12 và giữ nhiệm vụ ghi biên bản + gửi báo cáo sau mỗi buổi họp CLB.",
-      actionItems: [
-        {
-          id: "ai-1",
-          text: "Chốt phòng & hoàn thiện kịch bản Onboarding Gen 6",
-          team: "Event",
-          ownerId: "NS-10",
-          due: "2026-11-29",
-          convertedTaskId: "t4",
-        },
-        {
-          id: "ai-2",
-          text: "Rà soát danh sách thành viên chưa đóng tiền áo trước 06/12",
-          team: "HR",
-          ownerId: "NS-19",
-          due: "2026-12-02",
-          convertedTaskId: "",
-        },
-        {
-          id: "ai-3",
-          text: "Gửi thư mời đợt 1 cho Mentor & BGK Internal Hackathon",
-          team: "PR",
-          ownerId: "NS-23",
-          due: "2026-12-03",
-          convertedTaskId: "t3",
-        },
-      ],
-      postReport:
-        "[BÁO CÁO SAU HỌP · BAN OPERATION 25/11]\n- Đã thống nhất lộ trình 6 sự kiện tháng 12.\n- Mảng Event tập trung Onboarding Gen 6 (01/12) và chuẩn bị Mini-Sheet ngân sách.\n- Mảng HR theo dõi tương tác bài đăng & đối soát tiền áo trên bảng KeepTrack.\n- Mảng PR hoàn thiện danh sách BGK/Mentor Hackathon và chốt ngày Kiện toàn với BĐH.",
-    },
-    {
-      id: "mt-2",
-      date: "2026-11-18",
-      title: "Họp toàn CLB tổng kết Probation Gen 6 & Kick-off Hackathon",
-      scope: "Toàn CLB",
-      recorder: "Trần Trọng Đạt (PR)",
-      attendees: "Ban Điều Hành, Ban Developer, Marcom, Operation, Inno (96/117 thành viên)",
-      summary:
-        "Đánh giá kết quả giai đoạn Probation của Gen 6, phổ biến thể lệ Internal Hackathon và phân công phối hợp giữa Marcom – Operation – Developer.",
-      decisions:
-        "1) 100% bạn hoàn thành tốt Probation sẽ chính thức tham gia Onboarding Gen 6.\n2) Mở đơn lập đội Internal Hackathon từ cuối tháng 11.\n3) Thống nhất sử dụng bộ màu & tài nguyên Design chính thức của GDG-HUST trên mọi ấn phẩm.",
-      actionItems: [
-        {
-          id: "ai-4",
-          text: "Cập nhật danh sách điểm danh toàn CLB vào HR KeepTrack",
-          team: "HR",
-          ownerId: "NS-20",
-          due: "2026-11-30",
-          convertedTaskId: "",
-        },
-      ],
-      postReport:
-        "[BÁO CÁO SAU HỌP TOÀN CLB 18/11]\n- Chúc mừng Gen 6 hoàn thành xuất sắc giai đoạn Probation!\n- Các ban bắt đầu triển khai Internal Hackathon · Demo Day (dự kiến 15/12).\n- Mọi thành viên chú ý tương tác bài đăng truyền thông và chuẩn bị cho buổi Chụp ảnh CLB 06/12.",
-    },
-  ];
-
-  const SEED_NOTIFICATIONS = [
-    {
-      id: "nt-1",
-      recipientId: "NS-19",
-      recipientEmail: "khoapolyglot@gmail.com",
-      senderName: "Ninh Thị Thùy Dương",
-      senderTitle: "Trưởng ban Operation",
-      taskId: "t1",
-      taskTitle: "Theo dõi tương tác bài đăng CLB",
-      message:
-        "Trưởng ban Operation (Ninh Thị Thùy Dương) vừa giao bạn công việc mới: \"Theo dõi tương tác bài đăng CLB\" — Vào check ngay nhé!",
-      createdAt: "2026-11-27T13:00:00Z",
-      read: false,
-      emailSentVia: "Đã tạo thông báo hệ thống + sẵn sàng gửi Gmail",
-    },
-    {
-      id: "nt-2",
-      recipientId: "NS-23",
-      recipientEmail: "kietn6670@gmail.com",
-      senderName: "Ninh Thị Thùy Dương",
-      senderTitle: "Trưởng ban Operation",
-      taskId: "t3",
-      taskTitle: "Theo dõi & xác nhận BGK và Mentor Hackathon",
-      message:
-        "Trưởng ban Operation (Ninh Thị Thùy Dương) vừa giao bạn công việc mới: \"Theo dõi & xác nhận BGK và Mentor Hackathon\" — Vào check ngay nhé!",
-      createdAt: "2026-11-27T13:15:00Z",
-      read: false,
-      emailSentVia: "Đã tạo thông báo hệ thống + sẵn sàng gửi Gmail",
-    },
-    {
-      id: "nt-3",
-      recipientId: "NS-10",
-      recipientEmail: "nghiatuandao@gmail.com",
-      senderName: "Ninh Thị Thùy Dương",
-      senderTitle: "Trưởng ban Operation",
-      taskId: "t4",
-      taskTitle: "Lập timeline & dự trù hậu cần Onboarding Gen 6",
-      message:
-        "Trưởng ban Operation (Ninh Thị Thùy Dương) vừa giao bạn công việc mới: \"Lập timeline & dự trù hậu cần Onboarding Gen 6\" (Hạn 29/11) — Vào check ngay nhé!",
-      createdAt: "2026-11-27T13:20:00Z",
-      read: false,
-      emailSentVia: "Đã tạo thông báo hệ thống + sẵn sàng gửi Gmail",
-    },
-  ];
+  const SEED_PR_PARTNERS = [];
+  const SEED_MEETINGS = [];
+  const SEED_NOTIFICATIONS = [];
 
   window.GDG_DATA = {
     ROADMAP_URL,
@@ -20882,10 +17701,10 @@ G.THREE.OrbitControls = OrbitControls;
 
 // === firebase_sync.js ===
 // ============================================================================
-// GDG-HUST · Operation (v21) — Real-Time Cloud Sync & Multi-Device Presence
-// Powered by Google Firebase (Spark $0/month) · Firestore (asia-southeast1)
-// Primary: Official Modular SDK v11.1.0 WebChannel (`onSnapshot` <150ms push)
-// Fallback: Direct HTTPS IdentityToolkit + Firestore v1 REST (if gstatic blocked)
+// GDG-HUST · Operation (v22) — Zero-PII Vault + Real-Time Multi-Device Sync
+// - Strictly requires Firebase Email/Password Auth (`sign_in_provider == 'password'`)
+// - Zero club member PII in frontend HTML/JS; 10 slices load ONLY after sign-in
+// - Dual-mode transport: Official Modular SDK v11.1.0 WebChannel + HTTPS REST fallback
 // ============================================================================
 (function () {
   "use strict";
@@ -20900,8 +17719,10 @@ G.THREE.OrbitControls = OrbitControls;
   };
 
   const REST_FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+  const SESSION_AUTH_KEY = "gdg_hust_fb_session_v22";
 
   const SLICE_IDS = [
+    "clubRoster",
     "people",
     "tasks",
     "events",
@@ -20917,14 +17738,27 @@ G.THREE.OrbitControls = OrbitControls;
   const HEARTBEAT_MS = 25 * 1000;
   const CLIENT_ID = "cl_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
 
-  let mode = "none"; // 'sdk' | 'rest' | 'none'
+  let sdkAppMod = null;
+  let sdkAuthMod = null;
+  let sdkFsMod = null;
+  let fbApp = null;
+  let fbAuth = null;
   let db = null;
+  let sdkInitPromise = null;
+
+  let mode = "none"; // 'sdk' | 'rest' | 'none'
   let authUid = null;
-  let firestoreMod = null;
+  let authEmail = null;
   let restIdToken = null;
   let restRefreshToken = null;
   let isReady = false;
   let initialSlicesLoaded = false;
+
+  let unsubSlices = null;
+  let unsubPresence = null;
+  let restPollTimer = null;
+  let restRefreshTimer = null;
+  let initialLoadWaiters = [];
 
   const lastSyncedJson = {};
   const remotePeers = {};
@@ -20961,9 +17795,66 @@ G.THREE.OrbitControls = OrbitControls;
         officeMoods: state.officeMoods || {},
         userPrefs: state.userPrefs || {},
         gameLeaderboard: state.gameLeaderboard || {},
+        adminLinks: state.adminLinks || {},
       };
     }
+    if (sliceId === "people" && Array.isArray(state.people)) {
+      return state.people.map((p) => {
+        const c = Object.assign({}, p);
+        delete c.passwordHash;
+        return c;
+      });
+    }
     return state[sliceId];
+  }
+
+  async function ensureSdkLoaded() {
+    if (fbAuth && db) return true;
+    if (!sdkInitPromise) {
+      sdkInitPromise = (async () => {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"),
+        ]);
+        sdkAppMod = appMod;
+        sdkAuthMod = authMod;
+        sdkFsMod = fsMod;
+        fbApp = appMod.initializeApp(FIREBASE_CONFIG);
+        fbAuth = authMod.getAuth(fbApp);
+        db = fsMod.getFirestore(fbApp);
+        return true;
+      })();
+    }
+    try {
+      return await sdkInitPromise;
+    } catch (_err) {
+      sdkInitPromise = null;
+      return false;
+    }
+  }
+
+  function resolveInitialWaiters() {
+    const waiters = initialLoadWaiters.slice();
+    initialLoadWaiters = [];
+    waiters.forEach((fn) => {
+      try {
+        fn(true);
+      } catch (_e) {}
+    });
+  }
+
+  function waitForInitialSlices(timeoutMs) {
+    if (initialSlicesLoaded) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        resolve(initialSlicesLoaded);
+      }, timeoutMs || 8000);
+      initialLoadWaiters.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
   }
 
   async function writeSliceDoc(sliceId, jsonStr, updatedBy) {
@@ -20974,8 +17865,8 @@ G.THREE.OrbitControls = OrbitControls;
     const cid = CLIENT_ID.slice(0, 64);
 
     try {
-      if (mode === "sdk" && db && firestoreMod) {
-        const { doc, setDoc } = firestoreMod;
+      if (mode === "sdk" && db && sdkFsMod) {
+        const { doc, setDoc } = sdkFsMod;
         await setDoc(doc(db, "op_slices", sliceId), {
           sliceId,
           json: jsonStr,
@@ -21049,8 +17940,8 @@ G.THREE.OrbitControls = OrbitControls;
     };
 
     try {
-      if (mode === "sdk" && db && firestoreMod) {
-        const { doc, setDoc } = firestoreMod;
+      if (mode === "sdk" && db && sdkFsMod) {
+        const { doc, setDoc } = sdkFsMod;
         await setDoc(doc(db, "op_presence", personId), docBody);
       } else if (mode === "rest" && restIdToken) {
         await fetch(`${REST_FS_BASE}/op_presence/${encodeURIComponent(personId)}`, {
@@ -21125,7 +18016,7 @@ G.THREE.OrbitControls = OrbitControls;
       online: false,
       atOwnDesk: true,
     });
-    flushPresenceNow();
+    return flushPresenceNow();
   }
 
   function getLiveOnlineIds() {
@@ -21153,10 +18044,7 @@ G.THREE.OrbitControls = OrbitControls;
 
   function ingestSliceDocs(docEntries) {
     const changedSlices = [];
-    const existingIds = new Set();
-
     docEntries.forEach(({ sliceId, data }) => {
-      existingIds.add(sliceId);
       if (!data || typeof data.json !== "string") return;
       if (!SLICE_IDS.includes(sliceId)) return;
       if (lastSyncedJson[sliceId] === data.json) return;
@@ -21173,20 +18061,7 @@ G.THREE.OrbitControls = OrbitControls;
 
     if (!initialSlicesLoaded) {
       initialSlicesLoaded = true;
-      if (appHooks && typeof appHooks.getState === "function") {
-        const curState = appHooks.getState();
-        const curMeId = (appHooks.getCurrentUserId && appHooks.getCurrentUserId()) || "seed";
-        SLICE_IDS.forEach((sliceId) => {
-          if (!existingIds.has(sliceId)) {
-            const val = extractSliceValue(curState, sliceId);
-            if (val !== undefined) {
-              const jsonStr = JSON.stringify(val);
-              lastSyncedJson[sliceId] = jsonStr;
-              writeSliceDoc(sliceId, jsonStr, curMeId);
-            }
-          }
-        });
-      }
+      resolveInitialWaiters();
       if (pendingPushArgs) {
         const args = pendingPushArgs;
         pendingPushArgs = null;
@@ -21251,58 +18126,82 @@ G.THREE.OrbitControls = OrbitControls;
     return out;
   }
 
-  async function bootRestFallback() {
-    const authRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_CONFIG.apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ returnSecureToken: true }),
+  function teardownListeners() {
+    if (unsubSlices) {
+      try {
+        unsubSlices();
+      } catch (_e) {}
+      unsubSlices = null;
+    }
+    if (unsubPresence) {
+      try {
+        unsubPresence();
+      } catch (_e) {}
+      unsubPresence = null;
+    }
+    if (restPollTimer) {
+      clearInterval(restPollTimer);
+      restPollTimer = null;
+    }
+    if (restRefreshTimer) {
+      clearInterval(restRefreshTimer);
+      restRefreshTimer = null;
+    }
+  }
+
+  function startSdkListeners() {
+    teardownListeners();
+    unsubSlices = sdkFsMod.onSnapshot(
+      sdkFsMod.collection(db, "op_slices"),
+      (snap) => {
+        const entries = snap.docs.map((d) => ({ sliceId: d.id, data: d.data() }));
+        ingestSliceDocs(entries);
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_slices warning:", err && err.message ? err.message : err);
       }
     );
-    if (!authRes.ok) throw new Error("Auth REST failed");
-    const authJson = await authRes.json();
-    authUid = authJson.localId;
-    restIdToken = authJson.idToken;
-    restRefreshToken = authJson.refreshToken;
-    mode = "rest";
-    isReady = Boolean(authUid && restIdToken);
-    if (!isReady) return;
 
-    const pollOnce = async () => {
-      if (!restIdToken) return;
-      try {
-        const [slRes, prRes] = await Promise.all([
-          fetch(`${REST_FS_BASE}/op_slices`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
-          fetch(`${REST_FS_BASE}/op_presence`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
-        ]);
-        if (slRes.ok) {
-          const slJson = await slRes.json();
-          const docs = (slJson.documents || []).map((d) => ({
-            sliceId: d.name.split("/").pop(),
-            data: unwrapRestFields(d.fields),
-          }));
-          ingestSliceDocs(docs);
-        }
-        if (prRes.ok) {
-          const prJson = await prRes.json();
-          const list = (prJson.documents || []).map((d) => unwrapRestFields(d.fields));
-          ingestPresenceDocs(list);
-        }
-      } catch (_e) {}
-    };
+    unsubPresence = sdkFsMod.onSnapshot(
+      sdkFsMod.collection(db, "op_presence"),
+      (snap) => {
+        const rawList = snap.docs.map((d) => d.data());
+        ingestPresenceDocs(rawList);
+      },
+      (err) => {
+        console.warn("[GDG_CLOUD] op_presence warning:", err && err.message ? err.message : err);
+      }
+    );
+  }
 
-    await pollOnce();
-    if (latestLocalPresence && latestLocalPresence.online) {
-      await flushPresenceNow();
-    }
-    if (appHooks && typeof appHooks.onCloudConnected === "function") {
-      appHooks.onCloudConnected();
-    }
+  async function pollRestOnce() {
+    if (!restIdToken) return;
+    try {
+      const [slRes, prRes] = await Promise.all([
+        fetch(`${REST_FS_BASE}/op_slices`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+        fetch(`${REST_FS_BASE}/op_presence`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+      ]);
+      if (slRes.ok) {
+        const slJson = await slRes.json();
+        const docs = (slJson.documents || []).map((d) => ({
+          sliceId: d.name.split("/").pop(),
+          data: unwrapRestFields(d.fields),
+        }));
+        ingestSliceDocs(docs);
+      }
+      if (prRes.ok) {
+        const prJson = await prRes.json();
+        const list = (prJson.documents || []).map((d) => unwrapRestFields(d.fields));
+        ingestPresenceDocs(list);
+      }
+    } catch (_e) {}
+  }
 
-    setInterval(pollOnce, 2500);
-    // Refresh 1-hour ID token every 50 minutes
-    setInterval(async () => {
+  function startRestListeners() {
+    teardownListeners();
+    pollRestOnce();
+    restPollTimer = setInterval(pollRestOnce, 2500);
+    restRefreshTimer = setInterval(async () => {
       if (!restRefreshToken) return;
       try {
         const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`, {
@@ -21319,74 +18218,292 @@ G.THREE.OrbitControls = OrbitControls;
     }, 50 * 60 * 1000);
   }
 
-  async function bootFirebase() {
-    try {
-      const [appMod, authMod, fsMod] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"),
-      ]);
-
-      firestoreMod = fsMod;
-      const fbApp = appMod.initializeApp(FIREBASE_CONFIG);
-      const auth = authMod.getAuth(fbApp);
-      db = fsMod.getFirestore(fbApp);
-
-      const cred = await authMod.signInAnonymously(auth);
-      authUid = cred && cred.user ? cred.user.uid : null;
-      authMod.onAuthStateChanged(auth, (u) => {
-        if (u && u.uid) authUid = u.uid;
-      });
-
-      mode = "sdk";
-      isReady = Boolean(authUid);
-      if (!isReady) return;
-
-      fsMod.onSnapshot(
-        fsMod.collection(db, "op_slices"),
-        (snap) => {
-          const entries = snap.docs.map((d) => ({ sliceId: d.id, data: d.data() }));
-          ingestSliceDocs(entries);
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_slices listener warning:", err && err.message ? err.message : err);
-        }
-      );
-
-      fsMod.onSnapshot(
-        fsMod.collection(db, "op_presence"),
-        (snap) => {
-          const rawList = snap.docs.map((d) => d.data());
-          ingestPresenceDocs(rawList);
-        },
-        (err) => {
-          console.warn("[GDG_CLOUD] op_presence listener warning:", err && err.message ? err.message : err);
-        }
-      );
-
-      if (latestLocalPresence && latestLocalPresence.online) {
-        flushPresenceNow();
-      }
-      if (appHooks && typeof appHooks.onCloudConnected === "function") {
-        appHooks.onCloudConnected();
-      }
-    } catch (_sdkErr) {
+  async function trySignInSingleCredential(cleanEmail, secret) {
+    const hasSdk = await ensureSdkLoaded();
+    if (hasSdk && sdkAuthMod && fbAuth) {
       try {
-        await bootRestFallback();
-      } catch (restErr) {
-        console.warn("[GDG_CLOUD] Running in local offline mode:", restErr && restErr.message ? restErr.message : restErr);
+        const cred = await sdkAuthMod.signInWithEmailAndPassword(fbAuth, cleanEmail, secret);
+        if (cred && cred.user && cred.user.uid) {
+          mode = "sdk";
+          authUid = cred.user.uid;
+          authEmail = cleanEmail;
+          isReady = true;
+          try {
+            sessionStorage.setItem(
+              SESSION_AUTH_KEY,
+              JSON.stringify({ email: cleanEmail, uid: authUid, mode: "sdk" })
+            );
+          } catch (_e) {}
+          startSdkListeners();
+          await waitForInitialSlices(8000);
+          if (appHooks && typeof appHooks.onCloudConnected === "function") {
+            appHooks.onCloudConnected();
+          }
+          return { ok: true, email: cleanEmail, uid: authUid };
+        }
+      } catch (err) {
+        const code = (err && err.code) || "";
+        if (
+          code.includes("invalid-credential") ||
+          code.includes("wrong-password") ||
+          code.includes("user-not-found") ||
+          code.includes("invalid-email")
+        ) {
+          return { ok: false, code: "INVALID_CREDENTIALS" };
+        }
+        if (code.includes("too-many-requests")) {
+          return { ok: false, code: "TOO_MANY_ATTEMPTS" };
+        }
+        // If network/gstatic failed, fall through to direct HTTPS REST below
       }
     }
 
-    setInterval(() => {
-      if (isReady && latestLocalPresence && latestLocalPresence.online) {
-        flushPresenceNow();
+    // Direct HTTPS IdentityToolkit fallback
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: secret,
+          returnSecureToken: true,
+        }),
       }
-      if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
-        appHooks.onPresenceSnapshot(remotePeers, []);
-      }
-    }, HEARTBEAT_MS);
+    );
+    const j = await res.json();
+    if (!res.ok || !j.idToken) {
+      const msg = (j.error && j.error.message) || "";
+      if (msg.includes("TOO_MANY_ATTEMPTS")) return { ok: false, code: "TOO_MANY_ATTEMPTS" };
+      return { ok: false, code: "INVALID_CREDENTIALS" };
+    }
+
+    mode = "rest";
+    authUid = j.localId;
+    authEmail = cleanEmail;
+    restIdToken = j.idToken;
+    restRefreshToken = j.refreshToken;
+    isReady = true;
+    try {
+      sessionStorage.setItem(
+        SESSION_AUTH_KEY,
+        JSON.stringify({ email: cleanEmail, uid: authUid, refreshToken: restRefreshToken, mode: "rest" })
+      );
+    } catch (_e) {}
+    startRestListeners();
+    await waitForInitialSlices(8000);
+    if (appHooks && typeof appHooks.onCloudConnected === "function") {
+      appHooks.onCloudConnected();
+    }
+    return { ok: true, email: cleanEmail, uid: authUid };
   }
+
+  async function signInMember(email, rawPassword, hashedPassword) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !hashedPassword) return { ok: false, code: "MISSING_INPUT" };
+
+    // 1. Primary attempt: 64-char salted SHA-256 (all club-provisioned accounts)
+    const first = await trySignInSingleCredential(cleanEmail, hashedPassword);
+    if (first.ok || first.code === "TOO_MANY_ATTEMPTS") return first;
+
+    // 2. Secondary attempt: raw password (for accounts reset via official Google Gmail link)
+    if (rawPassword && rawPassword.length >= 6 && rawPassword !== hashedPassword) {
+      const second = await trySignInSingleCredential(cleanEmail, rawPassword);
+      if (second.ok) return second;
+    }
+
+    return first;
+  }
+
+  async function signOutMember(personId) {
+    try {
+      await markOffline(personId);
+    } catch (_e) {}
+    teardownListeners();
+    isReady = false;
+    initialSlicesLoaded = false;
+    authUid = null;
+    authEmail = null;
+    restIdToken = null;
+    restRefreshToken = null;
+    Object.keys(lastSyncedJson).forEach((k) => delete lastSyncedJson[k]);
+    Object.keys(remotePeers).forEach((k) => delete remotePeers[k]);
+    try {
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+    } catch (_e) {}
+    if (fbAuth && sdkAuthMod && sdkAuthMod.signOut) {
+      try {
+        await sdkAuthMod.signOut(fbAuth);
+      } catch (_e) {}
+    }
+  }
+
+  async function changeMemberPassword(email, oldRawPw, oldHashedPw, newHashedPw) {
+    const cleanEmail = String(email || authEmail || "").trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, message: "Không xác định được email tài khoản." };
+
+    let verifyRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password: oldHashedPw, returnSecureToken: true }),
+      }
+    );
+    if (!verifyRes.ok && oldRawPw && oldRawPw.length >= 6) {
+      verifyRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password: oldRawPw, returnSecureToken: true }),
+        }
+      );
+    }
+    if (!verifyRes.ok) {
+      return { ok: false, message: "Mật khẩu hiện tại không khớp." };
+    }
+    const verifyJson = await verifyRes.json();
+
+    const updRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idToken: verifyJson.idToken,
+          password: newHashedPw,
+          returnSecureToken: true,
+        }),
+      }
+    );
+    if (!updRes.ok) {
+      return { ok: false, message: "Không thể cập nhật mật khẩu lúc này, vui lòng thử lại." };
+    }
+    const updJson = await updRes.json();
+    if (mode === "rest" && updJson.idToken) {
+      restIdToken = updJson.idToken;
+      if (updJson.refreshToken) restRefreshToken = updJson.refreshToken;
+    }
+    return { ok: true };
+  }
+
+  async function provisionNewMemberAuth(email, hashedPw, displayName) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !hashedPw) return { ok: false };
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password: hashedPw,
+            displayName: String(displayName || ""),
+            returnSecureToken: false,
+          }),
+        }
+      );
+      if (res.ok) return { ok: true, created: true };
+      const j = await res.json();
+      if (j.error && j.error.message === "EMAIL_EXISTS") {
+        return { ok: true, created: false, exists: true };
+      }
+      return { ok: false };
+    } catch (_e) {
+      return { ok: false };
+    }
+  }
+
+  async function sendPasswordResetGmail(email) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) return { ok: false };
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FIREBASE_CONFIG.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestType: "PASSWORD_RESET",
+            email: cleanEmail,
+          }),
+        }
+      );
+      return { ok: res.ok };
+    } catch (_e) {
+      return { ok: false };
+    }
+  }
+
+  async function tryResumeTabSession() {
+    let saved = null;
+    try {
+      const raw = sessionStorage.getItem(SESSION_AUTH_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (_e) {
+      saved = null;
+    }
+    if (!saved || !saved.email) return;
+
+    const hasSdk = await ensureSdkLoaded();
+    if (hasSdk && fbAuth && sdkAuthMod) {
+      const restoredUser = await new Promise((resolve) => {
+        const unsub = sdkAuthMod.onAuthStateChanged(fbAuth, (u) => {
+          unsub();
+          resolve(u);
+        });
+      });
+      if (restoredUser && restoredUser.uid && restoredUser.email) {
+        mode = "sdk";
+        authUid = restoredUser.uid;
+        authEmail = restoredUser.email.toLowerCase();
+        isReady = true;
+        startSdkListeners();
+        await waitForInitialSlices(8000);
+        if (appHooks && typeof appHooks.onSessionRestored === "function") {
+          appHooks.onSessionRestored(authEmail);
+        }
+        return;
+      }
+    }
+
+    if (saved.refreshToken) {
+      try {
+        const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`,
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (j.id_token) {
+            mode = "rest";
+            authUid = j.user_id || saved.uid;
+            authEmail = saved.email;
+            restIdToken = j.id_token;
+            restRefreshToken = j.refresh_token || saved.refreshToken;
+            isReady = true;
+            startRestListeners();
+            await waitForInitialSlices(8000);
+            if (appHooks && typeof appHooks.onSessionRestored === "function") {
+              appHooks.onSessionRestored(authEmail);
+            }
+          }
+        }
+      } catch (_e) {}
+    }
+  }
+
+  setInterval(() => {
+    if (isReady && latestLocalPresence && latestLocalPresence.online) {
+      flushPresenceNow();
+    }
+    if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
+      appHooks.onPresenceSnapshot(remotePeers, []);
+    }
+  }, HEARTBEAT_MS);
 
   window.addEventListener("pagehide", () => {
     if (latestLocalPresence && latestLocalPresence.online) {
@@ -21397,6 +18514,11 @@ G.THREE.OrbitControls = OrbitControls;
   window.GDG_CLOUD = {
     CLIENT_ID,
     registerAppHooks,
+    signInMember,
+    signOutMember,
+    changeMemberPassword,
+    provisionNewMemberAuth,
+    sendPasswordResetGmail,
     pushState,
     publishPresence,
     markOffline,
@@ -21405,7 +18527,7 @@ G.THREE.OrbitControls = OrbitControls;
     isConnected: () => isReady,
   };
 
-  bootFirebase();
+  tryResumeTabSession();
 })();
 
 
@@ -24190,8 +21312,11 @@ G.THREE.OrbitControls = OrbitControls;
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v12";
+  const STORAGE_KEY = "gdg-hust-ope-v22";
   const AUTH_SALT = "gdg-hust-ope-2026:";
+  try {
+    localStorage.removeItem("gdg-hust-ope-v12");
+  } catch (_e) {}
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const SHEET_URL_RE = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//;
@@ -24437,14 +21562,8 @@ G.THREE.OrbitControls = OrbitControls;
       personalNotes: {},
       officeMoods: {},
       userPrefs: {},
-      gameLeaderboard: {
-        "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
-        "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
-        "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
-        "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
-        "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
-        "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
-      },
+      gameLeaderboard: {},
+      adminLinks: {},
       settings: {
         googleClientId: "",
         emailWebhookUrl: "",
@@ -24454,44 +21573,23 @@ G.THREE.OrbitControls = OrbitControls;
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        const seeded = createSeedState();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
+      // Only restore cached state if this browser tab has an active authenticated session!
+      if (!sessionStorage.getItem(STORAGE_KEY)) {
+        return createSeedState();
       }
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createSeedState();
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.people) || !Array.isArray(parsed.clubRoster)) {
-        const seeded = createSeedState();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
+        return createSeedState();
       }
       if (!parsed.accessControl) parsed.accessControl = { hrKeepTrackReadOnly: false, prSheetReadOnly: false };
       if (!parsed.personalNotes) parsed.personalNotes = {};
       if (!parsed.officeMoods) parsed.officeMoods = {};
       if (!parsed.userPrefs) parsed.userPrefs = {};
-      if (!parsed.gameLeaderboard) {
-        parsed.gameLeaderboard = {
-          "NS-10": { score: 128, updatedAt: "2026-11-28T04:00:00Z" },
-          "NS-19": { score: 104, updatedAt: "2026-11-28T04:05:00Z" },
-          "NS-23": { score: 86, updatedAt: "2026-11-28T04:10:00Z" },
-          "NS-02": { score: 75, updatedAt: "2026-11-28T04:12:00Z" },
-          "NS-11": { score: 52, updatedAt: "2026-11-28T04:15:00Z" },
-          "NS-14": { score: 41, updatedAt: "2026-11-28T04:18:00Z" },
-        };
-      }
+      if (!parsed.gameLeaderboard) parsed.gameLeaderboard = {};
+      if (!parsed.adminLinks) parsed.adminLinks = {};
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
-      // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
-      SEED_PROFILES.forEach((sp) => {
-        const existing = parsed.people.find(
-          (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
-        );
-        if (!existing) {
-          parsed.people.splice(2, 0, deepClone(sp));
-        } else if (!existing.passwordHash && sp.passwordHash) {
-          existing.passwordHash = sp.passwordHash;
-        }
-      });
       return parsed;
     } catch (_err) {
       return createSeedState();
@@ -24844,7 +21942,7 @@ G.THREE.OrbitControls = OrbitControls;
     const roleSteps = !me
       ? [
           { bg: "#FFE078", text: "Đăng nhập bằng đúng <strong>Gmail CLB đã đăng ký</strong> trong danh sách Operation Gen 6 và mật khẩu cá nhân." },
-          { bg: "#E6F7EB", text: "Nếu quên mật khẩu hoặc đổi Gmail, nhắn 2 Trưởng ban Operation (Thùy Dương / Tâm Thư) cấp lại trong mục <strong>Thành viên</strong>." },
+          { bg: "#E6F7EB", text: "Quên mật khẩu? Điền Gmail CLB bên dưới và bấm <strong>Gửi link đặt lại qua Gmail</strong> hoặc nhắn Trưởng ban Operation." },
         ]
       : me.role === "admin"
       ? [
@@ -24890,6 +21988,20 @@ G.THREE.OrbitControls = OrbitControls;
               .join("")}
           </div>
 
+          ${
+            !me
+              ? `
+            <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#FFFDF9;padding:12px;">
+              <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">QUÊN MẬT KHẨU? ĐẶT LẠI QUA GMAIL</div>
+              <div style="display:flex;gap:8px;">
+                <input id="reset-pw-email" type="email" placeholder="Nhập Gmail CLB của bạn..." style="flex:1;" />
+                <button type="button" id="btn-send-pw-reset" class="btn btn-primary btn-sm">Gửi link Gmail</button>
+              </div>
+              <div id="reset-pw-msg" style="font-size:12px;margin-top:6px;color:var(--ink-secondary);"></div>
+            </div>`
+              : ""
+          }
+
           <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#ffffff;padding:6px 10px;">
             <div style="font-size:12px;font-weight:800;padding:4px 10px;color:var(--ink-secondary);">PHÍM TẮT NHANH</div>
             <div class="kbd-row"><span>Tìm kiếm nhanh trên trang hiện tại</span><span class="kbd-key">/</span></div>
@@ -24901,7 +22013,29 @@ G.THREE.OrbitControls = OrbitControls;
         </div>
       `,
       null,
-      null,
+      () => {
+        const sendBtn = document.getElementById("btn-send-pw-reset");
+        if (sendBtn) {
+          sendBtn.onclick = async () => {
+            const em = (document.getElementById("reset-pw-email").value || "").trim();
+            const msgEl = document.getElementById("reset-pw-msg");
+            if (!em || !em.includes("@")) {
+              msgEl.textContent = "Vui lòng nhập đúng địa chỉ Gmail đã đăng ký.";
+              return;
+            }
+            sendBtn.disabled = true;
+            msgEl.textContent = "Đang gửi email đặt lại mật khẩu...";
+            const r =
+              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
+                ? await window.GDG_CLOUD.sendPasswordResetGmail(em)
+                : { ok: false };
+            sendBtn.disabled = false;
+            msgEl.textContent = r.ok
+              ? "Đã gửi! Hãy kiểm tra hộp thư đến (hoặc mục Quảng cáo/Spam) trong Gmail của bạn."
+              : "Không gửi được lúc này, hãy kiểm tra lại Gmail hoặc nhắn Trưởng ban Operation.";
+          };
+        }
+      },
       `<button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
     );
   }
@@ -25369,7 +22503,13 @@ G.THREE.OrbitControls = OrbitControls;
         </button>
         ${
           me.role === "admin"
-            ? `<button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
+            ? `<button type="button" id="menu-backup-json" class="menu-item" role="menuitem">
+                 ${ICONS.download || ICONS.settings}<span>Sao lưu dữ liệu (.json)</span>
+               </button>
+               <button type="button" id="menu-restore-json" class="menu-item" role="menuitem">
+                 ${ICONS.upload || ICONS.settings}<span>Khôi phục bản sao lưu</span>
+               </button>
+               <button type="button" id="menu-oauth-cfg" class="menu-item" role="menuitem">
                  ${ICONS.settings}<span>Cấu hình OAuth & Mail</span>
                </button>`
             : ""
@@ -25395,6 +22535,25 @@ G.THREE.OrbitControls = OrbitControls;
       showChangePasswordModal(me);
     });
 
+    const bkpBtn = document.getElementById("menu-backup-json");
+    if (bkpBtn) {
+      bkpBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        exportClubBackupJson();
+      });
+    }
+
+    const rstBtn = document.getElementById("menu-restore-json");
+    if (rstBtn) {
+      rstBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        const inp = document.getElementById("backup-file-input");
+        if (inp) inp.click();
+      });
+    }
+
     const cfgBtn = document.getElementById("menu-oauth-cfg");
     if (cfgBtn) {
       cfgBtn.addEventListener("click", () => {
@@ -25404,19 +22563,24 @@ G.THREE.OrbitControls = OrbitControls;
       });
     }
 
-    document.getElementById("menu-logout").addEventListener("click", () => {
+    document.getElementById("menu-logout").addEventListener("click", async () => {
       const prevId = me && me.id ? me.id : null;
       sessionStorage.removeItem(STORAGE_KEY);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_e) {}
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
         window.GDG_OFFICE.resetOfficeEntrance(prevId);
-      } else if (prevId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
-        window.GDG_CLOUD.markOffline(prevId);
       }
+      if (window.GDG_CLOUD && window.GDG_CLOUD.signOutMember) {
+        await window.GDG_CLOUD.signOutMember(prevId);
+      }
+      state = createSeedState();
       profileOpen = false;
       notifOpen = false;
       mobileMenuOpen = false;
       pop.classList.add("hidden");
-      showToast("Đã đăng xuất");
+      showToast("Đã đăng xuất an toàn");
       renderApp();
     });
   }
@@ -25437,6 +22601,18 @@ G.THREE.OrbitControls = OrbitControls;
     const footerInner = document.getElementById("footer-inner");
     if (footerAdminLinks) {
       footerAdminLinks.classList.toggle("hidden", me.role !== "admin");
+      if (me.role === "admin" && state.adminLinks) {
+        const rmLink = document.getElementById("footer-roadmap-link");
+        const shLink = document.getElementById("footer-sheet-link");
+        if (rmLink && state.adminLinks.roadmapUrl) {
+          rmLink.href = state.adminLinks.roadmapUrl;
+          rmLink.classList.remove("hidden");
+        }
+        if (shLink && state.adminLinks.memberSheetUrl) {
+          shLink.href = state.adminLinks.memberSheetUrl;
+          shLink.classList.remove("hidden");
+        }
+      }
     }
     if (footerInner) {
       footerInner.classList.toggle("is-member-footer", me.role !== "admin");
@@ -25466,203 +22642,146 @@ G.THREE.OrbitControls = OrbitControls;
     renderProfilePopover(me);
   }
 
-  // ---------- Pixel-Framed Login View + Floating Clouds + Diagnostic Errors (#9, #10) ----------
+  // ---------- Pixel-Framed Login View + Zero-PII Cloud Authentication ----------
   function renderLoginView() {
     renderHeader(null, "login");
-    let showLocalPicker = false;
     const appEl = document.getElementById("app");
 
-    function drawLogin() {
-      const registeredOp = state.people.filter((p) => p.active);
-
-      const localDevSection = IS_LOCAL_DEV
-        ? `
-          <div class="local-switcher">
-            <button id="btn-local-picker" type="button" class="btn btn-subtle btn-sm" style="width:100%;justify-content:space-between;">
-              <span>Localhost: Chuyển nhanh ${registeredOp.length} tài khoản</span>
-              <span>${showLocalPicker ? "Thu gọn" : "Mở"}</span>
-            </button>
-            <div class="${showLocalPicker ? "" : "hidden"}">
-              <div class="search-field" style="width:100%;margin-top:9px;">
-                <span class="search-field-icon">${ICONS.search}</span>
-                <input id="chooser-search" type="search" placeholder="Lọc nhanh tên hoặc Gmail..." />
-              </div>
-              <div id="chooser-list" class="chooser-list"></div>
+    appEl.innerHTML = `
+      <div class="login-shell">
+        <section class="login-box" aria-labelledby="login-heading">
+          ${ART.loginClubScene()}
+          <div class="login-head">
+            <img src="${window.__GDG_ASSETS__.a38}" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
+            ${ART.loginDoodleBadge()}
+            <div>
+              <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
+              <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
             </div>
           </div>
-        `
-        : "";
 
-      appEl.innerHTML = `
-        <div class="login-shell">
-          <section class="login-box" aria-labelledby="login-heading">
-            ${ART.loginClubScene()}
-            <div class="login-head">
-              <img src="${window.__GDG_ASSETS__.a38}" alt="Google Developer Groups On Campus · HUST" style="height:28px;width:auto;" />
-              ${ART.loginDoodleBadge()}
-              <div>
-                <h1 id="login-heading" class="login-title">GDG-HUST · Operation</h1>
-                <p class="login-sub">Đăng nhập bằng Gmail CLB đã đăng ký</p>
+          <form id="secure-login-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="login-gmail-input">Gmail thành viên Operation</label>
+              <input
+                id="login-gmail-input"
+                name="email"
+                type="email"
+                autocomplete="username"
+                placeholder="tenban@gmail.com"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <label for="login-password-input">Mật khẩu</label>
+                <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
+              </div>
+              <div class="pw-wrap">
+                <input
+                  id="login-password-input"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Nhập mật khẩu cá nhân..."
+                  required
+                />
+                <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
               </div>
             </div>
 
-            <form id="secure-login-form" class="form-stack" novalidate>
-              <div class="field">
-                <label for="login-gmail-input">Gmail thành viên Operation</label>
-                <input
-                  id="login-gmail-input"
-                  name="email"
-                  type="email"
-                  autocomplete="username"
-                  placeholder="tenban@gmail.com"
-                  required
-                />
-              </div>
+            <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-              <div class="field">
-                <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <label for="login-password-input">Mật khẩu</label>
-                  <button type="button" id="login-help-link" class="text-link-btn" style="font-size:12px;">Cần trợ giúp?</button>
-                </div>
-                <div class="pw-wrap">
-                  <input
-                    id="login-password-input"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="Nhập mật khẩu cá nhân..."
-                    required
-                  />
-                  <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
-                </div>
-              </div>
+            <button id="login-submit-btn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
+              ${ART.googleGIcon()}
+              <span id="login-submit-label">Đăng nhập Operation</span>
+              ${ICONS.arrowRight}
+            </button>
+          </form>
+        </section>
+      </div>
+    `;
 
-              <div id="login-error" class="form-alert hidden" role="alert"></div>
+    document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
 
-              <button type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;margin-top:2px;">
-                ${ART.googleGIcon()}
-                <span>Đăng nhập Operation</span>
-                ${ICONS.arrowRight}
-              </button>
-            </form>
+    const pwInput = document.getElementById("login-password-input");
+    const togglePwBtn = document.getElementById("toggle-login-pw");
+    togglePwBtn.addEventListener("click", () => {
+      const isText = pwInput.type === "text";
+      pwInput.type = isText ? "password" : "text";
+      togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
+    });
 
-            ${localDevSection}
-          </section>
-        </div>
-      `;
+    document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById("login-gmail-input");
+      const emailVal = emailInput.value.trim().toLowerCase();
+      const pwVal = pwInput.value;
+      const errBox = document.getElementById("login-error");
+      const submitBtn = document.getElementById("login-submit-btn");
+      const submitLabel = document.getElementById("login-submit-label");
 
-      document.getElementById("login-help-link").addEventListener("click", () => showHelpGuideModal(null));
-
-      const pwInput = document.getElementById("login-password-input");
-      const togglePwBtn = document.getElementById("toggle-login-pw");
-      togglePwBtn.addEventListener("click", () => {
-        const isText = pwInput.type === "text";
-        pwInput.type = isText ? "password" : "text";
-        togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
-      });
-
-      document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const emailInput = document.getElementById("login-gmail-input");
-        const emailVal = emailInput.value.trim();
-        const pwVal = pwInput.value;
-        const errBox = document.getElementById("login-error");
-
-        if (!emailVal) {
-          errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB (VD: tenban@gmail.com).";
-          errBox.classList.remove("hidden");
-          emailInput.focus();
-          return;
-        }
-        if (!pwVal) {
-          errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
-          errBox.classList.remove("hidden");
-          pwInput.focus();
-          return;
-        }
-
-        const found = findAccountByEmail(emailVal);
-        if (!found) {
-          errBox.textContent = "Không tìm thấy Gmail này trong Ban Operation Gen 6: Kiểm tra lại chính tả Gmail hoặc liên hệ Trưởng ban Operation để thêm tài khoản.";
-          errBox.classList.remove("hidden");
-          emailInput.focus();
-          return;
-        }
-
-        const inputHash = await hashPassword(pwVal);
-        if (!found.passwordHash || inputHash !== found.passwordHash) {
-          errBox.textContent = "Mật khẩu chưa đúng: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt để xem lại hoặc nhờ Trưởng ban cấp lại mật khẩu.";
-          errBox.classList.remove("hidden");
-          pwInput.focus();
-          return;
-        }
-
-        if (!found.active) {
-          errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
-          errBox.classList.remove("hidden");
-          return;
-        }
-
-        sessionStorage.setItem(STORAGE_KEY, found.id);
-        if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-          window.GDG_OFFICE.resetOfficeEntrance();
-        }
-        window.location.hash = "#home";
-        showToast(`Đã đăng nhập: ${found.name}`);
-        renderApp();
-      });
-
-      if (IS_LOCAL_DEV) {
-        document.getElementById("btn-local-picker").addEventListener("click", () => {
-          showLocalPicker = !showLocalPicker;
-          drawLogin();
-        });
-
-        if (showLocalPicker) {
-          const renderChooserList = (query) => {
-            const q = normText(query || "");
-            const listEl = document.getElementById("chooser-list");
-            const matched = registeredOp.filter((p) => {
-              if (!q) return true;
-              return [p.name, p.email, p.team].map(normText).join(" ").includes(q);
-            });
-            listEl.innerHTML = matched
-              .map(
-                (p) => `
-                <button type="button" class="chooser-row js-pick-local" data-id="${esc(p.id)}">
-                  <div style="min-width:0;">
-                    <div style="font-weight:700;color:var(--ink);">${esc(p.name)}</div>
-                    <div style="font-size:11.5px;color:var(--ink-muted);">${esc(p.email)}</div>
-                  </div>
-                  <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">
-                    ${p.role === "admin" ? "Admin" : esc(p.team)}
-                  </span>
-                </button>`
-              )
-              .join("");
-
-            listEl.querySelectorAll(".js-pick-local").forEach((btn) => {
-              btn.addEventListener("click", () => {
-                const person = getPersonById(btn.dataset.id);
-                if (!person) return;
-                sessionStorage.setItem(STORAGE_KEY, person.id);
-                if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-                  window.GDG_OFFICE.resetOfficeEntrance();
-                }
-                window.location.hash = "#home";
-                showToast(`Đã chuyển sang ${person.name}`);
-                renderApp();
-              });
-            });
-          };
-          renderChooserList("");
-          const searchEl = document.getElementById("chooser-search");
-          if (searchEl) searchEl.addEventListener("input", (ev) => renderChooserList(ev.target.value));
-        }
+      if (!emailVal) {
+        errBox.textContent = "Chưa nhập Gmail: Hãy điền địa chỉ Gmail bạn đã đăng ký trong danh sách CLB.";
+        errBox.classList.remove("hidden");
+        emailInput.focus();
+        return;
       }
-    }
+      if (!pwVal) {
+        errBox.textContent = "Chưa nhập mật khẩu: Hãy nhập mật khẩu cá nhân được cấp cho tài khoản Operation của bạn.";
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
 
-    drawLogin();
+      errBox.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitLabel.textContent = "Đang xác thực bảo mật...";
+
+      const inputHash = await hashPassword(pwVal);
+      const authResult =
+        window.GDG_CLOUD && window.GDG_CLOUD.signInMember
+          ? await window.GDG_CLOUD.signInMember(emailVal, pwVal, inputHash)
+          : { ok: false, code: "OFFLINE" };
+
+      submitBtn.disabled = false;
+      submitLabel.textContent = "Đăng nhập Operation";
+
+      if (!authResult.ok) {
+        if (authResult.code === "TOO_MANY_ATTEMPTS") {
+          errBox.textContent = "Nhập sai quá nhiều lần liên tiếp: Vui lòng đợi ít phút hoặc bấm 'Cần trợ giúp?' để đặt lại mật khẩu qua Gmail.";
+        } else {
+          errBox.textContent = "Gmail hoặc mật khẩu chưa chính xác: Kiểm tra phím Caps Lock, bấm biểu tượng con mắt hoặc bấm 'Cần trợ giúp?' để đặt lại qua Gmail.";
+        }
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
+
+      const found = findAccountByEmail(emailVal);
+      if (!found) {
+        errBox.textContent = "Tài khoản chưa có trong danh sách phân quyền Ban Operation: Liên hệ Trưởng ban Operation.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!found.active) {
+        errBox.textContent = "Tài khoản đang tạm khóa: Vui lòng liên hệ Trưởng ban Operation để mở lại quyền đăng nhập.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      sessionStorage.setItem(STORAGE_KEY, found.id);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_e) {}
+      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+        window.GDG_OFFICE.resetOfficeEntrance();
+      }
+      window.location.hash = "#home";
+      showToast(`Đã đăng nhập: ${found.name}`);
+      renderApp();
+    });
   }
 
   function showChangePasswordModal(me) {
@@ -25697,12 +22816,6 @@ G.THREE.OrbitControls = OrbitControls;
           const cfPw = document.getElementById("f-confirm-pw").value;
           const errEl = document.getElementById("form-error");
 
-          const oldHash = await hashPassword(oldPw);
-          if (oldHash !== account.passwordHash) {
-            errEl.textContent = "Mật khẩu hiện tại không khớp: Hãy nhập lại mật khẩu bạn vừa dùng để đăng nhập.";
-            errEl.classList.remove("hidden");
-            return;
-          }
           if (newPw.length < 6) {
             errEl.textContent = "Mật khẩu mới quá ngắn: Hãy đặt tối thiểu 6 ký tự để đảm bảo an toàn.";
             errEl.classList.remove("hidden");
@@ -25713,8 +22826,19 @@ G.THREE.OrbitControls = OrbitControls;
             errEl.classList.remove("hidden");
             return;
           }
-          account.passwordHash = await hashPassword(newPw);
-          saveState("Đã cập nhật mật khẩu mới");
+
+          const oldHash = await hashPassword(oldPw);
+          const newHash = await hashPassword(newPw);
+
+          if (window.GDG_CLOUD && window.GDG_CLOUD.changeMemberPassword) {
+            const res = await window.GDG_CLOUD.changeMemberPassword(account.email, oldPw, oldHash, newHash);
+            if (!res.ok) {
+              errEl.textContent = res.message || "Mật khẩu hiện tại không khớp.";
+              errEl.classList.remove("hidden");
+              return;
+            }
+          }
+          saveState("Đã cập nhật mật khẩu mới an toàn");
           mDialog.close();
         };
       }
@@ -27494,8 +24618,12 @@ G.THREE.OrbitControls = OrbitControls;
             </div>
           </div>
           <div class="field">
-            <label for="f-p-pw">${existing ? "Cấp lại mật khẩu (để trống nếu giữ nguyên)" : "Mật khẩu ban đầu *"}</label>
-            <input id="f-p-pw" type="text" placeholder="${existing ? "Nhập mật khẩu mới..." : "VD: Ope@2026"}" ${existing ? "" : "required"} />
+            <label for="f-p-pw">${existing ? "Đặt lại mật khẩu qua Gmail" : "Mật khẩu ban đầu (tối thiểu 6 ký tự) *"}</label>
+            ${
+              existing
+                ? `<button type="button" id="btn-admin-send-reset" class="btn btn-subtle btn-sm" style="width:100%;justify-content:center;">Gửi link đặt lại mật khẩu vào ${esc(p.email)}</button>`
+                : `<input id="f-p-pw" type="text" placeholder="VD: Ope@2026" required />`
+            }
           </div>
           <label class="check-line">
             <input id="f-p-active" type="checkbox" ${p.active ? "checked" : ""} />
@@ -27514,11 +24642,27 @@ G.THREE.OrbitControls = OrbitControls;
       `,
       "Lưu tài khoản",
       (mForm, mDialog) => {
+        const sendResetBtn = document.getElementById("btn-admin-send-reset");
+        if (sendResetBtn && existing) {
+          sendResetBtn.onclick = async () => {
+            sendResetBtn.disabled = true;
+            sendResetBtn.textContent = "Đang gửi link qua Gmail...";
+            const r =
+              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
+                ? await window.GDG_CLOUD.sendPasswordResetGmail(existing.email)
+                : { ok: false };
+            sendResetBtn.textContent = r.ok
+              ? `Đã gửi link đặt lại tới ${existing.email}!`
+              : "Chưa gửi được, thử lại sau ít giây";
+          };
+        }
+
         mForm.onsubmit = async (e) => {
           e.preventDefault();
           const name = document.getElementById("f-p-name").value.trim();
           const email = document.getElementById("f-p-email").value.trim().toLowerCase();
-          const pwReset = document.getElementById("f-p-pw").value;
+          const pwInp = document.getElementById("f-p-pw");
+          const pwReset = pwInp ? pwInp.value : "";
           const err = document.getElementById("form-error");
 
           if (!name || !email || !email.includes("@")) {
@@ -27526,10 +24670,17 @@ G.THREE.OrbitControls = OrbitControls;
             err.classList.remove("hidden");
             return;
           }
-          if (!existing && (!pwReset || pwReset.length < 4)) {
-            err.textContent = "Mật khẩu ban đầu quá ngắn: Vui lòng đặt ít nhất 4 ký tự.";
+          if (!existing && (!pwReset || pwReset.length < 6)) {
+            err.textContent = "Mật khẩu ban đầu cần tối thiểu 6 ký tự.";
             err.classList.remove("hidden");
             return;
+          }
+
+          if (!existing) {
+            const initialHash = await hashPassword(pwReset);
+            if (window.GDG_CLOUD && window.GDG_CLOUD.provisionNewMemberAuth) {
+              await window.GDG_CLOUD.provisionNewMemberAuth(email, initialHash, name);
+            }
           }
 
           pushUndo(existing ? `Đã cập nhật quyền của ${name}` : `Đã thêm tài khoản ${name}`);
@@ -27546,9 +24697,6 @@ G.THREE.OrbitControls = OrbitControls;
             canEditSheets: document.getElementById("f-p-edit-sheets").checked,
             canViewEvents: document.getElementById("f-p-view-events").checked,
           };
-          if (pwReset) {
-            payload.passwordHash = await hashPassword(pwReset);
-          }
 
           if (existing) {
             Object.assign(existing, payload);
@@ -27566,6 +24714,58 @@ G.THREE.OrbitControls = OrbitControls;
         };
       }
     );
+  }
+
+  // ---------- 1-Click Club Data Backup (.json) & Restore ----------
+  function exportClubBackupJson() {
+    const me = getCurrentUser();
+    if (!me || me.role !== "admin") return;
+    const stamp = todayIsoVN();
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      club: "GDG on Campus HUST · Operation",
+      version: "v22",
+      data: deepClone(state),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gdg-hust-operation-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast("Đã tải bản sao lưu toàn bộ dữ liệu CLB (.json)");
+  }
+
+  function importClubBackupJson(file) {
+    const me = getCurrentUser();
+    if (!me || me.role !== "admin" || !file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const incoming = parsed && parsed.data && Array.isArray(parsed.data.people) ? parsed.data : parsed;
+        if (!incoming || !Array.isArray(incoming.people) || !Array.isArray(incoming.events)) {
+          showToast("File sao lưu không đúng định dạng GDG-HUST Operation");
+          return;
+        }
+        pushUndo("Đã khôi phục dữ liệu từ bản sao lưu");
+        state = Object.assign(createSeedState(), incoming);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_e) {}
+        if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+          window.GDG_CLOUD.pushState(state, me.id, true);
+        }
+        showToast("Đã khôi phục & đồng bộ bản sao lưu lên Cloud!");
+        renderApp();
+      } catch (_err) {
+        showToast("Không đọc được file JSON, vui lòng kiểm tra lại file");
+      }
+    };
+    reader.readAsText(file, "utf-8");
   }
 
   // Heuristic #5: Confirm Destructive Reset + Allow Undo!
@@ -27804,9 +25004,23 @@ G.THREE.OrbitControls = OrbitControls;
     }
   });
 
-  document.getElementById("reset-demo-btn").addEventListener("click", confirmResetDemoData);
+  const footerBkpBtn = document.getElementById("footer-backup-btn");
+  if (footerBkpBtn) footerBkpBtn.addEventListener("click", exportClubBackupJson);
 
-  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore) ----------
+  const footerRstBtn = document.getElementById("footer-restore-btn");
+  const backupFileInp = document.getElementById("backup-file-input");
+  if (footerRstBtn && backupFileInp) {
+    footerRstBtn.addEventListener("click", () => backupFileInp.click());
+  }
+  if (backupFileInp) {
+    backupFileInp.addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (f) importClubBackupJson(f);
+      backupFileInp.value = "";
+    });
+  }
+
+  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore Vault) ----------
   let knownUnreadCount = -1;
   if (window.GDG_CLOUD && window.GDG_CLOUD.registerAppHooks) {
     window.GDG_CLOUD.registerAppHooks({
@@ -27823,29 +25037,35 @@ G.THREE.OrbitControls = OrbitControls;
           if (parsed.officeMoods) state.officeMoods = parsed.officeMoods;
           if (parsed.userPrefs) state.userPrefs = parsed.userPrefs;
           if (parsed.gameLeaderboard) state.gameLeaderboard = parsed.gameLeaderboard;
+          if (parsed.adminLinks) state.adminLinks = parsed.adminLinks;
         } else if (sliceId === "people" && Array.isArray(parsed)) {
           state.people = parsed;
-          SEED_PROFILES.forEach((sp) => {
-            const existing = state.people.find(
-              (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
-            );
-            if (!existing) {
-              state.people.splice(2, 0, deepClone(sp));
-            } else if (!existing.passwordHash && sp.passwordHash) {
-              existing.passwordHash = sp.passwordHash;
-            }
-          });
+        } else if (sliceId === "clubRoster" && Array.isArray(parsed)) {
+          state.clubRoster = parsed;
         } else {
           state[sliceId] = parsed;
         }
       },
+      onSessionRestored: (restoredEmail) => {
+        const found = findAccountByEmail(restoredEmail);
+        if (found && found.active) {
+          sessionStorage.setItem(STORAGE_KEY, found.id);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_e) {}
+          knownUnreadCount = getMyNotifications(found).filter((n) => !n.read).length;
+          flashSyncStatus("Đồng bộ Live");
+          renderApp();
+        }
+      },
       onAfterRemoteBatch: (changedSlices) => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (_e) {}
-        flashSyncStatus("Đồng bộ Live");
-
         const me = getCurrentUser();
+        if (me) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_e) {}
+        }
+        flashSyncStatus("Đồng bộ Live");
         if (!me) return;
 
         const parsedRoute = parseRoute(me);
