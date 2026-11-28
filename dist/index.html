@@ -9067,16 +9067,16 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       };
     }
 
-    const posRoadmap = stagePct(0.4, 4.8, 3.55);
-    const posVault = stagePct(1.5, 1.4, 2.65);
-    const posKanban = stagePct(14.1, 0.4, 3.55);
-    const posArchive = stagePct(0.5, 10.9, 2.85);
-    const posGate = stagePct(18.0, 13.9, 1.65);
+    const posVault = { left: "47.5%", top: "6.5%" };
+    const posRoadmap = { left: "23.5%", top: "17.5%" };
+    const posArchive = { left: "13.5%", top: "34.5%" };
+    const posKanban = { left: "78.5%", top: "24.5%" };
+    const posGate = { left: "69.5%", top: "82.5%" };
 
-    const posZoneLead = stagePct(4.6, 1.85, 0.1);
-    const posZoneEvent = stagePct(14.2, 1.85, 0.1);
-    const posZoneHr = stagePct(4.6, 9.45, 0.1);
-    const posZonePr = stagePct(12.6, 10.35, 0.1);
+    const posZoneLead = { left: "41.5%", top: "45.5%" };
+    const posZoneEvent = { left: "78.5%", top: "58.5%" };
+    const posZoneHr = { left: "22.5%", top: "63.5%" };
+    const posZonePr = { left: "42.5%", top: "76.5%" };
 
     function buildRightPanelHtml() {
       if (studioState.selectedType === "station") {
@@ -9643,7 +9643,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       let html = "";
 
       // 1. Floating `BẠN` + Mood Speech Pill above `me`'s 3D head
-      const [msx, msy] = iso(studioState.mePos.x, studioState.mePos.y, 2.75);
+      const [msx, msy] = iso(studioState.mePos.x, studioState.mePos.y, 2.15);
       const moodId = state.officeMoods[me.id] || "focus";
       const moodObj = MOOD_PRESETS.find((m) => m.id === moodId) || MOOD_PRESETS[0];
       html += `
@@ -9660,7 +9660,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
         const isHovered = studioState.hoveredDeskId === d.person.id;
         if (!d.isOnline && !isSelected && !isHovered) return;
 
-        const [dsx, dsy] = iso(d.slot.x + 0.95, d.slot.y + 0.55, d.isOnline ? 2.55 : 1.75);
+        const [dsx, dsy] = iso(d.slot.x + 0.95, d.slot.y + 0.72, d.isOnline ? 2.02 : 1.55);
         html += `
           <div class="iso-desk-float-pill ${isSelected ? "is-selected" : ""}" style="left:${((dsx / 1060) * 100).toFixed(2)}%;top:${((dsy / 660) * 100).toFixed(2)}%;">
             <span class="sams-dot" style="background:${d.isOnline ? "#34A853" : "#9AA0A6"};"></span>
