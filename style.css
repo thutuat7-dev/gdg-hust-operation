@@ -7444,3 +7444,310 @@ select {
   border-radius: 2px;
   transition: height 0.08s linear;
 }
+
+/* ==========================================================================
+   v29: Google Drive / Docs / Sheets Vault & Hybrid Task-Doc Links
+   ========================================================================== */
+.gw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gw-badge-sheet {
+  background: #E6F8EC;
+  color: #137333;
+}
+.gw-badge-doc {
+  background: #E8F2FF;
+  color: #174EA6;
+}
+.gw-badge-folder {
+  background: #FFF6D6;
+  color: #8C5A00;
+}
+.gw-badge-slides {
+  background: #FFF0DF;
+  color: #B05000;
+}
+.gw-badge-form {
+  background: #F3E8FF;
+  color: #6B21A8;
+}
+.gw-badge-canva {
+  background: #E0F7FA;
+  color: #00695C;
+}
+.gw-badge-link {
+  background: #F3F4F6;
+  color: #1F2937;
+}
+a.gw-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* Workflow Guide Banner */
+.gw-workflow-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.gw-wf-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  background: #FFFDF8;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 rgba(24, 25, 28, 0.14);
+}
+.gw-wf-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.6px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.gw-wf-step strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.gw-wf-step span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.38;
+}
+
+/* Quick Add Bar for Docs/Sheets */
+.gw-quick-add-bar {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.3fr) minmax(210px, 1.5fr) auto auto auto auto;
+  gap: 7px;
+  padding: 10px 12px;
+  background: #FFFDF2;
+  border-bottom: 1.5px solid var(--ink);
+  align-items: center;
+}
+@media (max-width: 980px) {
+  .gw-quick-add-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Shared Club Vault Grid */
+.gw-shared-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 11px;
+  padding: 12px;
+}
+.gw-vault-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 13px;
+  background: #FFFFFF;
+  border: 1.8px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 2.5px 2.5px 0 rgba(24, 25, 28, 0.14);
+}
+.gw-vault-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gw-vis-toggle {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1.4px solid var(--ink);
+  background: #FFF9DC;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gw-vis-toggle:hover {
+  background: #FFE078;
+}
+.gw-vault-card-title {
+  font-weight: 800;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.gw-vault-card-note {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.38;
+}
+.gw-vault-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(24, 25, 28, 0.16);
+}
+
+/* Per-Event Document Cards */
+.gw-events-vault-stack {
+  display: grid;
+  gap: 13px;
+}
+.gw-ev-vault-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  background: #FAF7EF;
+  border-bottom: 1.5px solid var(--ink);
+}
+.gw-ev-vault-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  text-decoration: none;
+}
+.gw-ev-vault-title:hover {
+  text-decoration: underline;
+}
+.gw-doc-rows {
+  display: grid;
+}
+.gw-doc-row-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid rgba(24, 25, 28, 0.1);
+}
+.gw-doc-row-item:last-child {
+  border-bottom: none;
+}
+.gw-doc-row-item:hover {
+  background: #FFFDF6;
+}
+.gw-doc-row-info {
+  flex: 1;
+  min-width: 0;
+}
+.gw-doc-row-ttl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.gw-doc-row-sub {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+.gw-doc-row-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Mini Doc Rows on Event Overview Page */
+.dossier-docs-mini-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.gw-doc-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ink);
+  background: #FFFFFF;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 12.5px;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.gw-doc-mini-row.is-folder {
+  background: #FFFDF0;
+}
+.gw-doc-mini-row:hover {
+  background: #FFF9DC;
+  transform: translateX(2px);
+}
+.gw-doc-mini-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-open-cta {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--g-blue-ink);
+  white-space: nowrap;
+}
+
+/* Task Sheet & Task Card Doc Pills */
+.ts-doc-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ts-doc-cell-wrap .sheet-inp {
+  min-width: 112px;
+  flex: 1;
+}
+.ts-doc-mini-btn {
+  padding: 3px 6px;
+  font-size: 10.5px;
+}
+.task-doc-pills-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.gw-modal-doc-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.gw-sug-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1.4px solid var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gw-sug-chip:hover {
+  box-shadow: 2px 2px 0 var(--ink);
+}

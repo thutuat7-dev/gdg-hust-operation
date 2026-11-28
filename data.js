@@ -77,6 +77,35 @@
 
   const HK1_EVENTS = [];
 
+  function detectGoogleDocKind(rawUrl) {
+    const u = String(rawUrl || "").trim().toLowerCase();
+    if (!u) {
+      return { kind: "none", short: "Chưa gắn file", cta: "Gắn link", cls: "gw-badge-empty" };
+    }
+    if (u.includes("drive.google.com/drive/folders") || u.includes("drive.google.com/drive/u/")) {
+      return { kind: "folder", short: "Drive Folder", cta: "Mở Folder Drive ↗", cls: "gw-badge-folder" };
+    }
+    if (u.includes("docs.google.com/spreadsheets")) {
+      return { kind: "gsheet", short: "Google Sheet", cta: "Mở Google Sheet ↗", cls: "gw-badge-sheet" };
+    }
+    if (u.includes("docs.google.com/document")) {
+      return { kind: "gdoc", short: "Google Docs", cta: "Mở Google Docs ↗", cls: "gw-badge-doc" };
+    }
+    if (u.includes("docs.google.com/presentation")) {
+      return { kind: "gslides", short: "Google Slides", cta: "Mở Google Slides ↗", cls: "gw-badge-slides" };
+    }
+    if (u.includes("docs.google.com/forms") || u.includes("forms.gle/") || u.includes("goo.gle/")) {
+      return { kind: "gform", short: "Google Form", cta: "Mở Google Form ↗", cls: "gw-badge-form" };
+    }
+    if (u.includes("canva.com/")) {
+      return { kind: "canva", short: "Canva", cta: "Mở Canva ↗", cls: "gw-badge-canva" };
+    }
+    if (u.includes("colab.research.google.com")) {
+      return { kind: "colab", short: "Google Colab", cta: "Mở Colab ↗", cls: "gw-badge-slides" };
+    }
+    return { kind: "link", short: "Link tài liệu", cta: "Mở tài liệu ↗", cls: "gw-badge-link" };
+  }
+
   function createDefaultEventWorkbook(ev) {
     const timeline = [
       {
@@ -136,7 +165,31 @@
       },
     ];
 
-    return { timeline, budget, risks, checklist };
+    const docs = [];
+    if (ev && ev.driveFolderUrl) {
+      docs.push({
+        id: `${ev.id}-doc-folder`,
+        title: `Folder Drive tổng hợp — ${ev.name}`,
+        category: "Kế hoạch & Hành chính",
+        team: "Chung",
+        visibility: "all",
+        url: ev.driveFolderUrl,
+        note: "Thư mục lưu trữ toàn bộ Docs, Sheets & ấn phẩm sự kiện",
+      });
+    }
+    if (ev && ev.url) {
+      docs.push({
+        id: `${ev.id}-doc-master`,
+        title: `Masterplan / Sheet gốc — ${ev.name}`,
+        category: "Kế hoạch & Hành chính",
+        team: "Chung",
+        visibility: "all",
+        url: ev.url,
+        note: "File Google Sheet điều phối chính của sự kiện",
+      });
+    }
+
+    return { timeline, budget, risks, checklist, docs };
   }
 
   const SEED_TASKS = [];
@@ -169,6 +222,7 @@
     CLUB_ROSTER: MEMBERS.CLUB_ROSTER,
     HK1_EVENTS,
     createDefaultEventWorkbook,
+    detectGoogleDocKind,
     SEED_TASKS,
     SEED_HR_TRACKER,
     SEED_PR_PARTNERS,

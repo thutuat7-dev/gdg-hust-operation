@@ -1696,6 +1696,11 @@
                                 <span class="badge ${tPal.badgeCls}">${esc(t.team)}</span>
                                 ${assigneeText ? `<span>· ${esc(assigneeText)}</span>` : ""}
                                 ${t.due ? `<span>· ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
+                                ${
+                                  t.docUrl
+                                    ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-doc" style="margin-left:4px;">Mở file ↗</a>`
+                                    : ""
+                                }
                               </div>
                             </div>
                             <button type="button" class="px-note-st-btn ${st === "Đang làm" ? "is-doing" : ""}" data-cycle-tid="${esc(t.id)}">

@@ -599,6 +599,7 @@
       `- Công việc: ${task.title}\n` +
       `- Mảng: ${task.team} · Ưu tiên: ${task.priority || "Trung bình"}\n` +
       `- Hạn hoàn thành: ${dueStr}\n` +
+      (task.docUrl ? `- Tài liệu làm việc (Google Docs/Sheets): ${task.docUrl}\n` : "") +
       (task.detail ? `- Đầu ra: ${task.detail}\n` : "") +
       `\nKiểm tra & cập nhật tiến độ tại: ${window.location.origin}${window.location.pathname}#mine\n\n` +
       `GDG on Campus · HUST Operation`;
@@ -864,8 +865,17 @@
     if (base === "event" && sub) {
       return { route: "event", eventId: sub, eventTab: sub2 || "" };
     }
+    if (base === "docs") {
+      filters.eventViewMode = "docs";
+      return { route: "events", sub: "docs" };
+    }
+    if (base === "events") {
+      if (sub === "docs") filters.eventViewMode = "docs";
+      else if (sub === "folders") filters.eventViewMode = "folders";
+      return { route: "events", sub };
+    }
     if (base === "mine") return { route: "mine", sub };
-    if (["home", "events"].includes(base)) return { route: base, sub: "" };
+    if (base === "home") return { route: base, sub: "" };
     if (base === "meetings") {
       if (me.role === "admin" || me.team === "PR" || me.canViewAllTeams) {
         filters.prTab = "meetings";
@@ -1043,6 +1053,13 @@
                 ${
                   linkedTask
                     ? `
+                      ${
+                        linkedTask.docUrl
+                          ? `<a href="${esc(linkedTask.docUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-yellow">
+                               <span>${esc((window.GDG_DATA.detectGoogleDocKind ? window.GDG_DATA.detectGoogleDocKind(linkedTask.docUrl).cta : "Mở tài liệu ↗"))}</span>
+                             </a>`
+                          : ""
+                      }
                       <button type="button" class="btn btn-sm ${curSt === "Đang làm" ? "btn-blue" : ""}" id="env-act-doing">
                         <img src="assets/club/hand_cursor.png" alt="" class="px-art" style="height:15px;width:auto;" />
                         <span>${curSt === "Đang làm" ? "Đang làm" : "Nhận việc"}</span>
@@ -1791,6 +1808,27 @@
           <h3 class="task-item-title" style="white-space:normal;word-break:break-word;">${esc(task.title)}</h3>
           ${task.detail ? `<p class="task-item-desc" style="white-space:pre-wrap;word-break:break-word;-webkit-line-clamp:unset;display:block;">${esc(task.detail)}</p>` : ""}
           ${linkedEv ? `<div class="postit-ev-chip">Sự kiện: ${esc(linkedEv.name)}</div>` : ""}
+          ${
+            task.docUrl || task.outputUrl
+              ? `<div class="task-doc-pills-row">
+                   ${
+                     task.docUrl
+                       ? (() => {
+                           const dm = window.GDG_DATA.detectGoogleDocKind
+                             ? window.GDG_DATA.detectGoogleDocKind(task.docUrl)
+                             : { cta: "Mở tài liệu ↗", cls: "gw-badge-doc" };
+                           return `<a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${dm.cls} task-doc-open-link">${esc(dm.cta)}</a>`;
+                         })()
+                       : ""
+                   }
+                   ${
+                     task.outputUrl
+                       ? `<a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet task-doc-open-link">✓ Kết quả nộp ↗</a>`
+                       : ""
+                   }
+                 </div>`
+              : ""
+          }
           ${teamBarHtml}
         </div>
 
@@ -1849,6 +1887,21 @@
                       <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
                       <span>${assigneeNames ? esc(assigneeNames) : task.audience === "team" ? `Cả mảng ${esc(task.team)}` : "Chưa gán"}</span>
                       <span>· ${task.due ? "Hạn " + esc(formatShortDateVN(task.due)) : "Chưa chốt hạn"}</span>
+                      ${
+                        task.docUrl
+                          ? (() => {
+                              const dm = window.GDG_DATA.detectGoogleDocKind
+                                ? window.GDG_DATA.detectGoogleDocKind(task.docUrl)
+                                : { short: "Tài liệu", cls: "gw-badge-doc" };
+                              return `<a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${dm.cls}" style="margin-left:4px;">${esc(dm.short)} ↗</a>`;
+                            })()
+                          : ""
+                      }
+                      ${
+                        task.outputUrl
+                          ? `<a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" style="margin-left:4px;">✓ Đã nộp ↗</a>`
+                          : ""
+                      }
                     </span>
                   </div>
                   <span class="badge ${badgeClass(effStatus)}">${esc(effStatus)}</span>
@@ -1985,12 +2038,42 @@
 
       const doneTotal = list.filter((t) => t.status === "Hoàn thành").length;
 
+      // Gather all known Google Docs / Sheets / Drive links for 1-click autocomplete in the Sheet!
+      const knownDocOptions = [];
+      const seenUrls = new Set();
+      if (state.adminLinks && Array.isArray(state.adminLinks.sharedVault)) {
+        state.adminLinks.sharedVault.forEach((d) => {
+          if (d && d.url && !seenUrls.has(d.url)) {
+            seenUrls.add(d.url);
+            knownDocOptions.push({ url: d.url, label: `[Kho CLB] ${d.title || ""}` });
+          }
+        });
+      }
+      (state.events || []).forEach((ev) => {
+        const wb = state.eventWorkbooks && state.eventWorkbooks[ev.id];
+        if (wb && Array.isArray(wb.docs)) {
+          wb.docs.forEach((d) => {
+            if (d && d.url && !seenUrls.has(d.url)) {
+              seenUrls.add(d.url);
+              knownDocOptions.push({ url: d.url, label: `[${ev.name}] ${d.title || ""}` });
+            }
+          });
+        }
+      });
+
       return `
+        <datalist id="ts-doc-datalist">
+          ${knownDocOptions
+            .map((o) => `<option value="${esc(o.url)}">${esc(o.label)}</option>`)
+            .join("")}
+        </datalist>
+
         <div class="sheet-card task-sheet-card">
           <div class="task-sheet-toolbar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <strong style="font-size:13.5px;">Bảng Sheet Giao Việc & KeepTrack (${doneTotal}/${list.length} hoàn thành)</strong>
-              <span class="badge badge-yellow">Điền dòng đầu tiên + nhấn Enter để giao việc ngay</span>
+              <span class="badge badge-yellow">Điền dòng đầu + đính kèm Google Doc/Sheet + nhấn Enter</span>
+              <a href="#events/docs" class="btn btn-subtle btn-sm" style="padding:3px 9px;font-size:11.5px;">Kho Tài Liệu Drive ↗</a>
             </div>
             <div id="ts-bulk-bar" class="ts-bulk-bar hidden">
               <span id="ts-bulk-count" style="font-size:12px;font-weight:800;">Đã chọn 0</span>
@@ -2005,14 +2088,15 @@
                   <th style="width:36px;text-align:center;">
                     <input type="checkbox" id="ts-check-all" class="tick-box" aria-label="Chọn tất cả" />
                   </th>
-                  <th style="min-width:240px;">Tên công việc</th>
-                  <th style="width:104px;">Mảng</th>
-                  <th style="width:182px;">Giao cho ai</th>
-                  <th style="width:162px;">Sự kiện</th>
-                  <th style="width:132px;">Hạn chót</th>
-                  <th style="width:104px;">Ưu tiên</th>
-                  <th style="width:144px;">Tiến độ</th>
-                  <th style="width:96px;text-align:right;">Thao tác</th>
+                  <th style="min-width:225px;">Tên công việc</th>
+                  <th style="width:96px;">Mảng</th>
+                  <th style="width:172px;">Giao cho ai</th>
+                  <th style="width:152px;">Sự kiện</th>
+                  <th style="min-width:178px;">File Doc / Sheet</th>
+                  <th style="width:128px;">Hạn chót</th>
+                  <th style="width:98px;">Ưu tiên</th>
+                  <th style="width:138px;">Tiến độ</th>
+                  <th style="width:92px;text-align:right;">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -2024,7 +2108,7 @@
                       id="ts-new-title"
                       type="text"
                       class="sheet-inp ts-new-title-inp"
-                      placeholder="+ Nhập đầu việc mới rồi nhấn Enter để giao ngay..."
+                      placeholder="+ Nhập đầu việc mới rồi nhấn Enter..."
                       autocomplete="off"
                     />
                   </td>
@@ -2047,6 +2131,15 @@
                     </select>
                   </td>
                   <td>
+                    <input
+                      id="ts-new-doc"
+                      type="url"
+                      list="ts-doc-datalist"
+                      class="sheet-inp"
+                      placeholder="Dán / chọn link Doc, Sheet..."
+                    />
+                  </td>
+                  <td>
                     <input id="ts-new-due" type="date" class="sheet-inp" aria-label="Hạn mới" />
                   </td>
                   <td>
@@ -2065,7 +2158,7 @@
 
                 ${
                   list.length === 0
-                    ? `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-muted);">Chưa có công việc nào khớp bộ lọc — gõ ngay ở dòng trên cùng để tạo việc mới!</td></tr>`
+                    ? `<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--ink-muted);">Chưa có công việc nào khớp bộ lọc — gõ ngay ở dòng trên cùng để tạo việc mới!</td></tr>`
                     : list
                         .map((task) => {
                           const ids = getTaskAssigneeIds(task);
@@ -2087,6 +2180,9 @@
                           const isOverdue = left !== null && left < 0 && isOpenTask(task);
                           const teamDoneInfo = task.audience === "team" ? getTeamCompletion(task) : null;
                           const isDone = task.status === "Hoàn thành";
+                          const docMeta = task.docUrl && window.GDG_DATA.detectGoogleDocKind
+                            ? window.GDG_DATA.detectGoogleDocKind(task.docUrl)
+                            : null;
 
                           return `
                             <tr class="tsheet-row ${isDone ? "is-done-row" : ""}" data-row-tid="${esc(task.id)}">
@@ -2128,6 +2224,28 @@
                                     )
                                     .join("")}
                                 </select>
+                              </td>
+                              <td>
+                                <div class="ts-doc-cell-wrap">
+                                  <input
+                                    type="url"
+                                    list="ts-doc-datalist"
+                                    class="sheet-inp js-ts-doc"
+                                    data-task-id="${esc(task.id)}"
+                                    value="${esc(task.docUrl || "")}"
+                                    placeholder="+ Link Doc/Sheet"
+                                  />
+                                  ${
+                                    task.docUrl && docMeta
+                                      ? `<a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${docMeta.cls} ts-doc-mini-btn" title="${esc(docMeta.cta)}">↗</a>`
+                                      : ""
+                                  }
+                                  ${
+                                    task.outputUrl
+                                      ? `<a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet ts-doc-mini-btn" title="Mở file kết quả thành viên bàn giao">KQ↗</a>`
+                                      : ""
+                                  }
+                                </div>
                               </td>
                               <td>
                                 <div style="display:flex;align-items:center;gap:4px;">
@@ -2247,6 +2365,7 @@
         const newTeamSel = document.getElementById("ts-new-team");
         const newWhoSel = document.getElementById("ts-new-who");
         const newEvSel = document.getElementById("ts-new-ev");
+        const newDocInp = document.getElementById("ts-new-doc");
         const newDueInp = document.getElementById("ts-new-due");
         const newPrioSel = document.getElementById("ts-new-prio");
         const newSubmitBtn = document.getElementById("ts-new-submit");
@@ -2296,6 +2415,8 @@
             priority: newPrioSel ? newPrioSel.value : "Trung bình",
             status: "Chưa bắt đầu",
             eventId: newEvSel ? newEvSel.value : "",
+            docUrl: newDocInp ? newDocInp.value.trim() : "",
+            outputUrl: "",
             audience,
             due: newDueInp ? newDueInp.value : "",
             assignees,
@@ -2318,6 +2439,14 @@
 
         if (newTitleInp) {
           newTitleInp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              submitQuickSheetRow();
+            }
+          });
+        }
+        if (newDocInp) {
+          newDocInp.addEventListener("keydown", (ev) => {
             if (ev.key === "Enter") {
               ev.preventDefault();
               submitQuickSheetRow();
@@ -2395,6 +2524,19 @@
             if (!t) return;
             t.eventId = sel.value;
             saveState();
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-ts-doc").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const t = state.tasks.find((x) => x.id === inp.dataset.taskId);
+            if (!t) return;
+            t.docUrl = inp.value.trim();
+            saveState("Đã cập nhật link Google Doc / Sheet cho công việc!");
+            updateTaskResults();
+          });
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") inp.blur();
           });
         });
 
@@ -2931,52 +3073,100 @@
     bindActionButtons(me);
   }
 
-  // ---------- Events Page (#events) — Interactive Pixel Filing Box + Open Event Dossier ----------
+  // ---------- Events Page (#events & #events/docs) — Pixel Filing Box + Central Google Drive Vault ----------
   function renderEventsPage(me) {
     const appEl = document.getElementById("app");
+    const isDocsMode = filters.eventViewMode === "docs";
+
+    // Count total visible docs across club vault + events
+    const sharedCnt =
+      state.adminLinks && Array.isArray(state.adminLinks.sharedVault)
+        ? state.adminLinks.sharedVault.filter((d) => me.role === "admin" || d.visibility !== "admin").length
+        : 0;
+    const evDocsCnt = (state.events || []).reduce((sum, ev) => {
+      if (me.role !== "admin" && (ev.lockedForMembers || me.canViewEvents === false)) return sum;
+      const wb = state.eventWorkbooks && state.eventWorkbooks[ev.id];
+      const arr = wb && Array.isArray(wb.docs) ? wb.docs : [];
+      return sum + arr.filter((d) => me.role === "admin" || d.visibility !== "admin").length;
+    }, 0);
+    const totalDocsCnt = sharedCnt + evDocsCnt;
+
     appEl.innerHTML = `
       <div class="page-bar px-page-banner">
         <div class="px-banner-title-row">
           <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:36px;width:auto;" />
-          <h1 class="page-title">Hộp Hồ Sơ Sự Kiện CLB</h1>
+          <h1 class="page-title">${isDocsMode ? "Kho Tài Liệu Drive · Docs & Sheets CLB" : "Hộp Hồ Sơ Sự Kiện CLB"}</h1>
           <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
           <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;width:auto;" />
         </div>
-        ${
-          me.role === "admin"
-            ? `<button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Tạo sự kiện mới</span></button>`
-            : ""
-        }
-      </div>
-
-      <!-- Top Filter & Search Bar above the Pixel Filing Box -->
-      <div class="filter-bar">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
-          <div class="segmented" role="tablist" aria-label="Lọc trạng thái sự kiện">
-            ${[
-              { id: "all", label: "Tất cả" },
-              { id: "upcoming", label: "Sắp tới" },
-              { id: "done", label: "Hoàn thành" },
-              { id: "pending", label: "Chờ chốt" },
-            ]
-              .map(
-                (opt) =>
-                  `<button type="button" class="seg-btn js-ev-seg ${filters.eventStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`
-              )
-              .join("")}
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="segmented" aria-label="Chế độ xem sự kiện & tài liệu">
+            <button type="button" class="seg-btn js-ev-viewmode ${!isDocsMode ? "is-active" : ""}" data-vmode="folders">
+              <span>Hộp Hồ Sơ (${state.events.length})</span>
+            </button>
+            <button type="button" class="seg-btn js-ev-viewmode ${isDocsMode ? "is-active" : ""}" data-vmode="docs">
+              <span>Kho Tài Liệu Drive (${totalDocsCnt})</span>
+            </button>
           </div>
-
-          <div class="search-field">
-            <span class="search-field-icon">${ICONS.search}</span>
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện (/)" />
-            <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
-          </div>
+          ${
+            me.role === "admin"
+              ? `<button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Tạo sự kiện mới</span></button>`
+              : ""
+          }
         </div>
       </div>
 
-      <!-- Interactive Pixel Filing Box -->
-      <section id="event-results" aria-live="polite"></section>
+      ${
+        isDocsMode
+          ? `<section id="event-docs-vault-mount"></section>`
+          : `
+            <!-- Top Filter & Search Bar above the Pixel Filing Box -->
+            <div class="filter-bar">
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
+                <div class="segmented" role="tablist" aria-label="Lọc trạng thái sự kiện">
+                  ${[
+                    { id: "all", label: "Tất cả" },
+                    { id: "upcoming", label: "Sắp tới" },
+                    { id: "done", label: "Hoàn thành" },
+                    { id: "pending", label: "Chờ chốt" },
+                  ]
+                    .map(
+                      (opt) =>
+                        `<button type="button" class="seg-btn js-ev-seg ${filters.eventStatus === opt.id ? "is-active" : ""}" data-status="${esc(opt.id)}">${esc(opt.label)}</button>`
+                    )
+                    .join("")}
+                </div>
+
+                <div class="search-field">
+                  <span class="search-field-icon">${ICONS.search}</span>
+                  <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện (/)" />
+                  <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Pixel Filing Box -->
+            <section id="event-results" aria-live="polite"></section>
+          `
+      }
     `;
+
+    appEl.querySelectorAll(".js-ev-viewmode").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filters.eventViewMode = btn.dataset.vmode;
+        window.location.hash = btn.dataset.vmode === "docs" ? "#events/docs" : "#events";
+        renderEventsPage(me);
+      });
+    });
+
+    if (isDocsMode) {
+      const vaultMount = document.getElementById("event-docs-vault-mount");
+      if (vaultMount && SHEETS.renderClubDocumentVault) {
+        SHEETS.renderClubDocumentVault(buildSheetContext(me), vaultMount);
+      }
+      bindActionButtons(me);
+      return;
+    }
 
     function getFolderColorClass(ev, idx) {
       if (ev.status === "Hoàn thành") return "fbox-green";
@@ -3049,6 +3239,10 @@
                 const tlCount = wb && Array.isArray(wb.timeline) ? wb.timeline.length : 0;
                 const ckList = wb && Array.isArray(wb.checklist) ? wb.checklist : [];
                 const ckDone = ckList.filter((c) => c.done || c.status === "Hoàn thành").length;
+                const docCount =
+                  wb && Array.isArray(wb.docs)
+                    ? wb.docs.filter((d) => me.role === "admin" || d.visibility !== "admin").length
+                    : 0;
                 const prCount = (state.prPartners || []).filter((p) => p.eventId === ev.id).length;
 
                 const opsStats = [];
@@ -3059,6 +3253,7 @@
                 } else {
                   opsStats.push("Chưa phân công đầu việc");
                 }
+                if (docCount > 0) opsStats.push(`Tài liệu Drive: ${docCount} file`);
                 if (tlCount > 0) opsStats.push(`Kịch bản: ${tlCount} mốc giờ`);
                 if (prCount > 0) opsStats.push(`Khách mời/BGK: ${prCount}`);
 
@@ -3449,14 +3644,24 @@
   }
 
   // ---------- Form Modals (Heuristics #5, #6, #9: Smart Filtering, Date Bounds, Recovery) ----------
-  function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting, defaultOwnerId) {
+  function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting, defaultOwnerId, prefillFromDoc) {
     const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
+    const docPrefTeam =
+      prefillFromDoc && prefillFromDoc.doc && ["Event", "HR", "PR"].includes(prefillFromDoc.doc.team)
+        ? prefillFromDoc.doc.team
+        : "";
     const task = existing
       ? deepClone(existing)
       : {
           id: "",
-          title: prefillFromMeeting ? prefillFromMeeting.actionItem.text : "",
-          team: prefillFromMeeting ? prefillFromMeeting.actionItem.team || "PR" : defaultTeam || "Event",
+          title: prefillFromMeeting
+            ? prefillFromMeeting.actionItem.text
+            : prefillFromDoc && prefillFromDoc.doc
+            ? `Triển khai: ${prefillFromDoc.doc.title}`
+            : "",
+          team: prefillFromMeeting
+            ? prefillFromMeeting.actionItem.team || "PR"
+            : docPrefTeam || defaultTeam || "Event",
           audience: "person",
           assignees: prefillFromMeeting && prefillFromMeeting.actionItem.ownerId
             ? [prefillFromMeeting.actionItem.ownerId]
@@ -3465,11 +3670,21 @@
             : [],
           owner: prefillFromMeeting ? prefillFromMeeting.actionItem.ownerId || "" : defaultOwnerId || "",
           support: "",
-          due: prefillFromMeeting ? prefillFromMeeting.actionItem.due || "" : "",
+          due: prefillFromMeeting
+            ? prefillFromMeeting.actionItem.due || ""
+            : prefillFromDoc && prefillFromDoc.ev
+            ? prefillFromDoc.ev.date || ""
+            : "",
           priority: "Trung bình",
-          eventId: "",
+          eventId: prefillFromDoc && prefillFromDoc.ev ? prefillFromDoc.ev.id : "",
+          docUrl: prefillFromDoc && prefillFromDoc.doc ? prefillFromDoc.doc.url || "" : "",
+          outputUrl: "",
           status: "Chưa bắt đầu",
-          detail: prefillFromMeeting ? `Từ biên bản họp: ${prefillFromMeeting.meeting.title}` : "",
+          detail: prefillFromMeeting
+            ? `Từ biên bản họp: ${prefillFromMeeting.meeting.title}`
+            : prefillFromDoc && prefillFromDoc.doc && prefillFromDoc.doc.note
+            ? prefillFromDoc.doc.note
+            : "",
           progress: {},
         };
 
@@ -3482,7 +3697,7 @@
         <div class="form-stack">
           <div class="field">
             <label for="f-task-title">Tên công việc *</label>
-            <input id="f-task-title" required value="${esc(task.title)}" placeholder="VD: Chuẩn bị bàn check-in Onboarding Gen 6" />
+            <input id="f-task-title" required value="${esc(task.title)}" placeholder="VD: Viết kịch bản MC Giáng sinh trên Google Docs" />
           </div>
 
           <div class="form-two-col">
@@ -3515,6 +3730,21 @@
               </select>
             </div>
           </div>
+
+          <!-- Google Docs / Sheets Working File Link + Quick Event Doc Suggestions! -->
+          <div class="field">
+            <label for="f-task-doc-url">Link tài liệu làm việc (Google Docs / Google Sheets / Drive / Canva)</label>
+            <input id="f-task-doc-url" type="url" value="${esc(task.docUrl || "")}" placeholder="Dán link Google Docs hoặc Google Sheets để thành viên bấm mở làm việc..." />
+            <div id="f-task-doc-suggestions" class="gw-modal-doc-chips"></div>
+          </div>
+          ${
+            task.outputUrl
+              ? `<div style="padding:8px 11px;background:#E6F7EB;border:1.5px solid #1E8E3E;border-radius:8px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                   <span><strong>File kết quả thành viên đã nộp:</strong></span>
+                   <a href="${esc(task.outputUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm">Mở file bàn giao ↗</a>
+                 </div>`
+              : ""
+          }
 
           <div class="form-two-col">
             <div class="field">
@@ -3572,12 +3802,46 @@
           };
         }
         const teamSel = document.getElementById("f-task-team");
+        const evSel = document.getElementById("f-task-event");
+        const docUrlInp = document.getElementById("f-task-doc-url");
+        const docSugEl = document.getElementById("f-task-doc-suggestions");
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
         const tabsEl = document.getElementById("mp-task-tabs");
         const chipsEl = document.getElementById("mp-task-chips");
         const countEl = document.getElementById("mp-selected-count");
         const dueInp = document.getElementById("f-task-due");
+
+        function drawEventDocSuggestions() {
+          if (!docSugEl || !docUrlInp) return;
+          const selEvId = evSel ? evSel.value : "";
+          const wb = selEvId && state.eventWorkbooks ? state.eventWorkbooks[selEvId] : null;
+          const evDocs = wb && Array.isArray(wb.docs) ? wb.docs.filter((d) => d && d.url) : [];
+          if (evDocs.length === 0) {
+            docSugEl.innerHTML = "";
+            return;
+          }
+          docSugEl.innerHTML =
+            `<span style="font-size:11px;color:var(--ink-secondary);font-weight:700;">Chọn nhanh từ Kho sự kiện:</span>` +
+            evDocs
+              .slice(0, 6)
+              .map((d, i) => {
+                const dm = window.GDG_DATA.detectGoogleDocKind
+                  ? window.GDG_DATA.detectGoogleDocKind(d.url)
+                  : { short: "Link", cls: "gw-badge-doc" };
+                return `<button type="button" class="gw-sug-chip ${dm.cls}" data-doc-i="${i}">${esc(dm.short)}: ${esc(d.title)}</button>`;
+              })
+              .join("");
+          docSugEl.querySelectorAll("[data-doc-i]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const picked = evDocs[Number(btn.dataset.docI)];
+              if (picked) docUrlInp.value = picked.url;
+            });
+          });
+        }
+
+        drawEventDocSuggestions();
+        if (evSel) evSel.addEventListener("change", drawEventDocSuggestions);
 
         if (dueInp) {
           dueInp.addEventListener("click", () => {
@@ -3666,6 +3930,7 @@
           const priority = document.getElementById("f-task-priority").value;
           const status = document.getElementById("f-task-status").value;
           const eventId = document.getElementById("f-task-event").value;
+          const docUrl = (document.getElementById("f-task-doc-url").value || "").trim();
           const audience = audienceSel.value;
           const due = document.getElementById("f-task-due").value;
           const assignees = audience === "team" ? [] : Array.from(pickedSet);
@@ -3693,6 +3958,7 @@
               priority,
               status,
               eventId,
+              docUrl,
               audience,
               due,
               assignees,
@@ -3714,6 +3980,8 @@
               priority,
               status,
               eventId,
+              docUrl,
+              outputUrl: "",
               audience,
               due,
               assignees,
@@ -3750,21 +4018,37 @@
     if (!task) return;
     const currentStatus = getMemberEffectiveStatus(task, me);
     const memberStatuses = TASK_STATUSES.slice(0, 4);
+    const docMeta =
+      task.docUrl && window.GDG_DATA.detectGoogleDocKind
+        ? window.GDG_DATA.detectGoogleDocKind(task.docUrl)
+        : null;
 
     openModal(
-      "Cập nhật tiến độ công việc",
+      "Cập nhật tiến độ & Nộp link kết quả",
       `
         <div class="form-stack">
           <div style="padding:12px 14px;border-radius:var(--radius-px);background:#faf6ee;border:1.5px solid var(--ink);">
             <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
             <div style="font-weight:700;font-size:15px;margin-top:6px;">${esc(task.title)}</div>
             ${task.detail ? `<p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">${esc(task.detail)}</p>` : ""}
+            ${
+              task.docUrl && docMeta
+                ? `<div style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(30,35,45,0.2);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                     <span style="font-size:12px;font-weight:700;">Tài liệu làm việc Admin đính kèm:</span>
+                     <a href="${esc(task.docUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-yellow">${esc(docMeta.cta)}</a>
+                   </div>`
+                : ""
+            }
           </div>
           <div class="field">
             <label for="f-member-status">Trạng thái thực hiện của bạn</label>
             <select id="f-member-status">
               ${memberStatuses.map((st) => `<option value="${esc(st)}" ${currentStatus === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
             </select>
+          </div>
+          <div class="field">
+            <label for="f-member-output-url">Link file kết quả bàn giao (Google Docs / Sheets / Slide / Canva — nếu có)</label>
+            <input id="f-member-output-url" type="url" value="${esc(task.outputUrl || "")}" placeholder="Dán link Google Docs / Sheets sản phẩm của bạn..." />
           </div>
         </div>
       `,
@@ -3773,14 +4057,18 @@
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const nextStatus = document.getElementById("f-member-status").value;
+          const outUrl = (document.getElementById("f-member-output-url").value || "").trim();
           pushUndo(`Đã đổi trạng thái "${task.title}" sang ${nextStatus}`);
+          if (outUrl !== (task.outputUrl || "")) {
+            task.outputUrl = outUrl;
+          }
           if (task.audience === "team" || getTaskAssigneeIds(task).length > 1) {
             if (!task.progress) task.progress = {};
             task.progress[me.id] = nextStatus;
           } else {
             task.status = nextStatus;
           }
-          saveState();
+          saveState("Đã cập nhật tiến độ & link bàn giao!");
           mDialog.close();
           renderApp();
         };
@@ -3792,10 +4080,10 @@
     const existing = eventId ? state.events.find((ev) => ev.id === eventId) : null;
     const ev = existing
       ? deepClone(existing)
-      : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "", lockedForMembers: false };
+      : { name: "", date: "", endDate: "", status: "Chưa bắt đầu", type: "Key event", phase: "", note: "", url: "", driveFolderUrl: "", lockedForMembers: false };
 
     openModal(
-      existing ? "Cài đặt sự kiện & Quyền xem" : "Thêm sự kiện mới",
+      existing ? "Cài đặt sự kiện & Kho Drive" : "Thêm sự kiện mới",
       `
         <div class="form-stack">
           <div class="field">
@@ -3825,7 +4113,11 @@
             </div>
           </div>
           <div class="field">
-            <label for="f-ev-url">Link Google Sheet gốc (tùy chọn)</label>
+            <label for="f-ev-folder">Link Folder Google Drive tổng hợp của sự kiện (tùy chọn)</label>
+            <input id="f-ev-folder" type="url" value="${esc(ev.driveFolderUrl || "")}" placeholder="https://drive.google.com/drive/folders/..." />
+          </div>
+          <div class="field">
+            <label for="f-ev-url">Link Masterplan / Google Sheet chính (tùy chọn)</label>
             <input id="f-ev-url" type="url" value="${esc(ev.url)}" placeholder="https://docs.google.com/spreadsheets/d/..." />
           </div>
           <div class="field">
@@ -3865,8 +4157,8 @@
           const endDate = endInp.value || date;
           const status = document.getElementById("f-ev-status").value;
           const phase = document.getElementById("f-ev-phase").value.trim();
-          const urlInp = document.getElementById("f-ev-url");
-          const url = urlInp.value.trim();
+          const driveFolderUrl = (document.getElementById("f-ev-folder").value || "").trim();
+          const url = (document.getElementById("f-ev-url").value || "").trim();
           const note = document.getElementById("f-ev-note").value.trim();
           const lockedForMembers = document.getElementById("f-ev-locked").checked;
           const errEl = document.getElementById("form-error");
@@ -3883,24 +4175,12 @@
             endInp.focus();
             return;
           }
-          if (url && !SHEET_URL_RE.test(url)) {
-            errEl.innerHTML = `Link Sheet chưa đúng định dạng <code>https://docs.google.com/spreadsheets/d/...</code>. <button type="button" id="clear-bad-url" class="text-link-btn" style="color:var(--g-red-ink);margin-left:6px;">Xóa link lỗi</button>`;
-            errEl.classList.remove("hidden");
-            const fixBtn = document.getElementById("clear-bad-url");
-            if (fixBtn) {
-              fixBtn.onclick = () => {
-                urlInp.value = "";
-                errEl.classList.add("hidden");
-              };
-            }
-            return;
-          }
 
           pushUndo(existing ? `Đã cập nhật sự kiện "${name}"` : `Đã thêm sự kiện "${name}"`);
           if (existing) {
-            Object.assign(existing, { name, date, endDate, status, phase, url, note, lockedForMembers });
+            Object.assign(existing, { name, date, endDate, status, phase, driveFolderUrl, url, note, lockedForMembers });
           } else {
-            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, url, note, lockedForMembers };
+            const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, driveFolderUrl, url, note, lockedForMembers };
             state.events.push(newEv);
             state.eventWorkbooks[newEv.id] = createDefaultEventWorkbook(newEv);
           }
@@ -4202,6 +4482,10 @@
       bindActionButtons,
       openTaskModalFromAction: (meeting, actionItem) => {
         showAdminTaskModal(me, null, actionItem.team || "PR", { meeting, actionItem });
+      },
+      openTaskModalFromDoc: (evObj, docItem) => {
+        const tm = docItem && ["Event", "HR", "PR"].includes(docItem.team) ? docItem.team : "Event";
+        showAdminTaskModal(me, null, tm, null, "", { ev: evObj, doc: docItem });
       },
     };
   }
