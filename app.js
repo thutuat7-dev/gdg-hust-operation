@@ -331,7 +331,9 @@
     }
     if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
       const cur = getCurrentUser();
-      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", false);
+      if (!cur || !cur.isTester) {
+        window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", false);
+      }
     }
     flashSyncStatus(window.GDG_CLOUD && window.GDG_CLOUD.isConnected() ? "Đồng bộ Live" : "Đã lưu");
     if (toastMessage) {
@@ -479,7 +481,7 @@
   }
 
   function getVisibleTasks(me) {
-    if (me.role === "admin") return state.tasks;
+    if (me.role === "admin" || me.canViewAllTeams) return state.tasks;
     return state.tasks.filter(
       (t) =>
         getTaskAssigneeIds(t).includes(me.id) ||
@@ -846,7 +848,7 @@
     if (base === "mine") return { route: "mine", sub };
     if (["home", "events"].includes(base)) return { route: base, sub: "" };
     if (base === "meetings") {
-      if (me.role === "admin" || me.team === "PR") {
+      if (me.role === "admin" || me.team === "PR" || me.canViewAllTeams) {
         filters.prTab = "meetings";
         return { route: "PR", sub: "meetings" };
       }
@@ -859,7 +861,7 @@
       return me.role === "admin" ? { route: base, sub } : { route: "home", sub: "" };
     }
     if (["HR", "PR", "Event"].includes(base)) {
-      if (me.role === "admin" || me.team === base) {
+      if (me.role === "admin" || me.team === base || me.canViewAllTeams) {
         if (base === "HR" && (sub === "keeptrack" || sub === "tasks")) filters.hrTab = sub;
         if (base === "PR" && (sub === "partners" || sub === "meetings" || sub === "tasks")) filters.prTab = sub;
         if (base === "Event" && (sub === "workspaces" || sub === "tasks")) filters.eventTeamTab = sub;
@@ -881,6 +883,17 @@
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
         { route: "people", href: "#people", label: "Thành viên", colorKey: "people" },
+      ];
+    }
+
+    if (me.canViewAllTeams) {
+      return [
+        { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "Event", href: "#Event/workspaces", label: "Event", dot: "dot-blue", colorKey: "Event" },
+        { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
+        { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
+        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
@@ -1194,7 +1207,12 @@
   function renderProfilePopover(me) {
     const trigger = document.getElementById("profile-menu-btn");
     const pop = document.getElementById("profile-popover");
-    const roleLabel = me.role === "admin" ? "Admin Operation" : `Mảng ${me.team} · Gen ${me.gen}`;
+    const roleLabel =
+      me.role === "admin"
+        ? "Admin Operation"
+        : me.isTester
+        ? "Tester · Xem 3 Mảng"
+        : `Mảng ${me.team} · Gen ${me.gen}`;
     const avatarBg =
       me.role === "admin"
         ? "var(--g-yellow-card)"
@@ -1355,37 +1373,154 @@
     renderProfilePopover(me);
   }
 
-  // ---------- Pixel-Framed Login View: Direct Google Sign-In (Whitelist Only, Zero Public Registration) ----------
+  // ---------- Pixel-Framed Login View: Gmail/Tester Form + Direct Google Sign-In ----------
   function renderLoginView() {
     renderHeader(null, "login");
     const appEl = document.getElementById("app");
 
     appEl.innerHTML = `
       <div class="login-shell">
-        <section class="login-box" aria-labelledby="login-heading" style="max-width:410px;padding:24px 28px 26px;">
-          <div class="login-head" style="gap:14px;margin-bottom:22px;">
+        <section class="login-box" aria-labelledby="login-heading" style="max-width:420px;padding:24px 28px 26px;">
+          <div class="login-head" style="gap:13px;margin-bottom:18px;">
             <img src="assets/brand.svg" alt="Google Developer Groups On Campus · HUST" style="height:20px;width:auto;opacity:0.95;" />
             ${ART.loginClubScene()}
             ${ART.loginDoodleBadge()}
             <h1 id="login-heading" class="login-title" style="margin:0;font-size:23px;font-weight:800;letter-spacing:0.01em;">operation</h1>
           </div>
 
-          <div class="form-stack" style="gap:12px;">
+          <form id="secure-login-form" class="form-stack" novalidate style="gap:11px;">
+            <div class="field">
+              <label for="login-gmail-input">Gmail / Tài khoản</label>
+              <input
+                id="login-gmail-input"
+                name="email"
+                type="text"
+                autocomplete="username"
+                placeholder="tenban@gmail.com"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="login-password-input">Mật khẩu</label>
+              <div class="pw-wrap">
+                <input
+                  id="login-password-input"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Nhập mật khẩu..."
+                  required
+                />
+                <button id="toggle-login-pw" type="button" class="pw-eye-btn" aria-label="Hiện hoặc ẩn mật khẩu">${ICONS.eye}</button>
+              </div>
+            </div>
+
             <div id="login-error" class="form-alert hidden" role="alert"></div>
 
-            <button id="google-login-btn" type="button" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;justify-content:center;gap:10px;">
-              ${ART.googleGIcon()}
-              <span id="google-login-label">Đăng nhập bằng Google</span>
+            <button id="login-submit-btn" type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14.5px;justify-content:center;gap:8px;margin-top:2px;">
+              <span id="login-submit-label">Đăng nhập</span>
               ${ICONS.arrowRight}
             </button>
-          </div>
+
+            <div style="display:flex;align-items:center;gap:10px;margin:2px 0;">
+              <span style="flex:1;border-top:1.5px dashed rgba(30,35,45,0.2);"></span>
+              <span style="font-size:11.5px;font-weight:700;color:var(--ink-muted);">hoặc</span>
+              <span style="flex:1;border-top:1.5px dashed rgba(30,35,45,0.2);"></span>
+            </div>
+
+            <button id="google-login-btn" type="button" class="btn btn-subtle" style="width:100%;height:42px;font-size:14px;justify-content:center;gap:9px;background:#FFFFFF;border:2px solid var(--ink);box-shadow:2.5px 2.5px 0 var(--ink);">
+              ${ART.googleGIcon()}
+              <span id="google-login-label">Đăng nhập bằng Google</span>
+            </button>
+          </form>
         </section>
       </div>
     `;
 
+    const pwInput = document.getElementById("login-password-input");
+    const togglePwBtn = document.getElementById("toggle-login-pw");
+    togglePwBtn.addEventListener("click", () => {
+      const isText = pwInput.type === "text";
+      pwInput.type = isText ? "password" : "text";
+      togglePwBtn.innerHTML = isText ? ICONS.eye : ICONS.eyeOff;
+    });
+
+    const errBox = document.getElementById("login-error");
+    const submitBtn = document.getElementById("login-submit-btn");
+    const submitLabel = document.getElementById("login-submit-label");
     const googleBtn = document.getElementById("google-login-btn");
     const googleLabel = document.getElementById("google-login-label");
-    const errBox = document.getElementById("login-error");
+
+    function completeSignedInUser(found) {
+      sessionStorage.setItem(STORAGE_KEY, found.id);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_e) {}
+      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+        window.GDG_OFFICE.resetOfficeEntrance();
+      }
+      window.location.hash = "#home";
+      showToast(`Xin chào ${found.name}!`);
+      renderApp();
+    }
+
+    document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById("login-gmail-input");
+      let rawUser = emailInput.value.trim().toLowerCase();
+      const pwVal = pwInput.value;
+
+      if (!rawUser) {
+        errBox.textContent = "Hãy điền địa chỉ Gmail hoặc tài khoản.";
+        errBox.classList.remove("hidden");
+        emailInput.focus();
+        return;
+      }
+      if (!pwVal) {
+        errBox.textContent = "Hãy nhập mật khẩu.";
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
+
+      // Support short `tester` or `tester@gmail.com` alias -> `tester@gdghust.vn`
+      const authEmail =
+        rawUser === "tester" || rawUser === "tester@gmail.com"
+          ? "tester@gdghust.vn"
+          : rawUser;
+
+      errBox.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitLabel.textContent = "Đang đăng nhập...";
+
+      const inputHash = await hashPassword(pwVal);
+      const authResult =
+        window.GDG_CLOUD && window.GDG_CLOUD.signInMember
+          ? await window.GDG_CLOUD.signInMember(authEmail, pwVal, inputHash)
+          : { ok: false, code: "OFFLINE" };
+
+      submitBtn.disabled = false;
+      submitLabel.textContent = "Đăng nhập";
+
+      if (!authResult.ok) {
+        errBox.textContent =
+          authResult.code === "TOO_MANY_ATTEMPTS"
+            ? "Nhập sai quá nhiều lần, vui lòng đợi ít phút hoặc dùng nút Đăng nhập bằng Google."
+            : "Tài khoản hoặc mật khẩu chưa chính xác (hoặc dùng nút Đăng nhập bằng Google bên dưới).";
+        errBox.classList.remove("hidden");
+        pwInput.focus();
+        return;
+      }
+
+      const found = findAccountByEmail(authEmail);
+      if (!found || !found.active) {
+        errBox.textContent = "Tài khoản này chưa được cấp quyền hoặc đang tạm khóa.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      completeSignedInUser(found);
+    });
 
     googleBtn.addEventListener("click", async () => {
       errBox.classList.add("hidden");
@@ -1426,17 +1561,7 @@
         errBox.classList.remove("hidden");
         return;
       }
-
-      sessionStorage.setItem(STORAGE_KEY, found.id);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (_e) {}
-      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-        window.GDG_OFFICE.resetOfficeEntrance();
-      }
-      window.location.hash = "#home";
-      showToast(`Xin chào ${found.name}!`);
-      renderApp();
+      completeSignedInUser(found);
     });
   }
 
@@ -1790,7 +1915,9 @@
       let list = getVisibleTasks(me);
 
       if (route === "mine") {
-        list = list.filter((t) => isAssignedTo(t, me) && (me.role === "admin" || t.team === me.team));
+        list = me.canViewAllTeams
+          ? list.filter((t) => t.audience === "team")
+          : list.filter((t) => isAssignedTo(t, me) && (me.role === "admin" || t.team === me.team));
       } else if (isTeamRoute) {
         list = list.filter((t) => t.team === route);
       }

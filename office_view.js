@@ -476,7 +476,9 @@
       DEPT_SLOTS[tm].forEach((s) => pushSlot(s, byId[s.personId], tm));
     });
 
-    const extraPeople = people.filter((p) => !FIXED_CORE_IDS.has(p.id));
+    const extraPeople = people.filter(
+      (p) => !FIXED_CORE_IDS.has(p.id) && (!p.isTester || me.id === p.id || onlineSet.has(p.id))
+    );
     extraPeople.forEach((p, idx) => {
       const baseSeat = GEN6_BASE_SEATS[idx] || {
         code: `G6-0${idx + 1}`,
