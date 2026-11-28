@@ -11266,3 +11266,26 @@ a.gw-badge:hover {
   background: #FDE047;
 }
 
+/* ---------- v36.1: Strict Horizontal Table Scroll Containment ---------- */
+.page-shell {
+  max-width: 1360px;
+}
+.app-shell,
+.open-dossier-shell,
+.folder-stage-box,
+.dossier-open-stage,
+.sheet-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.open-dossier-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+
