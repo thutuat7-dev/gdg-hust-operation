@@ -664,7 +664,13 @@
     }
 
     function drawSpriteCrisp(img, dx, dy, dw, dh) {
-      if (!img || !img.complete || !img.naturalWidth) return;
+      if (!img) return;
+      const isCanvas = typeof img.getContext === "function";
+      if (isCanvas) {
+        if (!img.width || !img.height) return;
+      } else if (!img.complete || !img.naturalWidth) {
+        return;
+      }
       g.save();
       g.imageSmoothingEnabled = false;
       g.drawImage(img, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
@@ -1113,21 +1119,10 @@
 
       const peersList = deskRecords.filter((r) => r.person.id !== me.id);
       const showAssign = Boolean(targetRec && me.role === "admin" && runtime.assignOpenForCode === targetRec.code);
-
-      const voiceState =
-        window.GDG_CLOUD && typeof window.GDG_CLOUD.getVoiceState === "function"
-          ? window.GDG_CLOUD.getVoiceState()
-          : { micOn: false, targetPersonId: "", needsAudioUnlock: false, activeSpeakers: [] };
-
-      const micActive = Boolean(voiceState.micOn);
       const peersOnlineKey = peersList.map((r) => `${r.code}:${r.isOnline ? 1 : 0}`).join(",");
       const nextDockSig = [
         targetRec ? targetRec.code : "",
         showAssign ? "1" : "0",
-        micActive ? "1" : "0",
-        String(voiceState.connectedPeers || 0),
-        voiceState.targetPersonId || "",
-        voiceState.needsAudioUnlock ? "1" : "0",
         peersOnlineKey,
       ].join("|");
 
@@ -1136,27 +1131,7 @@
       }
       lastBottomDockSig = nextDockSig;
 
-      const peerHearBadge =
-        micActive && voiceState.connectedPeers > 0 ? ` (${voiceState.connectedPeers} nghe)` : "";
-      let micBtnLabel = targetPerson ? `Gọi ${targetShort}` : "Bật Mic";
-      if (micActive) {
-        if (voiceState.targetPersonId) {
-          const calledRec = deskRecords.find((r) => r.person.id === voiceState.targetPersonId);
-          micBtnLabel = `Đang gọi ${calledRec ? shortNameOf(calledRec.person) : ""}${peerHearBadge} · Tắt`;
-        } else {
-          micBtnLabel = `Mic phòng${peerHearBadge} · Tắt`;
-        }
-      }
-
       miniDock.innerHTML = `
-        ${
-          voiceState.needsAudioUnlock
-            ? `<button type="button" id="md-unlock-audio" class="px-audio-unlock-banner">
-                 <img src="assets/club/mail.png" alt="" class="px-art" style="height:14px;width:auto;" />
-                 <span>Đồng đội đang bật Mic nói — Bấm để bật loa nghe ngay!</span>
-               </button>`
-            : ""
-        }
         ${
           showAssign
             ? `<form id="md-assign-form" class="px-md-assign-pop">
@@ -1188,7 +1163,7 @@
             }
           </div>
 
-          <!-- Wave Greeting (Room-wide or Private) -->
+          <!-- 3 Kept Club Pixel Actions: Chào tất cả · Tung hoa · Nhảy -->
           <button type="button" class="px-md-btn px-md-wave-btn" id="md-btn-wave" title="${
             targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả mọi người"
           }">
@@ -1196,7 +1171,6 @@
             <span>${targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả"}</span>
           </button>
 
-          <!-- 4 Playful Club Pixel Actions (Zero Emojis!) -->
           <div class="px-md-actions-group" role="group" aria-label="Hành động vui">
             <button type="button" class="px-md-btn px-md-act" id="md-act-yay" title="Tung hoa chúc mừng">
               <img src="assets/club/hooray.png" alt="" class="px-art" style="height:14px;width:auto;" />
@@ -1205,14 +1179,6 @@
             <button type="button" class="px-md-btn px-md-act" id="md-act-dance" title="Nhảy vui vẻ">
               <img src="assets/club/char_stand.png" alt="" class="px-art" style="height:14px;width:auto;" />
               <span>Nhảy</span>
-            </button>
-            <button type="button" class="px-md-btn px-md-act" id="md-act-tea" title="Mời trà & chill nhạc">
-              <img src="assets/club/disk.png" alt="" class="px-art" style="height:14px;width:auto;" />
-              <span>Mời trà</span>
-            </button>
-            <button type="button" class="px-md-btn px-md-act" id="md-act-rush" title="Cổ vũ chạy deadline">
-              <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:14px;width:auto;" />
-              <span>Chạy ĐL</span>
             </button>
           </div>
 
@@ -1226,26 +1192,6 @@
             />
             <button type="submit" class="px-md-send">Gửi</button>
           </form>
-
-          <!-- Live WebRTC Voice Mic Button + Real-Time Volume Meter -->
-          <button
-            type="button"
-            class="px-md-btn px-md-mic ${micActive ? "is-live" : ""}"
-            id="md-btn-mic"
-            title="${micActive ? "Bấm để tắt Micro" : "Bật Micro nói chuyện trực tiếp để trao đổi / giao việc"}"
-          >
-            <svg width="12" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true">
-              <rect x="4" y="1" width="4" height="7" rx="2" fill="currentColor"/>
-              <path d="M2 6.5C2 8.7 3.8 10.5 6 10.5C8.2 10.5 10 8.7 10 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-              <path d="M6 10.6V13M3.8 13H8.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-            ${
-              micActive
-                ? `<span class="px-mic-meter" aria-hidden="true"><i id="md-mic-meter-fill" style="height:28%;"></i></span>`
-                : ""
-            }
-            <span>${esc(micBtnLabel)}</span>
-          </button>
 
           ${
             targetRec && me.role === "admin"
@@ -1264,16 +1210,6 @@
       }
       if (chatInp && options.focusChat) {
         chatInp.focus();
-      }
-
-      const unlockBtn = document.getElementById("md-unlock-audio");
-      if (unlockBtn) {
-        unlockBtn.onclick = () => {
-          if (window.GDG_CLOUD && window.GDG_CLOUD.unlockBlockedAudio) {
-            window.GDG_CLOUD.unlockBlockedAudio();
-          }
-          renderBottomDock({ force: true });
-        };
       }
 
       const targetSel = document.getElementById("md-target-select");
@@ -1324,22 +1260,6 @@
         };
       }
 
-      const actTea = document.getElementById("md-act-tea");
-      if (actTea) {
-        actTea.onclick = () => {
-          const txt = targetPerson ? `Mời ${targetShort} tách trà chiều nha!` : "Mời cả phòng tách trà tỉnh táo nha!";
-          emitMyActionOrChat(txt, "hello", 1400, targetPerson);
-        };
-      }
-
-      const actRush = document.getElementById("md-act-rush");
-      if (actRush) {
-        actRush.onclick = () => {
-          const txt = targetPerson ? `Cùng chạy deadline nào ${targetShort}!` : "Tập trung chạy deadline cháy máy nào!";
-          emitMyActionOrChat(txt, "hooray", 1500, targetPerson);
-        };
-      }
-
       const chatForm = document.getElementById("md-chat-form");
       if (chatForm) {
         chatForm.onsubmit = (e) => {
@@ -1350,34 +1270,6 @@
           inp.value = "";
           emitMyActionOrChat(msg, runtime.mePose === "sit" ? "sit" : "hello", 1100, targetPerson);
           inp.focus();
-        };
-      }
-
-      const btnMic = document.getElementById("md-btn-mic");
-      if (btnMic) {
-        btnMic.onclick = async () => {
-          if (!window.GDG_CLOUD || typeof window.GDG_CLOUD.toggleVoiceMic !== "function") return;
-          if (micActive) {
-            window.GDG_CLOUD.stopVoiceMic();
-            if (ctx.showToast) ctx.showToast("Đã tắt Micro.");
-            renderBottomDock({ force: true });
-            return;
-          }
-          const res = await window.GDG_CLOUD.toggleVoiceMic(
-            me.id,
-            shortNameOf(me),
-            targetPerson ? targetPerson.id : ""
-          );
-          if (!res || !res.ok) {
-            if (ctx.showToast) ctx.showToast((res && res.message) || "Chưa bật được Micro.");
-          } else if (ctx.showToast) {
-            ctx.showToast(
-              targetPerson
-                ? `Đang bật Mic gọi trực tiếp ${targetShort} (người online sẽ nghe thấy giọng bạn)!`
-                : "Đang bật Mic nói với cả phòng!"
-            );
-          }
-          renderBottomDock({ force: true });
         };
       }
 
@@ -1625,75 +1517,99 @@
       });
     }
 
-    // 2. CUTE PERSONALIZED CLUB PIXEL NOTE WINDOW (`BẢNG VIỆC & THÔNG BÁO` — 0 Emojis, 0 Helper Text!)
+    // 2. WOOD-FRAMED CORKBOARD TASK PINBOARD (`BẢNG GHIM THÔNG BÁO & ĐẦU VIỆC` — Images 1 & 2!)
     function renderClubPixelNote() {
-      const zk = getZoneKey(me);
-      const pal = ZONE_PALETTES[zk] || ZONE_PALETTES.Event;
       const myTasks = getTasksForPerson(state, me);
       const visibleTasks =
-        me.role === "admin"
-          ? (state.tasks || []).filter(isOpenTask).slice(0, 8)
-          : myTasks.slice(0, 8);
+        me.role === "admin" || me.canViewAllTeams
+          ? (state.tasks || []).filter(isOpenTask).slice(0, 9)
+          : myTasks.slice(0, 9);
+
+      const noteThemes = [
+        { cls: "ck-note-yellow", pinCls: "ck-pin-red", tilt: "-2.1deg", fastType: "pin" },
+        { cls: "ck-note-gingham", pinCls: "ck-tape-cream", tilt: "1.6deg", fastType: "tape" },
+        { cls: "ck-note-mint", pinCls: "ck-pin-blue", tilt: "-1.3deg", fastType: "pin" },
+        { cls: "ck-note-lined", pinCls: "ck-clip-brass", tilt: "1.8deg", fastType: "clip" },
+        { cls: "ck-note-pink", pinCls: "ck-pin-green", tilt: "-1.7deg", fastType: "pin" },
+        { cls: "ck-note-cream", pinCls: "ck-pin-yellow", tilt: "1.4deg", fastType: "pin" },
+      ];
+
+      const cornerStickers = [
+        "assets/club/c7-yellow.png",
+        "assets/club/disk.png",
+        "assets/club/b1-blue.png",
+        "assets/club/sandglass.png",
+        "assets/club/cat.png",
+        "assets/club/library-green.png",
+      ];
+
+      function computeTaskWorkHref(t) {
+        if (me.role === "admin") return "#tasks";
+        if (me.canViewAllTeams) return `#${t.team || "Event"}/tasks`;
+        return "#mine";
+      }
 
       boardOverlay.innerHTML = `
         <div class="px-board-backdrop" id="px-ov-bg"></div>
-        <div class="px-note-win" style="--note-head:${pal.noteHeader};--note-accent:${pal.accentHex};">
-          <!-- Pixel OS Tab Header -->
-          <div class="px-note-titlebar">
-            <div class="px-note-tab">
-              <img src="assets/club/files.png" alt="" class="px-art" style="height:16px;width:auto;" />
-              <span>NOTE · ${esc(shortNameOf(me).toUpperCase())}</span>
+        <div class="ck-corkboard-frame" role="region" aria-label="Bảng ghim thông báo và công việc">
+          <div class="ck-cork-surface">
+            <!-- Decorative Die-Cut Club Pixel Stickers Pinned Around Edges -->
+            <div class="ck-deco-sticker ck-deco-tl" aria-hidden="true">
+              <img src="assets/club/b1-blue.png" alt="" class="px-art" />
             </div>
-            <div class="px-win-squares" aria-hidden="true">
-              <i style="background:#428EFF"></i>
-              <i style="background:#FF5145"></i>
-              <i style="background:#FFBB00"></i>
-              <i style="background:#3EBC5C"></i>
+            <div class="ck-deco-sticker ck-deco-tr" aria-hidden="true">
+              <img src="assets/club/cat.png" alt="" class="px-art" />
             </div>
-            <button type="button" class="px-win-x" id="px-ov-close" aria-label="Đóng">X</button>
-          </div>
+            <div class="ck-deco-sticker ck-deco-bl" aria-hidden="true">
+              <img src="assets/club/disk.png" alt="" class="px-art" />
+            </div>
+            <div class="ck-deco-sticker ck-deco-br" aria-hidden="true">
+              <img src="assets/club/c7-yellow.png" alt="" class="px-art" />
+            </div>
 
-          <div class="px-note-body">
-            <!-- Decorative Club Pixel Stickers -->
-            <div class="px-note-deco-strip">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <img src="assets/club/doc.png" alt="" class="px-art" style="height:22px;" />
-                <strong style="font-size:16px;">Bảng Việc (${visibleTasks.length})</strong>
+            <!-- Close Pin Button -->
+            <button type="button" class="ck-close-btn" id="px-ov-close" aria-label="Đóng bảng ghim">×</button>
+
+            <!-- Top Brass Bulldog-Clipped Header Poster + Quick Pin Form -->
+            <div class="ck-top-row">
+              <div class="ck-clipped-banner">
+                <span class="ck-brass-bulldog" aria-hidden="true"></span>
+                <div class="ck-banner-kicker">
+                  <i style="background:#428EFF"></i><i style="background:#FF5145"></i><i style="background:#FFBB00"></i><i style="background:#3EBC5C"></i>
+                  <span>GDG-HUST PINBOARD</span>
+                </div>
+                <h2 class="ck-banner-title">BẢNG GHIM VIỆC &amp; THÔNG BÁO</h2>
+                <div class="ck-banner-sub">Bấm vào từng tờ giấy note để nhảy thẳng tới chỗ làm việc (${visibleTasks.length} đầu việc đang mở)</div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;" aria-hidden="true">
-                <img src="assets/club/disk.png" alt="" class="px-art" style="height:20px;" />
-                <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:20px;" />
-                <img src="assets/club/mouse.png" alt="" class="px-art" style="height:20px;" />
-              </div>
+
+              <form id="px-note-add-form" class="ck-quick-pin-card">
+                <span class="ck-tape-strip" aria-hidden="true"></span>
+                <label for="px-note-inp" class="ck-quick-lbl">GHIM NHANH VIỆC MỚI</label>
+                <div class="ck-quick-row">
+                  <input id="px-note-inp" type="text" required placeholder="Nhập tên đầu việc cần ghim..." />
+                  <button type="submit" class="ck-pin-submit">+ Ghim</button>
+                </div>
+              </form>
             </div>
 
-            <form id="px-note-add-form" class="px-note-add-row">
-              <input id="px-note-inp" type="text" required placeholder="+ Thêm đầu việc mới..." />
-              <button type="submit" class="px-note-submit">
-                <img src="assets/club/hand_cursor.png" alt="" class="px-art" style="height:14px;" />
-                <span>Ghim</span>
-              </button>
-            </form>
-
-            <div class="px-note-list">
+            <!-- Pinned Sticky Notes Grid (Each Task = 1 Tactile Sticky Note!) -->
+            <div class="ck-notes-grid">
               ${
                 visibleTasks.length === 0
-                  ? `<div class="px-note-empty">
-                       <img src="assets/club/hooray.png" alt="" class="px-art" style="height:28px;" />
-                       <span>Đã hoàn thành hết đầu việc!</span>
+                  ? `<div class="ck-empty-sheet">
+                       <span class="ck-brass-bulldog" aria-hidden="true"></span>
+                       <img src="assets/club/hooray.png" alt="" class="px-art" style="height:36px;width:auto;" />
+                       <strong>Bảng ghim đang sạch việc!</strong>
+                       <span>Bạn đã hoàn thành toàn bộ đầu việc được giao.</span>
                      </div>`
                   : visibleTasks
-                      .map((t) => {
+                      .map((t, idx) => {
+                        const th = noteThemes[idx % noteThemes.length];
+                        const miniSticker = cornerStickers[idx % cornerStickers.length];
                         const st =
                           me.role === "member" && t.progress && t.progress[me.id]
                             ? t.progress[me.id]
                             : t.status;
-                        const icoSrc =
-                          st === "Đang làm"
-                            ? "assets/club/sandglass2.png"
-                            : st === "Bị chặn"
-                            ? "assets/club/map.png"
-                            : "assets/club/doc2.png";
                         const tPal = ZONE_PALETTES[t.team] || ZONE_PALETTES.Event;
                         const assigneeText =
                           t.audience === "team"
@@ -1703,31 +1619,65 @@
                                 .filter(Boolean)
                                 .map((p) => shortNameOf(p))
                                 .join(", ");
+                        const workHref = computeTaskWorkHref(t);
+                        const evObj = t.eventId ? (state.events || []).find((e) => e.id === t.eventId) : null;
+
+                        const fastenerHtml =
+                          th.fastType === "tape"
+                            ? `<span class="ck-washi-top" aria-hidden="true"></span>`
+                            : th.fastType === "clip"
+                            ? `<span class="ck-binder-top" aria-hidden="true"></span>`
+                            : `<span class="ck-thumbtack ${th.pinCls}" aria-hidden="true"></span>`;
+
                         return `
-                          <div class="px-note-card" style="border-left:4px solid ${tPal.accentHex};">
-                            <img src="${icoSrc}" alt="" class="px-art" style="height:20px;width:auto;flex-shrink:0;" />
-                            <div class="px-note-card-main">
-                              <div class="px-note-card-title">${esc(t.title)}</div>
-                              <div class="px-note-card-sub">
-                                <span class="badge ${tPal.badgeCls}">${esc(t.team)}</span>
-                                ${assigneeText ? `<span>· ${esc(assigneeText)}</span>` : ""}
-                                ${t.due ? `<span>· ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
-                                ${
-                                  t.docUrl
-                                    ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-doc" style="margin-left:4px;">Mở file ↗</a>`
-                                    : ""
-                                }
-                              </div>
-                            </div>
-                            <button type="button" class="px-note-st-btn ${st === "Đang làm" ? "is-doing" : ""}" data-cycle-tid="${esc(t.id)}">
-                              ${esc(st)}
-                            </button>
+                          <article
+                            class="ck-sticky-note ${th.cls}"
+                            style="--ck-tilt:${th.tilt};--ck-dept:${tPal.accentHex};"
+                            data-jump-href="${esc(workHref)}"
+                            data-jump-tid="${esc(t.id)}"
+                            tabindex="0"
+                            role="link"
+                            title="Bấm để mở trang làm việc cho đầu việc này"
+                          >
+                            ${fastenerHtml}
                             ${
                               me.role === "admin"
-                                ? `<button type="button" class="px-note-del-btn" data-del-tid="${esc(t.id)}" title="Xóa đầu việc này">×</button>`
+                                ? `<button type="button" class="ck-note-del" data-del-tid="${esc(t.id)}" title="Gỡ tờ note này">×</button>`
                                 : ""
                             }
-                          </div>
+
+                            <div class="ck-note-meta-top">
+                              <span class="ck-dept-pill" style="background:${tPal.chipBg};color:#18191C;border-color:${tPal.accentHex};">${esc(t.team)}</span>
+                              ${t.due ? `<span class="ck-due-tag">Hạn ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
+                            </div>
+
+                            <h3 class="ck-note-title">${esc(t.title)}</h3>
+
+                            <div class="ck-note-who">
+                              ${assigneeText ? `<span>Phụ trách: <strong>${esc(assigneeText)}</strong></span>` : ""}
+                              ${evObj ? `<span class="ck-ev-line">Sự kiện: ${esc(evObj.name)}</span>` : ""}
+                            </div>
+
+                            <div class="ck-note-footer">
+                              <button
+                                type="button"
+                                class="ck-st-chip ${st === "Đang làm" ? "is-doing" : ""}"
+                                data-cycle-tid="${esc(t.id)}"
+                                title="Đổi nhanh tiến độ"
+                              >${esc(st)}</button>
+
+                              <div class="ck-note-links">
+                                ${
+                                  t.docUrl
+                                    ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="ck-doc-chip" data-stop-jump="1">File ↗</a>`
+                                    : ""
+                                }
+                                <span class="ck-go-work">Vào làm →</span>
+                              </div>
+                            </div>
+
+                            <img src="${miniSticker}" alt="" class="px-art ck-note-mini-sticker" aria-hidden="true" />
+                          </article>
                         `;
                       })
                       .join("")
@@ -1739,6 +1689,27 @@
 
       document.getElementById("px-ov-bg").onclick = closeOverlay;
       document.getElementById("px-ov-close").onclick = closeOverlay;
+
+      // Stop propagation on direct Google Doc/Sheet chip so it opens in a new tab cleanly
+      boardOverlay.querySelectorAll("[data-stop-jump]").forEach((linkEl) => {
+        linkEl.addEventListener("click", (e) => e.stopPropagation());
+      });
+
+      // Clicking a Sticky Note jumps straight to the Task Workspace!
+      boardOverlay.querySelectorAll("[data-jump-href]").forEach((cardEl) => {
+        const go = () => {
+          const href = cardEl.dataset.jumpHref || "#mine";
+          closeOverlay();
+          window.location.hash = href;
+        };
+        cardEl.addEventListener("click", go);
+        cardEl.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            go();
+          }
+        });
+      });
 
       boardOverlay.querySelectorAll("[data-del-tid]").forEach((delBtn) => {
         delBtn.onclick = (e) => {
@@ -1789,7 +1760,8 @@
       };
 
       boardOverlay.querySelectorAll("[data-cycle-tid]").forEach((btn) => {
-        btn.onclick = () => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
           const task = (state.tasks || []).find((t) => t.id === btn.dataset.cycleTid);
           if (!task) return;
           const cur =
@@ -3204,24 +3176,28 @@
         g.stroke();
       });
 
-      // (iv) Framed Kanban Sticky-Note Board `BẢNG VIỆC & THÔNG BÁO` (`gx = 11.0..15.35`, Reference Image 1!)
-      drawRightWallQuad(11.0, 15.35, 34, 110, "#FFFFFF", DARK_EDGE, 1.5);
-      drawRightWallQuad(11.0, 15.35, 92, 110, "#DCEBFF", DARK_EDGE, 1.1);
-      drawOnRightWall(13.18, 100, () => {
-        g.fillStyle = "#103F96";
-        g.font = "900 10px 'Google Sans', sans-serif";
+      // (iv) Wood-Framed Corkboard Pinboard `BẢNG GHIM VIỆC` (`gx = 11.0..15.35`, Matching Images 1 & 2!)
+      drawRightWallQuad(10.95, 15.40, 32, 112, "#E3BC84", DARK_EDGE, 1.5);
+      drawRightWallQuad(11.12, 15.23, 37, 107, "#C89B68", "#8B5E34", 1.1);
+      // Center Clipped White Sheet ("STUDY WEEK / BOARD" style from Image 1!)
+      drawRightWallQuad(12.62, 13.78, 43, 100, "#FFFDF7", DARK_EDGE, 1.0);
+      drawRightWallQuad(12.62, 13.78, 86, 100, "#FFE078", DARK_EDGE, 0.8);
+      drawRightWallQuad(13.06, 13.34, 99, 104, "#D4AF37", DARK_EDGE, 0.8);
+      drawOnRightWall(13.20, 92, () => {
+        g.fillStyle = "#18191C";
+        g.font = "900 7.5px 'Google Sans', sans-serif";
         g.textAlign = "center";
-        g.fillText("BẢNG VIỆC & THÔNG BÁO", 0, 3.5);
+        g.fillText("BẢNG GHIM", 0, 2.5);
       });
-      // Kanban Swimlane Dividers + Sticky Note Cards + Marker Ledge
-      drawRightWallQuad(12.42, 12.47, 38, 88, "#CBD5E1", null);
-      drawRightWallQuad(13.88, 13.93, 38, 88, "#CBD5E1", null);
-      ["#3EBC5C", "#428EFF", "#FF5145", "#FFBB00"].forEach((col, cIdx) => {
-        const gx0 = 11.28 + cIdx * 0.96;
-        drawRightWallQuad(gx0, gx0 + 0.68, 70, 84, col, DARK_EDGE, 0.85);
-        drawRightWallQuad(gx0 + 0.08, gx0 + 0.74, 48, 62, col, DARK_EDGE, 0.85);
-      });
-      drawIsoBox(11.2, 0.30, 3.95, 0.12, 32, 2.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+      // Pinned Sticky Notes around the Corkboard (Yellow, Mint, Pink, Sky-Blue + Red/Blue Pushpins!)
+      drawRightWallQuad(11.30, 12.18, 74, 96, "#FFF394", DARK_EDGE, 0.85);
+      drawRightWallQuad(11.68, 11.80, 94, 98, "#EF4444", null);
+      drawRightWallQuad(11.36, 12.24, 45, 67, "#C6F6D5", DARK_EDGE, 0.85);
+      drawRightWallQuad(11.74, 11.86, 65, 69, "#3B82F6", null);
+      drawRightWallQuad(14.08, 14.98, 73, 95, "#FFD6E0", DARK_EDGE, 0.85);
+      drawRightWallQuad(14.48, 14.60, 93, 97, "#16A34A", null);
+      drawRightWallQuad(14.02, 14.94, 44, 66, "#DBEAFE", DARK_EDGE, 0.85);
+      drawRightWallQuad(14.42, 14.54, 64, 68, "#F59E0B", null);
 
       drawPixelBookshelfOnRightWall(15.85, 82);
 
@@ -3229,27 +3205,12 @@
       drawIsoBox(2.15, 1.55, 6.75, 3.45, 0, 10, "#FFF5D9", "#E5C68E", "#D2B177", DARK_EDGE); // Tier 1 (`z=10`)
       drawIsoBox(4.35, 1.55, 2.30, 2.05, 10, 10, "#ECEFF4", "#C8D0DC", "#B0BAC8", DARK_EDGE); // Tier 2 (`z=20`)
 
-      // 4B. Department Zone Rugs (Framed neatly around each Conjoined Cubicle Pod!)
-      drawIsoTilePoly(2.25, 6.55, 3.65, 2.35, "#E6F8EC", "#3EBC5C", 0, 1.25); // HR 2-Desk Pod Rug
-      drawIsoTilePoly(9.15, 2.85, 5.85, 3.70, "#E8F2FF", "#428EFF", 0, 1.25); // Event 6-Desk Island + Cart Rug
-      drawIsoTilePoly(9.65, 9.85, 3.65, 2.35, "#FFE9E6", "#FF5145", 0, 1.25); // PR 2-Desk Pod Rug
-      drawIsoTilePoly(2.05, 10.45, 6.35, 2.80, "#F5EFE2", "#8C7A5B", 0, 1.25); // Gen 6 Conference Rug
+      // 4B. Department Zone Rugs (Clean Colored Borders — Zero Department Name Clutter!)
+      drawIsoTilePoly(2.25, 6.55, 3.65, 2.20, "#E6F8EC", "#3EBC5C", 0, 1.25); // HR 2-Desk Pod Rug
+      drawIsoTilePoly(9.15, 2.85, 5.85, 3.55, "#E8F2FF", "#428EFF", 0, 1.25); // Event 6-Desk Island + Cart Rug
+      drawIsoTilePoly(9.65, 9.85, 3.65, 2.20, "#FFE9E6", "#FF5145", 0, 1.25); // PR 2-Desk Pod Rug
+      drawIsoTilePoly(2.05, 10.45, 6.35, 2.65, "#F5EFE2", "#8C7A5B", 0, 1.25); // Gen 6 Conference Rug
       drawIsoTilePoly(6.85, 6.75, 2.15, 1.85, "#F6EFE2", "#C9AE82", 0, 1.1); // Central Copier/Drive Island Mat
-
-      // Clean Unobstructed Zone Labels along the front edge of each Department Rug
-      const zoneLabels = [
-        { gx: 2.95, gy: 8.75, txt: "MẢNG HR", col: "#15803D" },
-        { gx: 10.65, gy: 6.38, txt: "MẢNG EVENT", col: "#1D4ED8" },
-        { gx: 10.35, gy: 12.04, txt: "MẢNG PR", col: "#B91C1C" },
-        { gx: 3.65, gy: 13.08, txt: "BÀN HỌP GEN 6", col: "#5B4D36" },
-      ];
-      zoneLabels.forEach((zl) => {
-        const pt = isoProject(zl.gx, zl.gy, 1);
-        g.fillStyle = zl.col;
-        g.font = "800 8.8px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText(zl.txt, pt.x, pt.y);
-      });
 
       if (runtime.clickRipple && Date.now() < runtime.clickRipple.expiresAt) {
         const rp = isoProject(runtime.clickRipple.gx, runtime.clickRipple.gy, 0);

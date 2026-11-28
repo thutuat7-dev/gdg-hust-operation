@@ -8345,3 +8345,969 @@ a.gw-badge:hover {
   background: #FF5145;
   color: #FFFFFF;
 }
+
+
+/* ==========================================================================
+   v31: Warm Wood-Framed Corkboard Pinboard (`.ck-*`) & 4 Portfolio Notebooks (`.pnb-*`)
+   ========================================================================== */
+
+/* 1. WOOD-FRAMED CORKBOARD TASK PINBOARD (Images 1 & 2!) */
+.ck-corkboard-frame {
+  position: relative;
+  z-index: 2;
+  width: min(940px, 94vw);
+  max-height: min(630px, 88vh);
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ECCCA0 0%, #DCA96E 45%, #EFD2A8 75%, #CFA067 100%);
+  border: 2.5px solid #5C3D1E;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 238, 0.72),
+    inset 0 -3px 0 rgba(92, 61, 30, 0.35),
+    0 20px 48px rgba(24, 25, 28, 0.36);
+}
+
+.ck-cork-surface {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 24px 26px;
+  border-radius: 6px;
+  border: 2px solid #7C5129;
+  background-color: #C79864;
+  background-image:
+    radial-gradient(rgba(92, 54, 22, 0.22) 1.1px, transparent 1.2px),
+    radial-gradient(rgba(255, 235, 205, 0.24) 1px, transparent 1.2px),
+    radial-gradient(rgba(120, 72, 30, 0.16) 1.5px, transparent 1.6px);
+  background-size: 16px 16px, 22px 22px, 29px 29px;
+  background-position: 0 0, 7px 9px, 13px 4px;
+  box-shadow: inset 0 4px 14px rgba(62, 36, 14, 0.32);
+}
+
+.ck-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 8;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #18191C;
+  background: #FF5145;
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(24, 25, 28, 0.35);
+  transition: transform 0.14s ease;
+}
+.ck-close-btn:hover {
+  transform: scale(1.08);
+}
+
+/* Die-Cut Vinyl Club Pixel Stickers Around Corkboard Corners */
+.ck-deco-sticker {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  padding: 4px;
+  background: #FFFDF9;
+  border-radius: 8px;
+  border: 1.5px solid #23262B;
+  box-shadow: 2px 3px 6px rgba(38, 22, 8, 0.26);
+}
+.ck-deco-sticker img {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+.ck-deco-tl {
+  top: 12px;
+  left: 14px;
+  transform: rotate(-8deg);
+}
+.ck-deco-tr {
+  top: 14px;
+  right: 58px;
+  transform: rotate(7deg);
+}
+.ck-deco-bl {
+  bottom: 12px;
+  left: 16px;
+  transform: rotate(6deg);
+}
+.ck-deco-br {
+  bottom: 12px;
+  right: 18px;
+  transform: rotate(-6deg);
+}
+
+/* Top Clipped Poster + Quick-Pin Card Row */
+.ck-top-row {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+  margin: 4px 36px 22px;
+}
+@media (max-width: 740px) {
+  .ck-top-row {
+    grid-template-columns: 1fr;
+    margin: 28px 6px 18px;
+  }
+}
+
+.ck-clipped-banner {
+  position: relative;
+  background: #FFFDF7;
+  border: 2px solid #23262B;
+  border-radius: 4px;
+  padding: 14px 16px 12px;
+  text-align: center;
+  transform: rotate(-0.8deg);
+  box-shadow: 3px 5px 10px rgba(45, 25, 8, 0.24);
+}
+.ck-brass-bulldog {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 16px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, #FDE047 0%, #D97706 100%);
+  border: 1.8px solid #23262B;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.22);
+}
+.ck-brass-bulldog::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 7px;
+  border: 2px solid #23262B;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: #FEF08A;
+}
+
+.ck-banner-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #475569;
+}
+.ck-banner-kicker i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid #18191C;
+}
+.ck-banner-title {
+  margin: 3px 0 2px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: #18191C;
+}
+.ck-banner-sub {
+  font-size: 11.5px;
+  color: #525866;
+  font-weight: 600;
+}
+
+.ck-quick-pin-card {
+  position: relative;
+  background: #FFF9DB;
+  border: 1.8px solid #23262B;
+  border-radius: 4px;
+  padding: 13px 14px 12px;
+  transform: rotate(1deg);
+  box-shadow: 3px 5px 10px rgba(45, 25, 8, 0.22);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+.ck-tape-strip {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 68px;
+  height: 15px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px dashed rgba(35, 38, 43, 0.35);
+}
+.ck-quick-lbl {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #784D00;
+}
+.ck-quick-row {
+  display: flex;
+  gap: 6px;
+}
+.ck-quick-row input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1.6px solid #23262B;
+  background: #FFFFFF;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+.ck-pin-submit {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 5px;
+  border: 1.6px solid #23262B;
+  background: #3EBC5C;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ck-pin-submit:hover {
+  background: #2EA048;
+}
+
+/* Sticky Notes Corkboard Grid */
+.ck-notes-grid {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 20px 18px;
+  padding: 4px 6px 8px;
+}
+
+.ck-empty-sheet {
+  grid-column: 1 / -1;
+  position: relative;
+  max-width: 380px;
+  margin: 14px auto;
+  padding: 24px 20px;
+  background: #FFFDF7;
+  border: 2px solid #23262B;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  box-shadow: 3px 6px 12px rgba(45, 25, 8, 0.24);
+}
+
+.ck-sticky-note {
+  position: relative;
+  padding: 16px 14px 13px;
+  border: 1.6px solid #262930;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 152px;
+  cursor: pointer;
+  transform: rotate(var(--ck-tilt, 0deg));
+  box-shadow: 3px 6px 11px rgba(42, 24, 8, 0.25);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+}
+.ck-sticky-note:hover,
+.ck-sticky-note:focus-visible {
+  transform: translateY(-5px) rotate(0deg) scale(1.015);
+  box-shadow: 5px 11px 18px rgba(42, 24, 8, 0.34);
+  z-index: 6;
+  outline: none;
+}
+
+/* 6 Authentic Pinboard Paper Styles (Images 1 & 2!) */
+.ck-note-yellow {
+  background: linear-gradient(180deg, #FFF59D 0%, #FEF08A 100%);
+}
+.ck-note-gingham {
+  background-color: #EBF5FF;
+  background-image:
+    linear-gradient(90deg, rgba(96, 165, 250, 0.18) 50%, transparent 50%),
+    linear-gradient(rgba(96, 165, 250, 0.18) 50%, transparent 50%);
+  background-size: 16px 16px;
+}
+.ck-note-mint {
+  background: linear-gradient(180deg, #D1FAE5 0%, #BBF7D0 100%);
+}
+.ck-note-lined {
+  background-color: #FFFDF7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 21px,
+    rgba(148, 163, 184, 0.32) 21px,
+    rgba(148, 163, 184, 0.32) 22px
+  );
+}
+.ck-note-pink {
+  background: linear-gradient(180deg, #FFE4E6 0%, #FECDD3 100%);
+}
+.ck-note-cream {
+  background: linear-gradient(180deg, #FEF3C7 0%, #FDE68A 100%);
+}
+
+/* 3D Pushpins, Washi Tape & Binder Clips */
+.ck-thumbtack {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.6px solid #18191C;
+  box-shadow: 1px 3px 4px rgba(0, 0, 0, 0.32), inset -2px -2px 0 rgba(0, 0, 0, 0.2), inset 2px 2px 0 rgba(255, 255, 255, 0.55);
+}
+.ck-pin-red { background: #EF4444; }
+.ck-pin-blue { background: #3B82F6; }
+.ck-pin-green { background: #22C55E; }
+.ck-pin-yellow { background: #F59E0B; }
+
+.ck-washi-top {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  width: 62px;
+  height: 15px;
+  background: rgba(254, 240, 138, 0.88);
+  border: 1px solid rgba(38, 41, 48, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.ck-binder-top {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 13px;
+  border-radius: 3px;
+  background: #334155;
+  border: 1.5px solid #0F172A;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+
+.ck-note-del {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.2px solid rgba(24, 25, 28, 0.45);
+  background: rgba(255, 255, 255, 0.78);
+  color: #B91C1C;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+.ck-note-del:hover {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+.ck-note-meta-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-right: 18px;
+}
+.ck-dept-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.4px solid #18191C;
+  font-size: 10px;
+  font-weight: 900;
+}
+.ck-due-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7C2D12;
+  background: rgba(255, 255, 255, 0.65);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.ck-note-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.34;
+  color: #18191C;
+}
+
+.ck-note-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: #374151;
+}
+.ck-ev-line {
+  font-size: 10.5px;
+  color: #475569;
+  font-weight: 700;
+}
+
+.ck-note-footer {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 24px;
+}
+
+.ck-st-chip {
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1.3px solid #23262B;
+  background: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #18191C;
+  cursor: pointer;
+}
+.ck-st-chip.is-doing {
+  background: #DBEAFE;
+  color: #1E40AF;
+}
+
+.ck-note-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ck-doc-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.2px solid #1D4ED8;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.ck-doc-chip:hover {
+  background: #DBEAFE;
+}
+.ck-go-work {
+  font-size: 11px;
+  font-weight: 900;
+  color: #18191C;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ck-note-mini-sticker {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  height: 21px;
+  width: auto;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+
+/* ==========================================================================
+   2. 4 TACTILE TABBED PORTFOLIO NOTEBOOKS (`.pnb-*` — Uploaded Image 3 Style!)
+   ========================================================================== */
+.pnb-notebooks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 38px 42px;
+  padding: 24px 28px 30px 16px;
+}
+.pnb-notebooks-grid.is-single-book {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.pnb-notebooks-grid.is-inside-event {
+  padding: 26px 32px 30px 20px;
+}
+@media (max-width: 960px) {
+  .pnb-notebooks-grid {
+    grid-template-columns: 1fr;
+    padding: 22px 24px 24px 12px;
+  }
+}
+
+.pnb-dossier {
+  --pnb-cover: #FDECC8;
+  --pnb-tab: #FCE2AC;
+  --pnb-accent: #1D4ED8;
+  --pnb-accent-soft: #DBEAFE;
+  --pnb-tape: #2563EB;
+  --pnb-seal: #DC2626;
+  position: relative;
+  margin-top: 22px;
+  margin-right: 16px;
+  transition: transform 0.18s ease;
+}
+.pnb-dossier:hover {
+  transform: translateY(-3px);
+}
+
+/* 4 Distinct GDG-HUST Data-Type Notebook Palettes */
+.pnb-dossier.pnb-yellow {
+  --pnb-cover: #FDECC8;
+  --pnb-tab: #FCDFA0;
+  --pnb-accent: #B45309;
+  --pnb-accent-soft: #FEF3C7;
+  --pnb-tape: #2563EB;
+  --pnb-seal: #EA4335;
+}
+.pnb-dossier.pnb-green {
+  --pnb-cover: #DCFCE7;
+  --pnb-tab: #BBF7D0;
+  --pnb-accent: #15803D;
+  --pnb-accent-soft: #DCFCE7;
+  --pnb-tape: #16A34A;
+  --pnb-seal: #0F766E;
+}
+.pnb-dossier.pnb-blue {
+  --pnb-cover: #E0EEFF;
+  --pnb-tab: #C7DFFF;
+  --pnb-accent: #1D4ED8;
+  --pnb-accent-soft: #DBEAFE;
+  --pnb-tape: #1D4ED8;
+  --pnb-seal: #EA4335;
+}
+.pnb-dossier.pnb-coral {
+  --pnb-cover: #FFE5E2;
+  --pnb-tab: #FECDD3;
+  --pnb-accent: #BE123C;
+  --pnb-accent-soft: #FFE4E6;
+  --pnb-tape: #EA4335;
+  --pnb-seal: #1D4ED8;
+}
+
+/* Peeking Checkerboard Stamp Card (Top-Left) & Punched Index Slip (Bottom-Left) from Image 3 */
+.pnb-peek-stamp {
+  position: absolute;
+  top: 24px;
+  left: -12px;
+  width: 34px;
+  height: 86px;
+  z-index: 0;
+  transform: rotate(-8deg);
+  border-radius: 3px;
+  border: 2px solid #FFFDF9;
+  outline: 1.5px solid #23262B;
+  background-image: conic-gradient(#2563EB 90deg, #FACC15 90deg 180deg, #2563EB 180deg 270deg, #FACC15 270deg);
+  background-size: 16px 16px;
+  box-shadow: 2px 3px 6px rgba(24, 25, 28, 0.16);
+}
+.pnb-peek-bottom {
+  position: absolute;
+  bottom: -12px;
+  left: 38px;
+  width: 112px;
+  height: 22px;
+  z-index: 0;
+  transform: rotate(-5deg);
+  background: #FFF9E6;
+  border: 1.5px solid #23262B;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+}
+.pnb-peek-bottom i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1E293B;
+}
+
+/* Top Trapezoid Folder Ear Tab */
+.pnb-top-ear {
+  position: absolute;
+  top: -26px;
+  left: 16px;
+  height: 28px;
+  padding: 0 22px;
+  z-index: 1;
+  background: var(--pnb-tab);
+  border: 1.8px solid #23262B;
+  border-bottom: none;
+  border-radius: 10px 12px 0 0;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--pnb-accent);
+  letter-spacing: 0.01em;
+}
+
+/* Right-Edge Stepped Index Divider Tabs (Image 3!) */
+.pnb-right-tabs {
+  position: absolute;
+  top: 26px;
+  right: -24px;
+  bottom: 24px;
+  width: 25px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pnb-side-tab {
+  flex: 1;
+  max-height: 92px;
+  background: var(--pnb-tab);
+  border: 1.6px solid #23262B;
+  border-left: none;
+  border-radius: 0 9px 9px 0;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--pnb-accent);
+  letter-spacing: 0.03em;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.12);
+}
+
+/* Main Pastel Folder Cover Body */
+.pnb-cover-body {
+  position: relative;
+  z-index: 2;
+  background: var(--pnb-cover);
+  border: 2px solid #23262B;
+  border-radius: 6px 10px 10px 6px;
+  padding: 36px 22px 22px;
+  box-shadow: 5px 6px 0 rgba(24, 25, 28, 0.18);
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Oval Sticker Badge at Top-Right (Image 3!) */
+.pnb-oval-pill {
+  position: absolute;
+  top: 9px;
+  right: 18px;
+  z-index: 5;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: var(--pnb-tape);
+  color: #FFFFFF;
+  border: 1.5px solid #18191C;
+  font-size: 11px;
+  font-weight: 700;
+  transform: rotate(-3deg);
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.18);
+}
+
+/* Wire Paperclip SVG on Right Margin */
+.pnb-paperclip {
+  position: absolute;
+  z-index: 6;
+  width: 22px;
+  height: 46px;
+  color: var(--pnb-tape);
+  pointer-events: none;
+}
+.pnb-clip-tr {
+  top: 52px;
+  right: 10px;
+  transform: rotate(18deg);
+}
+
+/* Inner Punched & Ruled Notebook Sheet */
+.pnb-lined-sheet {
+  position: relative;
+  flex: 1;
+  background-color: #FFFDF7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    rgba(203, 189, 161, 0.36) 35px,
+    rgba(203, 189, 161, 0.36) 36px
+  );
+  border: 1.6px solid rgba(35, 38, 43, 0.24);
+  border-radius: 4px;
+  padding: 20px 18px 22px 38px;
+  box-shadow: 0 3px 8px rgba(35, 38, 43, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Diagonal Colored Washi Tape Across Top-Left Corner (Image 3!) */
+.pnb-washi-corner {
+  position: absolute;
+  top: 4px;
+  left: -16px;
+  width: 68px;
+  height: 18px;
+  background: var(--pnb-tape);
+  border: 1.4px solid #18191C;
+  transform: rotate(-36deg);
+  opacity: 0.94;
+  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.16);
+}
+
+/* Round Red/Accent Seal Badge on Left Margin (Image 3 "HTA" Seal!) */
+.pnb-round-seal {
+  position: absolute;
+  top: 48px;
+  left: -13px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--pnb-seal);
+  color: #FFFFFF;
+  border: 1.6px solid #18191C;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.02;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.2);
+}
+.pnb-round-seal span {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.pnb-round-seal b {
+  font-size: 9px;
+  font-weight: 900;
+}
+
+/* Left Margin Punched Binder Holes */
+.pnb-punch-rail {
+  position: absolute;
+  top: 98px;
+  bottom: 18px;
+  left: 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.pnb-punch-rail i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--pnb-cover);
+  border: 1.2px solid rgba(35, 38, 43, 0.22);
+}
+
+/* Two-Tone Editorial Cover Heading ("Port-folio" Style!) */
+.pnb-sheet-head {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #18191C;
+}
+.pnb-editorial-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  line-height: 1.05;
+}
+.pnb-word-bold {
+  font-size: 29px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--pnb-tape);
+}
+.pnb-word-italic {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 28px;
+  color: #18191C;
+}
+.pnb-editorial-sub {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #525866;
+  font-weight: 600;
+}
+
+/* Ruled Paper File List Inside Each Notebook */
+.pnb-ruled-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-bottom: 6px;
+}
+.pnb-empty-line {
+  padding: 16px 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.pnb-ruled-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 2px;
+  border-bottom: 1px dashed rgba(35, 38, 43, 0.22);
+}
+.pnb-ruled-row:last-child {
+  border-bottom: none;
+}
+
+.pnb-row-num {
+  flex: 0 0 22px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--pnb-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.pnb-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pnb-row-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #18191C;
+  text-decoration: none;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.pnb-row-title:hover {
+  color: var(--pnb-tape);
+  text-decoration: underline;
+}
+
+.pnb-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pnb-src-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid rgba(35, 38, 43, 0.2);
+  text-decoration: none;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pnb-src-chip.is-club {
+  background: #FEF9C3;
+  color: #854D0E;
+}
+.pnb-team-tag,
+.pnb-vis-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--pnb-accent-soft);
+  color: var(--pnb-accent);
+}
+
+.pnb-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.pnb-open-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1.5px solid #23262B;
+  background: #FFFFFF;
+  color: #18191C;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pnb-open-btn:hover {
+  background: var(--pnb-accent-soft);
+}
+.pnb-open-btn.is-muted {
+  opacity: 0.55;
+}
+
+.pnb-mini-btn {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1.4px solid #23262B;
+  background: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #18191C;
+}
+.pnb-mini-btn.is-assign {
+  background: #FFE078;
+}
+.pnb-mini-btn.is-assign:hover {
+  background: #FACC15;
+}
+.pnb-mini-btn.is-del {
+  color: #B91C1C;
+  background: #FFF1F2;
+}
+.pnb-mini-btn.is-del:hover {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+/* Perforated Postage Stamp Club Sticker in Bottom-Right Corner */
+.pnb-corner-stamp {
+  align-self: flex-end;
+  margin-top: 8px;
+  padding: 5px 7px;
+  background: #FFFDF9;
+  border: 2px dashed rgba(35, 38, 43, 0.35);
+  border-radius: 6px;
+  transform: rotate(-4deg);
+  box-shadow: 2px 2px 5px rgba(24, 25, 28, 0.12);
+}
+.pnb-corner-stamp img {
+  height: 26px;
+  width: auto;
+  display: block;
+}
