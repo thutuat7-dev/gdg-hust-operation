@@ -871,14 +871,15 @@
     return `<a href="${esc(item.href)}" class="nav-tab ${activeCls}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
   }
 
-  // ---------- Kraft Envelope Jumping-Paper-Slips Overlay (New Task Mail!) ----------
-  let activeSlipIndex = 0;
+  // ---------- Pixel GDG Mail Envelope (Unread ONLY) -> Separate Pixel Letter Window ----------
+  let openedLetterNotif = null;
 
   function closeEnvelopeMailOverlay() {
     const root = document.getElementById("envelope-overlay-root");
     if (!root) return;
     root.classList.add("hidden");
     root.innerHTML = "";
+    openedLetterNotif = null;
     notifOpen = false;
     const bell = document.getElementById("notif-bell-btn");
     if (bell) bell.setAttribute("aria-expanded", "false");
@@ -889,102 +890,178 @@
     const root = document.getElementById("envelope-overlay-root");
     if (!root) return;
 
-    const notifs = getMyNotifications(me);
-    const myOpenTasks = getVisibleTasks(me).filter(isOpenTask);
-
-    // Combine unread/recent notifications + open assigned tasks into rich paper slips!
-    const slips = [];
-    const seenTaskIds = new Set();
-
-    notifs.forEach((n) => {
-      const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
-      if (linkedTask) seenTaskIds.add(linkedTask.id);
-      slips.push({
-        id: n.id,
-        notif: n,
-        task: linkedTask,
-        title: n.taskTitle || (linkedTask ? linkedTask.title : "Thông báo công việc"),
-        body: n.message,
-        sender: n.senderName || "Ban Điều Hành Operation",
-        team: linkedTask ? linkedTask.team : me.team || "Chung",
-        due: linkedTask && linkedTask.due ? formatShortDateVN(linkedTask.due) : "",
-        unread: !n.read,
-      });
-    });
-
-    myOpenTasks.forEach((t) => {
-      if (seenTaskIds.has(t.id)) return;
-      slips.push({
-        id: `slip-${t.id}`,
-        notif: null,
-        task: t,
-        title: t.title,
-        body: t.detail || "Đầu việc đang mở trong danh sách phụ trách của bạn.",
-        sender: "Bảng Việc Operation",
-        team: t.team || "Chung",
-        due: t.due ? formatShortDateVN(t.due) : "Chưa chốt hạn",
-        unread: false,
-      });
-    });
-
-    if (activeSlipIndex >= slips.length) activeSlipIndex = 0;
-
-    const slipThemes = [
-      { bg: "#FFF8D8", head: "#FFBB00", ink: "#473200", tilt: "-6deg", dx: "-118px", dy: "-18px" },
-      { bg: "#FFE9EC", head: "#FF5145", ink: "#6E130D", tilt: "-1.5deg", dx: "-34px", dy: "-42px" },
-      { bg: "#E7F2FF", head: "#428EFF", ink: "#0E3C8A", tilt: "3.5deg", dx: "48px", dy: "-34px" },
-      { bg: "#E5F8EC", head: "#3EBC5C", ink: "#0D5920", tilt: "7.5deg", dx: "124px", dy: "-12px" },
-    ];
-
-    const visibleSlips = slips.slice(0, 6);
-    const unreadTotal = notifs.filter((n) => !n.read).length;
-
+    openedLetterNotif = null;
     root.classList.remove("hidden");
     notifOpen = true;
     const bell = document.getElementById("notif-bell-btn");
     if (bell) bell.setAttribute("aria-expanded", "true");
 
-    function renderEnvelopeInside() {
-      const focused = visibleSlips[activeSlipIndex] || null;
-      const fTask = focused && focused.task ? focused.task : null;
-      const curSt = fTask ? (me.role === "member" ? getMemberEffectiveStatus(fTask, me) : fTask.status) : "";
+    const slipThemes = [
+      { bg: "#FFF9DC", head: "#FFBB00", tilt: "-5deg", dy: "-16px" },
+      { bg: "#FFEBEA", head: "#FF5145", tilt: "-1.5deg", dy: "-34px" },
+      { bg: "#E8F2FF", head: "#428EFF", tilt: "2.5deg", dy: "-28px" },
+      { bg: "#E6F8EC", head: "#3EBC5C", tilt: "6deg", dy: "-12px" },
+    ];
+
+    function renderMailScreen() {
+      const unreadNotifs = getMyNotifications(me).filter((n) => !n.read);
+
+      // SCREEN 2: Separate Retro Pixel OS Letter Window (Opened when clicking an unread slip!)
+      if (openedLetterNotif) {
+        const n = openedLetterNotif;
+        const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
+        const curSt = linkedTask
+          ? me.role === "member"
+            ? getMemberEffectiveStatus(linkedTask, me)
+            : linkedTask.status
+          : "";
+        const teamCode = linkedTask ? linkedTask.team : me.team || "Event";
+
+        root.innerHTML = `
+          <div class="env-backdrop" id="env-backdrop-close"></div>
+          <div class="px-letter-window" role="document">
+            <div class="px-letter-titlebar">
+              <button type="button" class="px-win-back" id="px-letter-back">
+                <img src="assets/club/arrow.png" alt="" class="px-art" style="width:12px;height:14px;transform:rotate(-90deg);" />
+                <span>Quay lại (${unreadNotifs.length})</span>
+              </button>
+              <div class="px-win-squares" aria-hidden="true">
+                <i style="background:#428EFF"></i>
+                <i style="background:#FF5145"></i>
+                <i style="background:#FFBB00"></i>
+                <i style="background:#3EBC5C"></i>
+              </div>
+              <button type="button" class="px-win-x" id="env-btn-close" aria-label="Đóng">X</button>
+            </div>
+
+            <div class="px-letter-paper">
+              <img src="assets/club/disk.png" alt="" class="px-art px-letter-deco-1" aria-hidden="true" />
+              <img src="assets/club/sandglass2.png" alt="" class="px-art px-letter-deco-2" aria-hidden="true" />
+
+              <div class="px-letter-sender-row">
+                <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:40px;width:auto;" />
+                <div>
+                  <div class="px-letter-from">${esc(n.senderName || "GDG-HUST Operation")}</div>
+                  <div class="px-letter-meta">
+                    <span class="badge ${teamBadgeClass(teamCode)}">${esc(teamCode)}</span>
+                    ${linkedTask && linkedTask.due ? `<span>Hạn: ${esc(formatShortDateVN(linkedTask.due))}</span>` : ""}
+                  </div>
+                </div>
+              </div>
+
+              <h3 class="px-letter-subject">${esc(n.taskTitle || (linkedTask ? linkedTask.title : "Thông báo mới"))}</h3>
+              <div class="px-letter-content">${esc(n.message)}</div>
+
+              <div class="px-letter-foot">
+                ${
+                  linkedTask
+                    ? `
+                      <button type="button" class="btn btn-sm ${curSt === "Đang làm" ? "btn-blue" : ""}" id="env-act-doing">
+                        <img src="assets/club/hand_cursor.png" alt="" class="px-art" style="height:15px;width:auto;" />
+                        <span>${curSt === "Đang làm" ? "Đang làm" : "Nhận việc"}</span>
+                      </button>
+                      <button type="button" class="btn btn-sm ${curSt === "Hoàn thành" ? "btn-green" : ""}" id="env-act-done">
+                        <img src="assets/club/doc.png" alt="" class="px-art" style="height:14px;width:auto;" />
+                        <span>${curSt === "Hoàn thành" ? "Đã xong" : "Hoàn thành"}</span>
+                      </button>
+                    `
+                    : `<button type="button" class="btn btn-primary btn-sm" id="px-letter-ok">Đã rõ</button>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("env-backdrop-close").onclick = closeEnvelopeMailOverlay;
+        document.getElementById("env-btn-close").onclick = closeEnvelopeMailOverlay;
+        document.getElementById("px-letter-back").onclick = () => {
+          openedLetterNotif = null;
+          renderMailScreen();
+        };
+        const okBtn = document.getElementById("px-letter-ok");
+        if (okBtn) {
+          okBtn.onclick = () => {
+            openedLetterNotif = null;
+            if (unreadNotifs.length === 0) closeEnvelopeMailOverlay();
+            else renderMailScreen();
+          };
+        }
+        const btnDoing = document.getElementById("env-act-doing");
+        if (btnDoing && linkedTask) {
+          btnDoing.onclick = () => {
+            if (linkedTask.audience === "team" || getTaskAssigneeIds(linkedTask).length > 1) {
+              if (!linkedTask.progress) linkedTask.progress = {};
+              linkedTask.progress[me.id] = "Đang làm";
+            } else {
+              linkedTask.status = "Đang làm";
+            }
+            saveState("Đã nhận việc!");
+            renderApp();
+            renderMailScreen();
+          };
+        }
+        const btnDone = document.getElementById("env-act-done");
+        if (btnDone && linkedTask) {
+          btnDone.onclick = () => {
+            if (linkedTask.audience === "team" || getTaskAssigneeIds(linkedTask).length > 1) {
+              if (!linkedTask.progress) linkedTask.progress = {};
+              linkedTask.progress[me.id] = "Hoàn thành";
+            } else {
+              linkedTask.status = "Hoàn thành";
+            }
+            saveState("Đã hoàn thành công việc!");
+            renderApp();
+            renderMailScreen();
+          };
+        }
+        return;
+      }
+
+      // SCREEN 1: Crisp Pixel 4-Color GDG Envelope (Shows ONLY Unread Slips, ZERO Title/Help Clutter!)
+      const visibleUnread = unreadNotifs.slice(0, 6);
 
       root.innerHTML = `
         <div class="env-backdrop" id="env-backdrop-close"></div>
-        <div class="env-stage" role="document">
-          <button type="button" class="env-close-btn" id="env-btn-close" aria-label="Đóng hộp thư">✕</button>
+        <div class="px-env-stage" role="document">
+          <button type="button" class="px-env-x" id="env-btn-close" aria-label="Đóng">X</button>
 
-          <div class="env-craft-assembly">
-            <!-- Kraft Open Top Flap -->
-            <div class="env-back-flap"></div>
-            <div class="env-back-body"></div>
+          <img src="assets/club/cloud1.png" alt="" class="px-art px-env-cloud-l" aria-hidden="true" />
+          <img src="assets/club/cloud2.png" alt="" class="px-art px-env-cloud-r" aria-hidden="true" />
 
-            <!-- Paper Task Notification Cards Jumping Out of the Envelope! -->
-            <div class="env-slips-fan">
+          <div class="px-env-box">
+            <!-- Pixel Stepped Back Collar -->
+            <div class="px-env-collar">
+              <span class="px-flap-red"></span>
+              <span class="px-flap-yellow"></span>
+            </div>
+
+            <!-- ONLY Unread New Slips Jumping Out -->
+            <div class="px-env-slips">
               ${
-                visibleSlips.length === 0
-                  ? `<div class="env-empty-slip">
-                       <span class="env-stamp">TRỐNG</span>
-                       <strong>Hộp thư hiện đã sạch việc mới!</strong>
-                       <p>Khi Trưởng ban giao việc mới, giấy báo việc sẽ bật ra ngay từ phong bì này.</p>
+                visibleUnread.length === 0
+                  ? `<div class="px-env-clean-card">
+                       <img src="assets/club/mail.png" alt="" class="px-art" style="height:44px;width:auto;" />
+                       <strong>Chưa có thư mới</strong>
                      </div>`
-                  : visibleSlips
-                      .map((sl, idx) => {
+                  : visibleUnread
+                      .map((n, idx) => {
                         const th = slipThemes[idx % slipThemes.length];
-                        const isFocus = idx === activeSlipIndex;
+                        const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
+                        const team = linkedTask ? linkedTask.team : me.team || "GDG";
+                        const title = n.taskTitle || (linkedTask ? linkedTask.title : n.message);
                         return `
                           <button
                             type="button"
-                            class="env-paper-slip ${isFocus ? "is-focused" : ""} ${sl.unread ? "is-unread" : ""}"
-                            data-slip-idx="${idx}"
-                            style="--slip-bg:${th.bg};--slip-head:${th.head};--slip-ink:${th.ink};--slip-tilt:${th.tilt};--slip-dx:${th.dx};--slip-dy:${th.dy};--slip-delay:${idx * 0.07}s;"
+                            class="px-unread-slip"
+                            data-open-nid="${esc(n.id)}"
+                            style="--slip-bg:${th.bg};--slip-head:${th.head};--slip-tilt:${th.tilt};--slip-dy:${th.dy};--slip-delay:${idx * 0.06}s;"
                           >
-                            <span class="env-slip-band">
-                              <span>${esc(sl.team)}</span>
-                              <span>${sl.unread ? "★ MỚI" : sl.due || "PHIẾU VIỆC"}</span>
+                            <span class="px-slip-top">
+                              <span>${esc(team)}</span>
+                              <span>NEW</span>
                             </span>
-                            <strong class="env-slip-title">${esc(sl.title)}</strong>
-                            <span class="env-slip-from">Từ: ${esc(sl.sender)}</span>
+                            <strong class="px-slip-ttl">${esc(title)}</strong>
+                            <span class="px-slip-sender">${esc(getShortName(n.senderName || "Admin"))}</span>
                           </button>
                         `;
                       })
@@ -992,63 +1069,28 @@
               }
             </div>
 
-            <!-- Selected Paper Slip Reading & Quick Action Sheet -->
-            ${
-              focused
-                ? `<div class="env-reading-sheet">
-                     <div class="env-reading-top">
-                       <span class="badge ${teamBadgeClass(focused.team)}">${esc(focused.team)}</span>
-                       ${focused.due ? `<span class="env-due-tag">Hạn: ${esc(focused.due)}</span>` : ""}
-                       ${focused.unread ? `<span class="env-unread-stamp">THƯ MỚI</span>` : ""}
-                     </div>
-                     <h3 class="env-reading-title">${esc(focused.title)}</h3>
-                     <p class="env-reading-body">${esc(focused.body)}</p>
-                     <div class="env-reading-actions">
-                       ${
-                         fTask
-                           ? `
-                             <button type="button" class="btn btn-sm ${curSt === "Đang làm" ? "btn-blue" : ""}" id="env-act-doing">
-                               ${curSt === "Đang làm" ? "✓ Đang thực hiện" : "Nhận việc · Đang làm"}
-                             </button>
-                             <button type="button" class="btn btn-sm ${curSt === "Hoàn thành" ? "btn-green" : ""}" id="env-act-done">
-                               ${curSt === "Hoàn thành" ? "✓ Đã hoàn thành" : "Báo Hoàn thành"}
-                             </button>
-                           `
-                           : ""
-                       }
-                       ${
-                         focused.notif && !focused.notif.read
-                           ? `<button type="button" class="btn btn-sm btn-subtle" id="env-act-read">Đã xem thư</button>`
-                           : ""
-                       }
-                     </div>
-                   </div>`
-                : ""
-            }
-
-            <!-- Front Folded Kraft Pocket (Matches Reference Image 1!) -->
-            <div class="env-front-pocket">
-              <div class="env-pocket-star">✦ gdgoc.hust ✦</div>
-              <div class="env-pocket-heading">Hộp Thư Công Việc</div>
-              <div class="env-pocket-sub">
+            <!-- Authentic 4-Color GDG Pixel Envelope Pocket (Zero "Hộp Thư Công Việc" text!) -->
+            <div class="px-env-pocket">
+              <span class="px-edge-blue"></span>
+              <div class="px-pocket-cream">
+                <!-- Crisp Pixel < > GDG Emblem -->
+                <svg viewBox="0 0 28 14" width="64" height="32" style="shape-rendering:crispEdges;" aria-hidden="true">
+                  <rect x="4" y="2" width="6" height="3" fill="#FF5145" />
+                  <rect x="1" y="5" width="3" height="4" fill="#428EFF" />
+                  <rect x="4" y="9" width="6" height="3" fill="#428EFF" />
+                  <rect x="18" y="2" width="6" height="3" fill="#3EBC5C" />
+                  <rect x="24" y="5" width="3" height="4" fill="#3EBC5C" />
+                  <rect x="18" y="9" width="6" height="3" fill="#FFBB00" />
+                </svg>
                 ${
-                  unreadTotal > 0
-                    ? `Bạn có ${unreadTotal} giấy báo công việc mới vừa nhảy ra — bấm vào từng tờ giấy để nhận việc!`
-                    : `Đang lưu ${visibleSlips.length} phiếu việc của ${esc(getShortName(me.name))}`
-                }
-              </div>
-              <div class="env-pocket-btns">
-                ${
-                  unreadTotal > 0
-                    ? `<button type="button" class="env-mini-btn" id="env-mark-all">Đánh dấu đã đọc hết (${unreadTotal})</button>`
-                    : ""
-                }
-                ${
-                  me.role === "admin"
-                    ? `<button type="button" class="env-mini-btn env-mini-primary" id="env-admin-new-task">+ Gửi phiếu giao việc mới</button>`
+                  unreadNotifs.length > 0
+                    ? `<div class="px-pocket-quick">
+                         <button type="button" class="px-pocket-pill" id="env-mark-all">Đọc hết (${unreadNotifs.length})</button>
+                       </div>`
                     : ""
                 }
               </div>
+              <span class="px-edge-green"></span>
             </div>
           </div>
         </div>
@@ -1057,85 +1099,32 @@
       document.getElementById("env-backdrop-close").onclick = closeEnvelopeMailOverlay;
       document.getElementById("env-btn-close").onclick = closeEnvelopeMailOverlay;
 
-      root.querySelectorAll("[data-slip-idx]").forEach((el) => {
-        el.onclick = () => {
-          activeSlipIndex = Number(el.dataset.slipIdx) || 0;
-          const sl = visibleSlips[activeSlipIndex];
-          if (sl && sl.notif && !sl.notif.read) {
-            sl.notif.read = true;
-            saveState();
-            renderNotificationsPopover(me);
-          }
-          renderEnvelopeInside();
+      root.querySelectorAll("[data-open-nid]").forEach((btn) => {
+        btn.onclick = () => {
+          const found = state.notifications.find((item) => item.id === btn.dataset.openNid);
+          if (!found) return;
+          found.read = true;
+          saveState();
+          renderNotificationsPopover(me);
+          openedLetterNotif = found;
+          renderMailScreen();
         };
       });
 
-      const btnDoing = document.getElementById("env-act-doing");
-      if (btnDoing && fTask) {
-        btnDoing.onclick = () => {
-          if (fTask.audience === "team" || getTaskAssigneeIds(fTask).length > 1) {
-            if (!fTask.progress) fTask.progress = {};
-            fTask.progress[me.id] = "Đang làm";
-          } else {
-            fTask.status = "Đang làm";
-          }
-          if (focused.notif) focused.notif.read = true;
-          saveState("Đã nhận việc & chuyển sang Đang làm!");
-          renderNotificationsPopover(me);
-          renderApp();
-          renderEnvelopeInside();
-        };
-      }
-
-      const btnDone = document.getElementById("env-act-done");
-      if (btnDone && fTask) {
-        btnDone.onclick = () => {
-          if (fTask.audience === "team" || getTaskAssigneeIds(fTask).length > 1) {
-            if (!fTask.progress) fTask.progress = {};
-            fTask.progress[me.id] = "Hoàn thành";
-          } else {
-            fTask.status = "Hoàn thành";
-          }
-          if (focused.notif) focused.notif.read = true;
-          saveState("Tuyệt vời! Đã báo Hoàn thành công việc!");
-          renderNotificationsPopover(me);
-          renderApp();
-          renderEnvelopeInside();
-        };
-      }
-
-      const btnRead = document.getElementById("env-act-read");
-      if (btnRead && focused && focused.notif) {
-        btnRead.onclick = () => {
-          focused.notif.read = true;
-          saveState("Đã đánh dấu xem thư");
-          renderNotificationsPopover(me);
-          renderEnvelopeInside();
-        };
-      }
-
-      const btnAll = document.getElementById("env-mark-all");
-      if (btnAll) {
-        btnAll.onclick = () => {
-          notifs.forEach((n) => {
+      const markAll = document.getElementById("env-mark-all");
+      if (markAll) {
+        markAll.onclick = () => {
+          unreadNotifs.forEach((n) => {
             n.read = true;
           });
-          saveState("Đã đọc tất cả giấy báo việc");
+          saveState("Đã đánh dấu đọc hết thư mới");
           renderNotificationsPopover(me);
-          renderEnvelopeInside();
-        };
-      }
-
-      const btnNew = document.getElementById("env-admin-new-task");
-      if (btnNew) {
-        btnNew.onclick = () => {
           closeEnvelopeMailOverlay();
-          showAdminTaskModal(me, null, "Event");
         };
       }
     }
 
-    renderEnvelopeInside();
+    renderMailScreen();
   }
 
   function renderNotificationsPopover(me) {
@@ -2026,12 +2015,14 @@
       ];
 
       appEl.innerHTML = `
-        <section class="dossier-hero dossier-green">
+        <section class="dossier-hero dossier-green px-decorated-hero">
           <div class="dossier-file-tab">HỒ SƠ NHÂN SỰ · KEEPTRACK CLB</div>
+          <img src="assets/club/cloud2.png" alt="" class="px-art px-deco-float" style="top:12px;right:195px;height:22px;" aria-hidden="true" />
           <div class="dossier-hero-top">
-            <div>
-              <h1 class="page-title">Mảng HR · Hồ sơ & Tương tác ${roster.length} Thành viên</h1>
-              <p class="dossier-sub">Theo dõi điểm danh, tương tác truyền thông và đóng phí nội bộ của toàn bộ các Ban trong CLB.</p>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="assets/club/library-green.png" alt="" class="px-art" style="height:40px;width:auto;" />
+              <h1 class="page-title">Mảng HR · KeepTrack ${roster.length} Thành viên</h1>
+              <img src="assets/club/docs.png" alt="" class="px-art" style="height:26px;width:auto;" />
             </div>
             ${me.role === "admin" ? `<button type="button" class="btn btn-green js-add-task" data-default-team="HR">${ICONS.plus}<span>Giao việc HR</span></button>` : ""}
           </div>
@@ -2105,12 +2096,14 @@
     if (route === "PR") {
       const confirmed = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
       appEl.innerHTML = `
-        <section class="dossier-hero dossier-coral">
+        <section class="dossier-hero dossier-coral px-decorated-hero">
           <div class="dossier-file-tab">CREATIVE PR · ĐỐI TÁC & BIÊN BẢN CLB</div>
+          <img src="assets/club/cloud1.png" alt="" class="px-art px-deco-float" style="top:12px;right:205px;height:22px;" aria-hidden="true" />
           <div class="dossier-hero-top">
-            <div>
-              <h1 class="page-title">Mảng PR · Hồ sơ Khách mời & Nhật ký Họp CLB</h1>
-              <p class="dossier-sub">Đã xác nhận <strong>${confirmed}/${state.prPartners.length}</strong> BGK, Diễn giả & Mentor · Lưu trữ <strong>${state.meetings.length}</strong> biên bản họp.</p>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="assets/club/library-red.png" alt="" class="px-art" style="height:40px;width:auto;" />
+              <h1 class="page-title">Mảng PR · Khách mời (${confirmed}/${state.prPartners.length}) & Biên bản CLB</h1>
+              <img src="assets/club/cat.png" alt="" class="px-art" style="height:30px;width:auto;" />
             </div>
             ${me.role === "admin" ? `<button type="button" class="btn btn-red js-add-task" data-default-team="PR">${ICONS.plus}<span>Giao việc PR</span></button>` : ""}
           </div>
@@ -2161,32 +2154,29 @@
       return;
     }
 
-    // 3. #Event — Vertical Left Timeline List + Horizontal Side-by-Side Detail Panel!
+    // 3. #Event — Solo Centered Alternating Vertical Timeline (Matching Reference Images 2 & 3!)
     if (route === "Event") {
       const accessibleEvents = sortEventsChronologically(state.events).filter(
         (ev) => me.role === "admin" || !ev.lockedForMembers
       );
-      if (!filters.selectedBlueprintEventId || !accessibleEvents.some((e) => e.id === filters.selectedBlueprintEventId)) {
-        const firstUpcoming = getUpcomingEvents().find((ev) => me.role === "admin" || !ev.lockedForMembers);
-        filters.selectedBlueprintEventId = (firstUpcoming || accessibleEvents[0] || {}).id || "";
-      }
-      const activeEv =
-        accessibleEvents.find((e) => e.id === filters.selectedBlueprintEventId) || accessibleEvents[0];
 
       appEl.innerHTML = `
-        <section class="dossier-hero dossier-blue">
-          <div class="dossier-file-tab">EVENT STUDIO · PRODUCTION BLUEPRINTS</div>
+        <section class="dossier-hero dossier-blue px-decorated-hero">
+          <div class="dossier-file-tab">EVENT STUDIO · TIMELINE SỰ KIỆN</div>
+          <img src="assets/club/cloud1.png" alt="" class="px-art px-deco-float" style="top:12px;right:215px;height:22px;" aria-hidden="true" />
           <div class="dossier-hero-top">
-            <div>
-              <h1 class="page-title">Mảng Event · Timeline & Blueprint Sự kiện</h1>
-              <p class="dossier-sub">Chọn từng sự kiện theo danh sách dọc bên trái để xem ngay chi tiết 5 phân hệ ở khung ngang bên phải.</p>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:38px;width:auto;" />
+              <h1 class="page-title">Mảng Event · Timeline Sự kiện</h1>
+              <img src="assets/club/map.png" alt="" class="px-art" style="height:28px;width:auto;" />
+              <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
             </div>
             ${me.role === "admin" ? `<button type="button" class="btn btn-blue js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
           </div>
         </section>
 
         <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Timeline Blueprint (${accessibleEvents.length})</button>
+          <button type="button" class="diecut-tab tab-c-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Timeline (${accessibleEvents.length})</button>
           <button type="button" class="diecut-tab tab-c-yellow js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Mảng Event</button>
         </div>
 
@@ -2201,108 +2191,84 @@
       });
 
       const body = document.getElementById("event-tab-body");
-      if (filters.eventTeamTab === "workspaces" && activeEv) {
-        const dotPalette = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
-        const wb = state.eventWorkbooks[activeEv.id] || createDefaultEventWorkbook(activeEv);
-        const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
-        const act = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
-        const doneCk = wb.checklist.filter((c) => c.done).length;
-        const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
-        const evGuests = state.prPartners.filter((p) => p.eventId === activeEv.id);
+      if (filters.eventTeamTab === "workspaces") {
+        const nodeStickers = [
+          "assets/club/b1-blue.png",
+          "assets/club/c7-yellow.png",
+          "assets/club/library-green.png",
+          "assets/club/computer.png",
+          "assets/club/disk.png",
+          "assets/club/map.png",
+          "assets/club/mail.png",
+          "assets/club/sandglass2.png",
+          "assets/club/print.png",
+          "assets/club/files.png",
+        ];
+        const accentCycle = ["#1E5ED6", "#E03126", "#D99B00", "#168039"];
 
         body.innerHTML = `
-          <div class="ev-sidebyside-layout">
-            <!-- Left: Vertical Event Timeline Rail -->
-            <div class="ev-vrail-col" role="listbox" aria-label="Danh sách sự kiện theo thời gian">
-              ${accessibleEvents
-                .map((ev, idx) => {
-                  const isCur = ev.id === activeEv.id;
-                  const dotHex =
-                    ev.status === "Hoàn thành"
-                      ? "#3EBC5C"
-                      : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
-                      ? "#FFBB00"
-                      : dotPalette[idx % 4];
-                  return `
-                    <button
-                      type="button"
-                      class="ev-vrail-btn ${isCur ? "is-active" : ""} js-pick-blueprint"
-                      data-ev-id="${esc(ev.id)}"
-                    >
-                      <span class="ev-vtl-node" style="background:${dotHex};"></span>
-                      <span class="ev-vtl-date">${esc(formatShortDateVN(ev.date))}</span>
-                      <span class="ev-vrail-name">${esc(ev.name)}</span>
-                    </button>
-                  `;
-                })
-                .join("")}
-            </div>
+          <div class="solo-vtimeline">
+            <div class="solo-vtl-spine" aria-hidden="true"></div>
+            ${accessibleEvents
+              .map((ev, idx) => {
+                const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
+                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
+                const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+                const doneCk = wb.checklist.filter((c) => c.done).length;
+                const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
+                const sticker = nodeStickers[idx % nodeStickers.length];
+                const col =
+                  ev.status === "Hoàn thành"
+                    ? "#168039"
+                    : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
+                    ? "#C98A00"
+                    : accentCycle[idx % accentCycle.length];
+                const shortD = ev.date ? formatShortDateVN(ev.date) : "TBD";
+                const [dd, mm] = shortD.includes("/") ? shortD.split("/") : [shortD, ""];
 
-            <!-- Right: Sticky Horizontal Detail Blueprint Card -->
-            <div class="blueprint-window-card ev-sticky-detail">
-              <div class="blueprint-window-tabs">
-                <a href="#event/${esc(activeEv.id)}/timeline" class="bp-tab bp-blue">Timeline (${wb.timeline.length})</a>
-                <a href="#event/${esc(activeEv.id)}/budget" class="bp-tab bp-yellow">Thu chi</a>
-                <a href="#event/${esc(activeEv.id)}/risks" class="bp-tab bp-red">Rủi ro (${wb.risks.length})</a>
-                <a href="#event/${esc(activeEv.id)}/checklist" class="bp-tab bp-green">Checklist (${ckPct}%)</a>
-              </div>
-              <div class="blueprint-window-body">
-                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                  <div>
-                    <span class="badge ${badgeClass(activeEv.status)}">${esc(activeEv.status)}</span>
-                    <h2 style="margin:6px 0 4px;font-size:20px;font-weight:800;">${esc(activeEv.name)}</h2>
-                    <div style="font-size:13px;color:var(--ink-secondary);">${esc(formatRangeVN(activeEv.date, activeEv.endDate))}${activeEv.phase ? " · " + esc(activeEv.phase) : ""}</div>
-                    ${activeEv.note ? `<div style="font-size:13px;color:var(--ink);margin-top:4px;">${esc(activeEv.note)}</div>` : ""}
-                  </div>
-                  <a href="#event/${esc(activeEv.id)}/overview" class="btn btn-blue btn-sm">
-                    <span>Mở Sổ Hồ Sơ 6 Phân Hệ</span>${ICONS.arrowRight}
-                  </a>
-                </div>
+                return `
+                  <article class="solo-vtl-item ${sideCls}" style="--vtl-col:${col};">
+                    <!-- Center Spine Big Date Badge -->
+                    <div class="solo-vtl-center-badge">
+                      <span class="solo-vtl-dd">${esc(dd)}</span>
+                      ${mm ? `<span class="solo-vtl-mm">T${esc(mm)}</span>` : ""}
+                    </div>
 
-                <div class="bp-metrics-grid">
-                  <a href="#event/${esc(activeEv.id)}/timeline" class="bp-metric-box bpm-blue">
-                    <div class="bpm-val">${wb.timeline.length} mốc</div>
-                    <div class="bpm-lbl">Kịch bản khung giờ</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/budget" class="bp-metric-box bpm-yellow">
-                    <div class="bpm-val">${(est / 1000000).toFixed(2)}M đ</div>
-                    <div class="bpm-lbl">Dự trù (Chi ${(act / 1000000).toFixed(2)}M)</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/checklist" class="bp-metric-box bpm-green">
-                    <div class="bpm-val">${doneCk}/${wb.checklist.length}</div>
-                    <div class="bpm-lbl">Checklist (${ckPct}%)</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/guests" class="bp-metric-box bpm-red">
-                    <div class="bpm-val">${evGuests.length} khách</div>
-                    <div class="bpm-lbl">BGK · Diễn giả · Mentor</div>
-                  </a>
-                </div>
+                    <!-- Alternating Branch Card with Dashed Connector & Pixel Sticker Node -->
+                    <div class="solo-vtl-branch">
+                      <div class="solo-vtl-connector" aria-hidden="true">
+                        <span class="solo-vtl-dot"></span>
+                        <span class="solo-vtl-dash"></span>
+                        <span class="solo-vtl-icon-circle">
+                          <img src="${sticker}" alt="" class="px-art" />
+                        </span>
+                      </div>
 
-                <div class="bp-preview-timeline">
-                  <div style="font-size:11px;font-weight:900;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:6px;">TRÍCH ĐOẠN KỊCH BẢN TIMELINE</div>
-                  ${wb.timeline
-                    .slice(0, 4)
-                    .map(
-                      (r) => `
-                      <div class="bp-tl-row">
-                        <span class="bp-tl-time">${esc(r.time || "—")}</span>
-                        <span class="bp-tl-item">${esc(r.item || "Hoạt động")}</span>
-                        <span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span>
-                      </div>`
-                    )
-                    .join("")}
-                </div>
-              </div>
-            </div>
+                      <div class="solo-vtl-card">
+                        <div class="solo-vtl-card-head">
+                          <span class="solo-vtl-step">MỐC ${idx + 1} · ${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                        </div>
+                        <h3 class="solo-vtl-title">
+                          <a href="#event/${esc(ev.id)}/overview">${esc(ev.name)}</a>
+                        </h3>
+                        ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
+                        ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
+
+                        <div class="solo-vtl-pills">
+                          <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${wb.timeline.length})</a>
+                          <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">${(est / 1000000).toFixed(2)}M đ</a>
+                          <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${wb.risks.length})</a>
+                          <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              })
+              .join("")}
           </div>
         `;
-
-        body.querySelectorAll(".js-pick-blueprint").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            filters.selectedBlueprintEventId = btn.dataset.evId;
-            renderTaskOrDeptPage(me, "Event");
-          });
-        });
       } else {
         renderTaskSectionInto(me, "Event", body);
       }
@@ -2327,10 +2293,12 @@
       : "";
 
     appEl.innerHTML = `
-      <div class="page-bar">
-        <div>
+      <div class="page-bar px-page-banner">
+        <div class="px-banner-title-row">
+          <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
           <h1 class="page-title">${isMine ? "Sổ việc của tôi" : "Bảng Điều Phối Công Việc"}</h1>
-          <div class="page-meta-inline">${isMine ? "Đánh dấu trực tiếp trên sổ Clipboard hoặc mở thẻ để cập nhật chi tiết." : "Theo dõi trực quan trên Tường Kanban 4 cột hoặc Sổ Checklist kẻ dòng."}</div>
+          <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:26px;width:auto;" />
+          <img src="assets/club/doc2.png" alt="" class="px-art" style="height:22px;width:auto;" />
         </div>
         ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>` : ""}
       </div>
@@ -2355,10 +2323,12 @@
   function renderEventsPage(me) {
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <div class="page-bar">
-        <div>
+      <div class="page-bar px-page-banner">
+        <div class="px-banner-title-row">
+          <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:36px;width:auto;" />
           <h1 class="page-title">Hộp Hồ Sơ Sự Kiện CLB</h1>
-          <div class="page-meta-inline">Lướt chuột qua từng bìa để rút xem nhanh · Bấm vào bìa để mở Sổ Hồ Sơ 6 phân hệ chi tiết.</div>
+          <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
+          <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;width:auto;" />
         </div>
         ${
           me.role === "admin"
@@ -2602,10 +2572,12 @@
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <div class="page-bar">
-        <div>
+      <div class="page-bar px-page-banner">
+        <div class="px-banner-title-row">
+          <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:36px;width:auto;" />
           <h1 class="page-title">Thẻ Thành Viên & Két Phân Quyền</h1>
-          <div class="page-meta-inline">Quản lý 12 thẻ định danh bàn làm việc 3D và quyền truy cập dữ liệu toàn CLB.</div>
+          <img src="assets/club/files.png" alt="" class="px-art" style="height:24px;width:auto;" />
+          <img src="assets/club/mouse.png" alt="" class="px-art" style="height:24px;width:auto;" />
         </div>
         <button type="button" id="add-op-member-btn" class="btn btn-primary">${ICONS.plus}<span>Cấp thẻ tài khoản</span></button>
       </div>
