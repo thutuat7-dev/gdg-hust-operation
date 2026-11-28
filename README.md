@@ -1,17 +1,40 @@
 # GDG-HUST · Operation Hub (Nhiệm kỳ 2026–2027)
 
-Web quản trị nội bộ dành riêng cho **2 Trưởng ban Operation (Admin)** và **10 thành viên Operation Gen 6** (HR · PR · Event) của **Google Developer Groups on Campus · Đại học Bách khoa Hà Nội**.
+Không gian vận hành số nội bộ dành cho **Ban Điều Hành (Inno / Admin)** và **Thành viên Ban Operation Gen 6** (Event · HR · PR · Inno) của **Google Developer Groups on Campus · Đại học Bách khoa Hà Nội (HUST)**.
 
-## Tính năng chính
-- **Đăng nhập Google theo Gmail cá nhân** giới hạn đúng 12 tài khoản (2 Admin + 10 Gen 6).
-- **Cá nhân hóa hoàn toàn theo mảng**:
-  - **Admin (Trưởng ban Operation)**: Tổng quan điều hành, giao việc (Lưới thẻ / Kanban 4 cột), gửi nhắc việc qua Gmail + thông báo trong app, và **khóa / cấm thành viên truy cập** các sự kiện đã hoàn thành, cột KeepTrack đã chốt, biên bản họp, hoặc chỉnh sửa Sheet.
-  - **Mảng HR**: Tổng quan riêng tone xanh lá, **Bảng KeepTrack 117 thành viên toàn CLB** (tick cmt bài, điểm danh họp, tiền áo, thêm cột mới, lọc chưa tick, xuất CSV), và Việc HR của tôi + Ghi chú cá nhân.
-  - **Mảng PR**: Tổng quan riêng tone đỏ san hô, **Sheet BGK · Mentor · Khách mời & Support theo sự kiện**, **Biên bản & Báo cáo Cuộc họp CLB** (nằm riêng trong mảng PR, hỗ trợ copy báo cáo sau họp & chuyển Action Items thành Task), và Việc PR của tôi.
-  - **Mảng Event**: Tổng quan riêng tone xanh dương, **Mini-Sheet dựng sẵn cho từng sự kiện** (Timeline, Dự trù tài chính tự tính, Ma trận rủi ro, Checklist hậu cần, BGK & Mentor), xuất CSV.
+## Cấu trúc mã nguồn (Modular Feature Architecture)
+
+```text
+gdg-hust-operation/
+├── index.html                        # Entry shell gọn nhẹ (~5 KB, không nhúng code gộp)
+├── styles/
+│   ├── base.css                      # Design tokens, typography, header, buttons & modals
+│   ├── sheets.css                    # Sổ sự kiện, bảng tính, cột tùy biến & tủ hồ sơ Drive
+│   ├── office-pinboard.css           # Phòng làm việc 2D Isometric, Bảng ghim gỗ bần & Hộp thư Web
+│   └── workflow-night.css            # Luồng Việc của tôi, Soạn mail theo ngày, Chat hôm nay & Chế độ Tắt điện
+├── src/
+│   ├── core/
+│   │   ├── members.js                # Khởi tạo khung thành viên (Zero-PII trên frontend)
+│   │   ├── data.js                   # Hằng số mảng, trạng thái & mẫu Sổ sự kiện mặc định
+│   │   ├── firebase-sync.js          # Đồng bộ thời gian thực Firebase Auth + Cloud Firestore
+│   │   └── hub-features.js           # Công tắc điện, Lịch sử chat tự xóa qua ngày, Báo vướng & Soạn Email tổng hợp
+│   ├── ui/
+│   │   └── illustrations.js          # Bộ icon SVG & minh họa Pixel CLB
+│   ├── features/
+│   │   ├── sheets-shared.js          # Bộ chọn thành viên, đính kèm file & Engine "+ Thêm cột" tùy biến
+│   │   ├── sheets-events.js          # Sổ Hồ Sơ Sự Kiện 7 phân hệ (Tổng quan, Drive, Timeline, Dự trù, Rủi ro, Checklist, Khách mời)
+│   │   ├── sheets-hr-pr-vault.js     # Sổ tổng "GDG-HUST folder", Bảng HR KeepTrack, Đối ngoại PR & Biên bản họp
+│   │   └── office.js                 # Phòng làm việc ảo 2D + Đèn bàn chế độ tối + Hộp chat trong ngày
+│   └── app.js                        # Bộ định tuyến (Router), đồng bộ 2 chiều Sự kiện ↔ Việc của tôi & Quản trị Thành viên
+├── assets/                           # Logo GDG-HUST & bộ sprite nhân vật/vật phẩm CLB
+├── vendor/                           # Thư viện runtime (Firebase SDK & GSAP)
+├── firebase.json                     # Cấu hình triển khai Firebase Hosting đa tên miền
+└── firestore.rules                   # Quy tắc bảo mật Whitelist RBAC trên Cloud Firestore
+```
 
 ## Chạy cục bộ
-Mở trực tiếp `index.html` hoặc chạy:
+
 ```bash
 python3 -m http.server 4173
+# Mở http://localhost:4173
 ```

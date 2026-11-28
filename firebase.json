@@ -25,9 +25,13 @@
   "hosting": [
     {
       "site": "gdghust-ope",
-      "public": "dist",
+      "public": ".",
       "ignore": [
         "firebase.json",
+        "firestore.rules",
+        "firestore.indexes.json",
+        "package.json",
+        "README.md",
         "**/.*",
         "**/node_modules/**"
       ],
@@ -52,9 +56,13 @@
     },
     {
       "site": "gdg-hust",
-      "public": "dist",
+      "public": ".",
       "ignore": [
         "firebase.json",
+        "firestore.rules",
+        "firestore.indexes.json",
+        "package.json",
+        "README.md",
         "**/.*",
         "**/node_modules/**"
       ],
@@ -79,9 +87,13 @@
     },
     {
       "site": "gdg-hust-operation",
-      "public": "dist",
+      "public": ".",
       "ignore": [
         "firebase.json",
+        "firestore.rules",
+        "firestore.indexes.json",
+        "package.json",
+        "README.md",
         "**/.*",
         "**/node_modules/**"
       ],

@@ -14,7 +14,11 @@
     href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Google+Sans+Flex:opsz,wght@6..144,400..800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css" />
+  <!-- Modular Feature Stylesheets -->
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/sheets.css" />
+  <link rel="stylesheet" href="styles/office-pinboard.css" />
+  <link rel="stylesheet" href="styles/workflow-night.css" />
 </head>
 <body>
   <div class="top-ribbon" aria-hidden="true">
@@ -44,6 +48,14 @@
           </span>
 
           <button
+            id="light-toggle-btn"
+            class="px-icon-btn"
+            type="button"
+            title="Công tắc điện: Bật / Tắt đèn giao diện tối"
+            aria-label="Bật hoặc tắt đèn giao diện tối"
+          ></button>
+
+          <button
             id="sound-toggle-btn"
             class="px-icon-btn"
             type="button"
@@ -64,8 +76,8 @@
               id="notif-bell-btn"
               class="px-icon-btn"
               type="button"
-              title="Thông báo nhắc việc"
-              aria-label="Thông báo"
+              title="Hộp thư thông báo trong Web"
+              aria-label="Hộp thư Web"
               aria-expanded="false"
             >
               <img src="assets/club/mail.png" alt="" class="px-art bell-px" />
@@ -124,14 +136,24 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="members_data.js"></script>
-  <script src="data.js"></script>
-  <script src="illustrations.js"></script>
-  <script src="sheets_views.js"></script>
+  <!-- Core Data & Runtime Libraries -->
+  <script src="src/core/members.js"></script>
+  <script src="src/core/data.js"></script>
+  <script src="src/ui/illustrations.js"></script>
+  <script src="src/core/hub-features.js"></script>
+
+  <!-- Feature Modules -->
+  <script src="src/features/sheets-shared.js"></script>
+  <script src="src/features/sheets-events.js"></script>
+  <script src="src/features/sheets-hr-pr-vault.js"></script>
+
+  <!-- Cloud Sync & Interactive Virtual Office -->
   <script src="vendor/three_gsap_runtime.js"></script>
   <script src="vendor/firebase_runtime.js"></script>
-  <script src="firebase_sync.js"></script>
-  <script src="office_view.js"></script>
-  <script src="app.js"></script>
+  <script src="src/core/firebase-sync.js"></script>
+  <script src="src/features/office.js"></script>
+
+  <!-- Main Application Router & Controller -->
+  <script src="src/app.js"></script>
 </body>
 </html>

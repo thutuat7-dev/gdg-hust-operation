@@ -582,7 +582,7 @@
           <img id="sp-hust" src="assets/club/hust_official.png" alt="" />
         </div>
 
-        <!-- Clean Greeting Strip ONLY + Playful Club Pixel Stickers (Zero Extra Buttons!) -->
+        <!-- Clean Greeting Strip + Room Light Switch (Bật / Tắt điện!) -->
         <div class="px-hello-banner">
           <div class="px-hello-left">
             <div class="px-mini-avatar">${renderPixelCharacterSvg(me, 36)}</div>
@@ -590,13 +590,16 @@
               HELLO <span class="px-hello-accent">${esc(helloName)}</span>, chúc bạn ngày làm việc với GDG-HUST vui vẻ!
             </h1>
           </div>
-          <div class="px-hello-stickers" aria-hidden="true">
-            <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;" />
-            <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:30px;" />
-            <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:30px;" />
-            <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;" />
-            <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:24px;" />
-            <img src="assets/club/doc.png" alt="" class="px-art" style="height:22px;" />
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="px-room-light-btn" class="px-room-light-btn"></button>
+            <div class="px-hello-stickers" aria-hidden="true">
+              <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;" />
+              <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:30px;" />
+              <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:30px;" />
+              <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;" />
+              <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:24px;" />
+              <img src="assets/club/doc.png" alt="" class="px-art" style="height:22px;" />
+            </div>
           </div>
         </div>
 
@@ -606,7 +609,10 @@
 
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
-          <!-- Always-Visible Bottom Chat, 4 Actions, Private/Room Switcher & Live Voice Mic Bar -->
+          <!-- Compact Today-Only Ephemeral Chat Backlog Drawer (Auto-purges at 00:00!) -->
+          <div id="px-chat-backlog-panel" class="px-chat-backlog-panel hidden" role="region" aria-label="Lịch sử chat trong ngày"></div>
+
+          <!-- Always-Visible Bottom Chat, 3 Actions, Private/Room Switcher & Today Backlog Toggle -->
           <div id="px-mini-dock" class="px-mini-dock" aria-live="polite"></div>
 
           <!-- Single-Purpose Modal Overlay: Calendar OR Note OR Cat Chase Runner Game -->
@@ -625,8 +631,77 @@
     const g = canvas.getContext("2d");
     const hoverTag = document.getElementById("px-hover-tag");
     const miniDock = document.getElementById("px-mini-dock");
+    const chatBacklogEl = document.getElementById("px-chat-backlog-panel");
     const boardOverlay = document.getElementById("px-board-overlay");
     const adminDockEl = document.getElementById("px-admin-dock");
+
+    const roomLightBtn = document.getElementById("px-room-light-btn");
+    if (window.GDG_FEATURES) {
+      window.GDG_FEATURES.purgeExpiredDailyChat(state, () => ctx.saveState());
+      window.GDG_FEATURES.applyLightsTheme();
+      if (roomLightBtn) {
+        roomLightBtn.addEventListener("click", () => {
+          window.GDG_FEATURES.toggleLightsOff(ctx.showToast);
+        });
+      }
+    }
+
+    function renderChatBacklogPanel() {
+      if (!chatBacklogEl) return;
+      if (!runtime.chatLogOpen) {
+        chatBacklogEl.classList.add("hidden");
+        return;
+      }
+      chatBacklogEl.classList.remove("hidden");
+      const F = window.GDG_FEATURES;
+      const items = F ? F.getVisibleTodayChats(state, me) : [];
+      const todayLbl = F ? F.formatTodayDisplayVN() : "Hôm nay";
+
+      chatBacklogEl.innerHTML = `
+        <div class="px-cbl-head">
+          <div>
+            <strong>💬 Tin nhắn hôm nay (${esc(todayLbl)})</strong>
+            <span class="px-cbl-sub">Chỉ lưu trong ngày · Tự xóa lúc 00:00</span>
+          </div>
+          <button type="button" class="px-cbl-close" id="px-cbl-close-btn" aria-label="Đóng lịch sử chat">✕</button>
+        </div>
+        <div class="px-cbl-body" id="px-cbl-scroll">
+          ${
+            items.length === 0
+              ? `<div class="px-cbl-empty">Chưa có tin nhắn nào trong hôm nay — hãy gõ nhắn bên dưới nhé!</div>`
+              : items
+                  .map((m) => {
+                    const isMine = m.fromId === me.id;
+                    const dmBadge = m.toId
+                      ? `<span class="px-cbl-dm-tag">Riêng ${esc(isMine ? `→ ${m.toName || "bạn"}` : "cho bạn")}</span>`
+                      : "";
+                    return `
+                      <div class="px-cbl-row ${isMine ? "is-mine" : ""} ${m.toId ? "is-dm" : ""}">
+                        <div class="px-cbl-meta">
+                          <span class="px-cbl-author">${esc(isMine ? "Bạn" : m.fromName)}</span>
+                          ${dmBadge}
+                          <span class="px-cbl-time">${esc(m.time || "")}</span>
+                        </div>
+                        <div class="px-cbl-text">${esc(m.text)}</div>
+                      </div>
+                    `;
+                  })
+                  .join("")
+          }
+        </div>
+      `;
+
+      const closeBtn = document.getElementById("px-cbl-close-btn");
+      if (closeBtn) {
+        closeBtn.onclick = () => {
+          runtime.chatLogOpen = false;
+          renderChatBacklogPanel();
+          renderBottomDock({ force: true });
+        };
+      }
+      const scr = document.getElementById("px-cbl-scroll");
+      if (scr) scr.scrollTop = scr.scrollHeight;
+    }
 
     const imgBank = {
       nohand: document.getElementById("sp-nohand"),
@@ -1129,10 +1204,16 @@
 
       const peersList = deskRecords.filter((r) => r.person.id !== me.id);
       const showAssign = Boolean(targetRec && me.role === "admin" && runtime.assignOpenForCode === targetRec.code);
+      const todayChatsCount =
+        window.GDG_FEATURES && window.GDG_FEATURES.getVisibleTodayChats
+          ? window.GDG_FEATURES.getVisibleTodayChats(state, me).length
+          : 0;
       const peersOnlineKey = peersList.map((r) => `${r.code}:${r.isOnline ? 1 : 0}`).join(",");
       const nextDockSig = [
         targetRec ? targetRec.code : "",
         showAssign ? "1" : "0",
+        runtime.chatLogOpen ? "L1" : "L0",
+        String(todayChatsCount),
         peersOnlineKey,
       ].join("|");
 
@@ -1145,9 +1226,9 @@
         ${
           showAssign
             ? `<form id="md-assign-form" class="px-md-assign-pop">
-                 <input id="md-task-title" type="text" required placeholder="Giao việc mới cho ${esc(targetShort)}..." />
+                 <input id="md-task-title" type="text" required placeholder="Giao việc mới cho ${esc(targetShort)} (báo qua Hộp thư Web)..." />
                  <input id="md-task-due" type="date" aria-label="Hạn" />
-                 <button type="submit" class="px-md-btn px-md-yellow">Giao ngay</button>
+                 <button type="submit" class="px-md-btn px-md-yellow">Giao việc</button>
                </form>`
             : ""
         }
@@ -1202,6 +1283,16 @@
             />
             <button type="submit" class="px-md-send">Gửi</button>
           </form>
+
+          <!-- Compact Today-Only Chat Backlog Toggle (Auto-clears next day!) -->
+          <button
+            type="button"
+            class="px-md-btn px-md-log-btn ${runtime.chatLogOpen ? "is-active" : ""}"
+            id="md-btn-chatlog"
+            title="Xem lịch sử tin nhắn trong hôm nay (tự xóa khi sang ngày mới)"
+          >
+            <span>💬 Chat${todayChatsCount > 0 ? ` (${todayChatsCount})` : ""}</span>
+          </button>
 
           ${
             targetRec && me.role === "admin"
@@ -1278,8 +1369,32 @@
           const msg = inp ? inp.value.trim() : "";
           if (!msg) return;
           inp.value = "";
+          if (window.GDG_FEATURES && window.GDG_FEATURES.recordDailyChatMessage) {
+            window.GDG_FEATURES.recordDailyChatMessage(
+              state,
+              {
+                id: "dc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                fromId: me.id,
+                fromName: shortNameOf(me),
+                toId: targetPerson ? targetPerson.id : "",
+                toName: targetPerson ? shortNameOf(targetPerson) : "",
+                text: msg,
+              },
+              () => ctx.saveState()
+            );
+          }
           emitMyActionOrChat(msg, runtime.mePose === "sit" ? "sit" : "hello", 1100, targetPerson);
-          inp.focus();
+          renderChatBacklogPanel();
+          renderBottomDock({ force: true, focusChat: true });
+        };
+      }
+
+      const btnChatLog = document.getElementById("md-btn-chatlog");
+      if (btnChatLog) {
+        btnChatLog.onclick = () => {
+          runtime.chatLogOpen = !runtime.chatLogOpen;
+          renderChatBacklogPanel();
+          renderBottomDock({ force: true });
         };
       }
 
@@ -1322,6 +1437,9 @@
             progress: {},
             lastNudgedAt: new Date().toISOString(),
           };
+          if (window.GDG_FEATURES && window.GDG_FEATURES.markTaskAssignedToday) {
+            window.GDG_FEATURES.markTaskAssignedToday(newTask, [targetRec.person.id], me.id);
+          }
           ctx.pushUndo(`Đã giao "${title}" cho ${shortNameOf(targetRec.person)}`);
           state.tasks.unshift(newTask);
           if (targetRec.person.id !== me.id) {
@@ -1337,13 +1455,15 @@
               message: `${shortNameOf(me)} vừa giao bạn công việc mới: "${title}"${due ? ` (Hạn ${ctx.formatShortDateVN(due)})` : ""}`,
               createdAt: new Date().toISOString(),
               read: false,
-              emailSentVia: "Giao tại bàn GDG-HUST",
+              emailSentVia: "Hộp thư Web",
             });
           }
-          ctx.saveState();
+          ctx.saveState(
+            `Đã gửi vào Hộp thư Web cho ${shortNameOf(targetRec.person)}! (Xem & gửi Gmail tổng hợp ở tab Thành viên)`
+          );
           deskRecords = buildDeskRecords(state, me);
           runtime.assignOpenForCode = null;
-          emitMyActionOrChat(`Đã gửi việc "${title}" vào thư nhé!`, "hello", 1300, targetRec.person);
+          emitMyActionOrChat(`Mình vừa gửi việc "${title}" vào Hộp thư Web nhé!`, "hello", 1300, targetRec.person);
           renderBottomDock({ force: true });
         };
       }
@@ -3547,6 +3667,52 @@
         }
       }
 
+      // 5Z. COZY NIGHT MODE LIGHTING + WARM DESK LAMP HALOS when Lights Off!
+      if (window.GDG_LIGHTS_OFF && window.GDG_LIGHTS_OFF()) {
+        g.save();
+        g.fillStyle = "rgba(10, 15, 32, 0.56)";
+        g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        g.globalCompositeOperation = "screen";
+        const drawWarmLampPool = (lx, ly, radius, intensity) => {
+          const grad = g.createRadialGradient(lx, ly, 4, lx, ly, radius);
+          grad.addColorStop(0, `rgba(255, 222, 130, ${intensity})`);
+          grad.addColorStop(0.45, `rgba(255, 182, 72, ${(intensity * 0.42).toFixed(2)})`);
+          grad.addColorStop(1, "rgba(255, 160, 48, 0)");
+          g.fillStyle = grad;
+          g.beginPath();
+          g.arc(lx, ly, radius, 0, Math.PI * 2);
+          g.fill();
+        };
+
+        // Warm ambient pool over Executive Dais & Cat Game Sofa Lounge
+        const daisGlow = isoProject(5.4, 2.5, 34);
+        drawWarmLampPool(daisGlow.x, daisGlow.y, 128, 0.34);
+        const sofaGlow = isoProject(16.05, 10.65, 28);
+        drawWarmLampPool(sofaGlow.x, sofaGlow.y, 118, 0.38);
+
+        // Glowing warm desk lamp + soft blue monitor glow at every online colleague's desk!
+        deskRecords.forEach((rec) => {
+          if (!rec.isOnline) return;
+          const dPt = isoProject(rec.gx, rec.gy, (rec.zBase || 0) + 32);
+          drawWarmLampPool(dPt.x, dPt.y - 6, 98, 0.52);
+          const monGrad = g.createRadialGradient(dPt.x, dPt.y - 12, 2, dPt.x, dPt.y - 12, 36);
+          monGrad.addColorStop(0, "rgba(147, 197, 253, 0.38)");
+          monGrad.addColorStop(1, "rgba(59, 130, 246, 0)");
+          g.fillStyle = monGrad;
+          g.beginPath();
+          g.arc(dPt.x, dPt.y - 12, 36, 0, Math.PI * 2);
+          g.fill();
+        });
+
+        // Soft spotlight following your own roaming character if away from desk
+        if (!runtime.meAtOwnDesk) {
+          const roamPt = isoProject(runtime.meGx, runtime.meGy, 38);
+          drawWarmLampPool(roamPt.x, roamPt.y, 92, 0.44);
+        }
+        g.restore();
+      }
+
       // 6. Vertically Stacked Collision-Free Speech Bubbles (Message Text ONLY — Zero Sender Name Prefix!)
       const now = Date.now();
       runtime.speechBubbles = runtime.speechBubbles.filter((b) => now < b.expiresAt);
@@ -3597,6 +3763,9 @@
 
     runtime.liveSyncCallback = (freshChats) => {
       syncAdminDock();
+      if (window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
+        window.GDG_FEATURES.purgeExpiredDailyChat(state, null);
+      }
       if (Array.isArray(freshChats) && freshChats.length > 0) {
         freshChats.forEach((peer) => {
           if (!peer || !peer.personId || peer.personId === me.id || !peer.chatText) return;
@@ -3623,6 +3792,8 @@
           }, 1350);
         });
       }
+      renderChatBacklogPanel();
+      renderBottomDock({ force: false });
     };
 
     runtime.voiceSyncCallback = () => {
@@ -3630,6 +3801,7 @@
     };
 
     syncAdminDock();
+    renderChatBacklogPanel();
     renderBottomDock({ force: true });
     if (runtime.activeOverlay) {
       openOverlay(runtime.activeOverlay);

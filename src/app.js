@@ -580,11 +580,14 @@
         mutated = true;
       }
 
-      // Send in-app Envelope notification to newly assigned members when Admin assigns them on an Event tab!
+      // Send in-app Envelope notification ("Hộp thư Web") to newly assigned members & queue into today's Email Digest!
       if (notifyAdminUser) {
         const targetTask = byRef.get(spec.sourceRef);
         const newlyAdded = spec.assignees.filter((pid) => !prevIds.includes(pid) && pid !== notifyAdminUser.id);
         if (newlyAdded.length > 0 && targetTask) {
+          if (window.GDG_FEATURES && window.GDG_FEATURES.markTaskAssignedToday) {
+            window.GDG_FEATURES.markTaskAssignedToday(targetTask, newlyAdded, notifyAdminUser.id);
+          }
           const nowIso = new Date().toISOString();
           const dueStr = spec.due ? formatDateVN(spec.due) : "Theo lịch sự kiện";
           newlyAdded.forEach((pid) => {
@@ -604,7 +607,7 @@
               message: `${getShortName(notifyAdminUser.name)} vừa phân công bạn ở mục [${spec.sourceLabel} · ${spec.evName}]: "${spec.title}" · Hạn ${dueStr}`,
               createdAt: nowIso,
               read: false,
-              emailSentVia: "Trong app",
+              emailSentVia: "Hộp thư Web",
             });
           });
           mutated = true;
@@ -1232,7 +1235,7 @@
         }: "${task.title}"${task.due ? ` · Hạn ${dueStr}` : ""}`,
         createdAt: nowIso,
         read: false,
-        emailSentVia: state.settings.emailWebhookUrl ? "Webhook + Trong app" : "Trong app + Gmail",
+        emailSentVia: "Hộp thư Web",
       });
     });
 
@@ -1240,15 +1243,6 @@
     saveState();
 
     const emails = recipients.map((r) => r.email).filter(Boolean).join(",");
-    if (state.settings.emailWebhookUrl && emails) {
-      fetch(state.settings.emailWebhookUrl, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: emails, subject, body: bodyText, taskId: task.id }),
-      }).catch(() => {});
-    }
-
     return {
       recipients,
       emails,
@@ -1710,13 +1704,17 @@
 
   function getNavItems(me, _issueCount) {
     if (me.role === "admin") {
+      const pendingMailPeople =
+        window.GDG_FEATURES && window.GDG_FEATURES.countPeopleWithPendingTodayEmail
+          ? window.GDG_FEATURES.countPeopleWithPendingTodayEmail(state)
+          : 0;
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
-        { route: "people", href: "#people", label: "Thành viên", colorKey: "people" },
+        { route: "people", href: "#people", label: "Thành viên", badge: pendingMailPeople, colorKey: "people" },
       ];
     }
 
@@ -1807,10 +1805,14 @@
       { bg: "#E6F8EC", head: "#3EBC5C", tilt: "6deg", dy: "-12px" },
     ];
 
-    function renderMailScreen() {
-      const unreadNotifs = getMyNotifications(me).filter((n) => !n.read);
+    let showReadHistory = false;
 
-      // SCREEN 2: Separate Retro Pixel OS Letter Window (Opened when clicking an unread slip!)
+    function renderMailScreen() {
+      const allMyNotifs = getMyNotifications(me);
+      const unreadNotifs = allMyNotifs.filter((n) => !n.read);
+      const recentReadNotifs = allMyNotifs.filter((n) => n.read).slice(0, 6);
+
+      // SCREEN 2: Separate Retro Pixel OS Letter Window (Opened when clicking a slip!)
       if (openedLetterNotif) {
         const n = openedLetterNotif;
         const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
@@ -1820,6 +1822,13 @@
             : linkedTask.status
           : "";
         const teamCode = linkedTask ? linkedTask.team : me.team || "Event";
+        const isSupportReq = n.kind === "support_needed";
+        const targetHref =
+          linkedTask && linkedTask.eventId
+            ? `#event/${linkedTask.eventId}/${linkedTask.sourceTab || "overview"}`
+            : me.role === "admin"
+            ? "#events"
+            : "#mine";
 
         root.innerHTML = `
           <div class="env-backdrop" id="env-backdrop-close"></div>
@@ -1847,6 +1856,7 @@
                 <div>
                   <div class="px-letter-from">${esc(n.senderName || "GDG-HUST Operation")}</div>
                   <div class="px-letter-meta">
+                    ${isSupportReq ? `<span class="badge badge-red">⚠ CẦN HỖ TRỢ</span>` : ""}
                     <span class="badge ${teamBadgeClass(teamCode)}">${esc(teamCode)}</span>
                     ${linkedTask && linkedTask.due ? `<span>Hạn: ${esc(formatShortDateVN(linkedTask.due))}</span>` : ""}
                   </div>
@@ -1858,7 +1868,19 @@
 
               <div class="px-letter-foot">
                 ${
-                  linkedTask
+                  me.role === "admin" && linkedTask
+                    ? `
+                      <a href="${esc(targetHref)}" class="btn btn-sm btn-yellow" id="env-admin-jump">
+                        <span>Mở Sự kiện / Đầu việc này →</span>
+                      </a>
+                      ${
+                        linkedTask.outputUrl
+                          ? `<a href="${esc(linkedTask.outputUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-green">Mở KQ thành viên nộp ↗</a>`
+                          : ""
+                      }
+                      <button type="button" class="btn btn-primary btn-sm" id="px-letter-ok">Đã nắm thông tin</button>
+                    `
+                    : linkedTask
                     ? `
                       ${
                         linkedTask.docUrl
@@ -1885,6 +1907,10 @@
 
         document.getElementById("env-backdrop-close").onclick = closeEnvelopeMailOverlay;
         document.getElementById("env-btn-close").onclick = closeEnvelopeMailOverlay;
+        const jumpEl = document.getElementById("env-admin-jump");
+        if (jumpEl) {
+          jumpEl.onclick = () => closeEnvelopeMailOverlay();
+        }
         document.getElementById("px-letter-back").onclick = () => {
           openedLetterNotif = null;
           renderMailScreen();
@@ -1893,19 +1919,14 @@
         if (okBtn) {
           okBtn.onclick = () => {
             openedLetterNotif = null;
-            if (unreadNotifs.length === 0) closeEnvelopeMailOverlay();
+            if (unreadNotifs.length === 0 && !showReadHistory) closeEnvelopeMailOverlay();
             else renderMailScreen();
           };
         }
         const btnDoing = document.getElementById("env-act-doing");
         if (btnDoing && linkedTask) {
           btnDoing.onclick = () => {
-            if (linkedTask.audience === "team" || getTaskAssigneeIds(linkedTask).length > 1) {
-              if (!linkedTask.progress) linkedTask.progress = {};
-              linkedTask.progress[me.id] = "Đang làm";
-            } else {
-              linkedTask.status = "Đang làm";
-            }
+            applyMemberStatusUpdate(linkedTask, "Đang làm");
             saveState("Đã nhận việc!");
             renderApp();
             renderMailScreen();
@@ -1914,11 +1935,9 @@
         const btnDone = document.getElementById("env-act-done");
         if (btnDone && linkedTask) {
           btnDone.onclick = () => {
-            if (linkedTask.audience === "team" || getTaskAssigneeIds(linkedTask).length > 1) {
-              if (!linkedTask.progress) linkedTask.progress = {};
-              linkedTask.progress[me.id] = "Hoàn thành";
-            } else {
-              linkedTask.status = "Hoàn thành";
+            applyMemberStatusUpdate(linkedTask, "Hoàn thành");
+            if (window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
+              window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, linkedTask, "done");
             }
             saveState("Đã hoàn thành công việc!");
             renderApp();
@@ -1928,8 +1947,8 @@
         return;
       }
 
-      // SCREEN 1: Crisp Pixel 4-Color GDG Envelope (Shows ONLY Unread Slips, ZERO Title/Help Clutter!)
-      const visibleUnread = unreadNotifs.slice(0, 6);
+      // SCREEN 1: Crisp Pixel 4-Color GDG Envelope (Unread Slips + Toggle Recent Read Slips!)
+      const activePool = showReadHistory ? recentReadNotifs : unreadNotifs.slice(0, 6);
 
       root.innerHTML = `
         <div class="env-backdrop" id="env-backdrop-close"></div>
@@ -1946,19 +1965,22 @@
               <span class="px-flap-yellow"></span>
             </div>
 
-            <!-- ONLY Unread New Slips Jumping Out -->
+            <!-- Slips Jumping Out -->
             <div class="px-env-slips">
               ${
-                visibleUnread.length === 0
+                activePool.length === 0
                   ? `<div class="px-env-clean-card">
                        <img src="assets/club/mail.png" alt="" class="px-art" style="height:44px;width:auto;" />
-                       <strong>Chưa có thư mới</strong>
+                       <strong>${showReadHistory ? "Chưa có lịch sử thư" : "Chưa có thư Web mới"}</strong>
                      </div>`
-                  : visibleUnread
+                  : activePool
                       .map((n, idx) => {
-                        const th = slipThemes[idx % slipThemes.length];
+                        const isSupport = n.kind === "support_needed";
+                        const th = isSupport
+                          ? { bg: "#FFEBEA", head: "#DC2626", tilt: slipThemes[idx % slipThemes.length].tilt, dy: slipThemes[idx % slipThemes.length].dy }
+                          : slipThemes[idx % slipThemes.length];
                         const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
-                        const team = linkedTask ? linkedTask.team : me.team || "GDG";
+                        const team = isSupport ? "HỖ TRỢ!" : linkedTask ? linkedTask.team : me.team || "GDG";
                         const title = n.taskTitle || (linkedTask ? linkedTask.title : n.message);
                         return `
                           <button
@@ -1969,7 +1991,7 @@
                           >
                             <span class="px-slip-top">
                               <span>${esc(team)}</span>
-                              <span>NEW</span>
+                              <span>${n.read ? "ĐÃ ĐỌC" : "MỚI"}</span>
                             </span>
                             <strong class="px-slip-ttl">${esc(title)}</strong>
                             <span class="px-slip-sender">${esc(getShortName(n.senderName || "Admin"))}</span>
@@ -1980,11 +2002,10 @@
               }
             </div>
 
-            <!-- Authentic 4-Color GDG Pixel Envelope Pocket (Zero "Hộp Thư Công Việc" text!) -->
+            <!-- Authentic 4-Color GDG Pixel Envelope Pocket -->
             <div class="px-env-pocket">
               <span class="px-edge-blue"></span>
               <div class="px-pocket-cream">
-                <!-- Crisp Pixel < > GDG Emblem -->
                 <svg viewBox="0 0 28 14" width="64" height="32" style="shape-rendering:crispEdges;" aria-hidden="true">
                   <rect x="4" y="2" width="6" height="3" fill="#FF5145" />
                   <rect x="1" y="5" width="3" height="4" fill="#428EFF" />
@@ -1993,13 +2014,20 @@
                   <rect x="24" y="5" width="3" height="4" fill="#3EBC5C" />
                   <rect x="18" y="9" width="6" height="3" fill="#FFBB00" />
                 </svg>
-                ${
-                  unreadNotifs.length > 0
-                    ? `<div class="px-pocket-quick">
-                         <button type="button" class="px-pocket-pill" id="env-mark-all">Đọc hết (${unreadNotifs.length})</button>
-                       </div>`
-                    : ""
-                }
+                <div class="px-pocket-quick" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+                  ${
+                    unreadNotifs.length > 0 && !showReadHistory
+                      ? `<button type="button" class="px-pocket-pill" id="env-mark-all">Đọc hết (${unreadNotifs.length})</button>`
+                      : ""
+                  }
+                  ${
+                    recentReadNotifs.length > 0
+                      ? `<button type="button" class="px-pocket-pill" id="env-toggle-history">${
+                          showReadHistory ? `Thư mới (${unreadNotifs.length})` : `Xem thư gần đây (${recentReadNotifs.length})`
+                        }</button>`
+                      : ""
+                  }
+                </div>
               </div>
               <span class="px-edge-green"></span>
             </div>
@@ -2009,6 +2037,14 @@
 
       document.getElementById("env-backdrop-close").onclick = closeEnvelopeMailOverlay;
       document.getElementById("env-btn-close").onclick = closeEnvelopeMailOverlay;
+
+      const histBtn = document.getElementById("env-toggle-history");
+      if (histBtn) {
+        histBtn.onclick = () => {
+          showReadHistory = !showReadHistory;
+          renderMailScreen();
+        };
+      }
 
       root.querySelectorAll("[data-open-nid]").forEach((btn) => {
         btn.onclick = () => {
@@ -4648,7 +4684,10 @@
       } else {
         reverseSyncTaskToWorkbook(state, task);
       }
-      saveState(val ? "Đã lưu link kết quả bàn giao (tự cập nhật sang Sự kiện)!" : "Đã xóa link kết quả");
+      if (val && window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
+        window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, task, "output");
+      }
+      saveState(val ? "Đã lưu link kết quả bàn giao (tự báo cho Admin & cập nhật Sự kiện)!" : "Đã xóa link kết quả");
       renderApp();
     };
 
@@ -4665,7 +4704,7 @@
       });
     });
 
-    // 1-Click Status Update (also captures any unsaved URL typed into Row 2!)
+    // 1-Click Status Update (and when clicking "Báo vướng", prompt & alert all Admins in Web Mail!)
     appEl.querySelectorAll(".js-wf-set-status").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tid = btn.dataset.tid;
@@ -4674,7 +4713,24 @@
         if (!task || !nextSt) return;
         const inp = appEl.querySelector(`.js-wf-out-inp[data-tid="${tid}"]`);
         const typedUrl = inp ? (inp.value || "").trim() : undefined;
+
+        if (nextSt === "Bị chặn" && window.GDG_FEATURES && window.GDG_FEATURES.openMemberBlockerModal) {
+          window.GDG_FEATURES.openMemberBlockerModal(
+            { state, esc, openModal, saveState, showToast, renderApp },
+            me,
+            task,
+            typedUrl,
+            (targetTask, outVal) => {
+              applyMemberStatusUpdate(targetTask, "Bị chặn", outVal);
+            }
+          );
+          return;
+        }
+
         applyMemberStatusUpdate(task, nextSt, typedUrl);
+        if (nextSt === "Hoàn thành" && window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
+          window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, task, "done");
+        }
         saveState(
           nextSt === "Hoàn thành"
             ? `Tuyệt vời! Đã hoàn thành "${task.title}"`
@@ -5143,11 +5199,29 @@
         if (filters.peopleTeam !== "all") list = list.filter((p) => p.team === filters.peopleTeam);
         if (q) list = list.filter((p) => [p.name, p.email, p.id, p.mssv, p.team, `gen ${p.gen}`].map(normText).join(" ").includes(q));
 
+        const F = window.GDG_FEATURES;
+        const pendingPeopleCnt = F ? F.countPeopleWithPendingTodayEmail(state) : 0;
+        const todayDisplay = F ? F.formatTodayDisplayVN() : "hôm nay";
+
         resultsEl.innerHTML = `
+          ${
+            pendingPeopleCnt > 0
+              ? `<div class="ppl-daily-mail-summary">
+                   <div>
+                     <strong>📩 Hôm nay (${esc(todayDisplay)}) bạn vừa giao công việc mới cho ${pendingPeopleCnt} thành viên!</strong>
+                     <span>Mỗi việc lẻ đã tự động báo vào <em>Hộp thư Web</em>. Nếu muốn gửi <strong>1 Email tổng hợp trong ngày</strong>, bấm <strong>Xem &amp; Gửi Mail ✉</strong> trên thẻ thành viên bên dưới để đọc lại nội dung rồi mới gửi.</span>
+                   </div>
+                 </div>`
+              : ""
+          }
           <div class="id-badges-grid">
             ${list
               .map((p) => {
-                const openLoad = state.tasks.filter((t) => isOpenTask(t) && (t.owner === p.id || t.support === p.id)).length;
+                const openLoad = state.tasks.filter(
+                  (t) => isOpenTask(t) && getTaskAssigneeIds(t).includes(p.id)
+                ).length;
+                const pendingTodayTasks =
+                  F && !p.isClubAccount && !p.isTester ? F.getPendingTodayTasksForPerson(state, p.id) : [];
                 const isOnline =
                   window.GDG_OFFICE && window.GDG_OFFICE.isPersonOnlineNow
                     ? window.GDG_OFFICE.isPersonOnlineNow(p.id, me.id)
@@ -5177,7 +5251,7 @@
                     : `<span class="avatar-px">${esc(getInitials(p.name))}</span>`;
 
                 return `
-                  <article class="club-id-card js-edit-person" data-person-id="${esc(p.id)}" role="button" tabindex="0">
+                  <article class="club-id-card ${pendingTodayTasks.length > 0 ? "has-pending-mail" : ""} js-edit-person" data-person-id="${esc(p.id)}" role="button" tabindex="0">
                     <div class="id-lanyard-slot" aria-hidden="true"></div>
                     <div class="id-header-band ${bandCls}">
                       <span>${headerBandLabel}</span>
@@ -5195,17 +5269,75 @@
                       </div>
                     </div>
 
+                    ${
+                      pendingTodayTasks.length > 0
+                        ? `<div class="id-daily-mail-alert">
+                             <div class="id-dma-text">
+                               <strong>📩 Mới giao ${pendingTodayTasks.length} việc hôm nay</strong>
+                               <span>Gửi 1 Email tổng hợp cho ${esc(getShortName(p.name))} chứ?</span>
+                             </div>
+                             <div class="id-dma-actions">
+                               <button type="button" class="btn btn-yellow btn-sm js-compose-person-mail" data-person-id="${esc(p.id)}">
+                                 ✉ Xem &amp; Gửi Mail
+                               </button>
+                               <button type="button" class="id-dma-dismiss js-dismiss-person-mail" data-person-id="${esc(p.id)}" title="Đã báo / Không cần gửi Gmail hôm nay">Bỏ qua</button>
+                             </div>
+                           </div>`
+                        : ""
+                    }
+
                     <div class="id-card-foot">
                       <span class="id-online-chip ${isOnline ? "is-on" : ""}">
                         <i style="background:${isOnline ? "#34A853" : "#C4C9D4"};"></i>
-                        ${isOnline ? "Đang ngồi bàn 3D" : "Offline"}
+                        ${isOnline ? "Online" : "Offline"}
                       </span>
-                      <span class="badge ${openLoad > 0 ? "badge-yellow" : "badge-neutral"}">${openLoad} việc đang mở</span>
+                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <span class="badge ${openLoad > 0 ? "badge-yellow" : "badge-neutral"}">${openLoad} việc mở</span>
+                        ${
+                          !p.isClubAccount && !p.isTester
+                            ? `<button type="button" class="id-mini-act-btn js-quick-assign-person" data-person-id="${esc(p.id)}" data-team="${esc(p.team)}" title="Giao việc nhanh cho ${esc(p.name)}">+ Giao</button>
+                               <button type="button" class="id-mini-act-btn js-compose-person-mail" data-person-id="${esc(p.id)}" title="Soạn & kiểm tra Email gửi ${esc(p.name)}">✉ Mail</button>`
+                            : ""
+                        }
+                      </div>
                     </div>
                   </article>`;
               })
               .join("")}
           </div>`;
+
+        resultsEl.querySelectorAll(".js-compose-person-mail").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const person = getPersonById(btn.dataset.personId);
+            if (person && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
+              window.GDG_FEATURES.openPersonEmailComposerModal(
+                { state, esc, openModal, saveState, showToast, formatDateVN, renderApp },
+                me,
+                person
+              );
+            }
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-dismiss-person-mail").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (window.GDG_FEATURES && window.GDG_FEATURES.dismissPendingTodayEmailForPerson) {
+              window.GDG_FEATURES.dismissPendingTodayEmailForPerson(state, btn.dataset.personId, saveState);
+              renderHeader(me, "people");
+              updatePeopleResults();
+            }
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-quick-assign-person").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const tm = ["Event", "HR", "PR", "Inno"].includes(btn.dataset.team) ? btn.dataset.team : "Event";
+            showAdminTaskModal(me, null, tm, null, btn.dataset.personId, null);
+          });
+        });
       } else {
         let list = state.clubRoster;
         if (filters.peopleTeam !== "all") list = list.filter((m) => m.ban === filters.peopleTeam);
@@ -5404,9 +5536,13 @@
             <textarea id="f-task-detail" placeholder="Mô tả ngắn gọn kết quả mong muốn...">${esc(task.detail)}</textarea>
           </div>
 
+          <div style="padding:9px 11px;border-radius:8px;background:#FFFBEB;border:1.4px dashed #D97706;font-size:12px;color:#92400E;">
+            <strong>Thông báo Hộp thư Web tự động:</strong> Việc này sẽ tự báo vào Hộp thư Web của thành viên và gom vào <em>Email tổng hợp trong ngày</em> ở tab <strong>Thành viên</strong> (không tự động gửi Gmail khi bạn chưa duyệt!).
+          </div>
+
           <label class="check-line">
-            <input id="f-send-notify" type="checkbox" ${existing ? "" : "checked"} />
-            <span>Gửi thông báo & mở nhắc việc qua Gmail cho người nhận</span>
+            <input id="f-send-notify" type="checkbox" />
+            <span>Mở khung tự soạn &amp; đọc lại Email để gửi ngay bây giờ</span>
           </label>
 
           ${
@@ -5640,15 +5776,31 @@
             }
           }
 
-          saveState();
+          if (!existing && window.GDG_FEATURES && window.GDG_FEATURES.markTaskAssignedToday) {
+            window.GDG_FEATURES.markTaskAssignedToday(savedTask, assignees, me.id);
+          }
+
+          // Always notify assignees in-web ("Hộp thư Web") automatically for new tasks!
+          if (!existing) {
+            dispatchTaskNotification(me, savedTask, false);
+          }
+
+          saveState(
+            existing
+              ? `Đã cập nhật công việc "${title}"`
+              : `Đã giao "${title}" vào Hộp thư Web! (Gửi Gmail tổng hợp ở mục Thành viên)`
+          );
           mDialog.close();
           renderApp();
 
-          if (sendNotify) {
-            const dispatchInfo = dispatchTaskNotification(me, savedTask, false);
-            if (dispatchInfo) {
-              renderNotificationsPopover(me);
-              showEmailDispatchModal(dispatchInfo);
+          if (sendNotify && assignees.length > 0 && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
+            const firstPerson = getPersonById(assignees[0]);
+            if (firstPerson) {
+              window.GDG_FEATURES.openPersonEmailComposerModal(
+                { state, esc, openModal, saveState, showToast, formatDateVN, renderApp },
+                me,
+                firstPerson
+              );
             }
           }
         };
@@ -6223,6 +6375,23 @@
     });
   }
 
+  if (window.GDG_FEATURES) {
+    window.GDG_FEATURES.applyLightsTheme();
+    window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
+    const lightToggleBtnEl = document.getElementById("light-toggle-btn");
+    if (lightToggleBtnEl) {
+      lightToggleBtnEl.addEventListener("click", () => {
+        window.GDG_FEATURES.toggleLightsOff(showToast);
+      });
+    }
+    // Check every 60s so as soon as a new day begins (00:00), yesterday's chat log auto-purges cleanly!
+    setInterval(() => {
+      if (window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
+        window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
+      }
+    }, 60 * 1000);
+  }
+
   document.getElementById("help-btn").innerHTML = `${ICONS.help}<span class="help-btn-lbl">Hướng dẫn</span>`;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
 
@@ -6399,11 +6568,21 @@
         const parsedRoute = parseRoute(me);
         renderHeader(me, parsedRoute.route);
 
+        if (changedSlices.includes("meta") && window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
+          window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
+        }
+
         if (changedSlices.includes("notifications")) {
-          const unreadNow = getMyNotifications(me).filter((n) => !n.read).length;
+          const unreadList = getMyNotifications(me).filter((n) => !n.read);
+          const unreadNow = unreadList.length;
           if (knownUnreadCount >= 0 && unreadNow > knownUnreadCount) {
             playGentleTing("mail");
-            showToast("Bạn vừa nhận được thông báo mới trong Hòm thư!");
+            const newest = unreadList[0];
+            if (newest && newest.kind === "support_needed") {
+              showToast(`⚠ ${newest.senderName || "Thành viên"} vừa gửi yêu cầu CẦN HỖ TRỢ trong Hộp thư Web!`);
+            } else {
+              showToast("Bạn vừa nhận được thư mới trong Hộp thư Web!");
+            }
           }
           knownUnreadCount = unreadNow;
         }
