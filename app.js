@@ -22,7 +22,7 @@
     SEED_NOTIFICATIONS,
   } = DATA;
 
-  const STORAGE_KEY = "gdg-hust-ope-v10";
+  const STORAGE_KEY = "gdg-hust-ope-v11";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   const IS_LOCAL_DEV =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
@@ -249,6 +249,7 @@
         prSheetReadOnly: false,
       },
       personalNotes: {},
+      officeMoods: {},
       settings: {
         googleClientId: "",
         emailWebhookUrl: "",
@@ -272,6 +273,7 @@
       }
       if (!parsed.accessControl) parsed.accessControl = { hrKeepTrackReadOnly: false, prSheetReadOnly: false };
       if (!parsed.personalNotes) parsed.personalNotes = {};
+      if (!parsed.officeMoods) parsed.officeMoods = {};
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       return parsed;
     } catch (_err) {
@@ -925,6 +927,9 @@
 
     document.getElementById("menu-logout").addEventListener("click", () => {
       sessionStorage.removeItem(STORAGE_KEY);
+      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+        window.GDG_OFFICE.resetOfficeEntrance();
+      }
       profileOpen = false;
       notifOpen = false;
       mobileMenuOpen = false;
@@ -1108,6 +1113,9 @@
         }
 
         sessionStorage.setItem(STORAGE_KEY, found.id);
+        if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+          window.GDG_OFFICE.resetOfficeEntrance();
+        }
         window.location.hash = "#home";
         showToast(`Đã đăng nhập: ${found.name}`);
         renderApp();
@@ -1147,6 +1155,9 @@
                 const person = getPersonById(btn.dataset.id);
                 if (!person) return;
                 sessionStorage.setItem(STORAGE_KEY, person.id);
+                if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+                  window.GDG_OFFICE.resetOfficeEntrance();
+                }
                 window.location.hash = "#home";
                 showToast(`Đã chuyển sang ${person.name}`);
                 renderApp();
@@ -1247,7 +1258,7 @@
     );
   }
 
-  // ---------- Home View (#home) — Frameless Pixel Scene, Floating Clouds & Balanced 4 Colors ----------
+  // ---------- Home View (#home) — Tabbed Hero, 3D KPI Keycaps & Interactive Virtual Office ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
     const myTasks = state.tasks.filter(
@@ -1259,182 +1270,84 @@
     });
     const upcomingEvents = getUpcomingEvents();
     const unlockedUpcoming = upcomingEvents.filter((ev) => !ev.lockedForMembers);
+    const openAll = state.tasks.filter(isOpenTask);
+    const issueTasks = state.tasks.filter((t) => getTaskFlags(t).length > 0);
+    const lockedCount = state.events.filter((ev) => ev.lockedForMembers).length;
+    const confirmedPartners = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
+    const nextEvent = (me.role === "admin" ? upcomingEvents : unlockedUpcoming)[0];
 
-    // 1. ADMIN HOME
-    if (me.role === "admin") {
-      const openAll = state.tasks.filter(isOpenTask);
-      const issueTasks = state.tasks.filter((t) => getTaskFlags(t).length > 0);
-      const lockedCount = state.events.filter((ev) => ev.lockedForMembers).length;
-      const nextEvent = upcomingEvents[0];
-      const confirmedPartners = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
-
-      const deptCardsHtml = ["HR", "PR", "Event"]
-        .map((code) => {
-          const team = TEAMS[code];
-          const openCount = state.tasks.filter((t) => t.team === code && isOpenTask(t)).length;
-          const statChip =
-            code === "HR"
-              ? `${state.clubRoster.length} TV · ${openCount} việc`
-              : code === "PR"
-              ? `${state.prPartners.length} đối tác · ${state.meetings.length} họp`
-              : `${upcomingEvents.length} sự kiện · ${openCount} việc`;
-          return `
-            <a href="#${esc(code)}" class="dept-block dept-${esc(code)}">
-              <div>
-                <div class="dept-top-row">
-                  <span class="dept-letter">${esc(team.letter)}</span>
-                  <span class="dept-pill">${esc(team.label)}</span>
-                </div>
-                <h3 class="dept-name">${esc(team.tagline)}</h3>
-              </div>
-              <div class="dept-art-wrap">${ART.deptArt[code] || ""}</div>
-              <div class="dept-foot">
-                <span class="dept-stats">${esc(statChip)}</span>
-                <span>${ICONS.arrowRight}</span>
-              </div>
-            </a>`;
-        })
-        .join("");
-
-      appEl.innerHTML = `
-        <section class="hero-card" aria-label="Tổng quan">
-          <div class="hero-left">
-            <div class="role-pill">
-              <span class="nav-dot dot-yellow" aria-hidden="true"></span>
-              <span>Trưởng ban Operation · Gen ${esc(me.gen)}</span>
-            </div>
-            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-            <p class="hero-desc">Nắm nhanh nhịp Học kỳ 1, phân quyền dữ liệu và điều phối 3 mảng HR · PR · Event.</p>
-            <button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>
-          </div>
-          ${ART.heroClubShowcase()}
-        </section>
-
-        <section class="kpi-grid-4" aria-label="Chỉ số điều hành">
-          <a href="#tasks" class="kpi-card kpi-yellow">
-            <div>
-              <div class="kpi-number">${openAll.length}</div>
-              <div class="kpi-label">Việc đang mở</div>
-              <div class="kpi-hint">HR · PR · Event</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
-          </a>
-
-          <a href="#tasks/issues" class="kpi-card kpi-red">
-            <div>
-              <div class="kpi-number">${issueTasks.length}</div>
-              <div class="kpi-label">Cần xử lý</div>
-              <div class="kpi-hint">Thiếu hạn / bị chặn</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
-          </a>
-
-          <a href="#people" class="kpi-card kpi-green">
-            <div>
-              <div class="kpi-number">${lockedCount}/${state.events.length}</div>
-              <div class="kpi-label">Sự kiện khóa TV</div>
-              <div class="kpi-hint">Kiểm soát quyền xem</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
-          </a>
-
-          <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-blue">
-            <div style="min-width:0;">
-              <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-              <div class="kpi-label">Sự kiện kế tiếp</div>
-              <div class="kpi-hint">${esc(nextEvent ? formatDateVN(nextEvent.date) : "")}</div>
-            </div>
-            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
-          </a>
-        </section>
-
-        <section class="pulse-grid">
-          <div class="surface-card">
-            <div class="card-header">
-              <h2 class="card-title">Sự kiện sắp tới</h2>
-              <a href="#events" class="text-link-btn">Tất cả (${state.events.length}) →</a>
-            </div>
-            <div class="clean-list">
-              ${upcomingEvents
-                .slice(0, 4)
-                .map(
-                  (ev) => `
-                  <a href="#event/${esc(ev.id)}/timeline" class="list-row">
-                    <div class="row-left">
-                      <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatShortDateVN(ev.date))}</span>
-                      <span class="row-title">${esc(ev.name)}</span>
-                    </div>
-                    <div class="row-right">
-                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                    </div>
-                  </a>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <aside class="sticky-note" aria-label="Sổ tay trạng thái">
-            <div>
-              <div class="sticky-tape" aria-hidden="true"></div>
-              <div class="sticky-head">OPERATION NOTEBOOK</div>
-              <ul class="sticky-list">
-                <li>
-                  <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${lockedCount}</strong> sự kiện đã xong đang khóa thành viên</span>
-                </li>
-                <li>
-                  <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${state.clubRoster.length}</strong> thành viên trên HR KeepTrack</span>
-                </li>
-                <li>
-                  <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${confirmedPartners}/${state.prPartners.length}</strong> BGK & Mentor đã xác nhận</span>
-                </li>
-                <li>
-                  <span class="sticky-check">${ICONS.checkSquare}</span>
-                  <span><strong>${state.people.length}</strong> tài khoản Operation hoạt động</span>
-                </li>
-              </ul>
-            </div>
-            <img src="assets/club/cat.png" alt="" class="px-art sticky-cat-deco" aria-hidden="true" />
-          </aside>
-        </section>
-
-        <section>
-          <div class="section-label-bar">
-            <h2 class="section-heading">Không gian chuyên môn</h2>
-          </div>
-          <div class="dept-trio">${deptCardsHtml}</div>
-        </section>
-      `;
-      bindActionButtons(me);
-      return;
+    function mountOfficeWidget() {
+      const mount = document.getElementById("virtual-office-mount");
+      if (!mount || !window.GDG_OFFICE) return;
+      window.GDG_OFFICE.renderVirtualOfficeSection(
+        {
+          state,
+          me,
+          esc,
+          formatShortDateVN,
+          formatDateVN,
+          badgeClass,
+          saveState,
+          pushUndo,
+          showToast,
+          renderApp,
+          openTaskForPerson: (teamCode, ownerId) => showAdminTaskModal(me, null, teamCode, null, ownerId),
+          openTaskEdit: (tid) => {
+            if (me.role === "admin") showAdminTaskModal(me, tid);
+            else showMemberTaskModal(me, tid);
+          },
+          nudgeTaskById: (tid) => {
+            const task = state.tasks.find((t) => t.id === tid);
+            if (!task) return;
+            const info = dispatchTaskNotification(me, task, true);
+            if (info) {
+              renderNotificationsPopover(me);
+              showEmailDispatchModal(info);
+            }
+          },
+        },
+        mount
+      );
     }
 
-    // 2. MEMBER HOME (HR / PR / Event Gen 6)
-    const myTasksHtml =
-      myTasks.length === 0
-        ? `<div class="empty-box">${ART.allClearArt()}<span>Bạn đã hoàn thành hết đầu việc hiện tại</span></div>`
-        : `<div class="clean-list">
-            ${myTasks
-              .slice(0, 5)
-              .map((t) => {
-                const st = getMemberEffectiveStatus(t, me);
-                return `
-                  <div class="list-row js-edit-task" data-task-id="${esc(t.id)}" role="button" tabindex="0">
-                    <div class="row-left">
-                      ${t.due ? `<span class="date-tag date-yellow">${esc(formatShortDateVN(t.due))}</span>` : ""}
-                      <span class="row-title">${esc(t.title)}</span>
-                    </div>
-                    <div class="row-right">
-                      <span class="badge ${badgeClass(st)}">${esc(st)}</span>
-                    </div>
-                  </div>`;
-              })
-              .join("")}
-          </div>`;
+    const heroGeoBars = `
+      <div class="hero-geo-bars" aria-hidden="true">
+        <span style="background:var(--g-blue);"></span>
+        <span style="background:var(--g-red);"></span>
+        <span style="background:var(--g-yellow);"></span>
+        <span style="background:var(--g-green);"></span>
+      </div>
+    `;
 
-    if (me.team === "HR") {
+    // Personalized KPIs & Hero CTA by role/department
+    let rolePillHtml = "";
+    let heroDesc = "";
+    let heroCtaHtml = "";
+    let kpiHtml = "";
+
+    if (me.role === "admin") {
+      rolePillHtml = `<div class="role-pill"><span class="nav-dot dot-yellow"></span><span>Trưởng ban Operation · Gen ${esc(me.gen)}</span></div>`;
+      heroDesc = "Bấm trực tiếp vào từng bàn trong văn phòng bên dưới để xem tiến độ cá nhân & việc chung của cả 3 mảng.";
+      heroCtaHtml = `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>`;
+      kpiHtml = `
+        <a href="#tasks" class="kpi-card kpi-yellow">
+          <div><div class="kpi-number">${openAll.length}</div><div class="kpi-label">Việc đang mở</div><div class="kpi-hint">HR · PR · Event</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#tasks/issues" class="kpi-card kpi-red">
+          <div><div class="kpi-number">${issueTasks.length}</div><div class="kpi-label">Cần xử lý</div><div class="kpi-hint">Thiếu hạn / bị chặn</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#people" class="kpi-card kpi-green">
+          <div><div class="kpi-number">${lockedCount}/${state.events.length}</div><div class="kpi-label">Sự kiện khóa TV</div><div class="kpi-hint">Kiểm soát quyền xem</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-blue">
+          <div style="min-width:0;"><div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div><div class="kpi-label">Sự kiện kế tiếp</div><div class="kpi-hint">${esc(nextEvent ? formatDateVN(nextEvent.date) : "")}</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
+        </a>
+      `;
+    } else if (me.team === "HR") {
       const cols = state.hrTracker.columns || [];
       const totalMembers = state.clubRoster.length;
       const latestCol = cols[0];
@@ -1447,176 +1360,55 @@
         ? state.clubRoster.filter((m) => state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][shirtCol.id]).length
         : 0;
 
-      appEl.innerHTML = `
-        <section class="hero-card">
-          <div class="hero-left">
-            <div class="role-pill" style="background:var(--g-green-soft);color:var(--g-green-ink);">
-              <span class="nav-dot dot-green"></span>
-              <span>Mảng HR · Gen ${esc(me.gen)}</span>
-            </div>
-            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-            <p class="hero-desc">Theo dõi KeepTrack ${totalMembers} thành viên CLB và đầu việc HR của bạn.</p>
-            <a href="#HR/keeptrack" class="btn btn-green"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>
-          </div>
-          ${ART.heroClubShowcase()}
-        </section>
-
-        <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-yellow">
-            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#mine/soon" class="kpi-card kpi-red">
-            <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#HR/keeptrack" class="kpi-card kpi-green">
-            <div><div class="kpi-number">${latestPct}%</div><div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/library-green.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#HR/keeptrack" class="kpi-card kpi-blue">
-            <div><div class="kpi-number">${shirtDone}/${totalMembers}</div><div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
-          </a>
-        </section>
-
-        <section class="pulse-grid">
-          <div class="surface-card">
-            <div class="card-header head-green">
-              <h2 class="card-title">Các cột KeepTrack</h2>
-              <a href="#HR/keeptrack" class="text-link-btn">Tick nhanh →</a>
-            </div>
-            <div class="clean-list">
-              ${cols
-                .map((c) => {
-                  const done = state.clubRoster.filter((m) => state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][c.id]).length;
-                  const pct = totalMembers ? Math.round((done / totalMembers) * 100) : 0;
-                  return `
-                    <a href="#HR/keeptrack" class="list-row">
-                      <div class="row-left">
-                        <span class="row-title">${esc(c.label)}</span>
-                        ${c.locked ? `<span class="badge badge-neutral">${ICONS.lock}<span>Khóa</span></span>` : ""}
-                      </div>
-                      <div class="row-right">
-                        <span style="font-size:12.5px;color:var(--ink-muted);">${done}/${totalMembers}</span>
-                        <span class="badge ${pct >= 75 ? "badge-green" : "badge-yellow"}">${pct}%</span>
-                      </div>
-                    </a>`;
-                })
-                .join("")}
-            </div>
-          </div>
-
-          <div class="surface-card">
-            <div class="card-header">
-              <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả →</a>
-            </div>
-            ${myTasksHtml}
-          </div>
-        </section>
+      rolePillHtml = `<div class="role-pill" style="background:var(--g-green-soft);color:var(--g-green-ink);"><span class="nav-dot dot-green"></span><span>Mảng HR · Gen ${esc(me.gen)}</span></div>`;
+      heroDesc = `Nhân vật của bạn đã tự động ngồi vào Phòng HR — xem ngay việc riêng, việc chung và KeepTrack ${totalMembers} TV.`;
+      heroCtaHtml = `<a href="#HR/keeptrack" class="btn btn-green"><span>Mở Bảng KeepTrack</span>${ICONS.arrowRight}</a>`;
+      kpiHtml = `
+        <a href="#mine" class="kpi-card kpi-yellow">
+          <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#mine/soon" class="kpi-card kpi-red">
+          <div><div class="kpi-number">${mySoonTasks.length}</div><div class="kpi-label">Sắp tới hạn</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/sandglass.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#HR/keeptrack" class="kpi-card kpi-green">
+          <div><div class="kpi-number">${latestPct}%</div><div class="kpi-label">${esc(latestCol ? latestCol.label : "KeepTrack")}</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/library-green.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#HR/keeptrack" class="kpi-card kpi-blue">
+          <div><div class="kpi-number">${shirtDone}/${totalMembers}</div><div class="kpi-label">${esc(shirtCol ? shirtCol.label : "Tiền áo CLB")}</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+        </a>
       `;
-      bindActionButtons(me);
-      return;
-    }
-
-    if (me.team === "PR") {
-      const confirmedPr = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
-      const pendingPr = state.prPartners.filter((p) => p.status !== "Đã xác nhận" && p.status !== "Từ chối");
+    } else if (me.team === "PR") {
       const visibleMeetings = state.meetings.filter((m) => !m.lockedForMembers);
-
-      appEl.innerHTML = `
-        <section class="hero-card">
-          <div class="hero-left">
-            <div class="role-pill" style="background:var(--g-red-soft);color:var(--g-red-ink);">
-              <span class="nav-dot dot-red"></span>
-              <span>Mảng PR · Gen ${esc(me.gen)}</span>
-            </div>
-            <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-            <p class="hero-desc">Quản lý mời BGK · Mentor từng sự kiện và lưu biên bản họp CLB.</p>
-            <a href="#PR/partners" class="btn btn-red"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>
-          </div>
-          ${ART.heroClubShowcase()}
-        </section>
-
-        <section class="kpi-grid-4">
-          <a href="#mine" class="kpi-card kpi-yellow">
-            <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#PR/partners" class="kpi-card kpi-green">
-            <div><div class="kpi-number">${confirmedPr}/${state.prPartners.length}</div><div class="kpi-label">Đối tác xác nhận</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/mail.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#PR/meetings" class="kpi-card kpi-red">
-            <div><div class="kpi-number">${visibleMeetings.length}</div><div class="kpi-label">Biên bản họp</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
-          </a>
-          <a href="#events" class="kpi-card kpi-blue">
-            <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện sắp tới</div></div>
-            <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
-          </a>
-        </section>
-
-        <section class="pulse-grid">
-          <div class="surface-card">
-            <div class="card-header head-red">
-              <h2 class="card-title">BGK & Mentor đang chờ</h2>
-              <a href="#PR/partners" class="text-link-btn">Mở Sheet →</a>
-            </div>
-            <div class="clean-list">
-              ${
-                pendingPr.length === 0
-                  ? `<div class="empty-box"><span>Tất cả khách mời đã xác nhận</span></div>`
-                  : pendingPr
-                      .slice(0, 5)
-                      .map(
-                        (p) => `
-                        <a href="#PR/partners" class="list-row">
-                          <div class="row-left">
-                            <span class="badge badge-red">${esc(p.role)}</span>
-                            <span class="row-title">${esc(p.name)}</span>
-                          </div>
-                          <div class="row-right">
-                            <span class="badge ${badgeClass(p.status)}">${esc(p.status)}</span>
-                          </div>
-                        </a>`
-                      )
-                      .join("")
-              }
-            </div>
-          </div>
-
-          <div class="surface-card">
-            <div class="card-header">
-              <h2 class="card-title">Việc của tôi</h2>
-              <a href="#mine" class="text-link-btn">Tất cả →</a>
-            </div>
-            ${myTasksHtml}
-          </div>
-        </section>
+      rolePillHtml = `<div class="role-pill" style="background:var(--g-red-soft);color:var(--g-red-ink);"><span class="nav-dot dot-red"></span><span>Mảng PR · Gen ${esc(me.gen)}</span></div>`;
+      heroDesc = "Nhân vật của bạn đã tự động ngồi vào Phòng PR — theo dõi khách mời, biên bản họp và đầu việc tại bàn.";
+      heroCtaHtml = `<a href="#PR/partners" class="btn btn-red"><span>Sheet BGK & Mentor</span>${ICONS.arrowRight}</a>`;
+      kpiHtml = `
+        <a href="#mine" class="kpi-card kpi-yellow">
+          <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#PR/partners" class="kpi-card kpi-green">
+          <div><div class="kpi-number">${confirmedPartners}/${state.prPartners.length}</div><div class="kpi-label">Đối tác xác nhận</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/mail.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#PR/meetings" class="kpi-card kpi-red">
+          <div><div class="kpi-number">${visibleMeetings.length}</div><div class="kpi-label">Biên bản họp</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
+        </a>
+        <a href="#events" class="kpi-card kpi-blue">
+          <div><div class="kpi-number">${unlockedUpcoming.length}</div><div class="kpi-label">Sự kiện sắp tới</div></div>
+          <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
+        </a>
       `;
-      bindActionButtons(me);
-      return;
-    }
-
-    // EVENT MEMBER HOME
-    const nextEvent = unlockedUpcoming[0];
-    appEl.innerHTML = `
-      <section class="hero-card">
-        <div class="hero-left">
-          <div class="role-pill" style="background:var(--g-blue-soft);color:var(--g-blue-ink);">
-            <span class="nav-dot dot-blue"></span>
-            <span>Mảng Event · Gen ${esc(me.gen)}</span>
-          </div>
-          <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
-          <p class="hero-desc">Theo dõi Timeline, Thu chi, Rủi ro và Checklist hậu cần từng sự kiện.</p>
-          <a href="#Event/workspaces" class="btn btn-blue"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>
-        </div>
-        ${ART.heroClubShowcase()}
-      </section>
-
-      <section class="kpi-grid-4">
+    } else {
+      rolePillHtml = `<div class="role-pill" style="background:var(--g-blue-soft);color:var(--g-blue-ink);"><span class="nav-dot dot-blue"></span><span>Mảng Event · Gen ${esc(me.gen)}</span></div>`;
+      heroDesc = "Nhân vật của bạn đã tự động ngồi vào Phòng Event (6 bàn) — phối hợp kịch bản, thu chi và checklist ngay tại bàn.";
+      heroCtaHtml = `<a href="#Event/workspaces" class="btn btn-blue"><span>Mini-Sheet Sự kiện</span>${ICONS.arrowRight}</a>`;
+      kpiHtml = `
         <a href="#mine" class="kpi-card kpi-yellow">
           <div><div class="kpi-number">${myTasks.length}</div><div class="kpi-label">Việc của tôi</div></div>
           <div class="kpi-icon-box"><img src="assets/club/doc.png" alt="" class="px-art" /></div>
@@ -1630,51 +1422,99 @@
           <div class="kpi-icon-box"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
         </a>
         <a href="${nextEvent ? `#event/${esc(nextEvent.id)}/timeline` : "#events"}" class="kpi-card kpi-blue">
-          <div style="min-width:0;">
-            <div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div>
-            <div class="kpi-label">Sự kiện kế tiếp</div>
-          </div>
+          <div style="min-width:0;"><div class="kpi-number-text">${esc(nextEvent ? nextEvent.name : "Chưa có")}</div><div class="kpi-label">Sự kiện kế tiếp</div></div>
           <div class="kpi-icon-box"><img src="assets/club/files.png" alt="" class="px-art" /></div>
         </a>
+      `;
+    }
+
+    const visibleEventsList = me.role === "admin" ? upcomingEvents : unlockedUpcoming;
+
+    appEl.innerHTML = `
+      <section class="hero-card" aria-label="Tổng quan">
+        <div class="hero-folder-tab">
+          <span class="nav-dot dot-blue"></span>
+          <span class="nav-dot dot-red"></span>
+          <span>GDG-HUST · OPERATION HK1</span>
+        </div>
+        <div class="hero-left">
+          ${rolePillHtml}
+          <h1 class="hero-title">Chào ${esc(getShortName(me.name))}!</h1>
+          <p class="hero-desc">${esc(heroDesc)}</p>
+          ${heroCtaHtml}
+        </div>
+        ${ART.heroClubShowcase()}
+        ${heroGeoBars}
       </section>
 
+      <section class="kpi-grid-4" aria-label="Chỉ số nhanh">
+        ${kpiHtml}
+      </section>
+
+      <!-- INTERACTIVE VIRTUAL OFFICE (Replaces Static Letter Boxes!) -->
+      <div id="virtual-office-mount"></div>
+
       <section class="pulse-grid">
-        <div class="surface-card">
-          <div class="card-header head-blue">
-            <h2 class="card-title">Mini-Sheet sự kiện sắp tới</h2>
-            <a href="#Event/workspaces" class="text-link-btn">Tất cả →</a>
+        <div class="surface-card" style="border-radius:10px;">
+          <div class="win-chrome-bar">
+            <div class="win-dots" aria-hidden="true">
+              <span class="wd-blue"></span>
+              <span class="wd-red"></span>
+              <span class="wd-yellow"></span>
+              <span class="wd-green"></span>
+            </div>
+            <span class="win-title-txt">SỰ KIỆN SẮP TỚI TRONG HỌC KỲ</span>
+            <a href="#events" class="text-link-btn">Tất cả (${state.events.length}) →</a>
           </div>
           <div class="clean-list">
-            ${unlockedUpcoming
-              .slice(0, 5)
-              .map((ev) => {
-                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-                const ckDone = wb.checklist.filter((c) => c.done).length;
-                return `
-                  <a href="#event/${esc(ev.id)}/timeline" class="list-row">
-                    <div class="row-left">
-                      <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatShortDateVN(ev.date))}</span>
-                      <span class="row-title">${esc(ev.name)}</span>
-                    </div>
-                    <div class="row-right">
-                      <span style="font-size:12px;color:var(--ink-muted);">${ckDone}/${wb.checklist.length} mục</span>
-                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                    </div>
-                  </a>`;
-              })
+            ${visibleEventsList
+              .slice(0, 4)
+              .map(
+                (ev) => `
+                <a href="#event/${esc(ev.id)}/timeline" class="list-row">
+                  <div class="row-left">
+                    <span class="date-tag ${dateToneClass(ev.status)}">${esc(formatShortDateVN(ev.date))}</span>
+                    <span class="row-title">${esc(ev.name)}</span>
+                  </div>
+                  <div class="row-right">
+                    <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                  </div>
+                </a>`
+              )
               .join("")}
           </div>
         </div>
 
-        <div class="surface-card">
-          <div class="card-header">
-            <h2 class="card-title">Việc của tôi</h2>
-            <a href="#mine" class="text-link-btn">Tất cả →</a>
+        <aside class="sticky-note" aria-label="Bảng kẹp ghi chú CLB">
+          <div>
+            <div class="sticky-tape" aria-hidden="true"></div>
+            <span class="sticky-corner-tag">GEN 6 · HUST</span>
+            <div class="sticky-head">OPERATION CLIPBOARD</div>
+            <ul class="sticky-list">
+              <li>
+                <span class="sticky-check">${ICONS.checkSquare}</span>
+                <span><strong>${lockedCount}</strong> sự kiện hoàn thành đang khóa TV</span>
+              </li>
+              <li>
+                <span class="sticky-check">${ICONS.checkSquare}</span>
+                <span><strong>${state.clubRoster.length}</strong> thành viên trên HR KeepTrack</span>
+              </li>
+              <li>
+                <span class="sticky-check">${ICONS.checkSquare}</span>
+                <span><strong>${confirmedPartners}/${state.prPartners.length}</strong> BGK & Mentor đã xác nhận</span>
+              </li>
+              <li>
+                <span class="sticky-check">${ICONS.checkSquare}</span>
+                <span><strong>2</strong> Trưởng ban + <strong>6</strong> Event + <strong>2</strong> HR + <strong>2</strong> PR</span>
+              </li>
+            </ul>
           </div>
-          ${myTasksHtml}
-        </div>
+          <img src="assets/club/cat.png" alt="" class="px-art sticky-cat-deco" aria-hidden="true" />
+        </aside>
       </section>
     `;
+
+    mountOfficeWidget();
     bindActionButtons(me);
   }
 
@@ -2526,7 +2366,7 @@
   }
 
   // ---------- Form Modals (Heuristics #5, #6, #9: Smart Filtering, Date Bounds, Recovery) ----------
-  function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting) {
+  function showAdminTaskModal(me, taskId, defaultTeam, prefillFromMeeting, defaultOwnerId) {
     const existing = taskId ? state.tasks.find((t) => t.id === taskId) : null;
     const task = existing
       ? deepClone(existing)
@@ -2535,7 +2375,7 @@
           title: prefillFromMeeting ? prefillFromMeeting.actionItem.text : "",
           team: prefillFromMeeting ? prefillFromMeeting.actionItem.team || "PR" : defaultTeam || "HR",
           audience: "person",
-          owner: prefillFromMeeting ? prefillFromMeeting.actionItem.ownerId || "" : "",
+          owner: prefillFromMeeting ? prefillFromMeeting.actionItem.ownerId || "" : defaultOwnerId || "",
           support: "",
           due: prefillFromMeeting ? prefillFromMeeting.actionItem.due || "" : "",
           priority: "Trung bình",
