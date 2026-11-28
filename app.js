@@ -315,11 +315,13 @@
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
       SEED_PROFILES.forEach((sp) => {
-        const exists = parsed.people.some(
+        const existing = parsed.people.find(
           (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
         );
-        if (!exists) {
+        if (!existing) {
           parsed.people.splice(2, 0, deepClone(sp));
+        } else if (!existing.passwordHash && sp.passwordHash) {
+          existing.passwordHash = sp.passwordHash;
         }
       });
       return parsed;
@@ -3656,10 +3658,14 @@
         } else if (sliceId === "people" && Array.isArray(parsed)) {
           state.people = parsed;
           SEED_PROFILES.forEach((sp) => {
-            const exists = state.people.some(
+            const existing = state.people.find(
               (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
             );
-            if (!exists) state.people.splice(2, 0, deepClone(sp));
+            if (!existing) {
+              state.people.splice(2, 0, deepClone(sp));
+            } else if (!existing.passwordHash && sp.passwordHash) {
+              existing.passwordHash = sp.passwordHash;
+            }
           });
         } else {
           state[sliceId] = parsed;
