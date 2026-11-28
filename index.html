@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>GDG-HUST · Operation</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA0MCIgZmlsbD0ibm9uZSIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJHREcgTWFyayI+CiAgPCEtLSBMZWZ0IGJyYWNrZXQgPCAoUmVkIHRvcCwgQmx1ZSBib3R0b20pIC0tPgogIDxsaW5lIHgxPSIyNSIgeTE9IjkiIHgyPSI4IiB5Mj0iMjAiIHN0cm9rZT0iI0VBNDMzNSIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz4KICA8bGluZSB4MT0iOCIgeTE9IjIwIiB4Mj0iMjUiIHkyPSIzMSIgc3Ryb2tlPSIjNDI4NUY0IiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPgogIDwhLS0gUmlnaHQgYnJhY2tldCA+IChHcmVlbiB0b3AsIFllbGxvdyBib3R0b20pIC0tPgogIDxsaW5lIHgxPSIzOSIgeTE9IjkiIHgyPSI1NiIgeTI9IjIwIiBzdHJva2U9IiMzNEE4NTMiIHN0cm9rZS13aWR0aD0iNy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+CiAgPGxpbmUgeDE9IjU2IiB5MT0iMjAiIHgyPSIzOSIgeTI9IjMxIiBzdHJva2U9IiNGQkJDMDQiIHN0cm9rZS13aWR0aD0iNy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+Cjwvc3ZnPgo=" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20877,6 +20880,535 @@ G.THREE.OrbitControls = OrbitControls;
 })();
 
 
+// === firebase_sync.js ===
+// ============================================================================
+// GDG-HUST · Operation (v21) — Real-Time Cloud Sync & Multi-Device Presence
+// Powered by Google Firebase (Spark $0/month) · Firestore (asia-southeast1)
+// Primary: Official Modular SDK v11.1.0 WebChannel (`onSnapshot` <150ms push)
+// Fallback: Direct HTTPS IdentityToolkit + Firestore v1 REST (if gstatic blocked)
+// ============================================================================
+(function () {
+  "use strict";
+
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBIGL1xc0kKgzrPfGmmG4S6o-5t-XAz8-o",
+    authDomain: "gdg-hust-operation.firebaseapp.com",
+    projectId: "gdg-hust-operation",
+    storageBucket: "gdg-hust-operation.firebasestorage.app",
+    messagingSenderId: "846940329450",
+    appId: "1:846940329450:web:580e3d0231bdb3965e8e93",
+  };
+
+  const REST_FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+
+  const SLICE_IDS = [
+    "people",
+    "tasks",
+    "events",
+    "eventWorkbooks",
+    "hrTracker",
+    "prPartners",
+    "meetings",
+    "notifications",
+    "meta",
+  ];
+
+  const PRESENCE_TTL_MS = 90 * 1000;
+  const HEARTBEAT_MS = 25 * 1000;
+  const CLIENT_ID = "cl_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+
+  let mode = "none"; // 'sdk' | 'rest' | 'none'
+  let db = null;
+  let authUid = null;
+  let firestoreMod = null;
+  let restIdToken = null;
+  let restRefreshToken = null;
+  let isReady = false;
+  let initialSlicesLoaded = false;
+
+  const lastSyncedJson = {};
+  const remotePeers = {};
+  const seenChatIds = new Set();
+  let initializedChatSnapshot = false;
+
+  let appHooks = null;
+  let pendingPushArgs = null;
+  let latestLocalPresence = null;
+  let presenceThrottleTimer = null;
+  let lastPresenceFlushAt = 0;
+
+  function toRulePose(pose) {
+    if (pose === "walk1" || pose === "walkA") return "walkA";
+    if (pose === "walk2" || pose === "walkB") return "walkB";
+    if (pose === "hello") return "hello";
+    if (pose === "hooray") return "hooray";
+    return "stand";
+  }
+
+  function fromRulePose(pose) {
+    if (pose === "walkA") return "walk1";
+    if (pose === "walkB") return "walk2";
+    if (pose === "hello" || pose === "hooray") return pose;
+    return "stand";
+  }
+
+  function extractSliceValue(state, sliceId) {
+    if (!state) return null;
+    if (sliceId === "meta") {
+      return {
+        accessControl: state.accessControl || { hrKeepTrackReadOnly: false, prSheetReadOnly: false },
+        personalNotes: state.personalNotes || {},
+        officeMoods: state.officeMoods || {},
+        userPrefs: state.userPrefs || {},
+        gameLeaderboard: state.gameLeaderboard || {},
+      };
+    }
+    return state[sliceId];
+  }
+
+  async function writeSliceDoc(sliceId, jsonStr, updatedBy) {
+    if (!isReady || !authUid) return;
+    if (typeof jsonStr !== "string" || jsonStr.length < 2 || jsonStr.length > 745000) return;
+    const safeBy = String(updatedBy || "system").trim().slice(0, 40) || "system";
+    const now = Date.now();
+    const cid = CLIENT_ID.slice(0, 64);
+
+    try {
+      if (mode === "sdk" && db && firestoreMod) {
+        const { doc, setDoc } = firestoreMod;
+        await setDoc(doc(db, "op_slices", sliceId), {
+          sliceId,
+          json: jsonStr,
+          updatedAt: now,
+          updatedBy: safeBy,
+          clientId: cid,
+        });
+      } else if (mode === "rest" && restIdToken) {
+        await fetch(`${REST_FS_BASE}/op_slices/${encodeURIComponent(sliceId)}`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${restIdToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fields: {
+              sliceId: { stringValue: sliceId },
+              json: { stringValue: jsonStr },
+              updatedAt: { integerValue: String(now) },
+              updatedBy: { stringValue: safeBy },
+              clientId: { stringValue: cid },
+            },
+          }),
+        });
+      }
+    } catch (err) {
+      console.warn("[GDG_CLOUD] writeSliceDoc skipped:", sliceId, err && err.message ? err.message : err);
+    }
+  }
+
+  function pushState(state, meId, forceAll) {
+    if (!state) return;
+    if (!isReady || !authUid || !initialSlicesLoaded) {
+      pendingPushArgs = { state, meId, forceAll: Boolean(forceAll) };
+      return;
+    }
+    SLICE_IDS.forEach((sliceId) => {
+      const val = extractSliceValue(state, sliceId);
+      if (val === undefined) return;
+      const jsonStr = JSON.stringify(val);
+      if (!forceAll && lastSyncedJson[sliceId] === jsonStr) return;
+      lastSyncedJson[sliceId] = jsonStr;
+      writeSliceDoc(sliceId, jsonStr, meId || "system");
+    });
+  }
+
+  async function flushPresenceNow() {
+    if (presenceThrottleTimer) {
+      clearTimeout(presenceThrottleTimer);
+      presenceThrottleTimer = null;
+    }
+    if (!isReady || !authUid || !latestLocalPresence) return;
+    const p = latestLocalPresence;
+    const personId = String(p.personId || "").trim().slice(0, 40);
+    if (!personId) return;
+
+    lastPresenceFlushAt = Date.now();
+    const docBody = {
+      personId,
+      uid: authUid,
+      tabId: String(p.tabId || CLIENT_ID).slice(0, 64),
+      online: Boolean(p.online),
+      atOwnDesk: p.atOwnDesk !== false,
+      gx: Math.max(-5, Math.min(30, Number.isFinite(p.gx) ? Number(p.gx.toFixed(2)) : 5)),
+      gy: Math.max(-5, Math.min(30, Number.isFinite(p.gy) ? Number(p.gy.toFixed(2)) : 5)),
+      pose: toRulePose(p.pose),
+      chatId: String(p.chatId || "").slice(0, 64),
+      chatText: String(p.chatText || "").slice(0, 240),
+      chatFromName: String(p.chatFromName || "").slice(0, 60),
+      lastSeen: Date.now(),
+    };
+
+    try {
+      if (mode === "sdk" && db && firestoreMod) {
+        const { doc, setDoc } = firestoreMod;
+        await setDoc(doc(db, "op_presence", personId), docBody);
+      } else if (mode === "rest" && restIdToken) {
+        await fetch(`${REST_FS_BASE}/op_presence/${encodeURIComponent(personId)}`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${restIdToken}`,
+            "Content-Type": "application/json",
+          },
+          keepalive: !docBody.online,
+          body: JSON.stringify({
+            fields: {
+              personId: { stringValue: docBody.personId },
+              uid: { stringValue: docBody.uid },
+              tabId: { stringValue: docBody.tabId },
+              online: { booleanValue: docBody.online },
+              atOwnDesk: { booleanValue: docBody.atOwnDesk },
+              gx: { doubleValue: docBody.gx },
+              gy: { doubleValue: docBody.gy },
+              pose: { stringValue: docBody.pose },
+              chatId: { stringValue: docBody.chatId },
+              chatText: { stringValue: docBody.chatText },
+              chatFromName: { stringValue: docBody.chatFromName },
+              lastSeen: { integerValue: String(docBody.lastSeen) },
+            },
+          }),
+        });
+      }
+    } catch (err) {
+      console.warn("[GDG_CLOUD] flushPresence skipped:", err && err.message ? err.message : err);
+    }
+  }
+
+  function publishPresence(payload, immediate) {
+    if (!payload || !payload.personId) return;
+    const prev = latestLocalPresence || {};
+    latestLocalPresence = {
+      personId: payload.personId,
+      tabId: payload.tabId || prev.tabId || CLIENT_ID,
+      online: payload.online !== undefined ? Boolean(payload.online) : true,
+      atOwnDesk: payload.atOwnDesk !== undefined ? Boolean(payload.atOwnDesk) : prev.atOwnDesk !== false,
+      gx: Number.isFinite(payload.gx) ? payload.gx : Number.isFinite(prev.gx) ? prev.gx : 5,
+      gy: Number.isFinite(payload.gy) ? payload.gy : Number.isFinite(prev.gy) ? prev.gy : 5,
+      pose: payload.pose || prev.pose || "stand",
+      chatId: payload.chatId !== undefined ? payload.chatId : prev.chatId || "",
+      chatText: payload.chatText !== undefined ? payload.chatText : prev.chatText || "",
+      chatFromName: payload.chatFromName !== undefined ? payload.chatFromName : prev.chatFromName || "",
+    };
+
+    const urgent =
+      immediate ||
+      prev.online !== latestLocalPresence.online ||
+      prev.atOwnDesk !== latestLocalPresence.atOwnDesk ||
+      prev.chatId !== latestLocalPresence.chatId ||
+      latestLocalPresence.pose === "hello" ||
+      latestLocalPresence.pose === "hooray";
+
+    const elapsed = Date.now() - lastPresenceFlushAt;
+    if (urgent || elapsed >= 280) {
+      flushPresenceNow();
+    } else if (!presenceThrottleTimer) {
+      presenceThrottleTimer = setTimeout(() => {
+        flushPresenceNow();
+      }, 280 - elapsed);
+    }
+  }
+
+  function markOffline(personId) {
+    const pid = personId || (latestLocalPresence && latestLocalPresence.personId);
+    if (!pid) return;
+    latestLocalPresence = Object.assign({}, latestLocalPresence || {}, {
+      personId: pid,
+      online: false,
+      atOwnDesk: true,
+    });
+    flushPresenceNow();
+  }
+
+  function getLiveOnlineIds() {
+    const now = Date.now();
+    const ids = [];
+    Object.keys(remotePeers).forEach((pid) => {
+      const rec = remotePeers[pid];
+      if (rec && rec.online && now - (rec.lastSeen || 0) < PRESENCE_TTL_MS) {
+        ids.push(pid);
+      }
+    });
+    return ids;
+  }
+
+  function getRemotePeer(personId) {
+    const rec = remotePeers[personId];
+    if (!rec) return null;
+    if (!rec.online || Date.now() - (rec.lastSeen || 0) >= PRESENCE_TTL_MS) return null;
+    return rec;
+  }
+
+  function registerAppHooks(hooks) {
+    appHooks = hooks || null;
+  }
+
+  function ingestSliceDocs(docEntries) {
+    const changedSlices = [];
+    const existingIds = new Set();
+
+    docEntries.forEach(({ sliceId, data }) => {
+      existingIds.add(sliceId);
+      if (!data || typeof data.json !== "string") return;
+      if (!SLICE_IDS.includes(sliceId)) return;
+      if (lastSyncedJson[sliceId] === data.json) return;
+
+      lastSyncedJson[sliceId] = data.json;
+      try {
+        const parsed = JSON.parse(data.json);
+        if (appHooks && typeof appHooks.onRemoteSlice === "function") {
+          appHooks.onRemoteSlice(sliceId, parsed, data);
+          changedSlices.push(sliceId);
+        }
+      } catch (_e) {}
+    });
+
+    if (!initialSlicesLoaded) {
+      initialSlicesLoaded = true;
+      if (appHooks && typeof appHooks.getState === "function") {
+        const curState = appHooks.getState();
+        const curMeId = (appHooks.getCurrentUserId && appHooks.getCurrentUserId()) || "seed";
+        SLICE_IDS.forEach((sliceId) => {
+          if (!existingIds.has(sliceId)) {
+            const val = extractSliceValue(curState, sliceId);
+            if (val !== undefined) {
+              const jsonStr = JSON.stringify(val);
+              lastSyncedJson[sliceId] = jsonStr;
+              writeSliceDoc(sliceId, jsonStr, curMeId);
+            }
+          }
+        });
+      }
+      if (pendingPushArgs) {
+        const args = pendingPushArgs;
+        pendingPushArgs = null;
+        pushState(args.state, args.meId, args.forceAll);
+      }
+    }
+
+    if (changedSlices.length > 0 && appHooks && typeof appHooks.onAfterRemoteBatch === "function") {
+      appHooks.onAfterRemoteBatch(changedSlices);
+    }
+  }
+
+  function ingestPresenceDocs(rawList) {
+    const freshChats = [];
+    rawList.forEach((raw) => {
+      if (!raw || !raw.personId) return;
+      const normalized = {
+        personId: raw.personId,
+        uid: raw.uid || "",
+        tabId: raw.tabId || "",
+        online: Boolean(raw.online),
+        atOwnDesk: raw.atOwnDesk !== false,
+        gx: Number.isFinite(raw.gx) ? raw.gx : 5,
+        gy: Number.isFinite(raw.gy) ? raw.gy : 5,
+        pose: fromRulePose(raw.pose),
+        chatId: raw.chatId || "",
+        chatText: raw.chatText || "",
+        chatFromName: raw.chatFromName || "",
+        lastSeen: Number(raw.lastSeen) || 0,
+      };
+      remotePeers[raw.personId] = normalized;
+
+      if (normalized.chatId) {
+        if (!initializedChatSnapshot) {
+          seenChatIds.add(normalized.chatId);
+        } else if (!seenChatIds.has(normalized.chatId)) {
+          seenChatIds.add(normalized.chatId);
+          if (normalized.tabId !== CLIENT_ID && normalized.chatText) {
+            freshChats.push(normalized);
+          }
+        }
+      }
+    });
+    initializedChatSnapshot = true;
+
+    if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
+      appHooks.onPresenceSnapshot(remotePeers, freshChats);
+    }
+  }
+
+  function unwrapRestFields(fields) {
+    const out = {};
+    if (!fields) return out;
+    Object.keys(fields).forEach((k) => {
+      const f = fields[k];
+      if (!f) return;
+      if ("stringValue" in f) out[k] = f.stringValue;
+      else if ("booleanValue" in f) out[k] = Boolean(f.booleanValue);
+      else if ("integerValue" in f) out[k] = Number(f.integerValue);
+      else if ("doubleValue" in f) out[k] = Number(f.doubleValue);
+    });
+    return out;
+  }
+
+  async function bootRestFallback() {
+    const authRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_CONFIG.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnSecureToken: true }),
+      }
+    );
+    if (!authRes.ok) throw new Error("Auth REST failed");
+    const authJson = await authRes.json();
+    authUid = authJson.localId;
+    restIdToken = authJson.idToken;
+    restRefreshToken = authJson.refreshToken;
+    mode = "rest";
+    isReady = Boolean(authUid && restIdToken);
+    if (!isReady) return;
+
+    const pollOnce = async () => {
+      if (!restIdToken) return;
+      try {
+        const [slRes, prRes] = await Promise.all([
+          fetch(`${REST_FS_BASE}/op_slices`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+          fetch(`${REST_FS_BASE}/op_presence`, { headers: { Authorization: `Bearer ${restIdToken}` } }),
+        ]);
+        if (slRes.ok) {
+          const slJson = await slRes.json();
+          const docs = (slJson.documents || []).map((d) => ({
+            sliceId: d.name.split("/").pop(),
+            data: unwrapRestFields(d.fields),
+          }));
+          ingestSliceDocs(docs);
+        }
+        if (prRes.ok) {
+          const prJson = await prRes.json();
+          const list = (prJson.documents || []).map((d) => unwrapRestFields(d.fields));
+          ingestPresenceDocs(list);
+        }
+      } catch (_e) {}
+    };
+
+    await pollOnce();
+    if (latestLocalPresence && latestLocalPresence.online) {
+      await flushPresenceNow();
+    }
+    if (appHooks && typeof appHooks.onCloudConnected === "function") {
+      appHooks.onCloudConnected();
+    }
+
+    setInterval(pollOnce, 2500);
+    // Refresh 1-hour ID token every 50 minutes
+    setInterval(async () => {
+      if (!restRefreshToken) return;
+      try {
+        const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_CONFIG.apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(restRefreshToken)}`,
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (j.id_token) restIdToken = j.id_token;
+          if (j.refresh_token) restRefreshToken = j.refresh_token;
+        }
+      } catch (_e) {}
+    }, 50 * 60 * 1000);
+  }
+
+  async function bootFirebase() {
+    try {
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js"),
+      ]);
+
+      firestoreMod = fsMod;
+      const fbApp = appMod.initializeApp(FIREBASE_CONFIG);
+      const auth = authMod.getAuth(fbApp);
+      db = fsMod.getFirestore(fbApp);
+
+      const cred = await authMod.signInAnonymously(auth);
+      authUid = cred && cred.user ? cred.user.uid : null;
+      authMod.onAuthStateChanged(auth, (u) => {
+        if (u && u.uid) authUid = u.uid;
+      });
+
+      mode = "sdk";
+      isReady = Boolean(authUid);
+      if (!isReady) return;
+
+      fsMod.onSnapshot(
+        fsMod.collection(db, "op_slices"),
+        (snap) => {
+          const entries = snap.docs.map((d) => ({ sliceId: d.id, data: d.data() }));
+          ingestSliceDocs(entries);
+        },
+        (err) => {
+          console.warn("[GDG_CLOUD] op_slices listener warning:", err && err.message ? err.message : err);
+        }
+      );
+
+      fsMod.onSnapshot(
+        fsMod.collection(db, "op_presence"),
+        (snap) => {
+          const rawList = snap.docs.map((d) => d.data());
+          ingestPresenceDocs(rawList);
+        },
+        (err) => {
+          console.warn("[GDG_CLOUD] op_presence listener warning:", err && err.message ? err.message : err);
+        }
+      );
+
+      if (latestLocalPresence && latestLocalPresence.online) {
+        flushPresenceNow();
+      }
+      if (appHooks && typeof appHooks.onCloudConnected === "function") {
+        appHooks.onCloudConnected();
+      }
+    } catch (_sdkErr) {
+      try {
+        await bootRestFallback();
+      } catch (restErr) {
+        console.warn("[GDG_CLOUD] Running in local offline mode:", restErr && restErr.message ? restErr.message : restErr);
+      }
+    }
+
+    setInterval(() => {
+      if (isReady && latestLocalPresence && latestLocalPresence.online) {
+        flushPresenceNow();
+      }
+      if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
+        appHooks.onPresenceSnapshot(remotePeers, []);
+      }
+    }, HEARTBEAT_MS);
+  }
+
+  window.addEventListener("pagehide", () => {
+    if (latestLocalPresence && latestLocalPresence.online) {
+      markOffline(latestLocalPresence.personId);
+    }
+  });
+
+  window.GDG_CLOUD = {
+    CLIENT_ID,
+    registerAppHooks,
+    pushState,
+    publishPresence,
+    markOffline,
+    getLiveOnlineIds,
+    getRemotePeer,
+    isConnected: () => isReady,
+  };
+
+  bootFirebase();
+})();
+
+
 // === office_view.js ===
 // ============================================================================
 // GDG-HUST · Operation (v19) — Pixel-Art Roleplay Office + Cat Chase Mini-Game
@@ -21057,8 +21589,10 @@ G.THREE.OrbitControls = OrbitControls;
   const runtime = {
     activeCleanup: null,
     gameCleanup: null,
+    liveSyncCallback: null,
     lastUserId: null,
     simulatedOnline: {},
+    remoteAnim: {}, // { personId: { gx, gy } }
     wateredPlants: {}, // { plantId: boolean }
     waterSpray: null, // { gx, gy, expiresAt }
     coolerBubbleUntil: 0,
@@ -21076,6 +21610,32 @@ G.THREE.OrbitControls = OrbitControls;
     speechBubbles: [],
     clickRipple: null,
   };
+
+  function pushMyCloudPresence(me, extra, immediate) {
+    if (!me || !me.id || !window.GDG_CLOUD || !window.GDG_CLOUD.publishPresence) return;
+    window.GDG_CLOUD.publishPresence(
+      Object.assign(
+        {
+          personId: me.id,
+          tabId: TAB_ID,
+          online: true,
+          atOwnDesk: runtime.meAtOwnDesk,
+          gx: runtime.meGx,
+          gy: runtime.meGy,
+          pose: runtime.mePose,
+        },
+        extra || {}
+      ),
+      Boolean(immediate)
+    );
+  }
+
+  function isRemotePeerAtDesk(personId) {
+    if (!window.GDG_CLOUD || !window.GDG_CLOUD.getRemotePeer) return true;
+    const rem = window.GDG_CLOUD.getRemotePeer(personId);
+    if (!rem) return true;
+    return rem.atOwnDesk !== false;
+  }
 
   function getOnlineSet(currentMeId) {
     const now = Date.now();
@@ -21101,6 +21661,9 @@ G.THREE.OrbitControls = OrbitControls;
 
     const set = new Set();
     Object.values(cleaned).forEach((v) => set.add(v.personId));
+    if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getLiveOnlineIds === "function") {
+      window.GDG_CLOUD.getLiveOnlineIds().forEach((pid) => set.add(pid));
+    }
     if (currentMeId) set.add(currentMeId);
     Object.keys(runtime.simulatedOnline).forEach((pid) => {
       if (runtime.simulatedOnline[pid] === true) set.add(pid);
@@ -21111,6 +21674,9 @@ G.THREE.OrbitControls = OrbitControls;
 
   function clearTabPresence() {
     try {
+      if (runtime.lastUserId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(runtime.lastUserId);
+      }
       const raw = localStorage.getItem(PRESENCE_KEY);
       if (!raw) return;
       const map = JSON.parse(raw) || {};
@@ -21373,6 +21939,14 @@ G.THREE.OrbitControls = OrbitControls;
       runtime.dockTarget = null;
       runtime.assignOpenForCode = null;
     }
+
+    // Broadcast immediate presence on entry to both same-browser tabs and Cloud Firestore!
+    if (presenceBus) {
+      try {
+        presenceBus.postMessage({ type: "sync", fromId: me.id });
+      } catch (_e) {}
+    }
+    pushMyCloudPresence(me, {}, true);
 
     const helloName = shortNameOf(me);
 
@@ -21794,7 +22368,9 @@ G.THREE.OrbitControls = OrbitControls;
         btnWave.onclick = () => {
           runtime.mePose = "hello";
           const waveTxt = `Chào ${shortNameOf(rec.person)} nha!`;
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), waveTxt);
+          pushMyCloudPresence(me, { chatId: cid, chatText: waveTxt, chatFromName: shortNameOf(me) }, true);
           // Broadcast real wave signal — NEVER fake an auto-reply if the other side hasn't sent anything!
           if (presenceBus) {
             presenceBus.postMessage({
@@ -21807,6 +22383,7 @@ G.THREE.OrbitControls = OrbitControls;
           }
           setTimeout(() => {
             runtime.mePose = "stand";
+            pushMyCloudPresence(me, {}, true);
           }, 1150);
         };
       }
@@ -21816,7 +22393,9 @@ G.THREE.OrbitControls = OrbitControls;
         btnYay.onclick = () => {
           runtime.mePose = "hooray";
           const yayTxt = `Cố lên nha ${shortNameOf(rec.person)}!`;
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), yayTxt);
+          pushMyCloudPresence(me, { chatId: cid, chatText: yayTxt, chatFromName: shortNameOf(me) }, true);
           if (presenceBus) {
             presenceBus.postMessage({
               type: "chat_signal",
@@ -21828,6 +22407,7 @@ G.THREE.OrbitControls = OrbitControls;
           }
           setTimeout(() => {
             runtime.mePose = "stand";
+            pushMyCloudPresence(me, {}, true);
           }, 1150);
         };
       }
@@ -21840,7 +22420,9 @@ G.THREE.OrbitControls = OrbitControls;
           const msg = inp.value.trim();
           if (!msg) return;
           inp.value = "";
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), msg);
+          pushMyCloudPresence(me, { chatId: cid, chatText: msg, chatFromName: shortNameOf(me) }, true);
           state.notifications.unshift({
             id: "nt-chat-" + Date.now(),
             recipientId: rec.person.id,
@@ -22730,12 +23312,14 @@ G.THREE.OrbitControls = OrbitControls;
         runtime.meGx = clampedGx;
         runtime.meGy = clampedGy;
         runtime.mePose = "stand";
+        pushMyCloudPresence(me, {}, true);
         if (onArrive) onArrive();
         return;
       }
 
       const dur = Math.min(1.2, Math.max(0.24, dist * 0.1));
       let stepTick = 0;
+      pushMyCloudPresence(me, {}, true);
 
       walkTween = gsap.to(runtime, {
         meGx: clampedGx,
@@ -22745,9 +23329,11 @@ G.THREE.OrbitControls = OrbitControls;
         onUpdate: () => {
           stepTick++;
           runtime.mePose = Math.floor(stepTick / 6) % 2 === 0 ? "walk1" : "walk2";
+          pushMyCloudPresence(me, {}, false);
         },
         onComplete: () => {
           runtime.mePose = "stand";
+          pushMyCloudPresence(me, {}, true);
           if (onArrive) onArrive();
         },
       });
@@ -22766,6 +23352,7 @@ G.THREE.OrbitControls = OrbitControls;
         walkCharacterTo(rec.gx, rec.gy + 0.62, () => {
           runtime.meAtOwnDesk = true;
           runtime.mePose = "stand";
+          pushMyCloudPresence(me, {}, true);
           openOverlay("note");
         });
         return;
@@ -22957,7 +23544,7 @@ G.THREE.OrbitControls = OrbitControls;
       const { gx, gy, zBase, person, zoneKey, isOnline, isFacingOut, deskTheme } = rec;
       const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person.id === me.id;
-      const isOccupiedNow = isOnline && (!isSelf || runtime.meAtOwnDesk);
+      const isOccupiedNow = isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id));
 
       // Identical tabletop color themes:
       // - `gray`   -> Official Club Desk (`CLB-01`, highest tier `z=20`)
@@ -23065,7 +23652,7 @@ G.THREE.OrbitControls = OrbitControls;
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
-        const isOcc = rec.isOnline && (!isSelf || runtime.meAtOwnDesk);
+        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
         drawIsoBox(s.gx - 0.22, s.gy - 0.28, 0.44, 0.36, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
@@ -23084,7 +23671,9 @@ G.THREE.OrbitControls = OrbitControls;
         const slot = GEN6_BASE_SEATS[i];
         const rec = seatMap[slot.code] || null;
         const isSelf = rec && rec.person.id === me.id;
-        const isOcc = Boolean(rec && rec.isOnline && (!isSelf || runtime.meAtOwnDesk));
+        const isOcc = Boolean(
+          rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id))
+        );
 
         if (isOcc) {
           const pcPt = isoProject(slot.gx + 0.08, 11.45, 24);
@@ -23400,6 +23989,47 @@ G.THREE.OrbitControls = OrbitControls;
         });
       }
 
+      // Render Remote Online Colleagues who are walking/roaming across the office floor!
+      if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getRemotePeer === "function") {
+        deskRecords.forEach((rec) => {
+          if (rec.person.id === me.id || !rec.isOnline) return;
+          const rem = window.GDG_CLOUD.getRemotePeer(rec.person.id);
+          if (!rem || rem.atOwnDesk !== false) return;
+
+          if (!runtime.remoteAnim[rec.person.id]) {
+            runtime.remoteAnim[rec.person.id] = { gx: rem.gx, gy: rem.gy };
+          }
+          const anim = runtime.remoteAnim[rec.person.id];
+          anim.gx += (rem.gx - anim.gx) * 0.2;
+          anim.gy += (rem.gy - anim.gy) * 0.2;
+          const moving = Math.hypot(rem.gx - anim.gx, rem.gy - anim.gy) > 0.07;
+
+          renderables.push({
+            depth: anim.gx + anim.gy + 0.14,
+            draw: () => {
+              const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.Event;
+              const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+              const footPt = isoProject(anim.gx, anim.gy, 0);
+              g.fillStyle = "rgba(35, 38, 45, 0.2)";
+              g.beginPath();
+              g.ellipse(footPt.x, footPt.y + 2, 15, 7.5, 0, 0, Math.PI * 2);
+              g.fill();
+
+              let poseKey = rem.pose || "stand";
+              if (moving && poseKey !== "hello" && poseKey !== "hooray") {
+                poseKey = Math.floor(tick / 6) % 2 === 0 ? "walk1" : "walk2";
+              }
+              const hop = poseKey === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
+              if (frames) {
+                const sp = frames[poseKey] || frames.stand;
+                g.drawImage(sp, footPt.x - 31, footPt.y - 80 + hop, 62, 88);
+              }
+              drawOnlineHeadNameTag(footPt.x, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false);
+            },
+          });
+        });
+      }
+
       renderables.sort((a, b) => a.depth - b.depth);
       renderables.forEach((item) => item.draw());
 
@@ -23454,6 +24084,38 @@ G.THREE.OrbitControls = OrbitControls;
       });
     }
 
+    const onStorageSync = (ev) => {
+      if (!ev || ev.key === PRESENCE_KEY) {
+        syncAdminDock();
+      }
+    };
+    window.addEventListener("storage", onStorageSync);
+
+    runtime.liveSyncCallback = (freshChats) => {
+      syncAdminDock();
+      if (Array.isArray(freshChats) && freshChats.length > 0) {
+        freshChats.forEach((peer) => {
+          if (!peer || !peer.personId || peer.personId === me.id || !peer.chatText) return;
+          const senderRec = deskRecords.find((r) => r.person.id === peer.personId);
+          if (!senderRec) return;
+          runtime.colleagueWaveCode = senderRec.code;
+          const bubbleGx = peer.atOwnDesk === false ? peer.gx : senderRec.gx;
+          const bubbleGy = peer.atOwnDesk === false ? peer.gy : senderRec.gy;
+          const bubbleZ = peer.atOwnDesk === false ? 92 : (senderRec.zBase || 0) + 92;
+          pushSpeechBubble(
+            bubbleGx,
+            bubbleGy,
+            bubbleZ,
+            peer.chatFromName || shortNameOf(senderRec.person),
+            peer.chatText
+          );
+          setTimeout(() => {
+            if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
+          }, 1350);
+        });
+      }
+    };
+
     syncAdminDock();
     if (runtime.activeOverlay) {
       openOverlay(runtime.activeOverlay);
@@ -23463,24 +24125,40 @@ G.THREE.OrbitControls = OrbitControls;
     runtime.activeCleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
       if (walkTween) walkTween.kill();
+      runtime.liveSyncCallback = null;
       if (runtime.gameCleanup) {
         runtime.gameCleanup();
         runtime.gameCleanup = null;
       }
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("storage", onStorageSync);
     };
   }
 
-  function resetOfficeEntrance() {
+  function resetOfficeEntrance(prevUserId) {
+    const outgoing = prevUserId || runtime.lastUserId;
+    if (outgoing) {
+      delete runtime.simulatedOnline[outgoing];
+      if (window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(outgoing);
+      }
+    }
     runtime.lastUserId = null;
     runtime.meAtOwnDesk = true;
     runtime.dockTarget = null;
     runtime.activeOverlay = null;
   }
 
+  function notifyCloudLiveUpdate(freshChats) {
+    if (typeof runtime.liveSyncCallback === "function") {
+      runtime.liveSyncCallback(freshChats || []);
+    }
+  }
+
   window.GDG_OFFICE = {
     renderVirtualOfficeSection,
     resetOfficeEntrance,
+    notifyCloudLiveUpdate,
     renderPixelCharacterSvg,
     getOnlineSet,
   };
@@ -23805,11 +24483,13 @@ G.THREE.OrbitControls = OrbitControls;
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
       SEED_PROFILES.forEach((sp) => {
-        const exists = parsed.people.some(
+        const existing = parsed.people.find(
           (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
         );
-        if (!exists) {
+        if (!existing) {
           parsed.people.splice(2, 0, deepClone(sp));
+        } else if (!existing.passwordHash && sp.passwordHash) {
+          existing.passwordHash = sp.passwordHash;
         }
       });
       return parsed;
@@ -23841,7 +24521,11 @@ G.THREE.OrbitControls = OrbitControls;
     } catch (_err) {
       // ignore storage quota
     }
-    flashSyncStatus("Đã lưu");
+    if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+      const cur = getCurrentUser();
+      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", false);
+    }
+    flashSyncStatus(window.GDG_CLOUD && window.GDG_CLOUD.isConnected() ? "Đồng bộ Live" : "Đã lưu");
     if (toastMessage) {
       showToast(toastMessage);
     }
@@ -23868,6 +24552,10 @@ G.THREE.OrbitControls = OrbitControls;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_err) {
       // ignore
+    }
+    if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+      const cur = getCurrentUser();
+      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", true);
     }
     flashSyncStatus("Đã hoàn tác");
     showToast(`Đã hoàn tác: ${last.label}`, false);
@@ -24717,9 +25405,12 @@ G.THREE.OrbitControls = OrbitControls;
     }
 
     document.getElementById("menu-logout").addEventListener("click", () => {
+      const prevId = me && me.id ? me.id : null;
       sessionStorage.removeItem(STORAGE_KEY);
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-        window.GDG_OFFICE.resetOfficeEntrance();
+        window.GDG_OFFICE.resetOfficeEntrance(prevId);
+      } else if (prevId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(prevId);
       }
       profileOpen = false;
       notifOpen = false;
@@ -27114,6 +27805,91 @@ G.THREE.OrbitControls = OrbitControls;
   });
 
   document.getElementById("reset-demo-btn").addEventListener("click", confirmResetDemoData);
+
+  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore) ----------
+  let knownUnreadCount = -1;
+  if (window.GDG_CLOUD && window.GDG_CLOUD.registerAppHooks) {
+    window.GDG_CLOUD.registerAppHooks({
+      getState: () => state,
+      getCurrentUserId: () => {
+        const u = getCurrentUser();
+        return u ? u.id : "seed";
+      },
+      onRemoteSlice: (sliceId, parsed) => {
+        if (!parsed) return;
+        if (sliceId === "meta") {
+          if (parsed.accessControl) state.accessControl = parsed.accessControl;
+          if (parsed.personalNotes) state.personalNotes = parsed.personalNotes;
+          if (parsed.officeMoods) state.officeMoods = parsed.officeMoods;
+          if (parsed.userPrefs) state.userPrefs = parsed.userPrefs;
+          if (parsed.gameLeaderboard) state.gameLeaderboard = parsed.gameLeaderboard;
+        } else if (sliceId === "people" && Array.isArray(parsed)) {
+          state.people = parsed;
+          SEED_PROFILES.forEach((sp) => {
+            const existing = state.people.find(
+              (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
+            );
+            if (!existing) {
+              state.people.splice(2, 0, deepClone(sp));
+            } else if (!existing.passwordHash && sp.passwordHash) {
+              existing.passwordHash = sp.passwordHash;
+            }
+          });
+        } else {
+          state[sliceId] = parsed;
+        }
+      },
+      onAfterRemoteBatch: (changedSlices) => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_e) {}
+        flashSyncStatus("Đồng bộ Live");
+
+        const me = getCurrentUser();
+        if (!me) return;
+
+        const parsedRoute = parseRoute(me);
+        renderHeader(me, parsedRoute.route);
+
+        if (changedSlices.includes("notifications")) {
+          const unreadNow = getMyNotifications(me).filter((n) => !n.read).length;
+          if (knownUnreadCount >= 0 && unreadNow > knownUnreadCount) {
+            showToast("Bạn vừa nhận được thông báo mới trong Hòm thư!");
+          }
+          knownUnreadCount = unreadNow;
+        }
+
+        const activeEl = document.activeElement;
+        const activeTag = (activeEl && activeEl.tagName) || "";
+        const isTyping =
+          activeTag === "INPUT" ||
+          activeTag === "TEXTAREA" ||
+          activeTag === "SELECT" ||
+          Boolean(activeEl && activeEl.isContentEditable) ||
+          Boolean(modal && modal.open);
+
+        if (parsedRoute.route === "home" && document.getElementById("px-office-canvas")) {
+          if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
+            window.GDG_OFFICE.notifyCloudLiveUpdate([]);
+          }
+        } else if (!isTyping) {
+          renderApp();
+        }
+      },
+      onPresenceSnapshot: (_peers, freshChats) => {
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
+          window.GDG_OFFICE.notifyCloudLiveUpdate(freshChats || []);
+        }
+      },
+      onCloudConnected: () => {
+        const me = getCurrentUser();
+        if (me) {
+          knownUnreadCount = getMyNotifications(me).filter((n) => !n.read).length;
+          flashSyncStatus("Đồng bộ Live");
+        }
+      },
+    });
+  }
 
   window.addEventListener("hashchange", renderApp);
   renderApp();
