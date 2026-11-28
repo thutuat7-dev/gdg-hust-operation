@@ -3651,3 +3651,660 @@ a {
   }
   .sams-mood-bar { display: none; }
 }
+
+
+/* ============================================================================
+   7. 3D SOCIAL GREETING SPEECH BUBBLE & VISIT CONTROLS (#home)
+   ============================================================================ */
+.fg-3d-speech-bubble {
+  position: absolute;
+  z-index: 9;
+  transform: translate(-50%, -115%);
+  max-width: 280px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: #FFFDF7;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--g-yellow-card), 3px 3px 0 1.5px var(--ink);
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink);
+  pointer-events: none;
+}
+.fg-3d-speech-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  background: #FFFDF7;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+.fg-speech-author {
+  font-weight: 800;
+  color: #1955B8;
+  margin-right: 4px;
+}
+.fg-speech-msg {
+  font-weight: 700;
+}
+
+.fg-greet-box {
+  background: rgba(255, 252, 242, 0.92);
+  border: 1.5px solid rgba(30, 35, 45, 0.16);
+  border-radius: 12px;
+  padding: 10px 11px;
+  display: grid;
+  gap: 7px;
+}
+.fg-greet-label {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #475569;
+}
+.fg-greet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.fg-greet-btn {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ink);
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--g-yellow-card);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.fg-greet-btn:hover {
+  transform: translate(-1px, -1px);
+  background: #FFFDF0;
+}
+.fg-greet-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.fg-privacy-banner {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px dashed rgba(51, 65, 85, 0.35);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #334155;
+}
+
+/* ============================================================================
+   8. INTERACTIVE PIXEL FILING BOX (#events) — Neo-Brutalist Layered Archive
+   ============================================================================ */
+.pixel-filing-box {
+  position: relative;
+  max-width: 1040px;
+  margin: 18px auto 8px;
+  background: #EDE7D9;
+  background-image: radial-gradient(rgba(30, 31, 34, 0.14) 1px, transparent 1px);
+  background-size: 14px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--px-shadow-lg);
+  overflow: visible;
+}
+
+.filing-box-back-lip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #DFD7C5;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 12px 12px 0 0;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.win-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.win-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  display: inline-block;
+}
+.wd-blue { background: var(--g-blue); }
+.wd-red { background: var(--g-red); }
+.wd-yellow { background: var(--g-yellow); }
+.wd-green { background: var(--g-green); }
+
+.filing-folders-stack {
+  position: relative;
+  padding: 64px 22px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.filing-folder-layer {
+  position: relative;
+  z-index: var(--layer-z, 2);
+  pointer-events: none; /* Let staggered ear tabs behind receive direct hover/clicks! */
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.18s ease;
+  will-change: transform;
+}
+.filing-folder-layer + .filing-folder-layer {
+  margin-top: -86px;
+}
+
+/* Hover Pull-Up & Front Dip Physics */
+.filing-folder-layer.is-pulled-up {
+  transform: translateY(-58px);
+}
+.filing-folder-layer.is-pushed-down {
+  transform: translateY(15px);
+}
+.filing-folder-layer.is-extracting {
+  transform: translateY(-108px);
+  opacity: 0.22;
+}
+
+/* Staggered 4-Column Folder Ear Tabs (0%, 25%, 50%, 75%) so NO tab blocks another! */
+.filing-ear-tab {
+  position: relative;
+  pointer-events: auto;
+  width: 24.6%;
+  min-width: 210px;
+  height: 36px;
+  padding: 0 11px;
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 9px 11px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 2px -1px 0 rgba(30, 31, 34, 0.14);
+}
+.ear-col-0 .filing-ear-tab { margin-left: 0%; }
+.ear-col-1 .filing-ear-tab { margin-left: 25.1%; }
+.ear-col-2 .filing-ear-tab { margin-left: 50.2%; }
+.ear-col-3 .filing-ear-tab { margin-left: 75.3%; }
+
+.filing-ear-date {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--ink);
+  flex-shrink: 0;
+}
+.filing-ear-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+.filing-ear-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.ear-lock-ico {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.ear-lock-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Upper Folder Sheet Body inside the Filing Box */
+.filing-sheet-peek {
+  position: relative;
+  pointer-events: auto;
+  min-height: 102px;
+  padding: 13px 18px 26px;
+  background: #FFFDF8;
+  border: 2px solid var(--ink);
+  border-radius: 0 10px 0 0;
+  box-shadow: 0 -2px 0 rgba(30, 31, 34, 0.06);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+.filing-sheet-peek .peek-left,
+.filing-sheet-peek .peek-right {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+.filing-folder-layer.is-pulled-up .filing-sheet-peek .peek-left,
+.filing-folder-layer.is-pulled-up .filing-sheet-peek .peek-right,
+.filing-folder-layer:last-child .filing-sheet-peek .peek-left,
+.filing-folder-layer:last-child .filing-sheet-peek .peek-right {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ear-col-0 .filing-sheet-peek { border-top-left-radius: 0; }
+.ear-col-1 .filing-sheet-peek,
+.ear-col-2 .filing-sheet-peek,
+.ear-col-3 .filing-sheet-peek { border-radius: 10px 10px 0 0; }
+
+/* 4 Google Color Folder Variants */
+.fbox-blue .filing-ear-tab { background: var(--g-blue-card); color: #0B2142; }
+.fbox-blue .filing-sheet-peek { border-top: 3px solid var(--ink); background: linear-gradient(180deg, #EEF5FF 0%, #FFFDF9 48%); }
+
+.fbox-red .filing-ear-tab { background: var(--g-red-card); color: #360C09; }
+.fbox-red .filing-sheet-peek { border-top: 3px solid var(--ink); background: linear-gradient(180deg, #FFF1EF 0%, #FFFDF9 48%); }
+
+.fbox-yellow .filing-ear-tab { background: var(--g-yellow-card); color: var(--ink); }
+.fbox-yellow .filing-sheet-peek { border-top: 3px solid var(--ink); background: linear-gradient(180deg, #FFF9E2 0%, #FFFDF9 48%); }
+
+.fbox-green .filing-ear-tab { background: var(--g-green-card); color: #0B2E14; }
+.fbox-green .filing-sheet-peek { border-top: 3px solid var(--ink); background: linear-gradient(180deg, #ECF9F0 0%, #FFFDF9 48%); }
+
+.filing-folder-layer.is-pulled-up .filing-sheet-peek {
+  box-shadow: 4px -4px 0 rgba(30, 31, 34, 0.18);
+}
+.filing-folder-layer.is-locked-layer {
+  opacity: 0.72;
+}
+.filing-folder-layer.is-locked-layer .filing-ear-tab,
+.filing-folder-layer.is-locked-layer .filing-sheet-peek {
+  cursor: not-allowed;
+}
+
+.peek-left {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.peek-date-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.peek-phase {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+.peek-summary {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.peek-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.peek-open-pill {
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.filing-folder-layer.is-pulled-up .peek-open-pill {
+  background: var(--g-yellow-card);
+}
+
+/* Front Archive Box Wall overlapping bottom of folders */
+.filing-box-front-wall {
+  position: relative;
+  z-index: 60;
+  margin-top: -32px;
+  padding: 20px 24px;
+  background: #F4D06F;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(0,0,0,0.03) 100%);
+  border-top: 2.5px solid var(--ink);
+  border-radius: 0 0 12px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.filing-brass-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 20px;
+  background: #FFFDF7;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.brass-screw {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #D4AF37;
+  border: 1.5px solid var(--ink);
+}
+.brass-text {
+  display: grid;
+  text-align: center;
+  gap: 2px;
+}
+.brass-text strong {
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.brass-text span {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-secondary);
+}
+.filing-front-deco {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  height: 38px;
+  width: auto;
+}
+
+/* ============================================================================
+   9. OPEN EVENT DOSSIER (#event/<id>/<tab>) — 6-Tab Flat-Open Notebook Spread
+   ============================================================================ */
+.open-dossier-shell {
+  display: grid;
+  gap: 12px;
+}
+
+.open-dossier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: #FFFDF8;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: var(--px-shadow);
+}
+.dossier-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dossier-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dossier-index-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dossier-index-bar .diecut-tab {
+  text-decoration: none;
+}
+
+.dossier-open-stage {
+  background: #FFFDF9;
+  border: 2px solid var(--ink);
+  border-radius: 0 14px 14px 14px;
+  box-shadow: 5px 5px 0 var(--g-yellow-card), 5px 5px 0 2px var(--ink);
+  padding: 22px;
+}
+
+/* 2-Page Flat-Open Notebook Spread for Tab 1 (Tổng quan) */
+.dossier-spread-2page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) 28px minmax(0, 0.96fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.dossier-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dossier-clip-tag {
+  align-self: flex-start;
+  padding: 4px 11px;
+  background: var(--g-blue-card);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.dossier-fields-grid {
+  display: grid;
+  gap: 10px;
+}
+.dossier-field-row2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dossier-field-box {
+  background: #FFFFFF;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 11px;
+  display: grid;
+  gap: 4px;
+}
+.dossier-field-box label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+.dossier-field-box .cell-input {
+  padding: 2px 0;
+  font-weight: 700;
+}
+.dossier-note-area {
+  width: 100%;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.dossier-sub-head {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ink-secondary);
+}
+.dossier-linked-list {
+  display: grid;
+  gap: 7px;
+}
+.dossier-muted-empty {
+  padding: 12px;
+  border: 1.5px dashed rgba(30, 35, 45, 0.2);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.dossier-task-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+/* Center Spiral Binding Spine (`gáy sổ ở giữa`) */
+.dossier-center-spine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  padding: 12px 0;
+}
+.dossier-center-spine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: repeating-linear-gradient(180deg, var(--ink) 0 6px, transparent 6px 11px);
+  transform: translateX(-50%);
+}
+.dossier-center-spine span {
+  position: relative;
+  z-index: 2;
+  width: 20px;
+  height: 10px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  border: 2px solid var(--ink);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+/* Right Page Pixel Sticky Note + 5 Module Cards */
+.dossier-pixel-sticky {
+  position: relative;
+  padding: 14px 16px;
+  background: #FFF3B0;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-0.6deg);
+}
+.dossier-sticky-pin {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--g-red);
+  border: 2px solid var(--ink);
+  transform: translateX(-50%);
+}
+.dossier-sticky-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #784F00;
+}
+
+.dossier-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dos-mod-card {
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.12s ease;
+}
+.dos-mod-card:hover {
+  transform: translate(-2px, -2px);
+}
+.dmc-blue { background: #EEF4FF; }
+.dmc-yellow { background: #FFF8DD; }
+.dmc-red { background: #FFF0EE; }
+.dmc-green { background: #EAF8EE; }
+.dmc-num {
+  font-size: 16.5px;
+  font-weight: 900;
+}
+.dmc-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-top: 3px;
+}
+
+/* Responsive adjustments for Pixel Filing Box & Open Event Dossier */
+@media (max-width: 920px) {
+  .dossier-spread-2page {
+    grid-template-columns: 1fr;
+  }
+  .dossier-center-spine {
+    display: none;
+  }
+  .filing-ear-tab {
+    width: 48%;
+    min-width: 165px;
+  }
+  .ear-col-0 .filing-ear-tab,
+  .ear-col-2 .filing-ear-tab { margin-left: 0%; }
+  .ear-col-1 .filing-ear-tab,
+  .ear-col-3 .filing-ear-tab { margin-left: 51%; }
+}
+
+@media (max-width: 640px) {
+  .filing-folders-stack {
+    padding: 40px 10px 0;
+  }
+  .filing-ear-tab {
+    width: 68%;
+  }
+  .ear-col-1 .filing-ear-tab,
+  .ear-col-3 .filing-ear-tab { margin-left: 31%; }
+  .ear-st-txt,
+  .filing-front-deco {
+    display: none;
+  }
+  .dossier-field-row2,
+  .dossier-summary-cards {
+    grid-template-columns: 1fr;
+  }
+}

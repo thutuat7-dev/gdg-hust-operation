@@ -29,11 +29,10 @@
     return (Number(num) || 0).toLocaleString("vi-VN") + " đ";
   }
 
-  // ---------- 1. EVENT MINI-SHEET WORKSPACE (#event/<id>) ----------
-  // Streamlined UX: Breadcrumb + 1 Admin Settings CTA + Unified Tab/Action Bar (Zero Button Bloat!)
+  // ---------- 1. OPEN EVENT DOSSIER (#event/<id>/<tab>) — 6 Index Tabs ----------
   function renderEventWorkspace(ctx, eventId, activeTab) {
     const { state, me, esc, formatRangeVN, badgeClass, saveState, pushUndo, showToast, renderApp } = ctx;
-    const { PR_STATUSES, createDefaultEventWorkbook } = window.GDG_DATA;
+    const { EVENT_STATUSES, PR_STATUSES, createDefaultEventWorkbook } = window.GDG_DATA;
 
     const ev = state.events.find((e) => e.id === eventId);
     if (!ev) {
@@ -49,7 +48,7 @@
           <p style="margin:0 0 18px;color:var(--ink-secondary);font-size:13.5px;">
             Sự kiện đã hoàn tất hoặc đang được Trưởng ban Operation khóa quyền truy cập đối với thành viên.
           </p>
-          <a href="#events" class="btn btn-yellow">${ICONS.arrowLeft}<span>Quay lại Lịch sự kiện</span></a>
+          <a href="#events" class="btn btn-yellow">${ICONS.arrowLeft}<span>← Đóng sổ / Về hộp hồ sơ</span></a>
         </div>
       `;
       return;
@@ -61,15 +60,24 @@
       saveState();
     }
     const wb = state.eventWorkbooks[ev.id];
-    const defaultTab = me.team === "PR" ? "guests" : me.team === "HR" ? "checklist" : "timeline";
-    const tab = ["timeline", "budget", "risks", "checklist", "guests"].includes(activeTab) ? activeTab : defaultTab;
+    const validTabs = ["overview", "timeline", "budget", "risks", "checklist", "guests"];
+    const tab = validTabs.includes(activeTab) ? activeTab : "overview";
 
     const totalBudget = wb.budget.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
     const totalActual = wb.budget.reduce((sum, r) => sum + (Number(r.actual) || 0), 0);
     const ckDone = wb.checklist.filter((c) => c.done).length;
     const ckTotal = wb.checklist.length;
+    const ckPct = ckTotal ? Math.round((ckDone / ckTotal) * 100) : 0;
+    const openRisks = wb.risks.filter((r) => r.status !== "Đã kiểm soát").length;
     const eventPartners = state.prPartners.filter((p) => p.eventId === ev.id);
     const canEdit = me.role === "admin" || (me.canEditSheets !== false && !ev.lockedForMembers);
+
+    // Linked tasks respecting strict RBAC
+    const linkedTasks = state.tasks.filter((t) => {
+      if (t.eventId !== ev.id) return false;
+      if (me.role === "admin") return true;
+      return t.owner === me.id || t.support === me.id || (t.audience === "team" && t.team === me.team);
+    });
 
     const addLabelMap = {
       timeline: "Thêm mốc",
@@ -88,7 +96,106 @@
 
     let tabBody = "";
 
-    if (tab === "timeline") {
+    if (tab === "overview") {
+      tabBody = `
+        <div class="dossier-spread-2page">
+          <!-- Left Page: Cover Info, Editable Description & Linked Tasks -->
+          <div class="dossier-page dossier-page-left">
+            <div class="dossier-clip-tag">TRANG BÌA HỒ SƠ · ${esc(ev.type || "KEY EVENT")}</div>
+
+            <div class="dossier-fields-grid">
+              <div class="dossier-field-box">
+                <label for="dos-phase">Giai đoạn học kỳ</label>
+                <input id="dos-phase" class="cell-input js-dos-meta" data-field="phase" value="${esc(ev.phase || "")}" placeholder="Nhập giai đoạn..." ${me.role === "admin" ? "" : "disabled"} />
+              </div>
+              <div class="dossier-field-row2">
+                <div class="dossier-field-box">
+                  <label for="dos-date">Ngày bắt đầu</label>
+                  <input id="dos-date" type="date" class="cell-input js-dos-meta" data-field="date" value="${esc(ev.date || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                </div>
+                <div class="dossier-field-box">
+                  <label for="dos-end">Ngày kết thúc</label>
+                  <input id="dos-end" type="date" class="cell-input js-dos-meta" data-field="endDate" value="${esc(ev.endDate || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                </div>
+              </div>
+              <div class="dossier-field-box">
+                <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện</label>
+                <textarea id="dos-note" class="dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${canEdit ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
+              </div>
+            </div>
+
+            <div class="dossier-sub-head">ĐẦU VIỆC OPERATION LIÊN QUAN (${linkedTasks.length})</div>
+            <div class="dossier-linked-list">
+              ${
+                linkedTasks.length === 0
+                  ? `<div class="dossier-muted-empty">Chưa có đầu việc riêng gắn trực tiếp vào sự kiện này.</div>`
+                  : linkedTasks
+                      .map(
+                        (t) => `
+                        <div class="dossier-task-chip">
+                          <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                          <span style="flex:1;font-weight:700;">${esc(t.title)}</span>
+                          <span class="badge ${badgeClass(t.status)}">${esc(t.status)}</span>
+                        </div>`
+                      )
+                      .join("")
+              }
+            </div>
+          </div>
+
+          <!-- Center Notebook Binding Spine -->
+          <div class="dossier-center-spine" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+
+          <!-- Right Page: Pixel Sticky Note + 5 Module Summary Cards -->
+          <div class="dossier-page dossier-page-right">
+            <div class="dossier-pixel-sticky">
+              <div class="dossier-sticky-pin" aria-hidden="true"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div class="dossier-sticky-title">TÓM TẮT TIẾN ĐỘ HỒ SƠ</div>
+                  <div style="font-size:13px;font-weight:700;margin-top:3px;">
+                    Hoàn thành <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong> mục Checklist · <strong>${openRisks}</strong> rủi ro cần theo dõi
+                  </div>
+                </div>
+                <img src="assets/club/doc.png" alt="" class="px-art" style="height:34px;width:auto;" />
+              </div>
+              <div class="progress-mini" style="margin-top:8px;background:#ffffff;"><div class="progress-mini-bar" style="width:${ckPct}%;"></div></div>
+            </div>
+
+            <div class="dossier-sub-head" style="margin-top:4px;">5 PHÂN HỆ CHI TIẾT TRONG SỔ (BẤM ĐỂ MỞ TAB)</div>
+            <div class="dossier-summary-cards">
+              <a href="#event/${esc(ev.id)}/timeline" class="dos-mod-card dmc-blue">
+                <div class="dmc-num">${wb.timeline.length} mốc</div>
+                <div class="dmc-lbl">Timeline kịch bản →</div>
+              </a>
+              <a href="#event/${esc(ev.id)}/budget" class="dos-mod-card dmc-yellow">
+                <div class="dmc-num">${formatVnd(totalBudget)}</div>
+                <div class="dmc-lbl">Dự trù (Chi: ${formatVnd(totalActual)}) →</div>
+              </a>
+              <a href="#event/${esc(ev.id)}/risks" class="dos-mod-card dmc-red">
+                <div class="dmc-num">${wb.risks.length} mục</div>
+                <div class="dmc-lbl">Phương án Rủi ro & Plan B →</div>
+              </a>
+              <a href="#event/${esc(ev.id)}/checklist" class="dos-mod-card dmc-green">
+                <div class="dmc-num">${ckDone}/${ckTotal}</div>
+                <div class="dmc-lbl">Checklist chuẩn bị (${ckPct}%) →</div>
+              </a>
+              <a href="#event/${esc(ev.id)}/guests" class="dos-mod-card dmc-red" style="grid-column:1 / -1;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <div class="dmc-num">${eventPartners.length} khách mời / đơn vị</div>
+                    <div class="dmc-lbl">Danh sách BGK, Diễn giả & Mentor sự kiện →</div>
+                  </div>
+                  <img src="assets/club/files.png" alt="" class="px-art" style="height:28px;width:auto;" />
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (tab === "timeline") {
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-scroll">
@@ -322,52 +429,82 @@
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <nav class="breadcrumb" aria-label="Đường dẫn">
-        <a href="#events">Lịch sự kiện</a>
-        <span>/</span>
-        <strong>${esc(ev.name)}</strong>
-      </nav>
-
-      <div class="page-bar" style="margin-bottom:14px;">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-            <h1 class="page-title">${esc(ev.name)}</h1>
-            <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-            <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-            ${ev.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đang khóa TV</span></span>` : ""}
+      <section class="open-dossier-shell" aria-label="Sổ Hồ Sơ Sự Kiện">
+        <!-- Dossier Top Header -->
+        <div class="open-dossier-header">
+          <div class="dossier-head-left">
+            <a href="#events" class="btn btn-subtle btn-sm">
+              <span>← Đóng sổ / Về hộp hồ sơ</span>
+            </a>
+            <div class="dossier-title-block">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h1 class="page-title" style="margin:0;">${esc(ev.name)}</h1>
+                <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                ${ev.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đang khóa TV</span></span>` : ""}
+              </div>
+            </div>
           </div>
-          ${ev.note ? `<div class="page-meta-inline">${esc(ev.note)}</div>` : ""}
+
+          <div class="dossier-head-right">
+            ${
+              canEdit
+                ? `<select id="dossier-status-select" class="select-clean" aria-label="Đổi trạng thái sự kiện">
+                     ${EVENT_STATUSES.map((st) => `<option value="${esc(st)}" ${ev.status === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
+                   </select>`
+                : `<span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>`
+            }
+            ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Sheet gốc ${ICONS.external}</a>` : ""}
+            ${
+              me.role === "admin"
+                ? `<button type="button" class="btn btn-sm js-edit-event" data-event-id="${esc(ev.id)}">${ICONS.settings}<span>Sửa & Phân quyền</span></button>`
+                : ""
+            }
+          </div>
         </div>
 
-        <div style="display:flex;align-items:center;gap:10px;">
-          ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="text-link-btn">Sheet gốc ${ICONS.external}</a>` : ""}
+        <!-- 6 Horizontal Index Tabs inside the Open Event Dossier -->
+        <div class="dossier-index-bar">
+          <nav class="folder-tab-strip" style="margin-top:0;" aria-label="6 phân hệ trong Sổ Hồ Sơ">
+            <a href="#event/${esc(ev.id)}/overview" class="diecut-tab tab-c-yellow ${tab === "overview" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">1. Tổng quan</a>
+            <a href="#event/${esc(ev.id)}/timeline" class="diecut-tab tab-c-blue ${tab === "timeline" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">2. Timeline (${wb.timeline.length})</a>
+            <a href="#event/${esc(ev.id)}/budget" class="diecut-tab tab-c-yellow ${tab === "budget" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">3. Dự trù / Thu chi</a>
+            <a href="#event/${esc(ev.id)}/risks" class="diecut-tab tab-c-red ${tab === "risks" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">4. Rủi ro (${wb.risks.length})</a>
+            <a href="#event/${esc(ev.id)}/checklist" class="diecut-tab tab-c-green ${tab === "checklist" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">5. Checklist (${ckDone}/${ckTotal})</a>
+            <a href="#event/${esc(ev.id)}/guests" class="diecut-tab tab-c-red ${tab === "guests" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">6. Khách mời (${eventPartners.length})</a>
+          </nav>
+
           ${
-            me.role === "admin"
-              ? `<button type="button" class="btn btn-sm js-edit-event" data-event-id="${esc(ev.id)}">${ICONS.settings}<span>Cài đặt & Quyền xem</span></button>`
+            tab !== "overview"
+              ? `<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;">
+                   ${tab !== "guests" ? `<button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>` : ""}
+                   ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
+                 </div>`
               : ""
           }
         </div>
-      </div>
 
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;">
-        <nav class="folder-tab-strip" style="margin-top:0;" aria-label="Trang tính sự kiện">
-          <a href="#event/${esc(ev.id)}/timeline" class="diecut-tab tab-c-blue ${tab === "timeline" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Timeline (${wb.timeline.length})</a>
-          <a href="#event/${esc(ev.id)}/budget" class="diecut-tab tab-c-yellow ${tab === "budget" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Thu chi (${formatVnd(totalBudget)})</a>
-          <a href="#event/${esc(ev.id)}/risks" class="diecut-tab tab-c-red ${tab === "risks" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Rủi ro (${wb.risks.length})</a>
-          <a href="#event/${esc(ev.id)}/checklist" class="diecut-tab tab-c-green ${tab === "checklist" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Checklist (${ckDone}/${ckTotal})</a>
-          <a href="#event/${esc(ev.id)}/guests" class="diecut-tab tab-c-red ${tab === "guests" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">BGK & Mentor (${eventPartners.length})</a>
-        </nav>
-
-        <div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;">
-          ${tab !== "guests" ? `<button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>` : ""}
-          ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
+        <div class="folder-stage-box dossier-open-stage">
+          ${tabBody}
         </div>
-      </div>
-
-      <div class="folder-stage-box" style="padding:14px;">
-        ${tabBody}
-      </div>
+      </section>
     `;
+
+    const statusSel = document.getElementById("dossier-status-select");
+    if (statusSel) {
+      statusSel.addEventListener("change", () => {
+        pushUndo(`Đổi trạng thái "${ev.name}" → ${statusSel.value}`);
+        ev.status = statusSel.value;
+        saveState();
+        renderApp();
+      });
+    }
+
+    appEl.querySelectorAll(".js-dos-meta").forEach((el) => {
+      el.addEventListener("change", () => {
+        ev[el.dataset.field] = el.value;
+        saveState("Đã lưu thông tin Tổng quan sự kiện");
+      });
+    });
 
     appEl.querySelectorAll(".js-tl-cell").forEach((el) => {
       el.addEventListener("change", () => {
