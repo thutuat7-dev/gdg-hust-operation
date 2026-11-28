@@ -316,200 +316,412 @@
     return "slides_other";
   }
 
-  const NOTEBOOK_CONFIGS = {
-    folder: {
-      key: "folder",
-      topTabLabel: "01 · Thư mục tổng",
-      ovalBadge: "Kho gốc & Sự kiện",
-      wordBold: "Drive",
-      wordItalic: "folders",
-      subtitle: "Thư mục Google Drive gốc lưu trữ toàn bộ tư liệu CLB",
-      themeCls: "pnb-yellow",
-      sideTabs: ["Kho CLB", "Sự kiện", "Tư liệu"],
-      stampSticker: "assets/club/b1-blue.png",
-    },
-    gsheet: {
-      key: "gsheet",
-      topTabLabel: "02 · Bảng tính & Thu chi",
-      ovalBadge: "Masterplan · Timeline",
-      wordBold: "Google",
-      wordItalic: "sheets",
-      subtitle: "Sổ theo dõi tiến độ, phân công nhân sự & ngân sách",
-      themeCls: "pnb-green",
-      sideTabs: ["Master", "Timeline", "Thu chi"],
-      stampSticker: "assets/club/c7-yellow.png",
-    },
-    gdoc: {
-      key: "gdoc",
-      topTabLabel: "03 · Văn bản & Kịch bản",
-      ovalBadge: "Script MC · Đề án",
-      wordBold: "Google",
-      wordItalic: "docs",
-      subtitle: "Kịch bản MC, đề án mượn phòng, biên bản & đơn từ",
-      themeCls: "pnb-blue",
-      sideTabs: ["Kịch bản", "Đề án", "Biên bản"],
-      stampSticker: "assets/club/cat.png",
-    },
-    slides_other: {
-      key: "slides_other",
-      topTabLabel: "04 · Slide & Biểu mẫu",
-      ovalBadge: "Slide · Form · Canva",
-      wordBold: "Slides",
-      wordItalic: "& forms",
-      subtitle: "Slide trình chiếu sự kiện, biểu mẫu đăng ký & ấn phẩm",
-      themeCls: "pnb-coral",
-      sideTabs: ["Slides", "Form", "Canva"],
-      stampSticker: "assets/club/disk.png",
-    },
-  };
+  // 1. Cute Small "Stuffed Folder Pocket" Card (from v30 — revealed inside the Master Binder when a side tag is clicked!)
+  function renderStuffedPocketCard(esc, entry, idx, isAdmin, canDelete) {
+    const bucket = classifyDocBucket(entry.meta.kind);
+    const stickers = [
+      "assets/club/c7-yellow.png",
+      "assets/club/b1-blue.png",
+      "assets/club/disk.png",
+      "assets/club/files.png",
+      "assets/club/sandglass.png",
+      "assets/club/cat.png",
+      "assets/club/computer.png",
+    ];
+    const stickerSrc = stickers[idx % stickers.length];
 
-  // Renders a Tactile Tabbed Portfolio Notebook (Inspired by Uploaded Image 3 "Port-folio" Dossier!)
-  function renderPortfolioNotebookCard(esc, bucketKey, items, isAdmin, canDelete) {
-    const cfg = NOTEBOOK_CONFIGS[bucketKey] || NOTEBOOK_CONFIGS.folder;
-    const listHtml =
-      !items || items.length === 0
-        ? `<div class="pnb-empty-line">Chưa có tài liệu nào trong quyển sổ này.</div>`
-        : items
-            .map((entry, idx) => {
-              const numStr = String(idx + 1).padStart(2, "0");
-              const sourceTag = entry.evObj
-                ? `<a href="#event/${esc(entry.evObj.id)}/docs" class="pnb-src-chip" title="Mở sổ sự kiện">${esc(entry.evObj.name)}</a>`
-                : `<span class="pnb-src-chip is-club">Kho CLB</span>`;
+    let pocketThemeCls = "fpk-yellow";
+    let typeStamp = "DRIVE";
+    let tuckedLeft = `<span class="fpk-slip fpk-slip-sheet"><i></i><i></i><b>XLS</b></span>`;
+    let tuckedRight = `<span class="fpk-slip fpk-slip-doc"><i></i><i></i><i></i><b>DOC</b></span>`;
 
-              return `
-                <div class="pnb-ruled-row">
-                  <span class="pnb-row-num">${numStr}</span>
-                  <div class="pnb-row-main">
-                    <a
-                      href="${esc(entry.url || "#")}"
-                      ${entry.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
-                      class="pnb-row-title"
-                      title="${esc(entry.note || entry.title)}"
-                    >${esc(entry.title || "Tài liệu chưa đặt tên")}</a>
-                    <div class="pnb-row-sub">
-                      ${sourceTag}
-                      ${entry.team && entry.team !== "Chung" ? `<span class="pnb-team-tag">${esc(entry.team)}</span>` : ""}
-                      ${
-                        !isAdmin && entry.visibility === "admin"
-                          ? `<span class="pnb-vis-tag">Admin</span>`
-                          : ""
-                      }
-                    </div>
-                  </div>
-                  <div class="pnb-row-actions">
-                    ${
-                      entry.url
-                        ? `<a href="${esc(entry.url)}" target="_blank" rel="noopener noreferrer" class="pnb-open-btn">Mở ↗</a>`
-                        : `<span class="pnb-open-btn is-muted">Trống</span>`
-                    }
-                    ${
-                      isAdmin && entry.canToggleVis
-                        ? `<button
-                             type="button"
-                             class="pnb-mini-btn js-pocket-vis"
-                             data-src="${esc(entry.sourceType)}"
-                             data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
-                             data-idx="${entry.origIdx}"
-                             title="${entry.visibility === "admin" ? "Đang khóa: Chỉ Admin xem (Bấm mở cho Cả ban)" : "Đang mở: Cả ban xem (Bấm khóa Chỉ Admin)"}"
-                           >${entry.visibility === "admin" ? "🔒" : "🌐"}</button>`
-                        : ""
-                    }
-                    ${
-                      isAdmin && entry.canAssign
-                        ? `<button
-                             type="button"
-                             class="pnb-mini-btn is-assign js-pocket-assign"
-                             data-src="${esc(entry.sourceType)}"
-                             data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
-                             data-idx="${entry.origIdx}"
-                             title="Giao việc kèm tài liệu này"
-                           >+ Giao</button>`
-                        : ""
-                    }
-                    ${
-                      canDelete && entry.canDelete
-                        ? `<button
-                             type="button"
-                             class="pnb-mini-btn is-del js-pocket-del"
-                             data-src="${esc(entry.sourceType)}"
-                             data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
-                             data-idx="${entry.origIdx}"
-                             title="Xóa tài liệu khỏi sổ"
-                           >×</button>`
-                        : ""
-                    }
-                  </div>
-                </div>
-              `;
-            })
-            .join("");
+    if (bucket === "gsheet") {
+      pocketThemeCls = "fpk-green";
+      typeStamp = "SHEET";
+      tuckedLeft = `<span class="fpk-slip fpk-slip-grid"><b>⊞</b><i></i><i></i></span>`;
+      tuckedRight = `<span class="fpk-slip fpk-slip-chart"><b>▤</b><i></i></span>`;
+    } else if (bucket === "gdoc") {
+      pocketThemeCls = "fpk-blue";
+      typeStamp = "DOCS";
+      tuckedLeft = `<span class="fpk-slip fpk-slip-doc"><i></i><i></i><i></i><b>A≡</b></span>`;
+      tuckedRight = `<span class="fpk-slip fpk-slip-memo"><b>✎</b><i></i><i></i></span>`;
+    } else if (bucket === "slides_other") {
+      pocketThemeCls = "fpk-coral";
+      typeStamp = entry.meta.kind === "gform" ? "FORM" : entry.meta.kind === "canva" ? "CANVA" : "SLIDE";
+      tuckedLeft = `<span class="fpk-slip fpk-slip-slide"><b>▶</b><i></i></span>`;
+      tuckedRight = `<span class="fpk-slip fpk-slip-memo"><b>★</b><i></i></span>`;
+    }
+
+    const sourceBadge = entry.evObj
+      ? `<a href="#event/${esc(entry.evObj.id)}/docs" class="fpk-ev-pill" title="Mở sổ sự kiện">${esc(entry.evObj.name)}</a>`
+      : `<span class="fpk-ev-pill is-club">Kho Chung CLB</span>`;
 
     return `
-      <article class="pnb-dossier ${cfg.themeCls}">
-        <!-- Decorative Peeking Stamp Card (Top-Left) & Punched Slip (Bottom-Left) from Image 3 -->
-        <div class="pnb-peek-stamp" aria-hidden="true"></div>
-        <div class="pnb-peek-bottom" aria-hidden="true"><i></i><i></i><i></i></div>
-
-        <!-- Top Trapezoid Folder Tab -->
-        <div class="pnb-top-ear">
-          <span>${esc(cfg.topTabLabel)}</span>
-        </div>
-
-        <!-- Right-Edge Vertical Divider Tabs -->
-        <div class="pnb-right-tabs" aria-hidden="true">
-          ${cfg.sideTabs.map((lbl) => `<span class="pnb-side-tab">${esc(lbl)}</span>`).join("")}
-        </div>
-
-        <!-- Main Portfolio Cover Body -->
-        <div class="pnb-cover-body">
-          <!-- Oval Category & Count Sticker Pill (Top-Right) -->
-          <div class="pnb-oval-pill">
-            <strong>${items.length} mục</strong> · <span>${esc(cfg.ovalBadge)}</span>
+      <article class="fpk-item-wrap">
+        <div class="fpk-folder-shell ${pocketThemeCls}">
+          <div class="fpk-back-wall">
+            <span class="fpk-ear-tab">${esc(typeStamp)}</span>
           </div>
 
-          <!-- Wire Paperclip SVG on Right Margin -->
-          <svg class="pnb-paperclip pnb-clip-tr" viewBox="0 0 28 60" fill="none" aria-hidden="true">
-            <path d="M18 15V44C18 50.6 12.6 56 6 56C2.7 56 0 53.3 0 50V12C0 5.4 5.4 0 12 0C18.6 0 24 5.4 24 12V41" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-          </svg>
+          <a
+            href="${esc(entry.url || "#")}"
+            ${entry.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
+            class="fpk-tucked-stage"
+            title="${esc(entry.title)}"
+          >
+            ${tuckedLeft}
+            <img src="${stickerSrc}" alt="" class="px-art fpk-center-sticker" />
+            ${tuckedRight}
+          </a>
 
-          <!-- Inner Punched & Ruled Cream Notebook Sheet -->
-          <div class="pnb-lined-sheet">
-            <span class="pnb-washi-corner" aria-hidden="true"></span>
-            <div class="pnb-round-seal" aria-hidden="true">
-              <span>GDG</span>
-              <b>HUST</b>
+          <a
+            href="${esc(entry.url || "#")}"
+            ${entry.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
+            class="fpk-front-pocket"
+          >
+            <span class="fpk-pocket-crease"></span>
+            <div class="fpk-pocket-badges">
+              <span class="fpk-kind-tag">${esc(entry.meta.short)}</span>
+              ${
+                isAdmin && entry.canToggleVis
+                  ? `<button
+                       type="button"
+                       class="fpk-vis-pill js-pocket-vis"
+                       data-src="${esc(entry.sourceType)}"
+                       data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
+                       data-idx="${entry.origIdx}"
+                       title="Đổi quyền xem Chỉ Admin / Cả ban"
+                     >${entry.visibility === "admin" ? "🔒 Admin" : "🌐 Cả ban"}</button>`
+                  : entry.visibility === "admin"
+                  ? `<span class="fpk-vis-pill is-static">🔒 Admin</span>`
+                  : ""
+              }
             </div>
-
-            <!-- Left Binder Punch Holes -->
-            <div class="pnb-punch-rail" aria-hidden="true">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <div class="fpk-pocket-emblem" aria-hidden="true">
+              <i style="background:#428EFF"></i><i style="background:#FF5145"></i><i style="background:#FFBB00"></i><i style="background:#3EBC5C"></i>
             </div>
+          </a>
+        </div>
 
-            <!-- Two-Tone Editorial Cover Heading ("Port-folio" Style) -->
-            <header class="pnb-sheet-head">
-              <div class="pnb-editorial-title">
-                <span class="pnb-word-bold">${esc(cfg.wordBold)}</span>
-                <span class="pnb-word-italic">${esc(cfg.wordItalic)}</span>
-              </div>
-              <p class="pnb-editorial-sub">${esc(cfg.subtitle)}</p>
-            </header>
-
-            <!-- Ruled Paper File Entries -->
-            <div class="pnb-ruled-list">
-              ${listHtml}
-            </div>
-
-            <!-- Club Pixel Postage Stamp Sticker in Bottom-Right Corner -->
-            <div class="pnb-corner-stamp" aria-hidden="true">
-              <img src="${cfg.stampSticker}" alt="" class="px-art" />
-            </div>
+        <div class="fpk-caption-block">
+          <a
+            href="${esc(entry.url || "#")}"
+            ${entry.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
+            class="fpk-caption-title"
+          >${esc(entry.title || "Tài liệu chưa đặt tên")}</a>
+          <div class="fpk-caption-meta">
+            ${sourceBadge}
+            ${entry.team && entry.team !== "Chung" ? `<span class="fpk-dept-dot tone-tm-${entry.team === "HR" ? "green" : entry.team === "PR" ? "red" : "blue"}">${esc(entry.team)}</span>` : ""}
+          </div>
+          ${entry.note ? `<div class="fpk-caption-note">${esc(entry.note)}</div>` : ""}
+          <div class="fpk-caption-actions">
+            ${
+              entry.url
+                ? `<a href="${esc(entry.url)}" target="_blank" rel="noopener noreferrer" class="fpk-act-open">Mở ↗</a>`
+                : `<span class="fpk-act-open is-muted">Chưa gắn link</span>`
+            }
+            ${
+              isAdmin && entry.canAssign
+                ? `<button
+                     type="button"
+                     class="fpk-act-assign js-pocket-assign"
+                     data-src="${esc(entry.sourceType)}"
+                     data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
+                     data-idx="${entry.origIdx}"
+                   >+ Giao việc</button>`
+                : ""
+            }
+            ${
+              canDelete && entry.canDelete
+                ? `<button
+                     type="button"
+                     class="fpk-act-del js-pocket-del"
+                     data-src="${esc(entry.sourceType)}"
+                     data-ev-id="${esc(entry.evObj ? entry.evObj.id : "")}"
+                     data-idx="${entry.origIdx}"
+                     title="Xóa tài liệu"
+                   >×</button>`
+                : ""
+            }
           </div>
         </div>
       </article>
     `;
   }
 
+  // 2. Interactive "By The Books" Upright & Leaning Bookshelf Spine Rack!
+  function renderBookshelfSpineRackHtml(esc, items, shelfLabel) {
+    if (!items || items.length === 0) return "";
+    const spineColors = [
+      { bg: "#1E8E3E", fg: "#FFFFFF", tilt: "-4deg", h: 144 },
+      { bg: "#FBBC04", fg: "#18191C", tilt: "0deg", h: 154 },
+      { bg: "#EA4335", fg: "#FFFFFF", tilt: "5deg", h: 138 },
+      { bg: "#1A73E8", fg: "#FFFFFF", tilt: "0deg", h: 150 },
+      { bg: "#0F766E", fg: "#FFFFFF", tilt: "-3deg", h: 142 },
+      { bg: "#7C3AED", fg: "#FFFFFF", tilt: "0deg", h: 148 },
+      { bg: "#D97706", fg: "#FFFFFF", tilt: "4deg", h: 136 },
+    ];
+    return `
+      <div class="btb-shelf-showcase">
+        <div class="btb-shelf-side-title">
+          <span class="btb-kicker">GIÁ SÁCH DỮ LIỆU</span>
+          <strong>${esc(shelfLabel)}</strong>
+          <span>Bấm gáy sách bất kỳ để mở nhanh trên Google</span>
+        </div>
+        <div class="btb-shelf-stage">
+          <div class="btb-books-row">
+            <div class="btb-bookend-art" aria-hidden="true">
+              <img src="assets/club/library-green.png" alt="" class="px-art" style="height:38px;width:auto;" />
+            </div>
+            ${items
+              .slice(0, 12)
+              .map((it, idx) => {
+                const sc = spineColors[idx % spineColors.length];
+                const shortTtl = it.title.length > 30 ? it.title.slice(0, 29) + "…" : it.title;
+                return `
+                  <a
+                    href="${esc(it.url || "#")}"
+                    ${it.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
+                    class="btb-book-spine"
+                    style="--sp-bg:${sc.bg};--sp-fg:${sc.fg};--sp-tilt:${sc.tilt};--sp-h:${sc.h}px;"
+                    title="${esc(it.title)}${it.evObj ? ` (${it.evObj.name})` : ""}"
+                  >
+                    <span class="btb-spine-band"></span>
+                    <span class="btb-spine-text">${esc(shortTtl)}</span>
+                    <span class="btb-spine-dot">${it.visibility === "admin" ? "🔒" : "↗"}</span>
+                  </a>
+                `;
+              })
+              .join("")}
+            <div class="btb-bookend-art" aria-hidden="true">
+              <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:32px;width:auto;" />
+            </div>
+          </div>
+          <div class="btb-wood-ledge" aria-hidden="true"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 3. ONE GIANT "GDG-HUST folder" MASTER BINDER + 4 PROTRUDING SIDE TAGS!
+  //    - Cover state (`activeTab === "cover"`): Huge "GDG-HUST / folder" cover (Image 3 style!)
+  //    - Clicked side tag (`folder | gsheet | gdoc | slides_other`): Opens inside the binder to reveal Small Stuffed Folders & Bookshelf!
+  function renderMasterGdgFolderBook(esc, opts) {
+    const {
+      activeTab,
+      folders,
+      sheets,
+      docs,
+      slides,
+      isAdmin,
+      canDelete,
+      coverSubline,
+    } = opts;
+
+    const totalCount = folders.length + sheets.length + docs.length + slides.length;
+    const isCover = !activeTab || activeTab === "cover";
+
+    const sideTags = [
+      {
+        id: "folder",
+        label: "Drive Folder",
+        count: folders.length,
+        cls: "mtag-yellow",
+        dot: "#FBBC04",
+        wordBold: "Drive",
+        wordItalic: "folders",
+        desc: "Thư mục Google Drive gốc của CLB & từng sự kiện",
+        shelfTitle: "",
+        items: folders,
+      },
+      {
+        id: "gsheet",
+        label: "Google Sheet",
+        count: sheets.length,
+        cls: "mtag-green",
+        dot: "#34A853",
+        wordBold: "Google",
+        wordItalic: "sheets",
+        desc: "Giá sách bảng tính Masterplan, Timeline & Thu chi",
+        shelfTitle: "Giá Sách Google Sheets",
+        items: sheets,
+      },
+      {
+        id: "gdoc",
+        label: "Google Docs",
+        count: docs.length,
+        cls: "mtag-blue",
+        dot: "#4285F4",
+        wordBold: "Google",
+        wordItalic: "docs",
+        desc: "Kịch bản MC, Đề án tổ chức, Biên bản & Đơn từ",
+        shelfTitle: "Giá Sách Google Docs",
+        items: docs,
+      },
+      {
+        id: "slides_other",
+        label: "Slide & Form",
+        count: slides.length,
+        cls: "mtag-coral",
+        dot: "#EA4335",
+        wordBold: "Slides",
+        wordItalic: "& forms",
+        desc: "Slide trình chiếu sự kiện, Google Form & Ấn phẩm",
+        shelfTitle: "Giá Sách Slide & Biểu Mẫu",
+        items: slides,
+      },
+    ];
+
+    const currentTag = sideTags.find((t) => t.id === activeTab) || null;
+    const coverThemeCls = currentTag ? `is-open-${currentTag.id}` : "is-cover-mode";
+
+    let innerContentHtml = "";
+    if (isCover || !currentTag) {
+      innerContentHtml = `
+        <div class="mbk-cover-hero">
+          <div class="mbk-cover-title-stack">
+            <span class="mbk-giant-bold">GDG-HUST</span>
+            <span class="mbk-giant-italic">folder</span>
+          </div>
+
+          <p class="mbk-cover-credit">
+            ${esc(coverSubline || "Ban Operation · Sổ Lưu Trữ Drive, Sheets, Docs & Slides")}
+          </p>
+
+          <div class="mbk-cover-prompt">
+            <span>Bấm vào <strong>4 mác phân loại lòi ra bên mép phải sổ</strong> (hoặc chọn nhanh bên dưới) để mở ngăn tài liệu:</span>
+            <div class="mbk-cover-quick-pills">
+              ${sideTags
+                .map(
+                  (tg) => `
+                  <button type="button" class="mbk-quick-pill ${tg.cls} js-mbk-tab" data-tab="${tg.id}">
+                    <i style="background:${tg.dot}"></i>
+                    <span>${esc(tg.label)}</span>
+                    <b>${tg.count}</b>
+                  </button>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <!-- Decorative Perforated Postage Stamp Trio on Cover Corner -->
+          <div class="mbk-cover-stamps" aria-hidden="true">
+            <div class="mbk-stamp-card rot-l"><img src="assets/club/b1-blue.png" alt="" class="px-art" /></div>
+            <div class="mbk-stamp-card rot-r"><img src="assets/club/c7-yellow.png" alt="" class="px-art" /></div>
+            <div class="mbk-stamp-card rot-l2"><img src="assets/club/cat.png" alt="" class="px-art" /></div>
+          </div>
+        </div>
+      `;
+    } else {
+      innerContentHtml = `
+        <div class="mbk-opened-section">
+          <header class="mbk-opened-head">
+            <div>
+              <div class="pnb-editorial-title">
+                <span class="pnb-word-bold">${esc(currentTag.wordBold)}</span>
+                <span class="pnb-word-italic">${esc(currentTag.wordItalic)}</span>
+              </div>
+              <p class="pnb-editorial-sub">${esc(currentTag.desc)}</p>
+            </div>
+            <button type="button" class="mbk-back-cover-btn js-mbk-tab" data-tab="cover">
+              ← Gập về bìa GDG-HUST folder
+            </button>
+          </header>
+
+          ${
+            currentTag.items.length === 0
+              ? `<div class="mbk-empty-tab">
+                   <img src="assets/club/files.png" alt="" class="px-art" style="height:34px;width:auto;" />
+                   <strong>Ngăn ${esc(currentTag.label)} hiện chưa có tài liệu nào</strong>
+                   <span>Bấm "+ Thêm File / Folder" phía trên để dán link vào ngăn này.</span>
+                 </div>`
+              : `
+                 ${currentTag.shelfTitle ? renderBookshelfSpineRackHtml(esc, currentTag.items, currentTag.shelfTitle) : ""}
+                 <div class="fpk-pockets-grid mbk-inside-pockets ${currentTag.id === "folder" ? "is-grid-paper" : ""}">
+                   ${currentTag.items
+                     .map((it, idx) => renderStuffedPocketCard(esc, it, idx, isAdmin, canDelete))
+                     .join("")}
+                 </div>
+                `
+          }
+        </div>
+      `;
+    }
+
+    return `
+      <div class="mbk-stage-wrap ${isCover ? "is-cover-stage" : "is-open-stage"}">
+        <article class="mbk-master-binder ${coverThemeCls}">
+          <!-- Decorative Peeking Checkerboard Card (Top-Left) & Punched Slip (Bottom-Left) from Image 3 -->
+          <div class="pnb-peek-stamp" aria-hidden="true"></div>
+          <div class="pnb-peek-bottom" aria-hidden="true"><i></i><i></i><i></i></div>
+
+          <!-- Top Trapezoid Folder Ear Tab (Click anytime to return to Front Cover!) -->
+          <button
+            type="button"
+            class="mbk-top-ear ${isCover ? "is-active" : ""} js-mbk-tab"
+            data-tab="cover"
+            title="Về trang bìa GDG-HUST folder"
+          >
+            <span>${isCover ? "GDG on Campus · HUST" : "← Bìa sổ: GDG-HUST folder"}</span>
+          </button>
+
+          <!-- 4 PROTRUDING RIGHT-SIDE INDEX TAGS ("mấy cái mác lòi ra ngoài") -->
+          <nav class="mbk-protruding-tags" aria-label="4 mác phân loại dữ liệu">
+            ${sideTags
+              .map(
+                (tg) => `
+                <button
+                  type="button"
+                  class="mbk-side-mtag ${tg.cls} ${activeTab === tg.id ? "is-active" : ""} js-mbk-tab"
+                  data-tab="${tg.id}"
+                >
+                  <i class="mbk-mtag-dot" style="background:${tg.dot};"></i>
+                  <span class="mbk-mtag-lbl">${esc(tg.label)}</span>
+                  <b class="mbk-mtag-cnt">${tg.count}</b>
+                </button>
+              `
+              )
+              .join("")}
+          </nav>
+
+          <!-- Main Manila Folder Cover Body -->
+          <div class="mbk-cover-body">
+            <!-- Top-Right Oval Pill Sticker (Image 3!) -->
+            <div class="pnb-oval-pill">
+              <strong>${totalCount} tài liệu</strong> · <span>Kho Lưu Trữ CLB</span>
+            </div>
+
+            <!-- Wire Paperclips on Right & Bottom-Left Edges (Image 3!) -->
+            <svg class="pnb-paperclip pnb-clip-tr" viewBox="0 0 28 60" fill="none" aria-hidden="true">
+              <path d="M18 15V44C18 50.6 12.6 56 6 56C2.7 56 0 53.3 0 50V12C0 5.4 5.4 0 12 0C18.6 0 24 5.4 24 12V41" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+            <svg class="pnb-paperclip mbk-clip-bl" viewBox="0 0 28 60" fill="none" aria-hidden="true">
+              <path d="M18 15V44C18 50.6 12.6 56 6 56C2.7 56 0 53.3 0 50V12C0 5.4 5.4 0 12 0C18.6 0 24 5.4 24 12V41" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+
+            <!-- Inner Punched & Lined Cream Sheet -->
+            <div class="mbk-inner-sheet">
+              <span class="pnb-washi-corner" aria-hidden="true"></span>
+              <div class="pnb-round-seal" aria-hidden="true">
+                <span>GDG</span>
+                <b>HUST</b>
+              </div>
+
+              <div class="pnb-punch-rail" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+
+              ${innerContentHtml}
+            </div>
+          </div>
+        </article>
+      </div>
+    `;
+  }
+
   let evDocsTableOpen = false;
+  const evBinderTabs = {};
 
   function detectDocMeta(rawUrl) {
     if (window.GDG_DATA && typeof window.GDG_DATA.detectGoogleDocKind === "function") {
@@ -790,18 +1002,13 @@
       const evDocs = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "gdoc");
       const evSlides = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "slides_other");
 
-      const evBuckets = [
-        { key: "folder", items: evFolders },
-        { key: "gsheet", items: evSheets },
-        { key: "gdoc", items: evDocs },
-        { key: "slides_other", items: evSlides },
-      ].filter((g) => g.items.length > 0);
+      const curEvTab = evBinderTabs[ev.id] || "cover";
 
       tabBody = `
-        <div class="sheet-card">
+        <div class="sheet-card" style="overflow:visible;">
           <div class="sheet-totals strip-green" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span>Kho tài liệu sự kiện: <strong>${pocketEntries.length} mục</strong> (chia theo 4 quyển sổ phân loại)</span>
+              <span>Sổ lưu trữ sự kiện: <strong>${pocketEntries.length} mục</strong> — bấm 4 mác bên mép sổ để mở ngăn tài liệu</span>
               ${
                 canEdit
                   ? `<button type="button" id="toggle-ev-docs-table" class="btn btn-subtle btn-sm" style="padding:3px 9px;font-size:11.5px;">
@@ -850,16 +1057,18 @@
               : ""
           }
 
-          <!-- 4 Portfolio Notebooks Grouped Strictly by Data Type (Image 3 Style!) -->
-          ${
-            evBuckets.length === 0
-              ? `<div style="padding:28px;text-align:center;color:var(--ink-muted);">Chưa có tài liệu nào cho sự kiện này — dán link Google Drive / Docs / Sheets vào thanh trên để lưu vào sổ ngay!</div>`
-              : `<div class="pnb-notebooks-grid is-inside-event ${evBuckets.length === 1 ? "is-single-book" : ""}">
-                   ${evBuckets
-                     .map((grp) => renderPortfolioNotebookCard(esc, grp.key, grp.items, me.role === "admin", canEdit))
-                     .join("")}
-                 </div>`
-          }
+          <div style="padding:18px 20px 26px;">
+            ${renderMasterGdgFolderBook(esc, {
+              activeTab: curEvTab,
+              folders: evFolders,
+              sheets: evSheets,
+              docs: evDocs,
+              slides: evSlides,
+              isAdmin: me.role === "admin",
+              canDelete: canEdit,
+              coverSubline: `Sự kiện: ${ev.name} · Sổ Lưu Trữ Drive, Sheets, Docs & Slides`,
+            })}
+          </div>
 
           <!-- Optional Detailed Spreadsheet Table for Bulk Text Editing -->
           <div class="sheet-scroll ${evDocsTableOpen ? "" : "hidden"}" id="ev-docs-raw-table" style="border-top:2px solid var(--ink);">
@@ -1423,6 +1632,13 @@
     });
 
     // Bind Kho Tài Liệu Drive (Google Docs / Sheets / Folder) in Event Dossier
+    appEl.querySelectorAll(".js-mbk-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        evBinderTabs[ev.id] = tabBtn.dataset.tab || "cover";
+        renderApp();
+      });
+    });
+
     const toggleRawTblBtn = document.getElementById("toggle-ev-docs-table");
     if (toggleRawTblBtn) {
       toggleRawTblBtn.addEventListener("click", () => {
@@ -2331,7 +2547,7 @@
   }
 
   // ---------- 5. CENTRAL CLUB GOOGLE DRIVE / DOCS / SHEETS VAULT (#events/docs & #docs) ----------
-  const vaultFilter = { query: "", kind: "all", eventId: "all", addDrawerOpen: false };
+  const vaultFilter = { query: "", kind: "cover", eventId: "all", addDrawerOpen: false };
 
   function renderClubDocumentVault(ctx, mountEl) {
     const { state, me, esc, normText, saveState, pushUndo, renderApp } = ctx;
@@ -2418,35 +2634,13 @@
     }
 
     const allCatalog = collectAllEntries();
-    const cntFolder = allCatalog.filter((e) => classifyDocBucket(e.meta.kind) === "folder").length;
-    const cntSheet = allCatalog.filter((e) => classifyDocBucket(e.meta.kind) === "gsheet").length;
-    const cntDoc = allCatalog.filter((e) => classifyDocBucket(e.meta.kind) === "gdoc").length;
-    const cntSlides = allCatalog.filter((e) => classifyDocBucket(e.meta.kind) === "slides_other").length;
 
     mountEl.innerHTML = `
-      <!-- Top Categorized Filter Bar + Collapsible "+ Thêm Tài Liệu / Folder" Trigger -->
+      <!-- Sleek Minimal Filter & Add Utility Strip Above the Giant "GDG-HUST folder" Binder -->
       <div class="filter-bar fpk-top-control-bar">
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
-          <div class="segmented" role="tablist" aria-label="Chọn sổ loại tài liệu">
-            <button type="button" class="seg-btn js-vault-kind ${vaultFilter.kind === "all" ? "is-active" : ""}" data-kind="all">
-              Cả 4 quyển sổ (${allCatalog.length})
-            </button>
-            <button type="button" class="seg-btn js-vault-kind ${vaultFilter.kind === "folder" ? "is-active" : ""}" data-kind="folder">
-              <span class="nav-dot dot-yellow"></span><span>Sổ Drive Folder (${cntFolder})</span>
-            </button>
-            <button type="button" class="seg-btn js-vault-kind ${vaultFilter.kind === "gsheet" ? "is-active" : ""}" data-kind="gsheet">
-              <span class="nav-dot dot-green"></span><span>Sổ Google Sheets (${cntSheet})</span>
-            </button>
-            <button type="button" class="seg-btn js-vault-kind ${vaultFilter.kind === "gdoc" ? "is-active" : ""}" data-kind="gdoc">
-              <span class="nav-dot dot-blue"></span><span>Sổ Google Docs (${cntDoc})</span>
-            </button>
-            <button type="button" class="seg-btn js-vault-kind ${vaultFilter.kind === "slides_other" ? "is-active" : ""}" data-kind="slides_other">
-              <span class="nav-dot dot-red"></span><span>Sổ Slides &amp; Form (${cntSlides})</span>
-            </button>
-          </div>
-
           <select id="vault-ev-select" class="select-clean" aria-label="Lọc theo sự kiện">
-            <option value="all" ${vaultFilter.eventId === "all" ? "selected" : ""}>Mọi sự kiện & Kho CLB</option>
+            <option value="all" ${vaultFilter.eventId === "all" ? "selected" : ""}>Mọi sự kiện &amp; Kho CLB (${allCatalog.length})</option>
             <option value="__club__" ${vaultFilter.eventId === "__club__" ? "selected" : ""}>Chỉ Kho Gốc CLB</option>
             ${sortedEvents
               .map((ev) => `<option value="${esc(ev.id)}" ${vaultFilter.eventId === ev.id ? "selected" : ""}>${esc(ev.name)}</option>`)
@@ -2468,7 +2662,7 @@
         }
       </div>
 
-      <!-- Collapsible Quick-Add Drawer (Zero Visual Clutter When Closed!) -->
+      <!-- Collapsible Quick-Add Drawer -->
       ${
         me.role === "admin"
           ? `<div id="vault-add-drawer" class="fpk-add-drawer ${vaultFilter.addDrawerOpen ? "" : "hidden"}">
@@ -2487,7 +2681,7 @@
           : ""
       }
 
-      <!-- 4 Dedicated Visual Shelves: Drive Folders · Google Sheets Bookshelf · Google Docs · Slides & Forms -->
+      <!-- ONE GIANT "GDG-HUST folder" MASTER BINDER + 4 PROTRUDING SIDE TAGS! -->
       <div id="vault-shelves-mount" class="fpk-library-canvas"></div>
     `;
 
@@ -2497,8 +2691,6 @@
       if (!shelvesEl) return;
 
       const filtered = allCatalog.filter((entry) => {
-        const b = classifyDocBucket(entry.meta.kind);
-        if (vaultFilter.kind !== "all" && b !== vaultFilter.kind) return false;
         if (vaultFilter.eventId === "__club__" && entry.evObj !== null) return false;
         if (vaultFilter.eventId !== "all" && vaultFilter.eventId !== "__club__") {
           if (!entry.evObj || entry.evObj.id !== vaultFilter.eventId) return false;
@@ -2518,38 +2710,45 @@
         return true;
       });
 
-      if (filtered.length === 0) {
-        shelvesEl.innerHTML = `<div class="surface-card empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có tài liệu nào khớp bộ lọc đang chọn</span></div>`;
-        return;
-      }
-
       const folders = filtered.filter((e) => classifyDocBucket(e.meta.kind) === "folder");
       const sheets = filtered.filter((e) => classifyDocBucket(e.meta.kind) === "gsheet");
       const docs = filtered.filter((e) => classifyDocBucket(e.meta.kind) === "gdoc");
       const slides = filtered.filter((e) => classifyDocBucket(e.meta.kind) === "slides_other");
 
-      const booksToShow =
-        vaultFilter.kind === "all" && !q && vaultFilter.eventId === "all"
-          ? [
-              { key: "folder", items: folders },
-              { key: "gsheet", items: sheets },
-              { key: "gdoc", items: docs },
-              { key: "slides_other", items: slides },
-            ]
-          : [
-              { key: "folder", items: folders },
-              { key: "gsheet", items: sheets },
-              { key: "gdoc", items: docs },
-              { key: "slides_other", items: slides },
-            ].filter((b) => b.items.length > 0);
+      let effectiveTab = vaultFilter.kind || "cover";
+      if (q && effectiveTab === "cover") {
+        if (folders.length > 0) effectiveTab = "folder";
+        else if (sheets.length > 0) effectiveTab = "gsheet";
+        else if (docs.length > 0) effectiveTab = "gdoc";
+        else if (slides.length > 0) effectiveTab = "slides_other";
+      }
 
-      shelvesEl.innerHTML = `
-        <div class="pnb-notebooks-grid ${booksToShow.length === 1 ? "is-single-book" : ""}">
-          ${booksToShow
-            .map((bk) => renderPortfolioNotebookCard(esc, bk.key, bk.items, me.role === "admin", me.role === "admin"))
-            .join("")}
-        </div>
-      `;
+      const selectedEvObj =
+        vaultFilter.eventId !== "all" && vaultFilter.eventId !== "__club__"
+          ? sortedEvents.find((e) => e.id === vaultFilter.eventId)
+          : null;
+
+      shelvesEl.innerHTML = renderMasterGdgFolderBook(esc, {
+        activeTab: effectiveTab,
+        folders,
+        sheets,
+        docs,
+        slides,
+        isAdmin: me.role === "admin",
+        canDelete: me.role === "admin",
+        coverSubline: selectedEvObj
+          ? `Sự kiện: ${selectedEvObj.name} · Sổ Lưu Trữ Drive, Sheets, Docs & Slides`
+          : vaultFilter.eventId === "__club__"
+          ? "Kho Gốc CLB · Sổ Lưu Trữ Drive, Sheets, Docs & Slides"
+          : "Ban Operation · Sổ Lưu Trữ Drive, Sheets, Docs & Slides",
+      });
+
+      shelvesEl.querySelectorAll(".js-mbk-tab").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          vaultFilter.kind = tabBtn.dataset.tab || "cover";
+          renderShelves();
+        });
+      });
 
       // Bind Visibility Toggle, "+ Giao việc", and Delete across all 4 shelves!
       shelvesEl.querySelectorAll(".js-pocket-vis").forEach((btn) => {

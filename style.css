@@ -9315,3 +9315,376 @@ a.gw-badge:hover {
   width: auto;
   display: block;
 }
+
+
+/* ==========================================================================
+   v32: Giant "GDG-HUST folder" Master Binder + 4 Protruding Side Mác Tags (`.mbk-*`)
+   ========================================================================== */
+.mbk-stage-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 34px 172px 28px 24px;
+}
+
+.mbk-master-binder {
+  --pnb-cover: #FDECC8;
+  --pnb-tab: #FCDFA0;
+  --pnb-accent: #1D4ED8;
+  --pnb-tape: #1D4ED8;
+  --pnb-seal: #DC2626;
+  position: relative;
+  width: 100%;
+  transition: max-width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mbk-stage-wrap.is-cover-stage .mbk-master-binder {
+  max-width: 680px;
+}
+.mbk-stage-wrap.is-open-stage .mbk-master-binder {
+  max-width: 960px;
+}
+
+/* Subtle Cover Tint Shifts When Flipped Open to Specific Tag */
+.mbk-master-binder.is-open-folder {
+  --pnb-cover: #FDECC8;
+  --pnb-tape: #D97706;
+}
+.mbk-master-binder.is-open-gsheet {
+  --pnb-cover: #E2F8EA;
+  --pnb-tape: #16A34A;
+}
+.mbk-master-binder.is-open-gdoc {
+  --pnb-cover: #E4F0FF;
+  --pnb-tape: #1D4ED8;
+}
+.mbk-master-binder.is-open-slides_other {
+  --pnb-cover: #FFE8E5;
+  --pnb-tape: #EA4335;
+}
+
+/* Top Trapezoid Folder Ear Tab (Returns to Cover!) */
+.mbk-top-ear {
+  position: absolute;
+  top: -30px;
+  left: 22px;
+  height: 32px;
+  padding: 0 24px;
+  z-index: 1;
+  background: #FCE2AC;
+  border: 2px solid #23262B;
+  border-bottom: none;
+  border-radius: 11px 14px 0 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1D4ED8;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.mbk-top-ear:hover {
+  background: #FDE68A;
+  transform: translateY(-2px);
+}
+.mbk-top-ear.is-active {
+  z-index: 3;
+  background: var(--pnb-cover);
+}
+
+/* 4 PROTRUDING RIGHT-SIDE MÁC TAGS ("mấy cái mác lòi ra ngoài") */
+.mbk-protruding-tags {
+  position: absolute;
+  top: 48px;
+  right: -156px;
+  width: 158px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mbk-side-mtag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 12px 0 14px;
+  border: 2px solid #23262B;
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 3px 3px 0 rgba(24, 25, 28, 0.16);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+}
+.mbk-side-mtag:hover {
+  transform: translateX(6px);
+  box-shadow: 4px 4px 0 rgba(24, 25, 28, 0.24);
+}
+.mbk-side-mtag.is-active {
+  z-index: 4;
+  transform: translateX(8px);
+  box-shadow: 4px 5px 0 rgba(24, 25, 28, 0.28);
+}
+
+.mbk-side-mtag.mtag-yellow { background: #FDE68A; color: #78350F; }
+.mbk-side-mtag.mtag-green  { background: #BBF7D0; color: #14532D; }
+.mbk-side-mtag.mtag-blue   { background: #BFDBFE; color: #1E3A8A; }
+.mbk-side-mtag.mtag-coral  { background: #FECDD3; color: #881337; }
+
+.mbk-mtag-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.4px solid #18191C;
+  flex-shrink: 0;
+}
+.mbk-mtag-lbl {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.mbk-mtag-cnt {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1.3px solid #23262B;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #18191C;
+}
+
+/* Main Folder Cover Surface */
+.mbk-cover-body {
+  position: relative;
+  z-index: 2;
+  background: var(--pnb-cover);
+  border: 2.2px solid #23262B;
+  border-radius: 6px 12px 12px 6px;
+  padding: 40px 26px 28px;
+  box-shadow: 6px 7px 0 rgba(24, 25, 28, 0.18);
+  transition: background 0.2s ease;
+}
+
+.mbk-clip-bl {
+  bottom: 58px;
+  left: 8px;
+  transform: rotate(-18deg);
+}
+
+/* Inner Lined Cream Sheet */
+.mbk-inner-sheet {
+  position: relative;
+  background-color: #FFFDF7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    rgba(203, 189, 161, 0.34) 35px,
+    rgba(203, 189, 161, 0.34) 36px
+  );
+  border: 1.6px solid rgba(35, 38, 43, 0.22);
+  border-radius: 4px;
+  padding: 26px 24px 26px 44px;
+  min-height: 430px;
+  box-shadow: 0 3px 10px rgba(35, 38, 43, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+/* GIANT FRONT COVER HERO ("GDG-HUST / folder" — Image 3 Style!) */
+.mbk-cover-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 12px 12px;
+  gap: 14px;
+}
+
+.mbk-cover-title-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.96;
+  margin-top: 8px;
+}
+.mbk-giant-bold {
+  font-size: clamp(46px, 6.2vw, 76px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #1D4ED8;
+  text-shadow: 2px 2px 0 rgba(29, 78, 216, 0.12);
+}
+.mbk-giant-italic {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(50px, 6.8vw, 84px);
+  color: #18191C;
+  margin-top: 2px;
+}
+
+.mbk-cover-credit {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6B4423;
+  letter-spacing: 0.01em;
+}
+
+.mbk-cover-prompt {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #475569;
+}
+.mbk-cover-quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.mbk-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.6px solid #23262B;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #FFFFFF;
+  color: #18191C;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.14);
+  transition: transform 0.14s ease;
+}
+.mbk-quick-pill:hover {
+  transform: translateY(-2px);
+}
+.mbk-quick-pill.mtag-yellow { background: #FEF3C7; }
+.mbk-quick-pill.mtag-green  { background: #DCFCE7; }
+.mbk-quick-pill.mtag-blue   { background: #DBEAFE; }
+.mbk-quick-pill.mtag-coral  { background: #FFE4E6; }
+.mbk-quick-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.2px solid #18191C;
+}
+.mbk-quick-pill b {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(35, 38, 43, 0.3);
+  font-size: 10.5px;
+}
+
+.mbk-cover-stamps {
+  align-self: flex-end;
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.mbk-stamp-card {
+  padding: 6px 8px;
+  background: #FFFDF9;
+  border: 2px dashed rgba(35, 38, 43, 0.35);
+  border-radius: 6px;
+  box-shadow: 2px 3px 6px rgba(24, 25, 28, 0.12);
+}
+.mbk-stamp-card img {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+.mbk-stamp-card.rot-l  { transform: rotate(-6deg); }
+.mbk-stamp-card.rot-r  { transform: rotate(5deg); }
+.mbk-stamp-card.rot-l2 { transform: rotate(-3deg); }
+
+/* OPENED TAG VIEW (Small Stuffed Folders + Bookshelf Inside the Master Binder!) */
+.mbk-opened-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mbk-opened-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #18191C;
+}
+.mbk-back-cover-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.6px solid #23262B;
+  background: #FFF8DB;
+  color: #18191C;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.14);
+}
+.mbk-back-cover-btn:hover {
+  background: #FDE68A;
+}
+
+.mbk-inside-pockets {
+  padding: 16px 8px 10px !important;
+}
+.mbk-inside-pockets.is-grid-paper {
+  background-color: #FCFBF7;
+  background-image:
+    linear-gradient(to right, rgba(24, 25, 28, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 25, 28, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  border-radius: 10px;
+  border: 1.4px dashed rgba(35, 38, 43, 0.2);
+}
+
+.mbk-empty-tab {
+  padding: 38px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 920px) {
+  .mbk-stage-wrap {
+    padding: 36px 12px 24px;
+  }
+  .mbk-protruding-tags {
+    position: static;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .mbk-side-mtag {
+    flex: 1 1 140px;
+    height: 40px;
+    border-left: 2px solid #23262B;
+    border-radius: 10px;
+  }
+  .mbk-side-mtag:hover,
+  .mbk-side-mtag.is-active {
+    transform: translateY(-2px);
+  }
+}
