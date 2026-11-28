@@ -106,44 +106,46 @@
     "NS-24",
   ]);
 
-  // 1. HIGHEST DAIS (`zBase = 20`, Gray Desk, Facing Outward toward Members!)
+  // 1. HIGHEST DAIS (`zBase = 20`, Executive Slate-Silver Desk, Facing Outward toward Members!)
   const CLUB_SLOT = {
     code: "CLB-01",
     personId: "CLB-01",
-    gx: 5.5,
+    gx: 5.45,
     gy: 2.35,
     zBase: 20,
     isFacingOut: true,
     deskTheme: "gray",
   };
 
-  // 2. ONE STEP LOWER (`zBase = 10`, Yellow Desks, Same Size, Facing Outward toward Members!)
+  // 2. ONE STEP LOWER (`zBase = 10`, Warm GDG-Yellow Executive Desks, Facing Outward toward Members!)
   const HEAD_SLOTS = [
-    { code: "L-01", personId: "NS-01", gx: 3.3, gy: 3.85, zBase: 10, isFacingOut: true, deskTheme: "yellow" },
-    { code: "L-02", personId: "NS-02", gx: 7.7, gy: 3.85, zBase: 10, isFacingOut: true, deskTheme: "yellow" },
+    { code: "L-01", personId: "NS-01", gx: 3.45, gy: 3.85, zBase: 10, isFacingOut: true, deskTheme: "yellow" },
+    { code: "L-02", personId: "NS-02", gx: 7.45, gy: 3.85, zBase: 10, isFacingOut: true, deskTheme: "yellow" },
   ];
 
-  // 3. MEMBER FLOOR (`zBase = 0`, Same Exact Desk Size!)
+  // 3. CONJOINED DEPARTMENT CUBICLE PODS (`zBase = 0` — Joined by Department like Reference Image 3!)
   const DEPT_SLOTS = {
     HR: [
-      { code: "HR-01", personId: "NS-19", gx: 3.3, gy: 7.55, zBase: 0 },
-      { code: "HR-02", personId: "NS-20", gx: 5.6, gy: 7.55, zBase: 0 },
+      { code: "HR-01", personId: "NS-19", gx: 3.35, gy: 7.55, zBase: 0, podIdx: 0 },
+      { code: "HR-02", personId: "NS-20", gx: 4.79, gy: 7.55, zBase: 0, podIdx: 1 },
     ],
     Event: [
-      { code: "E-01", personId: "NS-10", gx: 10.7, gy: 3.55, zBase: 0 },
-      { code: "E-02", personId: "NS-11", gx: 13.35, gy: 3.55, zBase: 0 },
-      { code: "E-03", personId: "NS-12", gx: 16.0, gy: 3.55, zBase: 0 },
-      { code: "E-04", personId: "NS-13", gx: 10.7, gy: 6.85, zBase: 0 },
-      { code: "E-05", personId: "NS-14", gx: 13.35, gy: 6.85, zBase: 0 },
-      { code: "E-06", personId: "NS-15", gx: 16.0, gy: 6.85, zBase: 0 },
+      // Back row of 6-desk island (seated facing inward toward central blue partition spine)
+      { code: "E-01", personId: "NS-10", gx: 10.95, gy: 3.74, zBase: 0, isFacingOut: true, podIdx: 0 },
+      { code: "E-02", personId: "NS-11", gx: 12.39, gy: 3.74, zBase: 0, isFacingOut: true, podIdx: 1 },
+      { code: "E-03", personId: "NS-12", gx: 13.83, gy: 3.74, zBase: 0, isFacingOut: true, podIdx: 2 },
+      // Front row of 6-desk island (abutting central blue partition spine)
+      { code: "E-04", personId: "NS-13", gx: 10.95, gy: 5.22, zBase: 0, isFacingOut: false, podIdx: 3 },
+      { code: "E-05", personId: "NS-14", gx: 12.39, gy: 5.22, zBase: 0, isFacingOut: false, podIdx: 4 },
+      { code: "E-06", personId: "NS-15", gx: 13.83, gy: 5.22, zBase: 0, isFacingOut: false, podIdx: 5 },
     ],
     PR: [
-      { code: "PR-01", personId: "NS-23", gx: 10.8, gy: 11.2, zBase: 0 },
-      { code: "PR-02", personId: "NS-24", gx: 13.4, gy: 11.2, zBase: 0 },
+      { code: "PR-01", personId: "NS-23", gx: 10.72, gy: 10.85, zBase: 0, podIdx: 0 },
+      { code: "PR-02", personId: "NS-24", gx: 12.16, gy: 10.85, zBase: 0, podIdx: 1 },
     ],
   };
 
-  // 4. LONG 4-SEAT GEN 6 TABLE (`G6-01..G6-04` + overflow `G6-05..08`)
+  // 4. LONG 4-SEAT GEN 6 COLLABORATION CONFERENCE TABLE (`G6-01..G6-04` + overflow `G6-05..08`)
   const GEN6_BASE_SEATS = [
     { code: "G6-01", gx: 3.1, gy: 11.85, side: "front" },
     { code: "G6-02", gx: 4.5, gy: 11.85, side: "front" },
@@ -158,11 +160,12 @@
   const WALL_STATIONS = [
     { id: "vault", title: "KÉT ADMIN", gx: 1.4, gy: 1.1, standGx: 2.1, standGy: 1.7 },
     { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.2, standGx: 1.5, standGy: 4.4 },
-    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 6.9, standGx: 1.7, standGy: 7.0 },
+    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 6.8, standGx: 1.75, standGy: 7.0 },
+    { id: "printer_hub", title: "TRẠM IN ẤN & KHO TÀI LIỆU DRIVE CLB · BẤM MỞ KHO FILE", gx: 7.85, gy: 7.55, standGx: 7.85, standGy: 8.55 },
     { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
     { id: "water_cooler", title: "BÌNH UỐNG NƯỚC CLB · BẤM LẤY NƯỚC", gx: 15.85, gy: 0.65, standGx: 15.8, standGy: 1.65 },
     { id: "tea_bar", title: "QUẦY TRÀ BÁNH CLB", gx: 17.25, gy: 1.25, standGx: 16.5, standGy: 2.0 },
-    { id: "cat_game", title: "GHẾ GAME MÈO GDG · NGỒI CHƠI GAME", gx: 16.0, gy: 10.8, standGx: 15.58, standGy: 10.68 },
+    { id: "cat_game", title: "SOFA GAME MÈO GDG · NGỒI CHƠI GAME", gx: 16.0, gy: 10.8, standGx: 15.58, standGy: 10.68 },
   ];
 
   const WALL_PLANTS = [
@@ -458,6 +461,7 @@
         zBase: slot.zBase || 0,
         isFacingOut: Boolean(slot.isFacingOut),
         deskTheme: slot.deskTheme || "white",
+        podIdx: slot.podIdx !== undefined ? slot.podIdx : -1,
         isGen6Table: Boolean(slot.isGen6Table),
         gen6Side: slot.side || "front",
         zoneKey: zk,
@@ -586,9 +590,9 @@
           </div>
         </div>
 
-        <!-- Isometric Pixel Viewport -->
+        <!-- Isometric High-Craft Viewport (2x Retina Canvas) -->
         <div id="px-stage-wrap" class="px-stage-wrap">
-          <canvas id="px-office-canvas" width="1180" height="678" class="px-office-canvas"></canvas>
+          <canvas id="px-office-canvas" width="2360" height="1356" class="px-office-canvas"></canvas>
 
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
@@ -637,6 +641,9 @@
       hust: document.getElementById("sp-hust"),
     };
 
+    const LOGICAL_W = 1180;
+    const LOGICAL_H = 678;
+    const RENDER_DPR = 2;
     const ORIGIN_X = 520;
     const ORIGIN_Y = 136;
     const TILE_W = 33.5;
@@ -645,8 +652,8 @@
 
     function isoProject(gx, gy, gz) {
       return {
-        x: Math.round(ORIGIN_X + (gx - gy) * TILE_W),
-        y: Math.round(ORIGIN_Y + (gx + gy) * TILE_H - (gz || 0)),
+        x: Math.round((ORIGIN_X + (gx - gy) * TILE_W) * 2) / 2,
+        y: Math.round((ORIGIN_Y + (gx + gy) * TILE_H - (gz || 0)) * 2) / 2,
       };
     }
 
@@ -654,6 +661,14 @@
       const dx = (sx - ORIGIN_X) / TILE_W;
       const dy = (sy - ORIGIN_Y) / TILE_H;
       return { gx: (dy + dx) / 2, gy: (dy - dx) / 2 };
+    }
+
+    function drawSpriteCrisp(img, dx, dy, dw, dh) {
+      if (!img || !img.complete || !img.naturalWidth) return;
+      g.save();
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
+      g.restore();
     }
 
     function drawIsoTilePoly(gx, gy, gw, gh, fillStyle, strokeStyle, zOff, lineW) {
@@ -739,10 +754,10 @@
     }
 
     function drawLeftWallQuad(gy1, gy2, z1, z2, fillCol, borderCol, lineW) {
-      const p0 = isoProject(0.22, gy1, z2);
-      const p1 = isoProject(0.22, gy2, z2);
-      const p2 = isoProject(0.22, gy2, z1);
-      const p3 = isoProject(0.22, gy1, z1);
+      const p0 = isoProject(0.30, gy1, z2);
+      const p1 = isoProject(0.30, gy2, z2);
+      const p2 = isoProject(0.30, gy2, z1);
+      const p3 = isoProject(0.30, gy1, z1);
       g.beginPath();
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
@@ -753,16 +768,16 @@
       g.fill();
       if (borderCol) {
         g.strokeStyle = borderCol;
-        g.lineWidth = lineW || 1.4;
+        g.lineWidth = lineW || 1.25;
         g.stroke();
       }
     }
 
     function drawRightWallQuad(gx1, gx2, z1, z2, fillCol, borderCol, lineW) {
-      const p0 = isoProject(gx1, 0.22, z2);
-      const p1 = isoProject(gx2, 0.22, z2);
-      const p2 = isoProject(gx2, 0.22, z1);
-      const p3 = isoProject(gx1, 0.22, z1);
+      const p0 = isoProject(gx1, 0.30, z2);
+      const p1 = isoProject(gx2, 0.30, z2);
+      const p2 = isoProject(gx2, 0.30, z1);
+      const p3 = isoProject(gx1, 0.30, z1);
       g.beginPath();
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
@@ -773,13 +788,13 @@
       g.fill();
       if (borderCol) {
         g.strokeStyle = borderCol;
-        g.lineWidth = lineW || 1.4;
+        g.lineWidth = lineW || 1.25;
         g.stroke();
       }
     }
 
     function drawOnLeftWall(gyCenter, zCenter, drawFn) {
-      const anchor = isoProject(0.24, gyCenter, zCenter);
+      const anchor = isoProject(0.32, gyCenter, zCenter);
       g.save();
       g.translate(anchor.x, anchor.y);
       g.transform(1, -TILE_H / TILE_W, 0, 1, 0, 0);
@@ -788,7 +803,7 @@
     }
 
     function drawOnRightWall(gxCenter, zCenter, drawFn) {
-      const anchor = isoProject(gxCenter, 0.24, zCenter);
+      const anchor = isoProject(gxCenter, 0.32, zCenter);
       g.save();
       g.translate(anchor.x, anchor.y);
       g.transform(1, TILE_H / TILE_W, 0, 1, 0, 0);
@@ -938,9 +953,10 @@
         let zCheck = 52;
         if (st.id === "roadmap" || st.id === "kanban") zCheck = 72;
         if (st.id === "water_cooler" || st.id === "tea_bar") zCheck = 30;
+        if (st.id === "printer_hub") zCheck = 26;
         if (st.id === "cat_game") zCheck = 18;
         const pt = isoProject(st.gx, st.gy, zCheck);
-        if (Math.hypot(sx - pt.x, sy - pt.y) < 50) {
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 52) {
           return { type: "station", station: st };
         }
       }
@@ -2372,7 +2388,9 @@
       walkCharacterTo(st.standGx, st.standGy, () => {
         if (st.id === "roadmap") openOverlay("calendar");
         else if (st.id === "kanban") openOverlay("note");
-        else if (st.id === "water_cooler") {
+        else if (st.id === "printer_hub") {
+          window.location.hash = "#events/docs";
+        } else if (st.id === "water_cooler") {
           runtime.coolerBubbleUntil = Date.now() + 2000;
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Làm cốc nước mát tỉnh táo chạy deadline!");
         } else if (st.id === "tea_bar") {
@@ -2389,8 +2407,8 @@
 
     canvas.addEventListener("pointermove", (ev) => {
       const rect = canvas.getBoundingClientRect();
-      const sx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
-      const sy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+      const sx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
 
       if (!hit || hit.type === "floor") {
@@ -2412,7 +2430,7 @@
       } else if (hit.type === "plant") {
         hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
-        hoverTag.innerHTML = `<strong>Bàn dài Gen 6</strong>`;
+        hoverTag.innerHTML = `<strong>Bàn họp dài Gen 6</strong>`;
       } else if (hit.type === "station") {
         hoverTag.innerHTML = `<strong>${esc(hit.station.title)}</strong>`;
       }
@@ -2422,8 +2440,8 @@
 
     canvas.addEventListener("click", (ev) => {
       const rect = canvas.getBoundingClientRect();
-      const sx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
-      const sy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+      const sx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
       if (!hit) return;
       if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
@@ -2515,50 +2533,283 @@
     }
 
     // ========================================================================
-    // ISOMETRIC PIXEL-ART SCENE RENDER LOOP
+    // ISOMETRIC HIGH-CRAFT ARCHITECTURAL & PIXEL-SPRITE SCENE RENDER LOOP
     // ========================================================================
     let rafId = null;
 
     function drawPixelBookshelfOnLeftWall(gyStart, zBottom) {
-      drawIsoBox(0.24, gyStart, 0.45, 1.45, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
+      drawIsoBox(0.32, gyStart, 0.44, 1.35, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
       const bookColors = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
       for (let i = 0; i < 4; i++) {
         const col = bookColors[i % 4];
-        drawIsoBox(0.28, gyStart + 0.14 + i * 0.3, 0.34, 0.22, zBottom + 4, 12 + (i % 2) * 3, col, col, "#FFFDF7", DARK_EDGE);
+        drawIsoBox(0.36, gyStart + 0.12 + i * 0.28, 0.32, 0.21, zBottom + 4, 12 + (i % 2) * 3, col, col, "#FFFDF7", DARK_EDGE);
       }
     }
 
     function drawPixelBookshelfOnRightWall(gxStart, zBottom) {
-      drawIsoBox(gxStart, 0.24, 1.45, 0.45, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
+      drawIsoBox(gxStart, 0.32, 1.35, 0.44, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
       const bookColors = ["#3EBC5C", "#428EFF", "#FFBB00", "#FF5145"];
       for (let i = 0; i < 4; i++) {
         const col = bookColors[i % 4];
-        drawIsoBox(gxStart + 0.14 + i * 0.3, 0.28, 0.22, 0.34, zBottom + 4, 12 + (i % 2) * 3, col, "#FFFDF7", col, DARK_EDGE);
+        drawIsoBox(gxStart + 0.12 + i * 0.28, 0.36, 0.21, 0.32, zBottom + 4, 12 + (i % 2) * 3, col, "#FFFDF7", col, DARK_EDGE);
       }
     }
 
-    // UNIFORM DESK RENDERER (`gw = 1.36, gh = 0.78` IDENTICAL FOR EVERYONE!)
+    // 5-Star Wheeled Ergonomic Swivel Chair (Base + Contoured Seat + Armrests)
+    function drawSwivelChairSeatAndBase(cGx, cGy, zBase, accentHex, includeBackBehind) {
+      const cCenter = isoProject(cGx, cGy, zBase + 1);
+      // Soft floor caster shadow
+      g.fillStyle = "rgba(28, 32, 40, 0.15)";
+      g.beginPath();
+      g.ellipse(cCenter.x, cCenter.y + 1, 13, 6.2, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // 5-Star Swivel Legs + Caster Wheels
+      const spokes = [
+        [-10, 2],
+        [10, 2],
+        [-6, 5.5],
+        [6, 5.5],
+        [0, -4.5],
+      ];
+      g.strokeStyle = "#2A2E37";
+      g.lineWidth = 1.8;
+      spokes.forEach(([dx, dy]) => {
+        g.beginPath();
+        g.moveTo(cCenter.x, cCenter.y - 1.5);
+        g.lineTo(cCenter.x + dx, cCenter.y + dy);
+        g.stroke();
+        g.fillStyle = "#181B20";
+        g.beginPath();
+        g.arc(cCenter.x + dx, cCenter.y + dy + 1.1, 1.6, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Pneumatic Cylinder Stem
+      const stemTop = isoProject(cGx, cGy, zBase + 6.5);
+      g.strokeStyle = "#374151";
+      g.lineWidth = 3.2;
+      g.beginPath();
+      g.moveTo(cCenter.x, cCenter.y - 1);
+      g.lineTo(stemTop.x, stemTop.y);
+      g.stroke();
+
+      // Backrest behind seat (for outward-facing desks: CLB-01, L-01/02, E-01..03, Gen6 back)
+      if (includeBackBehind) {
+        drawIsoBox(cGx - 0.23, cGy - 0.18, 0.46, 0.09, zBase + 9, 15, "#323844", "#232832", "#1B1F27", DARK_EDGE);
+        drawIsoBox(cGx - 0.21, cGy - 0.17, 0.42, 0.07, zBase + 23.5, 2.8, accentHex, accentHex, accentHex, DARK_EDGE);
+      }
+
+      // Contoured Dark Charcoal Cushion Seat + Chrome Side Armrests
+      drawIsoBox(cGx - 0.24, cGy - 0.17, 0.48, 0.38, zBase + 6, 4.2, "#353B47", "#282D37", "#1F232B", DARK_EDGE);
+      drawIsoBox(cGx - 0.27, cGy - 0.11, 0.05, 0.25, zBase + 10, 4.5, "#D1D5DB", "#9CA3AF", "#6B7280", DARK_EDGE);
+      drawIsoBox(cGx + 0.22, cGy - 0.11, 0.05, 0.25, zBase + 10, 4.5, "#D1D5DB", "#9CA3AF", "#6B7280", DARK_EDGE);
+    }
+
+    function drawSwivelChairFrontBackrest(cGx, cGy, zBase, accentHex) {
+      drawIsoBox(cGx - 0.23, cGy + 0.15, 0.46, 0.09, zBase + 9.5, 14.5, "#363C49", "#262B35", "#1D2129", DARK_EDGE);
+      drawIsoBox(cGx - 0.21, cGy + 0.16, 0.42, 0.07, zBase + 23.5, 2.8, accentHex, accentHex, accentHex, DARK_EDGE);
+    }
+
+    // Detailed Cubicle Partition Segments (Reference Image 3 — Acoustic Putty Wall + Dept Rail + Sticky Notes!)
+    function drawCubicleSpineSegment(gxStart, gw, gySpine, heightPx, railHex, seedIdx) {
+      drawIsoBox(gxStart, gySpine, gw, 0.11, 0, heightPx, "#EAE3D5", "#DFD6C5", "#CFC4B0", DARK_EDGE);
+      drawIsoBox(gxStart, gySpine, gw, 0.11, heightPx, 3.2, railHex, railHex, "#FFFDF9", DARK_EDGE);
+
+      // Pinned Sticky Notes on Front Face of Cubicle Partition
+      const notePalette = ["#FFE078", "#FFB4AC", "#93C5FD", "#86EFAC"];
+      const n1 = notePalette[seedIdx % 4];
+      const n2 = notePalette[(seedIdx + 2) % 4];
+      const pA = isoProject(gxStart + 0.26, gySpine + 0.115, heightPx - 7);
+      const pB = isoProject(gxStart + 0.44, gySpine + 0.115, heightPx - 7);
+      const pC = isoProject(gxStart + 0.44, gySpine + 0.115, heightPx - 14);
+      const pD = isoProject(gxStart + 0.26, gySpine + 0.115, heightPx - 14);
+      g.beginPath();
+      g.moveTo(pA.x, pA.y);
+      g.lineTo(pB.x, pB.y);
+      g.lineTo(pC.x, pC.y);
+      g.lineTo(pD.x, pD.y);
+      g.closePath();
+      g.fillStyle = n1;
+      g.fill();
+      g.strokeStyle = "rgba(38,41,48,0.45)";
+      g.lineWidth = 0.7;
+      g.stroke();
+
+      if (seedIdx % 2 === 0) {
+        const qA = isoProject(gxStart + 0.56, gySpine + 0.115, heightPx - 9);
+        const qB = isoProject(gxStart + 0.73, gySpine + 0.115, heightPx - 9);
+        const qC = isoProject(gxStart + 0.73, gySpine + 0.115, heightPx - 15.5);
+        const qD = isoProject(gxStart + 0.56, gySpine + 0.115, heightPx - 15.5);
+        g.beginPath();
+        g.moveTo(qA.x, qA.y);
+        g.lineTo(qB.x, qB.y);
+        g.lineTo(qC.x, qC.y);
+        g.lineTo(qD.x, qD.y);
+        g.closePath();
+        g.fillStyle = n2;
+        g.fill();
+        g.stroke();
+      }
+    }
+
+    function drawCubicleSideWing(gxWing, gyStart, gh, heightPx, railHex, showPoster) {
+      drawIsoBox(gxWing, gyStart, 0.09, gh, 0, heightPx, "#EAE3D5", "#E4DCCB", "#D2C7B4", DARK_EDGE);
+      drawIsoBox(gxWing, gyStart, 0.09, gh, heightPx, 3.0, railHex, railHex, "#FFFDF9", DARK_EDGE);
+      if (showPoster) {
+        const s0 = isoProject(gxWing + 0.095, gyStart + 0.18, heightPx - 5);
+        const s1 = isoProject(gxWing + 0.095, gyStart + 0.56, heightPx - 5);
+        const s2 = isoProject(gxWing + 0.095, gyStart + 0.56, heightPx - 18);
+        const s3 = isoProject(gxWing + 0.095, gyStart + 0.18, heightPx - 18);
+        g.beginPath();
+        g.moveTo(s0.x, s0.y);
+        g.lineTo(s1.x, s1.y);
+        g.lineTo(s2.x, s2.y);
+        g.lineTo(s3.x, s3.y);
+        g.closePath();
+        g.fillStyle = "#FFFDF9";
+        g.fill();
+        g.strokeStyle = "rgba(38,41,48,0.45)";
+        g.lineWidth = 0.8;
+        g.stroke();
+      }
+    }
+
+    // Rich Workstation Props (Beveled Retro-Modern Monitor on Riser + Glowing Code Screen + Keyboard + Ring Binders + Lamp/Mug!)
+    function drawWorkstationProps(gx, gy, zTop, isFacingOut, isActive, accentHex, seedIdx, tick) {
+      const binderPairs = [
+        ["#FF5145", "#428EFF"],
+        ["#3EBC5C", "#FFBB00"],
+        ["#428EFF", "#FFBB00"],
+        ["#FF5145", "#3EBC5C"],
+      ];
+      const [bCol1, bCol2] = binderPairs[Math.abs(seedIdx) % 4];
+
+      if (isFacingOut) {
+        // Keyboard closer to seated person + Monitor facing them (sculpted back shell visible to camera!)
+        drawIsoBox(gx + 0.08, gy + 0.14, 0.44, 0.16, zTop, 1.8, "#F3F0E8", "#DFD9CC", "#CCC4B4", DARK_EDGE);
+        // Riser + Sculpted Studio Monitor Housing
+        drawIsoBox(gx + 0.10, gy + 0.36, 0.42, 0.28, zTop, 3.5, "#E6E1D5", "#D6CFC0", "#C5BCAE", DARK_EDGE);
+        drawIsoBox(gx + 0.13, gy + 0.38, 0.36, 0.24, zTop + 3.5, 13.5, "#F5F2EA", "#E4DFD3", "#D2CBB9", DARK_EDGE);
+        // Tiny 4-color GDG emblem dots on monitor back
+        const embPt = isoProject(gx + 0.31, gy + 0.63, zTop + 11);
+        g.fillStyle = "#428EFF";
+        g.fillRect(embPt.x - 3, embPt.y - 2, 2.2, 2.2);
+        g.fillStyle = "#FF5145";
+        g.fillRect(embPt.x + 0.5, embPt.y - 2, 2.2, 2.2);
+        g.fillStyle = "#FFBB00";
+        g.fillRect(embPt.x - 3, embPt.y + 1, 2.2, 2.2);
+        g.fillStyle = "#3EBC5C";
+        g.fillRect(embPt.x + 0.5, embPt.y + 1, 2.2, 2.2);
+
+        // Standing Ring Binders + Mug on opposite side of desk
+        drawIsoBox(gx - 0.56, gy + 0.44, 0.12, 0.24, zTop, 11.5, bCol1, bCol1, "#FFFDF9", DARK_EDGE);
+        drawIsoBox(gx - 0.43, gy + 0.44, 0.12, 0.24, zTop, 11.5, bCol2, bCol2, "#FFFDF9", DARK_EDGE);
+        drawIsoBox(gx - 0.22, gy + 0.26, 0.12, 0.12, zTop, 5.2, "#FFFDF9", "#E5E7EB", accentHex, DARK_EDGE);
+        return;
+      }
+
+      // Front-facing workstation (Monitor Screen glows toward seated member & camera — Reference Image 3!)
+      // 1) Monitor Riser Stand + Beveled Monitor Casing
+      const mGx = gx - 0.46;
+      const mGy = gy - 0.47;
+      drawIsoBox(mGx, mGy, 0.46, 0.28, zTop, 3.6, "#E6E1D5", "#D6CFC0", "#C5BCAE", DARK_EDGE);
+      drawIsoBox(mGx + 0.03, mGy + 0.02, 0.40, 0.24, zTop + 3.6, 14, "#F6F3EC", "#E5E0D4", "#D2CBB9", DARK_EDGE);
+
+      // Dark Glass CRT/Flat Screen Face + Glowing Green/Blue Code Lines!
+      const s0 = isoProject(mGx + 0.06, mGy + 0.265, zTop + 15.6);
+      const s1 = isoProject(mGx + 0.40, mGy + 0.265, zTop + 15.6);
+      const s2 = isoProject(mGx + 0.40, mGy + 0.265, zTop + 5.6);
+      const s3 = isoProject(mGx + 0.06, mGy + 0.265, zTop + 5.6);
+      g.beginPath();
+      g.moveTo(s0.x, s0.y);
+      g.lineTo(s1.x, s1.y);
+      g.lineTo(s2.x, s2.y);
+      g.lineTo(s3.x, s3.y);
+      g.closePath();
+      g.fillStyle = isActive ? "#101D1A" : "#1B222C";
+      g.fill();
+
+      // Glowing code/sheet scanlines inside screen
+      const lineCols = isActive
+        ? ["#4ADE80", "#86EFAC", "#60A5FA", "#FACC15"]
+        : ["#475569", "#64748B", "#334155", "#475569"];
+      for (let ln = 0; ln < 4; ln++) {
+        const zLine = zTop + 13.8 - ln * 2.1;
+        const frac = isActive ? 0.55 + (((seedIdx + ln + Math.floor(tick / 20)) % 3) * 0.14) : 0.48 + (ln % 2) * 0.18;
+        const lA = isoProject(mGx + 0.09, mGy + 0.268, zLine);
+        const lB = isoProject(mGx + 0.09 + 0.28 * frac, mGy + 0.268, zLine);
+        g.strokeStyle = lineCols[ln % 4];
+        g.lineWidth = 1.35;
+        g.beginPath();
+        g.moveTo(lA.x, lA.y);
+        g.lineTo(lB.x, lB.y);
+        g.stroke();
+      }
+
+      // 2) Mechanical Keyboard + Mousepad in front of monitor
+      drawIsoBox(mGx + 0.04, gy - 0.14, 0.42, 0.16, zTop, 1.8, "#F5F2EA", "#E2DDD0", "#CFC8B8", DARK_EDGE);
+      drawIsoBox(mGx + 0.50, gy - 0.13, 0.13, 0.14, zTop, 1.2, "#CBD5E1", "#94A3B8", "#64748B", DARK_EDGE);
+
+      // 3) Standing Ring Binders + File Organizer Tray on right side of desk
+      drawIsoBox(gx + 0.30, gy - 0.48, 0.12, 0.25, zTop, 12, bCol1, bCol1, "#FFFDF9", DARK_EDGE);
+      drawIsoBox(gx + 0.43, gy - 0.48, 0.12, 0.25, zTop, 12, bCol2, bCol2, "#FFFDF9", DARK_EDGE);
+      // White spine label ticks
+      drawIsoBox(gx + 0.31, gy - 0.25, 0.09, 0.02, zTop + 7, 3, "#FFFFFF", "#FFFFFF", "#FFFFFF", null);
+      drawIsoBox(gx + 0.44, gy - 0.25, 0.09, 0.02, zTop + 7, 3, "#FFFFFF", "#FFFFFF", "#FFFFFF", null);
+
+      // 4) Articulated Desk Lamp OR Coffee Mug + Sticky Note Pad
+      if (seedIdx % 2 === 0) {
+        const lampBase = isoProject(gx + 0.52, gy - 0.04, zTop + 1);
+        const lampJoint = isoProject(gx + 0.58, gy - 0.08, zTop + 11);
+        const lampShade = isoProject(gx + 0.44, gy - 0.12, zTop + 15);
+        g.fillStyle = "#D4AF37";
+        g.beginPath();
+        g.ellipse(lampBase.x, lampBase.y, 4.5, 2.4, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = DARK_EDGE;
+        g.lineWidth = 1.1;
+        g.stroke();
+        g.strokeStyle = "#525866";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(lampBase.x, lampBase.y);
+        g.lineTo(lampJoint.x, lampJoint.y);
+        g.lineTo(lampShade.x, lampShade.y);
+        g.stroke();
+        drawIsoBox(gx + 0.36, gy - 0.18, 0.16, 0.14, zTop + 13.5, 3.6, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+      } else {
+        drawIsoBox(gx + 0.44, gy - 0.08, 0.12, 0.12, zTop, 5.2, "#FFFDF9", accentHex, accentHex, DARK_EDGE);
+        drawIsoBox(gx + 0.22, gy - 0.06, 0.16, 0.14, zTop, 1.2, "#FFE078", "#F5C842", "#D9A926", DARK_EDGE);
+      }
+    }
+
+    // CONJOINED & EXECUTIVE WORKSTATION RENDERER (`gw = 1.44, gh = 0.76`)
     function renderPixelDesk(rec, tick) {
-      const { gx, gy, zBase, person, zoneKey, isOnline, isFacingOut, deskTheme } = rec;
+      const { gx, gy, zBase, person, zoneKey, isOnline, isFacingOut, deskTheme, podIdx } = rec;
       const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person.id === me.id;
       const isOccupiedNow = isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id));
+      const isPodDesk = podIdx >= 0;
+      const deskW = isPodDesk ? 1.44 : 1.38;
+      const halfW = deskW / 2;
+      const seedIdx = podIdx >= 0 ? podIdx : Math.round(gx * 3 + gy);
 
-      // Identical tabletop color themes:
+      // Tabletop palettes:
       // - `gray`   -> Official Club Desk (`CLB-01`, highest tier `z=20`)
       // - `yellow` -> 2 Head Desks (`L-01`, `L-02`, middle tier `z=10`)
-      // - `white`  -> Member Desks (`z=0`)
-      let topCol = "#FFFDF9";
-      let leftCol = "#F0EAE0";
-      let rightCol = "#E2D9CB";
-      let legTop = "#E8DFD1";
-      let legLeft = "#D8CEBE";
-      let legRight = "#C7BCAE";
+      // - `white`  -> Conjoined Department Cubicle Desks (`z=0`, warm studio-ivory surface)
+      let topCol = "#FAF7F0";
+      let leftCol = "#EAE3D4";
+      let rightCol = "#D8CEBC";
+      let legTop = "#DED6C6";
+      let legLeft = "#CBC1AE";
+      let legRight = "#B8AD99";
 
       if (deskTheme === "gray") {
-        topCol = "#D8DCE3";
-        leftCol = "#BCC3CE";
-        rightCol = "#9FA8B6";
+        topCol = "#DCE1E8";
+        leftCol = "#C0C7D2";
+        rightCol = "#A3ACB9";
         legTop = "#B5BCC7";
         legLeft = "#9BA3B0";
         legRight = "#848D9B";
@@ -2571,13 +2822,11 @@
         legRight = "#C0995C";
       }
 
-      // FACING OUTWARD TOWARD MEMBERS (`CLB-01` & `L-01, L-02`):
-      // Chair is behind desk (`gy - 0.36`), identical desk size `1.36 x 0.78` in front!
+      // FACING OUTWARD (`CLB-01`, `L-01, L-02`, AND Back Row `E-01..E-03` of Event Cubicle Island!):
       if (isFacingOut) {
         const chairGx = gx;
         const chairGy = gy - 0.34;
-        drawIsoBox(chairGx - 0.24, chairGy - 0.16, 0.48, 0.10, zBase + 10, 15, pal.accentHex, pal.rugEdge, pal.accentHex, DARK_EDGE);
-        drawIsoBox(chairGx - 0.25, chairGy - 0.08, 0.50, 0.42, zBase + 5, 5, "#FFFDF9", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+        drawSwivelChairSeatAndBase(chairGx, chairGy, zBase, pal.accentHex, true);
 
         if (isOccupiedNow) {
           const frames = buildDepartmentFrames(zoneKey, imgBank);
@@ -2585,44 +2834,31 @@
           const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.1);
           if (frames) {
             const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
-            g.drawImage(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
+            drawSpriteCrisp(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
           }
           drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf, person.id, tick);
         }
 
-        // Exact `1.36 x 0.78` Desk in front!
-        drawIsoBox(gx - 0.62, gy + 0.08, 0.12, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
-        drawIsoBox(gx + 0.50, gy + 0.08, 0.12, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
-        drawIsoBox(gx - 0.68, gy + 0.04, 1.36, 0.78, zBase + 18, 5, topCol, leftCol, rightCol, DARK_EDGE);
+        // Desk Legs + Conjoined/Executive Tabletop (`gy + 0.04 .. gy + 0.80`)
+        drawIsoBox(gx - halfW + 0.05, gy + 0.08, 0.10, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
+        drawIsoBox(gx + halfW - 0.15, gy + 0.08, 0.10, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
+        drawIsoBox(gx - halfW, gy + 0.04, deskW, 0.76, zBase + 18, 4.8, topCol, leftCol, rightCol, DARK_EDGE);
 
-        if (isOccupiedNow) {
-          const pcPt = isoProject(gx + 0.28, gy + 0.36, zBase + 25);
-          if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
-            g.drawImage(imgBank.pc, pcPt.x - 14, pcPt.y - 24, 29, 25);
-          }
-        } else {
-          drawIsoBox(gx - 0.21, gy + 0.24, 0.42, 0.30, zBase + 23, 3, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
-        }
+        drawWorkstationProps(gx, gy, zBase + 22.8, true, isOccupiedNow, pal.accentHex, seedIdx, tick);
         return;
       }
 
-      // MEMBER DESKS (`z = 0`, Exact same `1.36 x 0.78` desk size!):
-      drawIsoBox(gx - 0.62, gy - 0.46, 0.12, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
-      drawIsoBox(gx + 0.50, gy - 0.46, 0.12, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
-      drawIsoBox(gx - 0.68, gy - 0.50, 1.36, 0.78, zBase + 18, 5, topCol, leftCol, rightCol, DARK_EDGE);
+      // FRONT-FACING CONJOINED CUBICLE WORKSTATIONS (`HR-01..02`, `E-04..06`, `PR-01..02`):
+      // Desktop (`gy - 0.54 .. gy + 0.22`) seamlessly abuts the department cubicle spine behind it!
+      drawIsoBox(gx - halfW + 0.05, gy - 0.48, 0.10, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
+      drawIsoBox(gx + halfW - 0.15, gy - 0.48, 0.10, 0.66, zBase, 18, legTop, legLeft, legRight, DARK_EDGE);
+      drawIsoBox(gx - halfW, gy - 0.54, deskW, 0.76, zBase + 18, 4.8, topCol, leftCol, rightCol, DARK_EDGE);
 
-      const deskTopPt = isoProject(gx + 0.22, gy - 0.32, zBase + 25);
-      if (isOccupiedNow) {
-        if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
-          g.drawImage(imgBank.pc, deskTopPt.x - 15, deskTopPt.y - 25, 30, 26);
-        }
-      } else {
-        drawIsoBox(gx - 0.21, gy - 0.26, 0.42, 0.30, zBase + 23, 3, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
-      }
+      drawWorkstationProps(gx, gy, zBase + 22.8, false, isOccupiedNow, pal.accentHex, seedIdx, tick);
 
       const chairGx = gx - 0.06;
-      const chairGy = gy + (isOccupiedNow ? 0.46 : 0.25);
-      drawIsoBox(chairGx - 0.25, chairGy - 0.20, 0.50, 0.42, zBase + 5, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+      const chairGy = gy + (isOccupiedNow ? 0.46 : 0.27);
+      drawSwivelChairSeatAndBase(chairGx, chairGy, zBase, pal.accentHex, false);
 
       if (isOccupiedNow) {
         const frames = buildDepartmentFrames(zoneKey, imgBank);
@@ -2630,15 +2866,16 @@
         const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.1);
         if (frames) {
           const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
-          g.drawImage(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
+          drawSpriteCrisp(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
         }
-        drawIsoBox(chairGx - 0.23, chairGy + 0.18, 0.46, 0.10, zBase + 10, 14, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+        drawSwivelChairFrontBackrest(chairGx, chairGy, zBase, pal.accentHex);
         drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf, person.id, tick);
       } else {
-        drawIsoBox(chairGx - 0.23, chairGy + 0.14, 0.46, 0.10, zBase + 10, 15, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+        drawSwivelChairFrontBackrest(chairGx, chairGy, zBase, pal.accentHex);
       }
     }
 
+    // GEN 6 WARM HONEY-OAK COLLABORATION CONFERENCE TABLE (Reference Image 2!)
     function renderGen6LongTable(tick) {
       const gen6Recs = deskRecords.filter((r) => r.isGen6Table);
       const seatMap = {};
@@ -2646,24 +2883,42 @@
         seatMap[r.code] = r;
       });
 
+      // Back-side overflow swivel chairs (`G6-05..08`)
       GEN6_BASE_SEATS.slice(4).forEach((s) => {
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
         const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
-        drawIsoBox(s.gx - 0.22, s.gy - 0.28, 0.44, 0.36, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+        drawSwivelChairSeatAndBase(s.gx, s.gy - 0.14, 0, "#3EBC5C", true);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
-          const pt = isoProject(s.gx, s.gy - 0.12, 12);
+          const pt = isoProject(s.gx, s.gy - 0.10, 12);
           const bob = Math.round(Math.sin(tick * 0.07 + s.gx) * 1.1);
-          if (frames) g.drawImage(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
+          if (frames) drawSpriteCrisp(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
           drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), "#3EBC5C", isSelf, rec.person.id, tick);
         }
       });
 
-      drawIsoBox(2.5, 11.25, 0.18, 0.72, 0, 17, "#D9B882", "#C6A26B", "#B38E56", DARK_EDGE);
-      drawIsoBox(7.7, 11.25, 0.18, 0.72, 0, 17, "#D9B882", "#C6A26B", "#B38E56", DARK_EDGE);
-      drawIsoBox(2.35, 11.15, 5.7, 0.86, 17, 5, "#FBF2DF", "#DFC699", "#CEB181", DARK_EDGE);
+      // Architectural Matte-Black Steel Block Legs + Beveled Honey-Oak Planked Conference Top (Image 2!)
+      drawIsoBox(2.58, 11.24, 0.22, 0.72, 0, 17.5, "#32363F", "#23272E", "#181B20", DARK_EDGE);
+      drawIsoBox(7.62, 11.24, 0.22, 0.72, 0, 17.5, "#32363F", "#23272E", "#181B20", DARK_EDGE);
+      drawIsoBox(2.32, 11.12, 5.76, 0.92, 17.5, 4.8, "#EBC992", "#D9B074", "#C49A5D", DARK_EDGE);
+
+      // Subtle wood-plank seam lines along the conference table
+      [11.42, 11.72].forEach((seamGy) => {
+        const l0 = isoProject(2.38, seamGy, 22.4);
+        const l1 = isoProject(8.02, seamGy, 22.4);
+        g.strokeStyle = "rgba(146, 102, 46, 0.28)";
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(l0.x, l0.y);
+        g.lineTo(l1.x, l1.y);
+        g.stroke();
+      });
+
+      // Centerpiece Ceramic Succulents + Shared Red/Blue Notebooks (Image 2!)
+      drawIsoBox(5.10, 11.42, 0.22, 0.22, 22.3, 4.5, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+      drawIsoBox(5.12, 11.44, 0.18, 0.18, 26.8, 5.5, "#4ADE80", "#22C55E", "#16A34A", DARK_EDGE);
 
       for (let i = 0; i < 4; i++) {
         const slot = GEN6_BASE_SEATS[i];
@@ -2673,31 +2928,31 @@
           rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id))
         );
 
-        if (isOcc) {
-          const pcPt = isoProject(slot.gx + 0.08, 11.45, 24);
-          if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
-            g.drawImage(imgBank.pc, pcPt.x - 13, pcPt.y - 22, 27, 24);
-          }
+        // Open Silver Laptop with Dark Screen OR Closed Laptop + Notebook & Mug
+        if (isOcc || i === 1) {
+          drawIsoBox(slot.gx - 0.18, 11.42, 0.36, 0.24, 22.3, 1.4, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+          drawIsoBox(slot.gx - 0.17, 11.40, 0.34, 0.04, 23.7, 9.5, "#1E293B", "#0F172A", "#334155", DARK_EDGE);
         } else {
-          drawIsoBox(slot.gx - 0.18, 11.40, 0.36, 0.26, 22, 2.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+          const nbCol = i % 2 === 0 ? "#EF4444" : "#3B82F6";
+          drawIsoBox(slot.gx - 0.16, 11.46, 0.28, 0.22, 22.3, 1.8, nbCol, nbCol, "#FFFDF9", DARK_EDGE);
         }
 
-        const cGy = isOcc ? 12.22 : 12.06;
-        drawIsoBox(slot.gx - 0.22, cGy - 0.18, 0.44, 0.38, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+        const cGy = isOcc ? 12.22 : 12.08;
+        const pal = rec ? ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6 : ZONE_PALETTES.gen6;
+        drawSwivelChairSeatAndBase(slot.gx, cGy, 0, pal.accentHex, false);
 
         if (isOcc && rec) {
-          const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6;
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
           const seatPt = isoProject(slot.gx, cGy, 11);
           const bob = Math.round(Math.sin(tick * 0.07 + slot.gx) * 1.1);
           if (frames) {
             const sp = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
-            g.drawImage(sp, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
+            drawSpriteCrisp(sp, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
           }
-          drawIsoBox(slot.gx - 0.20, cGy + 0.16, 0.40, 0.09, 9, 13, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+          drawSwivelChairFrontBackrest(slot.gx, cGy, 0, pal.accentHex);
           drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf, rec.person.id, tick);
         } else {
-          drawIsoBox(slot.gx - 0.20, cGy + 0.14, 0.40, 0.09, 9, 14, "#A7D9B5", "#3EBC5C", "#2EA048", DARK_EDGE);
+          drawSwivelChairFrontBackrest(slot.gx, cGy, 0, "#3EBC5C");
         }
       }
     }
@@ -2709,12 +2964,12 @@
       const pal = ZONE_PALETTES[meRecNow.zoneKey] || ZONE_PALETTES.Event;
       const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
 
-      // Seated on the Pink Game Sofa (`pose === "sit"`)!
+      // Seated on the Corner Game Lounge Sofa (`pose === "sit"`)!
       if (runtime.mePose === "sit") {
         const seatPt = isoProject(runtime.meGx, runtime.meGy, 14);
         const bob = Math.round(Math.sin(tick * 0.08) * 1.2);
         if (frames) {
-          g.drawImage(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
+          drawSpriteCrisp(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
         }
         drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(me), pal.accentHex, true, me.id, tick);
         return;
@@ -2739,9 +2994,30 @@
             ? frames.hello
             : frames.hooray
           : frames[runtime.mePose] || frames.stand;
-        g.drawImage(sprite, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
+        drawSpriteCrisp(sprite, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
       }
       drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(me), pal.accentHex, true, me.id, tick);
+    }
+
+    // Architectural Cylindrical Wall Sconce + Warm Golden Light Cone (Reference Image 2!)
+    function drawRightWallSconce(gxPos) {
+      const topPt = isoProject(gxPos, 0.31, 108);
+      const coneLeft = isoProject(gxPos - 0.65, 0.31, 56);
+      const coneRight = isoProject(gxPos + 0.65, 0.31, 56);
+      const grad = g.createLinearGradient(topPt.x, topPt.y, topPt.x, coneRight.y);
+      grad.addColorStop(0, "rgba(255, 210, 105, 0.42)");
+      grad.addColorStop(1, "rgba(255, 210, 105, 0)");
+      g.beginPath();
+      g.moveTo(topPt.x, topPt.y + 2);
+      g.lineTo(coneLeft.x, coneLeft.y);
+      g.lineTo(coneRight.x, coneRight.y);
+      g.closePath();
+      g.fillStyle = grad;
+      g.fill();
+
+      // White & Brushed-Brass Cylindrical Sconce Fixture
+      drawIsoBox(gxPos - 0.11, 0.30, 0.22, 0.18, 105, 10, "#FFFFFF", "#F1ECE1", "#DFD6C5", DARK_EDGE);
+      drawIsoBox(gxPos - 0.08, 0.30, 0.16, 0.14, 103, 2.5, "#FFE082", "#FFCA28", "#FFB300", null);
     }
 
     function renderFrame(ts) {
@@ -2749,137 +3025,238 @@
       rafId = requestAnimationFrame(renderFrame);
       const tick = Math.floor((ts || 0) / 16);
 
-      g.imageSmoothingEnabled = false;
-      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.setTransform(RENDER_DPR, 0, 0, RENDER_DPR, 0, 0);
+      g.imageSmoothingEnabled = true;
+      g.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      // 1. Isometric Floor Plinth
-      drawIsoBox(0, 0, 18.2, 14.2, -8, 8, "#F7F1E4", "#E3D5BE", "#D3C2A6", DARK_EDGE);
+      // 1. Thick Architectural Floor Slab & Subtle Studio Parquet Tile Grid
+      drawIsoBox(0, 0, 18.25, 14.25, -10, 10, "#F5EFE3", "#DDD0B8", "#C8B79B", DARK_EDGE);
       for (let ix = 0; ix < 18; ix++) {
         for (let iy = 0; iy < 14; iy++) {
-          if ((ix + iy) % 2 === 0) drawIsoTilePoly(ix, iy, 1, 1, "#F1E8D7", null);
+          if ((ix + iy) % 2 === 0) {
+            drawIsoTilePoly(ix, iy, 1, 1, "#EFE7D6", null);
+          }
         }
       }
+      // Subtle ambient wall-base floor shadow strip
+      drawIsoTilePoly(0.30, 0.30, 0.36, 13.85, "rgba(68, 56, 40, 0.06)", null);
+      drawIsoTilePoly(0.30, 0.30, 17.85, 0.36, "rgba(68, 56, 40, 0.06)", null);
 
-      // 2. Cutaway Isometric Pixel Walls
-      drawIsoBox(0, 0, 0.22, 14.2, 0, 126, "#EFE3CE", "#EAE0CE", "#FFFDF9", DARK_EDGE);
-      drawIsoBox(0, 0, 18.2, 0.22, 0, 126, "#EFE3CE", "#FFFDF9", "#F7F1E5", DARK_EDGE);
-      drawLeftWallQuad(0.22, 14.1, 0, 9, "#DFBE89", null);
-      drawRightWallQuad(0.22, 18.1, 0, 9, "#D4B179", null);
+      // 2. Stepped Voxel / Architectural Cutaway L-Walls (Reference Image 1 & 2!)
+      // Main wall bodies (`0.30` thick) + stepped architectural cutaway ends!
+      drawIsoBox(0, 0, 0.30, 13.55, 0, 128, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+      drawIsoBox(0, 13.55, 0.30, 0.40, 0, 92, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+      drawIsoBox(0, 13.95, 0.30, 0.30, 0, 54, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
 
-      // 3A. LEFT WALL: Shelf + `LỊCH SỰ KIỆN` + `TỦ KEEPTRACK` + Official HUST Wordmark
-      drawPixelBookshelfOnLeftWall(0.8, 72);
+      drawIsoBox(0, 0, 17.45, 0.30, 0, 128, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+      drawIsoBox(17.45, 0, 0.45, 0.30, 0, 96, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+      drawIsoBox(17.90, 0, 0.35, 0.30, 0, 58, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
 
-      drawLeftWallQuad(2.6, 5.6, 34, 108, "#FFFDF9", DARK_EDGE, 1.4);
-      drawLeftWallQuad(2.6, 5.6, 90, 108, "#FFE078", DARK_EDGE, 1.1);
-      drawOnLeftWall(4.1, 98, () => {
+      // Warm Honey-Oak Baseboard Trim along both walls
+      drawLeftWallQuad(0.30, 13.55, 0, 8, "#D8B57C", DARK_EDGE, 0.9);
+      drawRightWallQuad(0.30, 17.45, 0, 8, "#CCA76D", DARK_EDGE, 0.9);
+
+      // 3A. LEFT WALL DETAILS:
+      // (i) Wall-Mounted Split Air Conditioner Unit (`gy = 0.75..2.15`, Reference Image 1!)
+      drawIsoBox(0.30, 0.82, 0.36, 1.32, 98, 17, "#FFFFFF", "#F1F5F9", "#E2E8F0", DARK_EDGE);
+      drawIsoBox(0.34, 0.88, 0.30, 1.20, 99, 3, "#CBD5E1", "#94A3B8", "#64748B", null);
+      const acLed = isoProject(0.66, 1.96, 106);
+      g.fillStyle = "#22C55E";
+      g.beginPath();
+      g.arc(acLed.x, acLed.y, 1.8, 0, Math.PI * 2);
+      g.fill();
+
+      // (ii) Framed `LỊCH SỰ KIỆN` Release Schedule Board (`gy = 2.65..5.55`)
+      drawLeftWallQuad(2.65, 5.55, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
+      drawLeftWallQuad(2.65, 5.55, 92, 110, "#FFE078", DARK_EDGE, 1.1);
+      drawOnLeftWall(4.1, 100, () => {
         g.fillStyle = "#18191C";
-        g.font = "900 10.5px 'Google Sans', sans-serif";
+        g.font = "900 10px 'Google Sans', sans-serif";
         g.textAlign = "center";
-        g.fillText("LỊCH SỰ KIỆN", 0, 4);
+        g.fillText("LỊCH SỰ KIỆN", 0, 3.5);
       });
-      drawLeftWallQuad(3.0, 5.2, 72, 81, "#FF5145", null);
-      drawLeftWallQuad(2.9, 4.8, 57, 66, "#428EFF", null);
-      drawLeftWallQuad(3.3, 5.3, 42, 51, "#3EBC5C", null);
+      drawLeftWallQuad(2.95, 5.15, 74, 83, "#FF5145", null);
+      drawLeftWallQuad(2.88, 4.78, 59, 68, "#428EFF", null);
+      drawLeftWallQuad(3.25, 5.25, 44, 53, "#3EBC5C", null);
 
-      drawOnLeftWall(6.9, 72, () => {
+      // (iii) Dual Stepped Honey-Oak Filing Wardrobes for `TỦ KEEPTRACK` (`gy = 5.82..7.68`, Reference Image 1!)
+      drawOnLeftWall(6.75, 84, () => {
         g.fillStyle = "#0D5E22";
-        g.font = "900 9.5px 'Google Sans', sans-serif";
+        g.font = "900 9.2px 'Google Sans', sans-serif";
         g.textAlign = "center";
         g.fillText("TỦ KEEPTRACK", 0, 0);
       });
-      drawIsoBox(0.28, 6.1, 0.95, 1.55, 0, 46, "#BCEBD0", "#95DBAE", "#7ECFA0", DARK_EDGE);
-
-      drawLeftWallQuad(8.3, 12.1, 44, 106, "#FFFFFF", DARK_EDGE, 1.5);
-      drawOnLeftWall(10.2, 75, () => {
-        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.hust, -56, -22, 112, 44);
-          g.imageSmoothingEnabled = false;
-        }
+      // Taller rear oak cabinet + slightly lower front oak cabinet + top archive box
+      drawIsoBox(0.32, 5.82, 0.88, 0.92, 0, 66, "#E6B87D", "#D19E5F", "#BA8748", DARK_EDGE);
+      drawIsoBox(0.32, 6.76, 0.88, 0.90, 0, 52, "#EBC189", "#D7A66A", "#C08F52", DARK_EDGE);
+      drawIsoBox(0.42, 6.92, 0.56, 0.54, 52, 10, "#BCEBD0", "#86EFAC", "#4ADE80", DARK_EDGE);
+      // Crisp drawer lines & silver pulls on right face of cabinets
+      [16, 32, 48].forEach((dz) => {
+        const d0 = isoProject(1.21, 5.92, dz);
+        const d1 = isoProject(1.21, 6.64, dz);
+        g.strokeStyle = "#7C582B";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(d0.x, d0.y);
+        g.lineTo(d1.x, d1.y);
+        g.stroke();
+      });
+      [15, 31].forEach((dz) => {
+        const d0 = isoProject(1.21, 6.86, dz);
+        const d1 = isoProject(1.21, 7.56, dz);
+        g.strokeStyle = "#7C582B";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(d0.x, d0.y);
+        g.lineTo(d1.x, d1.y);
+        g.stroke();
       });
 
-      drawPixelBookshelfOnLeftWall(12.4, 62);
+      // (iv) Panoramic Framed Window with Pleated Taupe Curtains & HUST Skyline (`gy = 8.25..12.30`, Reference Image 2!)
+      // Warm daylight sunbeam cast gently onto the floor in front of window
+      drawIsoTilePoly(0.34, 8.45, 2.55, 3.65, "rgba(255, 244, 206, 0.34)", null);
+      // Recessed Dark-Slate Aluminum Window Frame + Sky Daylight Glass
+      drawLeftWallQuad(8.35, 12.20, 28, 110, "#334155", DARK_EDGE, 1.5);
+      drawLeftWallQuad(8.50, 12.05, 33, 105, "#E0F2FE", "#475569", 1.0);
+      drawLeftWallQuad(8.50, 12.05, 33, 58, "#F0F9FF", null);
+      // HUST B1 & C7 Campus Buildings + Pixel Cloud visible outside the window!
+      drawOnLeftWall(10.28, 66, () => {
+        if (imgBank.cloud1 && imgBank.cloud1.complete && imgBank.cloud1.naturalWidth) {
+          g.imageSmoothingEnabled = false;
+          g.drawImage(imgBank.cloud1, -44, -30, 38, 15);
+        }
+        if (imgBank.b1 && imgBank.b1.complete && imgBank.b1.naturalWidth) {
+          g.imageSmoothingEnabled = false;
+          g.drawImage(imgBank.b1, -48, -4, 42, 28);
+        }
+        if (imgBank.c7 && imgBank.c7.complete && imgBank.c7.naturalWidth) {
+          g.imageSmoothingEnabled = false;
+          g.drawImage(imgBank.c7, 6, -8, 46, 32);
+        }
+        g.imageSmoothingEnabled = true;
+      });
+      // Architectural Window Mullions (Vertical + Transom Bars) & Stone Sill
+      drawLeftWallQuad(9.65, 9.73, 33, 105, "#334155", null);
+      drawLeftWallQuad(10.85, 10.93, 33, 105, "#334155", null);
+      drawLeftWallQuad(8.50, 12.05, 84, 87, "#334155", null);
+      drawIsoBox(0.30, 8.28, 0.18, 4.00, 25, 3.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+      // Curtain Rod + Pleated Warm-Taupe Floor-Length Curtains on Left & Right Edges (Image 2!)
+      drawIsoBox(0.32, 8.08, 0.10, 4.40, 111, 2.5, "#64748B", "#475569", "#334155", DARK_EDGE);
+      [0, 0.18, 0.36].forEach((off, pIdx) => {
+        const cTop = pIdx % 2 === 0 ? "#A89F91" : "#968C7E";
+        drawIsoBox(0.32, 8.15 + off, 0.18, 0.17, 14, 97, cTop, "#8C8275", "#786E62", DARK_EDGE);
+        drawIsoBox(0.32, 11.82 + off, 0.18, 0.17, 14, 97, cTop, "#8C8275", "#786E62", DARK_EDGE);
+      });
 
-      // 3B. RIGHT WALL: `KÉT ADMIN` + Single `GDG on Campus · HUST` Logo + Bookcase + `BẢNG VIỆC & THÔNG BÁO`
-      drawOnRightWall(1.5, 72, () => {
+      drawPixelBookshelfOnLeftWall(12.45, 62);
+
+      // 3B. RIGHT / BACK WALL DETAILS:
+      // (i) `KÉT ADMIN` Brushed-Steel Safe + Official HUST Crest Plaque (`gx = 0.85..2.55`)
+      drawOnRightWall(1.45, 72, () => {
         g.fillStyle = "#5C3D00";
-        g.font = "900 9.5px 'Google Sans', sans-serif";
+        g.font = "900 9.2px 'Google Sans', sans-serif";
         g.textAlign = "center";
         g.fillText("KÉT ADMIN", 0, 0);
       });
-      drawIsoBox(0.85, 0.55, 1.2, 1.1, 0, 46, "#D6E6DE", "#BBD2C7", "#A5C0B3", DARK_EDGE);
-      drawIsoBox(1.25, 1.62, 0.36, 0.10, 16, 15, "#FFBB00", "#E5A500", "#CC9200", DARK_EDGE);
+      drawIsoBox(0.88, 0.55, 1.18, 1.06, 0, 46, "#D6E6DE", "#BBD2C7", "#A5C0B3", DARK_EDGE);
+      drawIsoBox(1.26, 1.58, 0.36, 0.10, 16, 15, "#FFBB00", "#E5A500", "#CC9200", DARK_EDGE);
+      drawRightWallQuad(2.25, 3.15, 64, 102, "#FFFDF9", DARK_EDGE, 1.2);
+      drawOnRightWall(2.70, 83, () => {
+        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(imgBank.hust, -26, -11, 52, 22);
+        }
+      });
 
-      drawRightWallQuad(3.3, 8.2, 52, 108, "#FFFFFF", DARK_EDGE, 1.5);
-      drawOnRightWall(5.75, 80, () => {
+      // (ii) Framed `GDG on Campus · HUST` Feature Sign + 2 Warm Wall Sconces (Reference Image 2!)
+      drawRightWallSconce(3.48);
+      drawRightWallSconce(8.12);
+      drawRightWallQuad(3.85, 7.75, 50, 106, "#FFFFFF", DARK_EDGE, 1.6);
+      drawRightWallQuad(3.96, 7.64, 54, 102, "#FCFBF7", "#CBD5E1", 0.9);
+      drawOnRightWall(5.80, 78, () => {
         if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
           g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.brand, -74, -17, 148, 34);
-          g.imageSmoothingEnabled = false;
+          g.drawImage(imgBank.brand, -70, -16, 140, 32);
         }
       });
 
-      drawIsoBox(8.7, 0.24, 1.8, 0.62, 0, 76, "#E3C391", "#CFA972", "#BD965E", DARK_EDGE);
-      [18, 41, 60].forEach((bz, tierIdx) => {
-        const bCols = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
-        for (let b = 0; b < 4; b++) {
-          const col = bCols[(b + tierIdx) % 4];
-          drawIsoBox(8.9 + b * 0.35, 0.32, 0.25, 0.40, bz, 13, col, col, "#FFFFFF", DARK_EDGE);
-        }
-      });
-
-      drawRightWallQuad(11.0, 15.4, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
-      drawRightWallQuad(11.0, 15.4, 92, 110, "#DCEBFF", DARK_EDGE, 1.1);
-      drawOnRightWall(13.2, 100, () => {
-        g.fillStyle = "#103F96";
-        g.font = "900 10.5px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("BẢNG VIỆC & THÔNG BÁO", 0, 4);
-      });
-      ["#FFBB00", "#428EFF", "#FF5145", "#3EBC5C"].forEach((col, cIdx) => {
-        const gx0 = 11.35 + cIdx * 0.94;
-        drawRightWallQuad(gx0, gx0 + 0.72, 68, 84, col, DARK_EDGE, 0.9);
-        drawRightWallQuad(gx0, gx0 + 0.72, 46, 62, col, DARK_EDGE, 0.9);
-      });
-
-      drawPixelBookshelfOnRightWall(15.8, 80);
-
-      // Cute Pixel Wall Clock on Right Wall (`gx = 9.6, z = 96`)
-      drawOnRightWall(9.6, 96, () => {
-        g.fillStyle = "#FFFDF9";
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = 1.6;
+      // (iii) Recessed Office Entrance Doorway + Round Clock + Green Coat Rack (`gx = 8.75..10.35`, Reference Image 1!)
+      // Recessed Hallway Frame + Burgundy-Mahogany Office Door + Frosted Window Badge
+      drawRightWallQuad(8.85, 10.22, 0, 90, "#CBD5E1", DARK_EDGE, 1.5);
+      drawRightWallQuad(8.92, 9.65, 0, 87, "#6E2E3A", DARK_EDGE, 1.2);
+      drawRightWallQuad(9.65, 10.16, 0, 87, "#94A3B8", null);
+      drawRightWallQuad(9.14, 9.42, 56, 72, "#F8FAFC", DARK_EDGE, 0.9);
+      // Silver door handle
+      drawRightWallQuad(9.48, 9.58, 40, 44, "#E2E8F0", DARK_EDGE, 0.7);
+      // Pixel Wall Clock centered above Doorway (`gx = 9.54, z = 106`)
+      drawOnRightWall(9.54, 106, () => {
+        g.fillStyle = "#5C4033";
         g.beginPath();
-        g.arc(0, 0, 12, 0, Math.PI * 2);
+        g.roundRect(-12, -12, 24, 24, 5);
+        g.fill();
+        g.fillStyle = "#FFFDF5";
+        g.strokeStyle = DARK_EDGE;
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.arc(0, 0, 8.8, 0, Math.PI * 2);
         g.fill();
         g.stroke();
         g.strokeStyle = "#FF5145";
-        g.lineWidth = 1.6;
+        g.lineWidth = 1.5;
         g.beginPath();
         g.moveTo(0, 0);
-        g.lineTo(0, -7);
+        g.lineTo(0, -5.5);
         g.moveTo(0, 0);
-        g.lineTo(5, 2);
+        g.lineTo(4.5, 2);
         g.stroke();
       });
 
-      // 4A. STEPPED 2-TIER DAIS:
-      //   - Step 1 (`z = 10px`): Wide platform holding `L-01` (Thùy Dương) & `L-02` (Tâm Thư) Yellow Desks!
-      //   - Step 2 (`z = 20px`): Highest center dais holding `CLB-01` (`gdgoc.hust@gmail.com`) Gray Desk!
+      // (iv) Framed Kanban Sticky-Note Board `BẢNG VIỆC & THÔNG BÁO` (`gx = 11.0..15.35`, Reference Image 1!)
+      drawRightWallQuad(11.0, 15.35, 34, 110, "#FFFFFF", DARK_EDGE, 1.5);
+      drawRightWallQuad(11.0, 15.35, 92, 110, "#DCEBFF", DARK_EDGE, 1.1);
+      drawOnRightWall(13.18, 100, () => {
+        g.fillStyle = "#103F96";
+        g.font = "900 10px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("BẢNG VIỆC & THÔNG BÁO", 0, 3.5);
+      });
+      // Kanban Swimlane Dividers + Sticky Note Cards + Marker Ledge
+      drawRightWallQuad(12.42, 12.47, 38, 88, "#CBD5E1", null);
+      drawRightWallQuad(13.88, 13.93, 38, 88, "#CBD5E1", null);
+      ["#3EBC5C", "#428EFF", "#FF5145", "#FFBB00"].forEach((col, cIdx) => {
+        const gx0 = 11.28 + cIdx * 0.96;
+        drawRightWallQuad(gx0, gx0 + 0.68, 70, 84, col, DARK_EDGE, 0.85);
+        drawRightWallQuad(gx0 + 0.08, gx0 + 0.74, 48, 62, col, DARK_EDGE, 0.85);
+      });
+      drawIsoBox(11.2, 0.30, 3.95, 0.12, 32, 2.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+
+      drawPixelBookshelfOnRightWall(15.85, 82);
+
+      // 4A. STEPPED 2-TIER EXECUTIVE DAIS (`CLB-01` & `L-01, L-02`):
       drawIsoBox(2.15, 1.55, 6.75, 3.45, 0, 10, "#FFF5D9", "#E5C68E", "#D2B177", DARK_EDGE); // Tier 1 (`z=10`)
-      drawIsoBox(4.35, 1.55, 2.30, 2.05, 10, 10, "#ECEFF4", "#C8D0DC", "#B0BAC8", DARK_EDGE); // Highest Tier 2 (`z=20` for CLB-01!)
+      drawIsoBox(4.35, 1.55, 2.30, 2.05, 10, 10, "#ECEFF4", "#C8D0DC", "#B0BAC8", DARK_EDGE); // Tier 2 (`z=20`)
 
-      // 4B. Department & Gen 6 Rugs
-      drawIsoTilePoly(2.1, 6.3, 4.7, 2.75, "#E6F8EC", "#3EBC5C", 0, 1.3);
-      drawIsoTilePoly(9.7, 2.25, 7.5, 6.05, "#E8F2FF", "#428EFF", 0, 1.3);
-      drawIsoTilePoly(9.7, 9.8, 5.0, 3.1, "#FFE9E6", "#FF5145", 0, 1.3);
-      drawIsoTilePoly(2.0, 10.4, 6.4, 2.7, "#F5EFE2", "#8C7A5B", 0, 1.3);
+      // 4B. Department Zone Rugs (Framed neatly around each Conjoined Cubicle Pod!)
+      drawIsoTilePoly(2.25, 6.55, 3.65, 2.15, "#E6F8EC", "#3EBC5C", 0, 1.25); // HR 2-Desk Pod Rug
+      drawIsoTilePoly(9.15, 2.85, 5.85, 3.55, "#E8F2FF", "#428EFF", 0, 1.25); // Event 6-Desk Island + Cart Rug
+      drawIsoTilePoly(9.65, 9.85, 3.65, 2.15, "#FFE9E6", "#FF5145", 0, 1.25); // PR 2-Desk Pod Rug
+      drawIsoTilePoly(2.05, 10.45, 6.35, 2.65, "#F5EFE2", "#8C7A5B", 0, 1.25); // Gen 6 Conference Rug
+      drawIsoTilePoly(6.85, 6.75, 2.15, 1.85, "#F6EFE2", "#C9AE82", 0, 1.1); // Central Copier/Drive Island Mat
 
-      const g6TagPt = isoProject(2.55, 10.65, 1);
-      g.fillStyle = "#5B4D36";
-      g.font = "800 9.5px 'Google Sans', sans-serif";
-      g.textAlign = "left";
-      g.fillText("BÀN DÀI GEN 6", g6TagPt.x, g6TagPt.y);
+      // Clean Zone Micro-Labels on Floor Rugs
+      const zoneLabels = [
+        { gx: 2.45, gy: 6.78, txt: "POD MẢNG HR", col: "#15803D" },
+        { gx: 9.40, gy: 3.10, txt: "KHU BÀN GHÉP EVENT", col: "#1D4ED8" },
+        { gx: 9.85, gy: 10.08, txt: "POD MẢNG PR", col: "#B91C1C" },
+        { gx: 2.35, gy: 10.68, txt: "BÀN HỌP GEN 6", col: "#5B4D36" },
+      ];
+      zoneLabels.forEach((zl) => {
+        const pt = isoProject(zl.gx, zl.gy, 1);
+        g.fillStyle = zl.col;
+        g.font = "800 8.8px 'Google Sans', sans-serif";
+        g.textAlign = "left";
+        g.fillText(zl.txt, pt.x, pt.y);
+      });
 
       if (runtime.clickRipple && Date.now() < runtime.clickRipple.expiresAt) {
         const rp = isoProject(runtime.clickRipple.gx, runtime.clickRipple.gy, 0);
@@ -2890,29 +3267,36 @@
         g.stroke();
       }
 
-      // 5. Depth-Sorted Render of Wall Plants, Water Cooler, Tea Bar, Desks, Gen 6 Table, Cat & Roamer!
+      // 5. Depth-Sorted Render of Architectural Furniture, Conjoined Cubicle Partitions, Desks & Characters!
       const renderables = [];
 
-      // 5A. Lush Potted Wall Plants + Watering Can (Click any plant to walk over & water it!)
+      // 5A-0. Green Cactus / Coat Rack beside Office Doorway (`gx: 10.32, gy: 0.65`, Reference Image 1!)
+      renderables.push({
+        depth: 10.32 + 0.65,
+        draw: () => {
+          drawIsoBox(10.16, 0.50, 0.34, 0.34, 0, 3, "#65A30D", "#4D7C0F", "#3F6212", DARK_EDGE);
+          drawIsoBox(10.27, 0.61, 0.12, 0.12, 3, 46, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+          drawIsoBox(10.12, 0.61, 0.16, 0.10, 26, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+          drawIsoBox(10.38, 0.61, 0.16, 0.10, 34, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+        },
+      });
+
+      // 5A. Lush Potted Wall Plants + Watering Can
       WALL_PLANTS.forEach((pl) => {
         renderables.push({
           depth: pl.gx + pl.gy,
           draw: () => {
             const watered = Boolean(runtime.wateredPlants[pl.id]);
             const sway = Math.sin(tick * 0.05 + pl.gx + pl.gy) * 0.04;
-            // Terracotta / Cream Pixel Pot
             drawIsoBox(pl.gx - 0.28, pl.gy - 0.28, 0.56, 0.56, 0, 14, "#E9966B", "#D87E52", "#C06A40", DARK_EDGE);
             drawIsoBox(pl.gx - 0.32, pl.gy - 0.32, 0.64, 0.64, 14, 4, "#F3A87E", "#DF8A5E", "#C87449", DARK_EDGE);
-            // Tiered Lush Pixel Foliage
             const leafH = watered ? 22 : 17;
             drawIsoBox(pl.gx - 0.34 + sway, pl.gy - 0.34, 0.68, 0.68, 18, leafH, "#57D175", "#3EBC5C", "#2B9B46", DARK_EDGE);
             drawIsoBox(pl.gx - 0.22 - sway, pl.gy - 0.22, 0.44, 0.44, 18 + leafH - 3, 11, "#7CE395", "#52CC70", "#38B056", DARK_EDGE);
-            // Blooming Pixel Flowers after watering!
             if (watered) {
               drawIsoBox(pl.gx - 0.16, pl.gy - 0.16, 0.16, 0.16, 18 + leafH + 8, 5, pl.flowerCol, pl.flowerCol, "#FFFDF9", DARK_EDGE);
               drawIsoBox(pl.gx + 0.06, pl.gy + 0.04, 0.14, 0.14, 18 + leafH + 6, 4, "#FFE078", "#FFBB00", "#FFFDF9", DARK_EDGE);
             }
-            // Cute Sky-Blue Pixel Watering Can beside front-left plant!
             if (pl.hasCan) {
               drawIsoBox(pl.gx + 0.42, pl.gy - 0.12, 0.34, 0.34, 0, 11, "#6BA5FF", "#428EFF", "#2B6ED9", DARK_EDGE);
               drawIsoBox(pl.gx + 0.72, pl.gy - 0.04, 0.18, 0.12, 5, 5, "#93C5FD", "#60A5FA", "#3B82F6", DARK_EDGE);
@@ -2921,45 +3305,147 @@
         });
       });
 
-      // 5B. Office Water Cooler Dispenser (`Bình uống nước nóng lạnh`) along Right Wall (`gx: 15.65, gy: 0.55`)
+      // 5B. Office Water Cooler Dispenser (`gx: 15.85, gy: 0.65`, Reference Images 1 & 3!)
       renderables.push({
         depth: 15.85 + 0.65,
         draw: () => {
-          // White Dispenser Body
           drawIsoBox(15.55, 0.38, 0.68, 0.62, 0, 32, "#FFFFFF", "#F1F5F9", "#CBD5E1", DARK_EDGE);
-          // Drip Tray + Hot (Red) & Cold (Blue) Pixel Taps
-          drawIsoBox(15.65, 0.98, 0.46, 0.10, 16, 3, "#94A3B8", "#64748B", "#475569", DARK_EDGE);
-          drawIsoBox(15.72, 0.96, 0.10, 0.08, 22, 4, "#FF5145", "#E03126", "#B91C1C", null);
-          drawIsoBox(15.92, 0.96, 0.10, 0.08, 22, 4, "#428EFF", "#2563EB", "#1D4ED8", null);
-          // Clear Sky-Blue 20L Water Jug on Top!
-          drawIsoBox(15.66, 0.48, 0.46, 0.44, 32, 20, "#BAE6FD", "#7DD3FC", "#38BDF8", DARK_EDGE);
-          drawIsoBox(15.76, 0.58, 0.26, 0.24, 52, 4, "#E0F2FE", "#BAE6FD", "#7DD3FC", DARK_EDGE);
-          // Bubbling animation when someone grabs water!
+          drawIsoBox(15.65, 0.98, 0.46, 0.10, 15, 9, "#1E293B", "#0F172A", "#334155", DARK_EDGE);
+          drawIsoBox(15.72, 0.99, 0.10, 0.08, 21, 4, "#FF5145", "#E03126", "#B91C1C", null);
+          drawIsoBox(15.92, 0.99, 0.10, 0.08, 21, 4, "#428EFF", "#2563EB", "#1D4ED8", null);
+          drawIsoBox(15.66, 0.48, 0.46, 0.44, 32, 20, "#93C5FD", "#60A5FA", "#3B82F6", DARK_EDGE);
+          drawIsoBox(15.76, 0.58, 0.26, 0.24, 52, 4, "#DBEAFE", "#93C5FD", "#60A5FA", DARK_EDGE);
           if (Date.now() < runtime.coolerBubbleUntil) {
             const bPt = isoProject(15.88, 0.7, 40 + ((tick % 14) * 0.8));
             g.fillStyle = "#FFFFFF";
             g.fillRect(bPt.x - 2, bPt.y - 2, 4, 4);
           }
-          // Stack of Paper Cups beside dispenser
           drawIsoBox(16.28, 0.48, 0.20, 0.20, 18, 12, "#FFFDF9", "#E2E8F0", "#CBD5E1", DARK_EDGE);
         },
       });
 
-      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`trash.png`) at Right Wall Corner (`gx: 17.1, gy: 1.0`)
+      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`gx: 17.1, gy: 1.0`)
       renderables.push({
         depth: 17.2 + 1.2,
         draw: () => {
           drawIsoBox(16.85, 0.52, 0.95, 0.75, 0, 22, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
-          // Yellow Kettle & Green Matcha Mug
           drawIsoBox(17.02, 0.68, 0.28, 0.26, 22, 10, "#FFE078", "#FFBB00", "#D99B00", DARK_EDGE);
           drawIsoBox(17.42, 0.76, 0.20, 0.20, 22, 7, "#86EFAC", "#3EBC5C", "#168039", DARK_EDGE);
           const trPt = isoProject(17.55, 1.75, 0);
-          if (imgBank.trash && imgBank.trash.complete && imgBank.trash.naturalWidth) {
-            g.drawImage(imgBank.trash, trPt.x - 11, trPt.y - 24, 22, 26);
-          }
+          drawSpriteCrisp(imgBank.trash, trPt.x - 11, trPt.y - 24, 22, 26);
         },
       });
 
+      // 5D. CONJOINED CUBICLE PARTITIONS & ROLLING BINDER CART (Reference Image 3!):
+      // (1) HR 2-Desk Pod Partitions (`colGx = 3.35, 4.79`, `gySpine = 6.89`, Green Top Rail)
+      [3.35, 4.79].forEach((cGx, idx) => {
+        renderables.push({
+          depth: cGx + 6.94,
+          draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 6.89, 31, "#3EBC5C", idx),
+        });
+      });
+      renderables.push({
+        depth: 2.56 + 7.30,
+        draw: () => drawCubicleSideWing(2.54, 6.89, 0.88, 29, "#3EBC5C", false),
+      });
+      renderables.push({
+        depth: 5.55 + 7.45,
+        draw: () => drawCubicleSideWing(5.51, 6.89, 0.88, 29, "#3EBC5C", true),
+      });
+
+      // (2) Event 6-Desk Back-to-Back Cubicle Island (`colGx = 10.95, 12.39, 13.83`, `gySpine = 4.55`, Blue Top Rail)
+      [10.95, 12.39, 13.83].forEach((cGx, idx) => {
+        renderables.push({
+          depth: cGx + 4.61,
+          draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 4.55, 33, "#428EFF", idx + 1),
+        });
+      });
+      // Left & Right Privacy End-Wings split cleanly across spine for exact isometric occlusion!
+      renderables.push({
+        depth: 10.16 + 4.15,
+        draw: () => drawCubicleSideWing(10.14, 3.78, 0.78, 30, "#428EFF", false),
+      });
+      renderables.push({
+        depth: 10.16 + 5.05,
+        draw: () => drawCubicleSideWing(10.14, 4.66, 0.78, 30, "#428EFF", true),
+      });
+      renderables.push({
+        depth: 14.58 + 4.15,
+        draw: () => drawCubicleSideWing(14.55, 3.78, 0.78, 30, "#428EFF", false),
+      });
+      renderables.push({
+        depth: 14.58 + 5.08,
+        draw: () => drawCubicleSideWing(14.55, 4.66, 0.78, 30, "#428EFF", true),
+      });
+
+      // 2-Tier Rolling Ring-Binder Cart beside Event Pod (`gx: 9.52, gy: 4.65`, Reference Image 3!)
+      renderables.push({
+        depth: 9.52 + 4.65,
+        draw: () => {
+          // Caster wheels + Warm Putty Steel Cart Frame
+          drawIsoBox(9.26, 4.22, 0.52, 0.86, 2, 24, "#DFD8C8", "#CFC6B4", "#BEB39F", DARK_EDGE);
+          // Upper shelf: 4 Red Ring Binders; Lower shelf: 4 Blue Ring Binders!
+          for (let b = 0; b < 4; b++) {
+            drawIsoBox(9.30, 4.28 + b * 0.19, 0.42, 0.15, 15, 9.5, "#EF4444", "#DC2626", "#FFFDF9", DARK_EDGE);
+            drawIsoBox(9.30, 4.28 + b * 0.19, 0.42, 0.15, 4, 9.5, "#3B82F6", "#2563EB", "#FFFDF9", DARK_EDGE);
+          }
+          // Cart Top Tray + Tiny Potted Succulent on Top (exact touch from Image 3!)
+          drawIsoBox(9.25, 4.20, 0.54, 0.88, 25, 2.5, "#EAE3D5", "#D6CEBC", "#C4B9A5", DARK_EDGE);
+          drawIsoBox(9.41, 4.46, 0.22, 0.22, 27.5, 4.5, "#E09F67", "#C8854D", "#B0703B", DARK_EDGE);
+          drawIsoBox(9.43, 4.48, 0.18, 0.18, 32, 4.5, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+        },
+      });
+
+      // (3) PR 2-Desk Pod Partitions (`colGx = 10.72, 12.16`, `gySpine = 10.19`, Coral-Red Top Rail)
+      [10.72, 12.16].forEach((cGx, idx) => {
+        renderables.push({
+          depth: cGx + 10.24,
+          draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 10.19, 31, "#FF5145", idx + 2),
+        });
+      });
+      renderables.push({
+        depth: 9.92 + 10.60,
+        draw: () => drawCubicleSideWing(9.91, 10.19, 0.88, 29, "#FF5145", false),
+      });
+      renderables.push({
+        depth: 12.92 + 10.75,
+        draw: () => drawCubicleSideWing(12.88, 10.19, 0.88, 29, "#FF5145", true),
+      });
+
+      // 5E. CENTRAL SHARED LASER COPIER / PRINTER & DRIVE VAULT ISLAND (`printer_hub` at `gx: 7.85, gy: 7.55`, Reference Image 1!)
+      renderables.push({
+        depth: 7.85 + 7.55,
+        draw: () => {
+          // Stepped Warm Honey-Oak Island Counter
+          drawIsoBox(7.15, 7.02, 1.42, 1.05, 0, 19, "#E8BA7E", "#D4A162", "#BD8B4C", DARK_EDGE);
+          // Colored Archive Boxes tucked on side shelf
+          drawIsoBox(8.08, 7.62, 0.36, 0.36, 19, 9, "#428EFF", "#2563EB", "#1D4ED8", DARK_EDGE);
+          drawIsoBox(8.12, 7.20, 0.34, 0.34, 19, 7, "#FFFDF9", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+          // Multi-Function Office Laser Copier / Scanner Body
+          drawIsoBox(7.24, 7.12, 0.78, 0.76, 19, 15, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+          // Scanner Feeder Lid + Glowing Control Strip
+          drawIsoBox(7.26, 7.15, 0.74, 0.70, 34, 3.5, "#94A3B8", "#64748B", "#475569", DARK_EDGE);
+          drawIsoBox(7.32, 7.78, 0.24, 0.08, 34.5, 2, "#22C55E", "#16A34A", "#15803D", null);
+          // Paper Output Tray with fresh white sheet
+          drawIsoBox(8.02, 7.30, 0.24, 0.38, 25, 2, "#FFFFFF", "#F1F5F9", "#CBD5E1", DARK_EDGE);
+
+          // Crisp Floating Micro-Pill Label (`KHO DRIVE`)
+          const lblPt = isoProject(7.72, 7.45, 45);
+          g.fillStyle = "rgba(255, 253, 249, 0.94)";
+          g.strokeStyle = DARK_EDGE;
+          g.lineWidth = 1;
+          g.beginPath();
+          g.roundRect(lblPt.x - 28, lblPt.y - 10, 56, 13, 4);
+          g.fill();
+          g.stroke();
+          g.fillStyle = "#1E3A8A";
+          g.font = "900 7.8px 'Google Sans', sans-serif";
+          g.textAlign = "center";
+          g.fillText("KHO DRIVE", lblPt.x, lblPt.y - 0.8);
+        },
+      });
+
+      // 5F. All Individual & Conjoined Department Desks
       deskRecords
         .filter((r) => !r.isGen6Table)
         .forEach((rec) => {
@@ -2969,26 +3455,33 @@
           });
         });
 
+      // 5G. Gen 6 Honey-Oak Collaboration Conference Table
       renderables.push({
         depth: 5.2 + 11.8,
         draw: () => renderGen6LongTable(tick),
       });
 
-      // PR Lounge Pink Game Sofa + Interactive Club Cat (`cat.png` — Walk over, sit down & play!)
+      // 5H. Corner L-Shaped Lounge Sofa + GDG Cushions + Interactive Club Cat (`cat.png`, Reference Image 1!)
       renderables.push({
-        depth: 15.8 + 10.5, // 26.30 -> behind seated sofa player (`~26.91`)!
+        depth: 15.8 + 10.45, // Behind seated sofa player (`~26.91`)!
         draw: () => {
-          drawIsoBox(15.3, 10.2, 1.78, 0.92, 0, 15, "#FFB4AC", "#FF988E", "#F28277", DARK_EDGE);
-          drawIsoBox(16.68, 10.2, 0.4, 0.92, 15, 15, "#FF988E", "#F28277", "#E06D62", DARK_EDGE);
+          // Warm Terracotta-Rose Plush L-Sofa Base & Stepped Backrests
+          drawIsoBox(15.22, 10.12, 2.02, 0.90, 0, 13, "#F5B8AE", "#EAA094", "#D98B7E", DARK_EDGE);
+          drawIsoBox(15.22, 10.02, 2.02, 0.24, 13, 12, "#EAA094", "#D98B7E", "#C6786B", DARK_EDGE);
+          // Right L-return wing
+          drawIsoBox(16.44, 10.98, 0.80, 0.86, 0, 13, "#F5B8AE", "#EAA094", "#D98B7E", DARK_EDGE);
+          drawIsoBox(16.98, 10.24, 0.26, 1.60, 13, 12, "#EAA094", "#D98B7E", "#C6786B", DARK_EDGE);
+          // GDG Accent Throw Pillows
+          drawIsoBox(15.36, 10.26, 0.28, 0.24, 13, 6, "#FFE078", "#F5C842", "#D9A926", DARK_EDGE);
+          drawIsoBox(16.66, 11.36, 0.24, 0.28, 13, 6, "#93C5FD", "#60A5FA", "#3B82F6", DARK_EDGE);
+
           const catPt = isoProject(16.32, 10.55, 19);
           const catBounce = Math.round(Math.sin(tick * 0.08) * 1.5);
-          if (imgBank.cat && imgBank.cat.complete && imgBank.cat.naturalWidth) {
-            g.drawImage(imgBank.cat, catPt.x - 18, catPt.y - 30 + catBounce, 36, 33);
-          }
-          // Tiny PLAY pixel tag over Cat
+          drawSpriteCrisp(imgBank.cat, catPt.x - 18, catPt.y - 30 + catBounce, 36, 33);
+
           g.fillStyle = "#FFE078";
           g.strokeStyle = DARK_EDGE;
-          g.lineWidth = 1;
+          g.lineWidth = 1.1;
           g.beginPath();
           g.roundRect(catPt.x - 17, catPt.y - 45 + catBounce, 34, 12, 4);
           g.fill();
@@ -3000,11 +3493,12 @@
         },
       });
 
-      // Front Coffee Table in front of Game Sofa (`depth: 27.35`)
+      // Sky-Mint & Oak Coffee Table in front of L-Sofa (Reference Image 1!)
       renderables.push({
-        depth: 15.5 + 11.85,
+        depth: 15.55 + 11.82,
         draw: () => {
-          drawIsoBox(15.1, 11.45, 0.82, 0.82, 0, 13, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
+          drawIsoBox(15.12, 11.38, 0.96, 0.72, 0, 9, "#D4B07B", "#C09A63", "#AB854E", DARK_EDGE);
+          drawIsoBox(15.08, 11.34, 1.04, 0.80, 9, 3.5, "#BAE6FD", "#7DD3FC", "#38BDF8", DARK_EDGE);
         },
       });
 
@@ -3041,7 +3535,7 @@
                 const seatPt = isoProject(anim.gx, anim.gy, 14);
                 const bob = Math.round(Math.sin(tick * 0.08 + anim.gx) * 1.2);
                 if (frames) {
-                  g.drawImage(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
+                  drawSpriteCrisp(frames.typing, seatPt.x - 29, seatPt.y - 54 + bob, 58, 66);
                 }
                 drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, false, rec.person.id, tick);
                 return;
@@ -3069,7 +3563,7 @@
                     ? frames.hello
                     : frames.hooray
                   : frames[poseKey] || frames.stand;
-                g.drawImage(sp, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
+                drawSpriteCrisp(sp, footPt.x - 31 + swayX, footPt.y - 80 + hop, 62, 88);
               }
               drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false, rec.person.id, tick);
             },
@@ -3104,7 +3598,7 @@
         const clipped = fullTxt.length > 46 ? fullTxt.slice(0, 45) + "…" : fullTxt;
         const tw = Math.min(320, Math.ceil(g.measureText(clipped).width) + 22);
         const bh = 27;
-        let bx = Math.max(12, Math.min(canvas.width - tw - 12, Math.round(pt.x - tw / 2)));
+        let bx = Math.max(12, Math.min(LOGICAL_W - tw - 12, Math.round(pt.x - tw / 2)));
         let by = Math.max(12, Math.round(pt.y - 26));
 
         let guard = 0;
