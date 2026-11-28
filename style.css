@@ -624,16 +624,18 @@ a {
 /* Google Bauhaus 4-Color Geometric Corner Accent */
 .hero-geo-bars {
   position: absolute;
-  left: 12px;
-  bottom: -6px;
+  top: 12px;
+  right: 16px;
   display: flex;
-  gap: 4px;
+  gap: 5px;
   pointer-events: none;
+  z-index: 4;
 }
 .hero-geo-bars span {
-  width: 14px;
-  height: 6px;
+  width: 11px;
+  height: 11px;
   border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
 }
 
 .hero-cloud-out-a {
@@ -2303,8 +2305,54 @@ a {
 }
 /* Hide static duplicate at own seat because #office-me-walker is the live moving character! */
 .desk-char-seat.is-seat-ghost {
-  opacity: 0.14;
+  opacity: 0;
+}
+.desk-char-seat.is-seat-ghost.is-away {
+  opacity: 0.16;
   filter: grayscale(1);
+}
+
+/* PR Room Lounge & Meeting Archive Strip */
+.pr-lounge-strip {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(30, 31, 34, 0.28);
+  display: grid;
+  gap: 7px;
+}
+.lounge-prop-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  box-shadow: 2px 2px 0 rgba(30, 31, 34, 0.16);
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.lounge-prop-card:hover {
+  background: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+.lounge-px-dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+.lounge-prop-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.lounge-prop-sub {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  font-weight: 600;
 }
 
 .px-desk-svg {
@@ -2544,7 +2592,7 @@ a {
   display: grid;
   align-content: start;
   gap: 8px;
-  max-height: 330px;
+  max-height: 390px;
   overflow-y: auto;
 }
 

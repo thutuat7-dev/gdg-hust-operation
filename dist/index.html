@@ -638,16 +638,18 @@ a {
 /* Google Bauhaus 4-Color Geometric Corner Accent */
 .hero-geo-bars {
   position: absolute;
-  left: 12px;
-  bottom: -6px;
+  top: 12px;
+  right: 16px;
   display: flex;
-  gap: 4px;
+  gap: 5px;
   pointer-events: none;
+  z-index: 4;
 }
 .hero-geo-bars span {
-  width: 14px;
-  height: 6px;
+  width: 11px;
+  height: 11px;
   border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
 }
 
 .hero-cloud-out-a {
@@ -2317,8 +2319,54 @@ a {
 }
 /* Hide static duplicate at own seat because #office-me-walker is the live moving character! */
 .desk-char-seat.is-seat-ghost {
-  opacity: 0.14;
+  opacity: 0;
+}
+.desk-char-seat.is-seat-ghost.is-away {
+  opacity: 0.16;
   filter: grayscale(1);
+}
+
+/* PR Room Lounge & Meeting Archive Strip */
+.pr-lounge-strip {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(30, 31, 34, 0.28);
+  display: grid;
+  gap: 7px;
+}
+.lounge-prop-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  box-shadow: 2px 2px 0 rgba(30, 31, 34, 0.16);
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.lounge-prop-card:hover {
+  background: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+.lounge-px-dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+.lounge-prop-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.lounge-prop-sub {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  font-weight: 600;
 }
 
 .px-desk-svg {
@@ -2558,7 +2606,7 @@ a {
   display: grid;
   align-content: start;
   gap: 8px;
-  max-height: 330px;
+  max-height: 390px;
   overflow-y: auto;
 }
 
@@ -8044,6 +8092,23 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
                   <div class="desks-grid desks-2">
                     ${prMembers.map(renderDeskNode).join("")}
                   </div>
+                  <!-- GDG Lounge & Meeting Archive Corner (fills PR room symmetrically next to 6-seat Event Studio!) -->
+                  <div class="pr-lounge-strip">
+                    <a href="#PR/meetings" class="lounge-prop-card" title="Mở Sổ biên bản họp toàn CLB">
+                      <span class="lounge-px-dot dot-yellow"></span>
+                      <div>
+                        <div class="lounge-prop-title">Bàn Họp & Biên Bản CLB</div>
+                        <div class="lounge-prop-sub">${(state.clubMeetings || []).length} biên bản lưu trữ →</div>
+                      </div>
+                    </a>
+                    <a href="#PR/partners" class="lounge-prop-card" title="Mở Sheet Đối tác, BGK & Diễn giả">
+                      <span class="lounge-px-dot dot-red"></span>
+                      <div>
+                        <div class="lounge-prop-title">Kệ Hồ Sơ Đối Tác & BGK</div>
+                        <div class="lounge-prop-sub">${state.prPartners.length} đơn vị đồng hành →</div>
+                      </div>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -8106,12 +8171,18 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       };
     }
 
+    function setOwnSeatAwayState(isAway) {
+      const ownGhost = floorEl.querySelector(`.office-desk[data-person-id="${me.id}"] .desk-char-seat`);
+      if (ownGhost) ownGhost.classList.toggle("is-away", Boolean(isAway));
+    }
+
     function moveWalkerToElement(targetEl, isOwnSeat, statusText) {
       if (!walkerEl || !targetEl) return;
+      setOwnSeatAwayState(!isOwnSeat);
       // When sitting at own seat, align directly onto the chair; when visiting another desk, stand right beside them!
       const pos = isOwnSeat
-        ? computeCenterInFloor(targetEl, 0, -14)
-        : computeCenterInFloor(targetEl, 22, -4);
+        ? computeCenterInFloor(targetEl, 0, -11)
+        : computeCenterInFloor(targetEl, 24, -4);
 
       if (officeUi.walkerPos && pos.leftPct < officeUi.walkerPos.leftPct - 1) {
         spriteInnerEl.style.transform = "scaleX(-1)";
@@ -8253,6 +8324,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       if (!rect.width || !rect.height) return;
       const leftPct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
       const topPct = Math.max(12, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+      setOwnSeatAwayState(true);
       if (officeUi.walkerPos && leftPct < officeUi.walkerPos.leftPct) {
         spriteInnerEl.style.transform = "scaleX(-1)";
       } else {
@@ -8271,6 +8343,7 @@ window.__GDG_ASSETS__ = {"a0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAk
       const step = 5;
       if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
       e.preventDefault();
+      setOwnSeatAwayState(true);
       const cur = officeUi.walkerPos || { leftPct: 50, topPct: 50 };
       let nx = cur.leftPct;
       let ny = cur.topPct;

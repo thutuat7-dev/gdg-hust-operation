@@ -606,6 +606,23 @@
                   <div class="desks-grid desks-2">
                     ${prMembers.map(renderDeskNode).join("")}
                   </div>
+                  <!-- GDG Lounge & Meeting Archive Corner (fills PR room symmetrically next to 6-seat Event Studio!) -->
+                  <div class="pr-lounge-strip">
+                    <a href="#PR/meetings" class="lounge-prop-card" title="Mở Sổ biên bản họp toàn CLB">
+                      <span class="lounge-px-dot dot-yellow"></span>
+                      <div>
+                        <div class="lounge-prop-title">Bàn Họp & Biên Bản CLB</div>
+                        <div class="lounge-prop-sub">${(state.clubMeetings || []).length} biên bản lưu trữ →</div>
+                      </div>
+                    </a>
+                    <a href="#PR/partners" class="lounge-prop-card" title="Mở Sheet Đối tác, BGK & Diễn giả">
+                      <span class="lounge-px-dot dot-red"></span>
+                      <div>
+                        <div class="lounge-prop-title">Kệ Hồ Sơ Đối Tác & BGK</div>
+                        <div class="lounge-prop-sub">${state.prPartners.length} đơn vị đồng hành →</div>
+                      </div>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -668,12 +685,18 @@
       };
     }
 
+    function setOwnSeatAwayState(isAway) {
+      const ownGhost = floorEl.querySelector(`.office-desk[data-person-id="${me.id}"] .desk-char-seat`);
+      if (ownGhost) ownGhost.classList.toggle("is-away", Boolean(isAway));
+    }
+
     function moveWalkerToElement(targetEl, isOwnSeat, statusText) {
       if (!walkerEl || !targetEl) return;
+      setOwnSeatAwayState(!isOwnSeat);
       // When sitting at own seat, align directly onto the chair; when visiting another desk, stand right beside them!
       const pos = isOwnSeat
-        ? computeCenterInFloor(targetEl, 0, -14)
-        : computeCenterInFloor(targetEl, 22, -4);
+        ? computeCenterInFloor(targetEl, 0, -11)
+        : computeCenterInFloor(targetEl, 24, -4);
 
       if (officeUi.walkerPos && pos.leftPct < officeUi.walkerPos.leftPct - 1) {
         spriteInnerEl.style.transform = "scaleX(-1)";
@@ -815,6 +838,7 @@
       if (!rect.width || !rect.height) return;
       const leftPct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
       const topPct = Math.max(12, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+      setOwnSeatAwayState(true);
       if (officeUi.walkerPos && leftPct < officeUi.walkerPos.leftPct) {
         spriteInnerEl.style.transform = "scaleX(-1)";
       } else {
@@ -833,6 +857,7 @@
       const step = 5;
       if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
       e.preventDefault();
+      setOwnSeatAwayState(true);
       const cur = officeUi.walkerPos || { leftPct: 50, topPct: 50 };
       let nx = cur.leftPct;
       let ny = cur.topPct;
