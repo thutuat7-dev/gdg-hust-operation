@@ -349,22 +349,24 @@
         </div>
       </div>
 
-      <div class="sheet-tabs-bar">
-        <nav class="underline-tabs" style="margin-bottom:0;" aria-label="Trang tính sự kiện">
-          <a href="#event/${esc(ev.id)}/timeline" class="u-tab u-tab-blue ${tab === "timeline" ? "is-active" : ""}">Timeline (${wb.timeline.length})</a>
-          <a href="#event/${esc(ev.id)}/budget" class="u-tab u-tab-yellow ${tab === "budget" ? "is-active" : ""}">Thu chi (${formatVnd(totalBudget)})</a>
-          <a href="#event/${esc(ev.id)}/risks" class="u-tab u-tab-red ${tab === "risks" ? "is-active" : ""}">Rủi ro (${wb.risks.length})</a>
-          <a href="#event/${esc(ev.id)}/checklist" class="u-tab u-tab-green ${tab === "checklist" ? "is-active" : ""}">Checklist (${ckDone}/${ckTotal})</a>
-          <a href="#event/${esc(ev.id)}/guests" class="u-tab u-tab-red ${tab === "guests" ? "is-active" : ""}">BGK & Mentor (${eventPartners.length})</a>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;">
+        <nav class="folder-tab-strip" style="margin-top:0;" aria-label="Trang tính sự kiện">
+          <a href="#event/${esc(ev.id)}/timeline" class="diecut-tab tab-c-blue ${tab === "timeline" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Timeline (${wb.timeline.length})</a>
+          <a href="#event/${esc(ev.id)}/budget" class="diecut-tab tab-c-yellow ${tab === "budget" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Thu chi (${formatVnd(totalBudget)})</a>
+          <a href="#event/${esc(ev.id)}/risks" class="diecut-tab tab-c-red ${tab === "risks" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Rủi ro (${wb.risks.length})</a>
+          <a href="#event/${esc(ev.id)}/checklist" class="diecut-tab tab-c-green ${tab === "checklist" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">Checklist (${ckDone}/${ckTotal})</a>
+          <a href="#event/${esc(ev.id)}/guests" class="diecut-tab tab-c-red ${tab === "guests" ? "is-active" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;">BGK & Mentor (${eventPartners.length})</a>
         </nav>
 
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;">
           ${tab !== "guests" ? `<button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>` : ""}
           ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
         </div>
       </div>
 
-      ${tabBody}
+      <div class="folder-stage-box" style="padding:14px;">
+        ${tabBody}
+      </div>
     `;
 
     appEl.querySelectorAll(".js-tl-cell").forEach((el) => {
