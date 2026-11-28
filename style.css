@@ -4308,3 +4308,560 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   10. V16 UPGRADES: PIXEL-HARMONIZED #HOME, MULTI-MEMBER PICKER, TIME/DATE
+       PICKERS, FULL MULTI-LINE WRAPPING, COLOR TONES & VERTICAL EVENT TIMELINE
+   ============================================================================ */
+
+/* A. Harmonize #home 3D Clubhouse Chrome to Web's Light Pixel / Neo-Brutalist Style! */
+.fg-studio-header {
+  background: var(--bg-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: var(--px-shadow);
+  padding: 12px 16px;
+}
+.fg-pill-kicker {
+  background: var(--g-yellow-card);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.fg-stage-container {
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--px-shadow-lg);
+  background: var(--bg-canvas);
+}
+.fg-prop-pill {
+  background: #FFFDF9;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-weight: 800;
+  color: var(--ink);
+}
+.fg-prop-pill:hover,
+.fg-prop-pill.is-active {
+  background: var(--g-yellow-card);
+  transform: translate(-50%, calc(-50% - 2px));
+}
+.fg-hover-tooltip {
+  background: #FFFDF9;
+  backdrop-filter: none;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.fg-camera-hint {
+  background: #FFFDF9;
+  backdrop-filter: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.fg-focus-panel {
+  background: #FFFDF9;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.fg-back-pill,
+.fg-link-pill,
+.fg-presence-switch {
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 800;
+  color: var(--ink);
+}
+.fg-person-card,
+.fg-quick-form,
+.fg-greet-box,
+.fg-task-item {
+  background: #FFFFFF;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 rgba(30, 31, 34, 0.14);
+}
+.fg-bottom-dock {
+  background: var(--bg-surface);
+  backdrop-filter: none;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: var(--px-shadow);
+  padding: 9px 11px;
+}
+.fg-dock-chip {
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 rgba(30, 31, 34, 0.16);
+}
+.fg-dock-chip.is-focused {
+  background: var(--g-yellow-soft);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.fg-dock-chip.dock-zone-admin.is-online { border-left: 4px solid var(--g-yellow); }
+.fg-dock-chip.dock-zone-HR.is-online { border-left: 4px solid var(--g-green); }
+.fg-dock-chip.dock-zone-Event.is-online { border-left: 4px solid var(--g-blue); }
+.fg-dock-chip.dock-zone-PR.is-online { border-left: 4px solid var(--g-red); }
+.fg-dock-toggle {
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+/* B. Distinct Color-Coded Progress Statuses & Exact Department Colors Everywhere! */
+.tone-st-done {
+  background-color: #D7F5DF !important;
+  color: #0B561F !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-st-doing {
+  background-color: #DCEBFF !important;
+  color: #0D47A1 !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-st-wait {
+  background-color: #FFF3B0 !important;
+  color: #6E4700 !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-st-blocked {
+  background-color: #FFDAD6 !important;
+  color: #991B1B !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-st-todo {
+  background-color: #F1EFE8 !important;
+  color: #3F4654 !important;
+  border-color: var(--ink) !important;
+  font-weight: 700 !important;
+}
+.cell-select {
+  min-width: 122px;
+  white-space: nowrap;
+}
+
+.tone-tm-blue {
+  background-color: var(--g-blue-soft) !important;
+  color: var(--g-blue-ink) !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-tm-green {
+  background-color: var(--g-green-soft) !important;
+  color: var(--g-green-ink) !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-tm-red {
+  background-color: var(--g-red-soft) !important;
+  color: var(--g-red-ink) !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+.tone-tm-yellow {
+  background-color: var(--g-yellow-soft) !important;
+  color: var(--g-yellow-ink) !important;
+  border-color: var(--ink) !important;
+  font-weight: 800 !important;
+}
+
+/* C. Auto-Expanding Multi-Line Cells & Full Text Wrapping (Zero Truncated Text!) */
+.sheet-wrap-table td {
+  vertical-align: top;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
+  word-break: break-word;
+}
+textarea.cell-textarea {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ink);
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+textarea.cell-textarea:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: #FFFDF8;
+}
+textarea.cell-textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--g-yellow-card);
+}
+
+/* Ensure long labels across cards/badges wrap cleanly instead of cutting off with `...` */
+.meter-title,
+.id-person-mail,
+.fg-person-mail,
+.fg-task-title,
+.bp-tl-item {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  word-break: break-word;
+}
+
+/* D. Structured Time-Range Picker & Calendar Date Inputs (No Manual Typing!) */
+.time-slot-widget {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: #FFFDF8;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+}
+.time-pick-inp {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  padding: 2px;
+  cursor: pointer;
+}
+.time-pick-inp:focus {
+  outline: none;
+  background: var(--g-yellow-soft);
+  border-radius: 3px;
+}
+.time-sep {
+  font-weight: 900;
+  color: var(--ink-muted);
+}
+.date-pick-inp {
+  border: 1.5px solid var(--ink) !important;
+  border-radius: 6px !important;
+  background: #FFFDF8 !important;
+  padding: 4px 8px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+/* E. Smart Department-Filtered Multi-Member Picker (Inline Popover & Modal) */
+.mp-trigger-btn {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1.5px dashed rgba(30, 31, 34, 0.35);
+  border-radius: 6px;
+  background: #FFFDF9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+}
+.mp-trigger-btn:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--ink);
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 var(--g-yellow-card);
+}
+.mp-placeholder {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.mp-person-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.mp-floating-popover {
+  position: absolute;
+  z-index: 500;
+  width: 320px;
+  background: #FFFDF9;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.mp-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.mp-close-x {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: #FFFFFF;
+  font-weight: 900;
+  cursor: pointer;
+}
+.mp-dept-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mp-dept-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: #F3EDE1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mp-dept-tab.is-active {
+  background: var(--g-yellow-card);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.mp-people-grid,
+.mp-modal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 195px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+.mp-choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.82;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+.mp-choice-chip:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.mp-choice-chip.is-picked {
+  opacity: 1;
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+.mp-check-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: #FFFFFF;
+  border: 1px solid var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+}
+.mp-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(30, 31, 34, 0.22);
+}
+
+.mp-modal-box {
+  padding: 11px 12px;
+  background: #FAF6EE;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+}
+.mp-inline-peers {
+  display: grid;
+  gap: 4px;
+}
+.mp-chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mp-mini-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: #FFFDF8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* F. Inline Vertical Pixel Timeline Accordion for #Event Blueprints! */
+.ev-vtimeline-list {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding-left: 18px;
+}
+.ev-vtimeline-list::before {
+  content: "";
+  position: absolute;
+  left: 27px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  background: var(--ink);
+}
+.ev-vtl-item {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+.ev-vtl-trigger {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+  padding: 11px 15px;
+  background: #FFFFFF;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 rgba(30, 31, 34, 0.16);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+.ev-vtl-trigger:hover,
+.ev-vtl-item.is-open .ev-vtl-trigger {
+  background: #FFFDF2;
+  box-shadow: 4px 4px 0 var(--g-blue-card), 4px 4px 0 2px var(--ink);
+}
+.ev-vtl-node {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 #FFFFFF;
+  flex-shrink: 0;
+}
+.ev-vtl-date {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg-subtle);
+  font-size: 11.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.ev-vtl-title {
+  flex: 1;
+  min-width: 160px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+  word-break: break-word;
+}
+.ev-vtl-chevron {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--g-blue-ink);
+}
+.ev-vtl-inline-panel {
+  margin-left: 28px;
+}
+
+/* G. Minimalist Decluttered Pixel Filing Box Folders (#events — Date + Name Only!) */
+.filing-legend-dots {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.filing-legend-dots span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.filing-ear-tab {
+  height: auto;
+  min-height: 36px;
+  padding: 5px 11px;
+}
+.filing-ear-title {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  line-height: 1.25;
+}
+.filing-sheet-peek {
+  min-height: 92px;
+  align-items: center;
+}
+.peek-clean-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.peek-clean-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+@media (max-width: 720px) {
+  .filing-legend-dots {
+    display: none;
+  }
+  .ev-vtl-inline-panel {
+    margin-left: 0;
+  }
+}

@@ -187,23 +187,41 @@
     switch (status) {
       case "Hoàn thành":
       case "Đã xác nhận":
+      case "Đã kiểm soát":
+      case "Đã duyệt":
+      case "Đã quyết toán":
         return "badge-green";
       case "Đang làm":
       case "Đang chuẩn bị":
       case "Theo kế hoạch":
+      case "Đã gửi thư mời":
+      case "Đã tạm ứng":
+      case "Đang liên hệ":
         return "badge-blue";
       case "Bị chặn":
       case "Hủy":
       case "Từ chối":
+      case "Đang xảy ra":
+      case "Cao":
         return "badge-red";
       case "Chờ chốt ngày":
       case "Dự kiến":
       case "Tạm dừng":
       case "Đang trao đổi":
+      case "Chờ duyệt":
+      case "Đang theo dõi":
+      case "Trung bình":
         return "badge-yellow";
       default:
         return "badge-neutral";
     }
+  }
+
+  function statusSelectTone(status) {
+    if (window.GDG_SHEETS && window.GDG_SHEETS.statusSelectTone) {
+      return window.GDG_SHEETS.statusSelectTone(status);
+    }
+    return "tone-st-todo";
   }
 
   function dateToneClass(status) {
@@ -250,6 +268,7 @@
       },
       personalNotes: {},
       officeMoods: {},
+      userPrefs: {},
       settings: {
         googleClientId: "",
         emailWebhookUrl: "",
@@ -274,6 +293,7 @@
       if (!parsed.accessControl) parsed.accessControl = { hrKeepTrackReadOnly: false, prSheetReadOnly: false };
       if (!parsed.personalNotes) parsed.personalNotes = {};
       if (!parsed.officeMoods) parsed.officeMoods = {};
+      if (!parsed.userPrefs) parsed.userPrefs = {};
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
       return parsed;
     } catch (_err) {
@@ -393,14 +413,23 @@
     return task.status !== "Hoàn thành" && task.status !== "Hủy";
   }
 
+  function getTaskAssigneeIds(task) {
+    if (!task || task.audience === "team") return [];
+    if (Array.isArray(task.assignees) && task.assignees.length > 0) {
+      return Array.from(new Set(task.assignees.filter(Boolean)));
+    }
+    return Array.from(new Set([task.owner, task.support].filter(Boolean)));
+  }
+
   function isAssignedTo(task, person) {
-    if (!person) return false;
+    if (!person || !task) return false;
     if (task.audience === "team") return task.team === person.team;
-    return task.owner === person.id || task.support === person.id;
+    return getTaskAssigneeIds(task).includes(person.id);
   }
 
   function getMemberEffectiveStatus(task, person) {
-    if (task.audience === "team" && person && task.progress && task.progress[person.id]) {
+    const ids = getTaskAssigneeIds(task);
+    if ((task.audience === "team" || ids.length > 1) && person && task.progress && task.progress[person.id]) {
       return task.progress[person.id];
     }
     return task.status;
@@ -422,7 +451,7 @@
   function getTaskFlags(task) {
     if (!isOpenTask(task)) return [];
     const list = [];
-    if (task.audience !== "team" && !task.owner) list.push("Thiếu người");
+    if (task.audience !== "team" && getTaskAssigneeIds(task).length === 0) list.push("Thiếu người");
     if (!task.due) list.push("Thiếu hạn");
     const left = daysLeft(task.due);
     if (left !== null && left < 0) list.push("Quá hạn");
@@ -432,13 +461,33 @@
 
   function getVisibleTasks(me) {
     if (me.role === "admin") return state.tasks;
-    // Strict Member Privacy: Members ONLY see tasks assigned to themselves OR shared team-wide tasks of their own department!
     return state.tasks.filter(
       (t) =>
-        t.owner === me.id ||
-        t.support === me.id ||
+        getTaskAssigneeIds(t).includes(me.id) ||
         (t.audience === "team" && t.team === me.team)
     );
+  }
+
+  // Personalized Task View Mode Persistence per Member (`state.userPrefs[me.id].taskViewMode`)
+  function getUserTaskViewMode(me, route) {
+    const saved =
+      me &&
+      state.userPrefs &&
+      state.userPrefs[me.id] &&
+      state.userPrefs[me.id].taskViewMode;
+    if (saved && ["kanban", "clipboard", "cards"].includes(saved)) {
+      return saved;
+    }
+    return route === "mine" ? "clipboard" : "kanban";
+  }
+
+  function setUserTaskViewMode(me, mode) {
+    if (!me || !["kanban", "clipboard", "cards"].includes(mode)) return;
+    if (!state.userPrefs) state.userPrefs = {};
+    if (!state.userPrefs[me.id]) state.userPrefs[me.id] = {};
+    state.userPrefs[me.id].taskViewMode = mode;
+    filters.taskViewMode = mode;
+    saveState();
   }
 
   function sortEventsChronologically(list) {
@@ -484,14 +533,10 @@
     if (task.audience === "team") {
       getTeamMembers(task.team, true).forEach((m) => recipients.push(m));
     } else {
-      if (task.owner) {
-        const ow = getPersonById(task.owner);
-        if (ow) recipients.push(ow);
-      }
-      if (task.support && task.support !== task.owner) {
-        const sp = getPersonById(task.support);
-        if (sp) recipients.push(sp);
-      }
+      getTaskAssigneeIds(task).forEach((pid) => {
+        const p = getPersonById(pid);
+        if (p) recipients.push(p);
+      });
     }
 
     if (recipients.length === 0) return null;
@@ -1330,22 +1375,29 @@
 
     let assigneeHtml = "";
     let teamBarHtml = "";
+    const assigneeIds = getTaskAssigneeIds(task);
     if (task.audience === "team") {
       const { done, total } = getTeamCompletion(task);
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
       assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(task.team.charAt(0))}</span><span>Cả mảng ${esc(task.team)} (${done}/${total})</span></span>`;
       teamBarHtml = `<div class="progress-mini"><div class="progress-mini-bar" style="width:${pct}%"></div></div>`;
-    } else if (ownerObj) {
-      assigneeHtml = `<span class="assignee-chip"><span class="mini-avatar">${esc(getInitials(ownerObj.name))}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;">${esc(getShortName(ownerObj.name))}</span></span>`;
+    } else if (assigneeIds.length > 0) {
+      assigneeHtml = `<div style="display:flex;flex-wrap:wrap;gap:4px;">${assigneeIds
+        .map((pid) => {
+          const p = getPersonById(pid);
+          if (!p) return "";
+          return `<span class="assignee-chip"><span class="mini-avatar">${esc(getInitials(p.name))}</span><span>${esc(getShortName(p.name))}</span></span>`;
+        })
+        .join("")}</div>`;
     } else {
       assigneeHtml = `<span style="color:var(--g-red-ink);font-weight:700;font-size:12px;">Chưa gán người</span>`;
     }
 
     const canEdit = me.role === "admin" || isAssignedTo(task, me);
-    const hasRecipient = task.audience === "team" || !!task.owner || !!task.support;
+    const hasRecipient = task.audience === "team" || assigneeIds.length > 0;
     const canNudge = me.role === "admin" && isOpenTask(task) && hasRecipient;
     const tapeColor =
-      task.team === "HR" ? "#34A853" : task.team === "PR" ? "#EA4335" : "#4285F4";
+      task.team === "HR" ? "#3EBC5C" : task.team === "PR" ? "#FF5145" : "#428EFF";
 
     return `
       <article class="task-item postit-card ${canEdit ? "js-edit-task" : ""}" data-task-id="${esc(task.id)}" ${canEdit ? 'role="button" tabindex="0"' : ""}>
@@ -1364,7 +1416,7 @@
             </div>
             ${
               canEdit
-                ? `<select class="kanban-quick-status js-quick-card-status" data-task-id="${esc(task.id)}" aria-label="Đổi trạng thái nhanh">
+                ? `<select class="kanban-quick-status ${statusSelectTone(displayStatus)} js-quick-card-status" data-task-id="${esc(task.id)}" aria-label="Đổi trạng thái nhanh">
                     ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
                       .map((st) => `<option value="${st}" ${displayStatus === st ? "selected" : ""}>${st}</option>`)
                       .join("")}
@@ -1373,8 +1425,8 @@
             }
           </div>
 
-          <h3 class="task-item-title">${esc(task.title)}</h3>
-          ${task.detail ? `<p class="task-item-desc">${esc(task.detail)}</p>` : ""}
+          <h3 class="task-item-title" style="white-space:normal;word-break:break-word;">${esc(task.title)}</h3>
+          ${task.detail ? `<p class="task-item-desc" style="white-space:pre-wrap;word-break:break-word;-webkit-line-clamp:unset;display:block;">${esc(task.detail)}</p>` : ""}
           ${linkedEv ? `<div class="postit-ev-chip">Sự kiện: ${esc(linkedEv.name)}</div>` : ""}
           ${teamBarHtml}
         </div>
@@ -1413,17 +1465,21 @@
               const effStatus = me.role === "member" ? getMemberEffectiveStatus(task, me) : task.status;
               const isDone = effStatus === "Hoàn thành";
               const canTick = me.role === "admin" || isAssignedTo(task, me);
-              const ownerObj = getPersonById(task.owner);
+              const assigneeNames = getTaskAssigneeIds(task)
+                .map((pid) => getPersonById(pid))
+                .filter(Boolean)
+                .map((p) => getShortName(p.name))
+                .join(", ");
               return `
                 <div class="clipboard-line-row ${isDone ? "is-done" : ""}">
                   <label class="clipboard-tick-wrap" title="Đánh dấu hoàn thành">
                     <input type="checkbox" class="tick-box js-clipboard-tick" data-task-id="${esc(task.id)}" ${isDone ? "checked" : ""} ${canTick ? "" : "disabled"} />
                   </label>
                   <div class="clipboard-line-main js-edit-task" data-task-id="${esc(task.id)}" role="button" tabindex="0">
-                    <span class="clipboard-line-title">${esc(task.title)}</span>
+                    <span class="clipboard-line-title" style="white-space:normal;word-break:break-word;">${esc(task.title)}</span>
                     <span class="clipboard-line-sub">
                       <span class="badge ${teamBadgeClass(task.team)}">${esc(task.team)}</span>
-                      <span>${ownerObj ? esc(getShortName(ownerObj.name)) : task.audience === "team" ? `Cả mảng ${esc(task.team)}` : "Chưa gán"}</span>
+                      <span>${assigneeNames ? esc(assigneeNames) : task.audience === "team" ? `Cả mảng ${esc(task.team)}` : "Chưa gán"}</span>
                       <span>· ${task.due ? "Hạn " + esc(formatShortDateVN(task.due)) : "Chưa chốt hạn"}</span>
                     </span>
                   </div>
@@ -1443,8 +1499,7 @@
     const issueCount =
       me.role === "admin" ? state.tasks.filter((t) => getTaskFlags(t).length > 0).length : 0;
 
-    const activeMode =
-      route === "mine" && filters.taskViewMode === "kanban" ? "clipboard" : filters.taskViewMode;
+    const activeMode = getUserTaskViewMode(me, route);
 
     const statusOptions = [
       { id: "all", label: "Tất cả" },
@@ -1561,8 +1616,7 @@
       const resultsEl = document.getElementById("task-results");
       if (!resultsEl) return;
 
-      const modeNow =
-        route === "mine" && filters.taskViewMode === "kanban" ? "clipboard" : filters.taskViewMode;
+      const modeNow = getUserTaskViewMode(me, route);
 
       if (list.length === 0) {
         resultsEl.innerHTML = `
@@ -1625,7 +1679,7 @@
           const task = state.tasks.find((t) => t.id === sel.dataset.taskId);
           if (!task) return;
           pushUndo(`Đã chuyển "${task.title}" → ${sel.value}`);
-          if (task.audience === "team" && me.role === "member") {
+          if ((task.audience === "team" || getTaskAssigneeIds(task).length > 1) && me.role === "member") {
             if (!task.progress) task.progress = {};
             task.progress[me.id] = sel.value;
           } else {
@@ -1642,7 +1696,7 @@
           if (!task) return;
           const nextSt = cb.checked ? "Hoàn thành" : "Đang làm";
           pushUndo(`${cb.checked ? "Hoàn thành" : "Mở lại"}: "${task.title}"`);
-          if (task.audience === "team" && me.role === "member") {
+          if ((task.audience === "team" || getTaskAssigneeIds(task).length > 1) && me.role === "member") {
             if (!task.progress) task.progress = {};
             task.progress[me.id] = nextSt;
           } else {
@@ -1695,7 +1749,7 @@
 
     mountEl.querySelectorAll(".js-view-mode").forEach((btn) => {
       btn.addEventListener("click", () => {
-        filters.taskViewMode = btn.dataset.mode;
+        setUserTaskViewMode(me, btn.dataset.mode);
         mountEl.querySelectorAll(".js-view-mode").forEach((b) => b.classList.toggle("is-active", b === btn));
         updateTaskResults();
       });
@@ -1856,32 +1910,33 @@
       return;
     }
 
-    // 3. #Event — Cascading Python-Mindmap Strips + 5-Tab Production Blueprint Window!
+    // 3. #Event — Interactive Vertical Pixel Timeline Accordion (Blueprint opens RIGHT BELOW clicked event!)
     if (route === "Event") {
       const accessibleEvents = sortEventsChronologically(state.events).filter(
         (ev) => me.role === "admin" || !ev.lockedForMembers
       );
-      if (!filters.selectedBlueprintEventId || !accessibleEvents.some((e) => e.id === filters.selectedBlueprintEventId)) {
+      if (
+        filters.selectedBlueprintEventId !== "__none__" &&
+        (!filters.selectedBlueprintEventId || !accessibleEvents.some((e) => e.id === filters.selectedBlueprintEventId))
+      ) {
         const firstUpcoming = getUpcomingEvents().find((ev) => me.role === "admin" || !ev.lockedForMembers);
         filters.selectedBlueprintEventId = (firstUpcoming || accessibleEvents[0] || {}).id || "";
       }
-      const activeEv =
-        accessibleEvents.find((e) => e.id === filters.selectedBlueprintEventId) || accessibleEvents[0];
 
       appEl.innerHTML = `
         <section class="dossier-hero dossier-blue">
           <div class="dossier-file-tab">EVENT STUDIO · PRODUCTION BLUEPRINTS</div>
           <div class="dossier-hero-top">
             <div>
-              <h1 class="page-title">Mảng Event · Kịch bản & Hậu cần Chương trình</h1>
-              <p class="dossier-sub">Chọn từng dải chương trình bên trái để xem nhanh 5 phân hệ (Timeline, Thu chi, Rủi ro, Checklist, Khách mời).</p>
+              <h1 class="page-title">Mảng Event · Timeline & Blueprint Sự kiện</h1>
+              <p class="dossier-sub">Bấm vào mốc ngày / tên sự kiện bất kỳ để mở ngay Blueprint 5 phân hệ ở ngay bên dưới dòng đó.</p>
             </div>
             ${me.role === "admin" ? `<button type="button" class="btn btn-blue js-add-task" data-default-team="Event">${ICONS.plus}<span>Giao việc Event</span></button>` : ""}
           </div>
         </section>
 
         <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Blueprint Sự kiện (${accessibleEvents.length})</button>
+          <button type="button" class="diecut-tab tab-c-blue js-ev-tab ${filters.eventTeamTab === "workspaces" ? "is-active" : ""}" data-tab="workspaces">Timeline Blueprint (${accessibleEvents.length})</button>
           <button type="button" class="diecut-tab tab-c-yellow js-ev-tab ${filters.eventTeamTab === "tasks" ? "is-active" : ""}" data-tab="tasks">Công việc Mảng Event</button>
         </div>
 
@@ -1896,100 +1951,109 @@
       });
 
       const body = document.getElementById("event-tab-body");
-      if (filters.eventTeamTab === "workspaces" && activeEv) {
-        const wb = state.eventWorkbooks[activeEv.id] || createDefaultEventWorkbook(activeEv);
-        const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
-        const act = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
-        const doneCk = wb.checklist.filter((c) => c.done).length;
-        const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
-        const evGuests = state.prPartners.filter((p) => p.eventId === activeEv.id);
-
+      if (filters.eventTeamTab === "workspaces") {
+        const dotPalette = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
         body.innerHTML = `
-          <div class="mindmap-blueprint-grid">
-            <!-- Left: Stepped Cascading Event Strips (Python Mindmap style!) -->
-            <div class="cascading-strips-col">
-              <div class="cascade-header-pill">CHỌN HỒ SƠ CHƯƠNG TRÌNH</div>
-              ${accessibleEvents
-                .map((ev, idx) => {
-                  const isCur = ev.id === activeEv.id;
-                  const stepIndent = (idx % 3) * 10;
-                  const accentColors = ["#4285F4", "#EA4335", "#F5B400", "#34A853"];
-                  return `
+          <div class="ev-vtimeline-list">
+            ${accessibleEvents
+              .map((ev, idx) => {
+                const isOpen = ev.id === filters.selectedBlueprintEventId;
+                const dotHex =
+                  ev.status === "Hoàn thành"
+                    ? "#3EBC5C"
+                    : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
+                    ? "#FFBB00"
+                    : dotPalette[idx % 4];
+                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
+                const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+                const act = wb.budget.reduce((s, r) => s + (Number(r.actual) || 0), 0);
+                const doneCk = wb.checklist.filter((c) => c.done).length;
+                const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
+                const evGuests = state.prPartners.filter((p) => p.eventId === ev.id);
+
+                return `
+                  <div class="ev-vtl-item ${isOpen ? "is-open" : ""}">
                     <button
                       type="button"
-                      class="cascade-strip-btn ${isCur ? "is-active" : ""} js-pick-blueprint"
+                      class="ev-vtl-trigger js-pick-blueprint"
                       data-ev-id="${esc(ev.id)}"
-                      style="margin-left:${stepIndent}px;--strip-accent:${accentColors[idx % 4]};"
+                      aria-expanded="${isOpen ? "true" : "false"}"
                     >
-                      <span class="cascade-date">${esc(formatShortDateVN(ev.date))}</span>
-                      <span class="cascade-name">${esc(ev.name)}</span>
+                      <span class="ev-vtl-node" style="background:${dotHex};"></span>
+                      <span class="ev-vtl-date">${esc(formatShortDateVN(ev.date))}</span>
+                      <span class="ev-vtl-title">${esc(ev.name)}</span>
+                      <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                      <span class="ev-vtl-chevron">${isOpen ? "▲ Thu gọn" : "▼ Xem Blueprint"}</span>
                     </button>
-                  `;
-                })
-                .join("")}
-            </div>
 
-            <!-- Right: Multi-Tabbed Folder Window Preview -->
-            <div class="blueprint-window-card">
-              <div class="blueprint-window-tabs">
-                <a href="#event/${esc(activeEv.id)}/timeline" class="bp-tab bp-blue">Timeline (${wb.timeline.length})</a>
-                <a href="#event/${esc(activeEv.id)}/budget" class="bp-tab bp-yellow">Thu chi</a>
-                <a href="#event/${esc(activeEv.id)}/risks" class="bp-tab bp-red">Rủi ro (${wb.risks.length})</a>
-                <a href="#event/${esc(activeEv.id)}/checklist" class="bp-tab bp-green">Checklist (${ckPct}%)</a>
-              </div>
-              <div class="blueprint-window-body">
-                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                  <div>
-                    <span class="badge ${badgeClass(activeEv.status)}">${esc(activeEv.status)}</span>
-                    <h2 style="margin:6px 0 4px;font-size:21px;font-weight:800;">${esc(activeEv.name)}</h2>
-                    <div style="font-size:13px;color:var(--ink-secondary);">${esc(formatRangeVN(activeEv.date, activeEv.endDate))}${activeEv.phase ? " · " + esc(activeEv.phase) : ""}</div>
+                    ${
+                      isOpen
+                        ? `<div class="blueprint-window-card ev-vtl-inline-panel">
+                             <div class="blueprint-window-tabs">
+                               <a href="#event/${esc(ev.id)}/timeline" class="bp-tab bp-blue">Timeline (${wb.timeline.length})</a>
+                               <a href="#event/${esc(ev.id)}/budget" class="bp-tab bp-yellow">Thu chi</a>
+                               <a href="#event/${esc(ev.id)}/risks" class="bp-tab bp-red">Rủi ro (${wb.risks.length})</a>
+                               <a href="#event/${esc(ev.id)}/checklist" class="bp-tab bp-green">Checklist (${ckPct}%)</a>
+                             </div>
+                             <div class="blueprint-window-body">
+                               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                                 <div>
+                                   <div style="font-size:13px;font-weight:700;color:var(--ink-secondary);">${esc(formatRangeVN(ev.date, ev.endDate))}${ev.phase ? " · " + esc(ev.phase) : ""}</div>
+                                   ${ev.note ? `<div style="font-size:13px;color:var(--ink);margin-top:4px;">${esc(ev.note)}</div>` : ""}
+                                 </div>
+                                 <a href="#event/${esc(ev.id)}/overview" class="btn btn-blue btn-sm">
+                                   <span>Mở Sổ Hồ Sơ 6 Phân Hệ</span>${ICONS.arrowRight}
+                                 </a>
+                               </div>
+
+                               <div class="bp-metrics-grid">
+                                 <a href="#event/${esc(ev.id)}/timeline" class="bp-metric-box bpm-blue">
+                                   <div class="bpm-val">${wb.timeline.length} mốc</div>
+                                   <div class="bpm-lbl">Kịch bản khung giờ</div>
+                                 </a>
+                                 <a href="#event/${esc(ev.id)}/budget" class="bp-metric-box bpm-yellow">
+                                   <div class="bpm-val">${(est / 1000000).toFixed(2)}M đ</div>
+                                   <div class="bpm-lbl">Dự trù (Chi ${(act / 1000000).toFixed(2)}M)</div>
+                                 </a>
+                                 <a href="#event/${esc(ev.id)}/checklist" class="bp-metric-box bpm-green">
+                                   <div class="bpm-val">${doneCk}/${wb.checklist.length}</div>
+                                   <div class="bpm-lbl">Checklist (${ckPct}%)</div>
+                                 </a>
+                                 <a href="#event/${esc(ev.id)}/guests" class="bp-metric-box bpm-red">
+                                   <div class="bpm-val">${evGuests.length} khách</div>
+                                   <div class="bpm-lbl">BGK · Diễn giả · Mentor</div>
+                                 </a>
+                               </div>
+
+                               <div class="bp-preview-timeline">
+                                 <div style="font-size:11px;font-weight:900;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:6px;">TRÍCH ĐOẠN TIMELINE</div>
+                                 ${wb.timeline
+                                   .slice(0, 4)
+                                   .map(
+                                     (r) => `
+                                     <div class="bp-tl-row">
+                                       <span class="bp-tl-time">${esc(r.time || "—")}</span>
+                                       <span class="bp-tl-item">${esc(r.item || "Hoạt động")}</span>
+                                       <span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span>
+                                     </div>`
+                                   )
+                                   .join("")}
+                               </div>
+                             </div>
+                           </div>`
+                        : ""
+                    }
                   </div>
-                  <a href="#event/${esc(activeEv.id)}/overview" class="btn btn-blue">
-                    <span>Mở Sổ Hồ Sơ 6 Phân Hệ</span>${ICONS.arrowRight}
-                  </a>
-                </div>
-
-                <div class="bp-metrics-grid">
-                  <a href="#event/${esc(activeEv.id)}/timeline" class="bp-metric-box bpm-blue">
-                    <div class="bpm-val">${wb.timeline.length} mốc</div>
-                    <div class="bpm-lbl">Kịch bản khung giờ</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/budget" class="bp-metric-box bpm-yellow">
-                    <div class="bpm-val">${(est / 1000000).toFixed(2)}M đ</div>
-                    <div class="bpm-lbl">Dự trù (Thực chi ${(act / 1000000).toFixed(2)}M)</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/checklist" class="bp-metric-box bpm-green">
-                    <div class="bpm-val">${doneCk}/${wb.checklist.length}</div>
-                    <div class="bpm-lbl">Checklist hoàn tất (${ckPct}%)</div>
-                  </a>
-                  <a href="#event/${esc(activeEv.id)}/guests" class="bp-metric-box bpm-red">
-                    <div class="bpm-val">${evGuests.length} khách</div>
-                    <div class="bpm-lbl">BGK · Diễn giả · Mentor</div>
-                  </a>
-                </div>
-
-                <div class="bp-preview-timeline">
-                  <div style="font-size:11.5px;font-weight:800;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:8px;">TRÍCH ĐOẠN KỊCH BẢN TIMELINE</div>
-                  ${wb.timeline
-                    .slice(0, 4)
-                    .map(
-                      (r) => `
-                      <div class="bp-tl-row">
-                        <span class="bp-tl-time">${esc(r.time || "—")}</span>
-                        <span class="bp-tl-item">${esc(r.item || "Hoạt động")}</span>
-                        <span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span>
-                      </div>`
-                    )
-                    .join("")}
-                </div>
-              </div>
-            </div>
+                `;
+              })
+              .join("")}
           </div>
         `;
 
         body.querySelectorAll(".js-pick-blueprint").forEach((btn) => {
           btn.addEventListener("click", () => {
-            filters.selectedBlueprintEventId = btn.dataset.evId;
+            filters.selectedBlueprintEventId =
+              filters.selectedBlueprintEventId === btn.dataset.evId ? "__none__" : btn.dataset.evId;
             renderTaskOrDeptPage(me, "Event");
           });
         });
@@ -2123,28 +2187,28 @@
 
       resultsEl.innerHTML = `
         <div class="pixel-filing-box">
-          <!-- Back Interior Lip of the Archive Box -->
           <div class="filing-box-back-lip" aria-hidden="true">
             <div class="win-dots">
               <span class="wd-blue"></span><span class="wd-red"></span><span class="wd-yellow"></span><span class="wd-green"></span>
             </div>
-            <span>NGĂN HỒ SƠ XẾP TẦNG THEO THỨ TỰ THỜI GIAN (${list.length} SỰ KIỆN)</span>
+            <span>HỘP HỒ SƠ THEO THỜI GIAN (${list.length})</span>
+            <div class="filing-legend-dots">
+              <span><i class="nav-dot dot-green"></i>Hoàn thành</span>
+              <span><i class="nav-dot dot-blue"></i>Sắp tới</span>
+              <span><i class="nav-dot dot-yellow"></i>Chờ chốt</span>
+            </div>
           </div>
 
-          <!-- Layered Chronological Folder Stack -->
+          <!-- Layered Chronological Folder Stack (Minimalist: ONLY Date + Event Name, Zero Redundancy!) -->
           <div class="filing-folders-stack" id="filing-stack">
             ${list
               .map((ev, idx) => {
                 const locked = !!ev.lockedForMembers;
                 const blockedForMe = me.role !== "admin" && (locked || me.canViewEvents === false);
-                const colSlot = idx % 4; // 4 staggered horizontal tab positions (0..3) so NO tab blocks another!
+                const colSlot = idx % 4;
                 const colorCls = getFolderColorClass(ev, idx);
                 const stInfo = getShortStatusBadge(ev);
-                const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-                const ckDone = wb.checklist.filter((c) => c.done).length;
-                const ckTotal = wb.checklist.length;
-                const taskCount = state.tasks.filter((t) => t.eventId === ev.id).length;
-                const earDate = ev.date ? formatShortDateVN(ev.date) : "Tháng ?";
+                const earDate = ev.date ? formatShortDateVN(ev.date) : "Chờ chốt";
 
                 return `
                   <article
@@ -2153,27 +2217,20 @@
                     style="--layer-z:${idx + 2};"
                     ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}/overview" role="link" tabindex="0"`}
                   >
-                    <!-- Staggered Top Ear Tab (Compact: DD/MM + Event Name + Status Dot/Badge) -->
+                    <!-- Staggered Top Ear Tab: ONLY Status Dot + Date + Event Name! -->
                     <div class="filing-ear-tab">
+                      <span class="nav-dot ${stInfo.dotCls}" title="${esc(ev.status)}"></span>
                       <span class="filing-ear-date">${esc(earDate)}</span>
                       <span class="filing-ear-title">${esc(ev.name)}</span>
-                      <span class="filing-ear-status">
-                        <span class="nav-dot ${stInfo.dotCls}"></span>
-                        <span class="ear-st-txt">${esc(stInfo.text)}</span>
-                      </span>
                       ${locked ? `<span class="ear-lock-ico" title="Đang khóa thành viên">${ICONS.lock}</span>` : ""}
                     </div>
 
-                    <!-- Upper Folder Sheet Body (Revealed crisply when hovered / pulled up!) -->
+                    <!-- Clean Pulled-Up Folder Sheet: Date + Full Event Name + Open CTA Only! -->
                     <div class="filing-sheet-peek">
                       <div class="peek-left">
-                        <div class="peek-date-line">
+                        <div class="peek-clean-row">
                           <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                          ${ev.phase ? `<span class="peek-phase">· ${esc(ev.phase)}</span>` : ""}
-                        </div>
-                        <div class="peek-summary">
-                          ${esc(ev.note || `Hồ sơ gồm ${wb.timeline.length} mốc Timeline · Checklist ${ckDone}/${ckTotal} mục · ${taskCount} đầu việc gắn kèm.`)}
+                          <strong class="peek-clean-title">${esc(ev.name)}</strong>
                         </div>
                       </div>
 
@@ -2185,7 +2242,7 @@
                                </button>`
                             : ""
                         }
-                        <span class="peek-open-pill">${blockedForMe ? "Đã khóa TV" : "Mở Sổ Hồ Sơ →"}</span>
+                        <span class="peek-open-pill">${blockedForMe ? "Đã khóa TV" : "Mở sổ →"}</span>
                       </div>
                     </div>
                   </article>
@@ -2536,8 +2593,13 @@
       : {
           id: "",
           title: prefillFromMeeting ? prefillFromMeeting.actionItem.text : "",
-          team: prefillFromMeeting ? prefillFromMeeting.actionItem.team || "PR" : defaultTeam || "HR",
+          team: prefillFromMeeting ? prefillFromMeeting.actionItem.team || "PR" : defaultTeam || "Event",
           audience: "person",
+          assignees: prefillFromMeeting && prefillFromMeeting.actionItem.ownerId
+            ? [prefillFromMeeting.actionItem.ownerId]
+            : defaultOwnerId
+            ? [defaultOwnerId]
+            : [],
           owner: prefillFromMeeting ? prefillFromMeeting.actionItem.ownerId || "" : defaultOwnerId || "",
           support: "",
           due: prefillFromMeeting ? prefillFromMeeting.actionItem.due || "" : "",
@@ -2548,29 +2610,8 @@
           progress: {},
         };
 
-    const selectableMembers = state.people.filter(
-      (p) => p.role === "member" && (p.active || p.id === task.owner || p.id === task.support)
-    );
-
-    function buildMemberOptions(selectedId, teamPriority) {
-      const sorted = [...selectableMembers].sort((a, b) => {
-        const aMatch = a.team === teamPriority ? 0 : 1;
-        const bMatch = b.team === teamPriority ? 0 : 1;
-        if (aMatch !== bMatch) return aMatch - bMatch;
-        return a.name.localeCompare(b.name, "vi");
-      });
-      return (
-        `<option value="">— Chọn thành viên —</option>` +
-        sorted
-          .map(
-            (m) =>
-              `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>${
-                m.team === teamPriority ? "★ " : ""
-              }[${esc(m.team)}] ${esc(m.name)}</option>`
-          )
-          .join("")
-      );
-    }
+    const pickedSet = new Set(getTaskAssigneeIds(task));
+    let activePickerTab = ["Event", "HR", "PR"].includes(task.team) ? task.team : "Event";
 
     openModal(
       existing ? "Chỉnh sửa công việc" : "Giao việc mới",
@@ -2585,7 +2626,7 @@
             <div class="field">
               <label for="f-task-team">Mảng chuyên môn</label>
               <select id="f-task-team">
-                ${["HR", "PR", "Event"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>Mảng ${tm}</option>`).join("")}
+                ${["Event", "HR", "PR"].map((tm) => `<option value="${tm}" ${task.team === tm ? "selected" : ""}>Mảng ${tm}</option>`).join("")}
               </select>
             </div>
             <div class="field">
@@ -2616,25 +2657,24 @@
             <div class="field">
               <label for="f-task-audience">Hình thức giao</label>
               <select id="f-task-audience">
-                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Cá nhân phụ trách</option>
-                <option value="team" ${task.audience === "team" ? "selected" : ""}>Cả mảng cùng làm</option>
+                <option value="person" ${task.audience !== "team" ? "selected" : ""}>Chọn thành viên phụ trách</option>
+                <option value="team" ${task.audience === "team" ? "selected" : ""}>Giao chung cả mảng</option>
               </select>
             </div>
             <div class="field">
-              <label for="f-task-due">Hạn hoàn thành</label>
+              <label for="f-task-due">Hạn hoàn thành (Chọn lịch)</label>
               <input id="f-task-due" type="date" value="${esc(task.due)}" />
             </div>
           </div>
 
-          <div id="assignment-people" class="form-two-col ${task.audience === "team" ? "hidden" : ""}">
-            <div class="field">
-              <label for="f-task-owner">Phụ trách chính (★ đúng mảng)</label>
-              <select id="f-task-owner">${buildMemberOptions(task.owner, task.team)}</select>
+          <!-- Smart Multi-Member Department Picker! -->
+          <div id="assignment-people" class="mp-modal-box ${task.audience === "team" ? "hidden" : ""}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:12px;font-weight:800;">Phụ trách thực hiện (Có thể chọn nhiều thành viên cùng lúc)</label>
+              <span id="mp-selected-count" style="font-size:11.5px;font-weight:800;color:var(--g-blue-ink);"></span>
             </div>
-            <div class="field">
-              <label for="f-task-support">Người hỗ trợ</label>
-              <select id="f-task-support">${buildMemberOptions(task.support, task.team)}</select>
-            </div>
+            <div class="mp-dept-tabs" id="mp-task-tabs"></div>
+            <div class="mp-people-grid" id="mp-task-chips"></div>
           </div>
 
           <div class="field">
@@ -2655,14 +2695,85 @@
         const teamSel = document.getElementById("f-task-team");
         const audienceSel = document.getElementById("f-task-audience");
         const peopleGroup = document.getElementById("assignment-people");
-        const ownerSel = document.getElementById("f-task-owner");
-        const supportSel = document.getElementById("f-task-support");
+        const tabsEl = document.getElementById("mp-task-tabs");
+        const chipsEl = document.getElementById("mp-task-chips");
+        const countEl = document.getElementById("mp-selected-count");
+        const dueInp = document.getElementById("f-task-due");
+
+        if (dueInp) {
+          dueInp.addEventListener("click", () => {
+            if (dueInp.showPicker) {
+              try { dueInp.showPicker(); } catch (_e) {}
+            }
+          });
+        }
+
+        function drawTaskMemberPicker() {
+          const deptTabs = [
+            { id: "Event", label: "Event (6)", dot: "dot-blue" },
+            { id: "HR", label: "HR (2)", dot: "dot-green" },
+            { id: "PR", label: "PR (2)", dot: "dot-red" },
+            { id: "all", label: "Tất cả", dot: "" },
+          ];
+          tabsEl.innerHTML = deptTabs
+            .map(
+              (t) => `
+              <button type="button" class="mp-dept-tab ${activePickerTab === t.id ? "is-active" : ""}" data-dept="${t.id}">
+                ${t.dot ? `<span class="nav-dot ${t.dot}"></span>` : ""}
+                <span>${esc(t.label)}</span>
+              </button>`
+            )
+            .join("");
+
+          const members = state.people.filter(
+            (p) =>
+              p.role === "member" &&
+              (p.active || pickedSet.has(p.id)) &&
+              (activePickerTab === "all" || p.team === activePickerTab)
+          );
+
+          chipsEl.innerHTML = members
+            .map((m) => {
+              const checked = pickedSet.has(m.id);
+              const tone =
+                m.team === "HR" ? "tone-tm-green" : m.team === "PR" ? "tone-tm-red" : "tone-tm-blue";
+              return `
+                <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" data-pid="${esc(m.id)}">
+                  <span class="mp-check-mark">${checked ? "✓" : "+"}</span>
+                  <span>${esc(m.name)}</span>
+                </button>`;
+            })
+            .join("");
+
+          const pickedNames = Array.from(pickedSet)
+            .map((id) => getPersonById(id))
+            .filter(Boolean)
+            .map((p) => getShortName(p.name));
+          countEl.textContent = pickedNames.length
+            ? `Đã chọn (${pickedNames.length}): ${pickedNames.join(", ")}`
+            : "Chưa chọn ai";
+
+          tabsEl.querySelectorAll(".mp-dept-tab").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              activePickerTab = btn.dataset.dept;
+              drawTaskMemberPicker();
+            });
+          });
+          chipsEl.querySelectorAll(".mp-choice-chip").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const pid = btn.dataset.pid;
+              if (pickedSet.has(pid)) pickedSet.delete(pid);
+              else pickedSet.add(pid);
+              drawTaskMemberPicker();
+            });
+          });
+        }
+
+        drawTaskMemberPicker();
 
         teamSel.addEventListener("change", () => {
-          const curOwner = ownerSel.value;
-          const curSupport = supportSel.value;
-          ownerSel.innerHTML = buildMemberOptions(curOwner, teamSel.value);
-          supportSel.innerHTML = buildMemberOptions(curSupport, teamSel.value);
+          activePickerTab = teamSel.value;
+          drawTaskMemberPicker();
         });
 
         audienceSel.addEventListener("change", () => {
@@ -2678,8 +2789,9 @@
           const eventId = document.getElementById("f-task-event").value;
           const audience = audienceSel.value;
           const due = document.getElementById("f-task-due").value;
-          const owner = audience === "team" ? "" : ownerSel.value;
-          const support = audience === "team" ? "" : supportSel.value;
+          const assignees = audience === "team" ? [] : Array.from(pickedSet);
+          const owner = assignees[0] || "";
+          const support = assignees[1] || "";
           const detail = document.getElementById("f-task-detail").value.trim();
           const sendNotify = document.getElementById("f-send-notify").checked;
 
@@ -2704,6 +2816,7 @@
               eventId,
               audience,
               due,
+              assignees,
               owner,
               support,
               detail,
@@ -2724,6 +2837,7 @@
               eventId,
               audience,
               due,
+              assignees,
               owner,
               support,
               detail,
@@ -2781,7 +2895,7 @@
           e.preventDefault();
           const nextStatus = document.getElementById("f-member-status").value;
           pushUndo(`Đã đổi trạng thái "${task.title}" sang ${nextStatus}`);
-          if (task.audience === "team") {
+          if (task.audience === "team" || getTaskAssigneeIds(task).length > 1) {
             if (!task.progress) task.progress = {};
             task.progress[me.id] = nextStatus;
           } else {
@@ -2850,6 +2964,14 @@
       (mForm, mDialog) => {
         const startInp = document.getElementById("f-ev-date");
         const endInp = document.getElementById("f-ev-end");
+        [startInp, endInp].forEach((inp) => {
+          if (!inp) return;
+          inp.addEventListener("click", () => {
+            if (inp.showPicker) {
+              try { inp.showPicker(); } catch (_e) {}
+            }
+          });
+        });
         startInp.addEventListener("change", () => {
           endInp.min = startInp.value || "";
           if (endInp.value && startInp.value && endInp.value < startInp.value) {

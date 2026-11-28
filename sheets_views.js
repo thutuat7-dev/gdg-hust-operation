@@ -29,6 +29,277 @@
     return (Number(num) || 0).toLocaleString("vi-VN") + " đ";
   }
 
+  // ---------- Distinct Status & Department Tone Helpers ----------
+  function statusSelectTone(status) {
+    switch (status) {
+      case "Hoàn thành":
+      case "Đã kiểm soát":
+      case "Đã xác nhận":
+      case "Đã duyệt":
+      case "Đã quyết toán":
+      case "Thấp":
+        return "tone-st-done";
+      case "Đang làm":
+      case "Đang chuẩn bị":
+      case "Theo kế hoạch":
+      case "Đã gửi thư mời":
+      case "Đã tạm ứng":
+      case "Đang liên hệ":
+        return "tone-st-doing";
+      case "Bị chặn":
+      case "Đang xảy ra":
+      case "Từ chối":
+      case "Hủy":
+      case "Cao":
+        return "tone-st-blocked";
+      case "Chờ chốt ngày":
+      case "Dự kiến":
+      case "Chờ duyệt":
+      case "Đang theo dõi":
+      case "Đang trao đổi":
+      case "Tạm dừng":
+      case "Trung bình":
+        return "tone-st-wait";
+      default:
+        return "tone-st-todo";
+    }
+  }
+
+  function teamSelectTone(team) {
+    if (team === "Event") return "tone-tm-blue";
+    if (team === "HR") return "tone-tm-green";
+    if (team === "PR") return "tone-tm-red";
+    return "tone-tm-yellow";
+  }
+
+  function applyLiveSelectTone(sel, isTeam) {
+    const allTones = [
+      "tone-st-done",
+      "tone-st-doing",
+      "tone-st-blocked",
+      "tone-st-wait",
+      "tone-st-todo",
+      "tone-tm-blue",
+      "tone-tm-green",
+      "tone-tm-red",
+      "tone-tm-yellow",
+    ];
+    allTones.forEach((c) => sel.classList.remove(c));
+    sel.classList.add(isTeam ? teamSelectTone(sel.value) : statusSelectTone(sel.value));
+  }
+
+  // ---------- Auto-Growing Multi-Line Textarea Helper & Date/Time Picker Opener ----------
+  function bindAutoGrowTextareas(rootEl) {
+    if (!rootEl) return;
+    const adjust = (ta) => {
+      ta.style.height = "auto";
+      ta.style.height = Math.max(30, ta.scrollHeight) + "px";
+    };
+    rootEl.querySelectorAll("textarea.cell-textarea").forEach((ta) => {
+      adjust(ta);
+      ta.addEventListener("input", () => adjust(ta));
+    });
+    rootEl.querySelectorAll('input[type="date"], input[type="time"]').forEach((inp) => {
+      inp.addEventListener("click", () => {
+        if (!inp.disabled && inp.showPicker) {
+          try {
+            inp.showPicker();
+          } catch (_e) {}
+        }
+      });
+    });
+  }
+
+  function parseTimeSlotRange(raw) {
+    const str = String(raw || "").trim();
+    const m = str.match(/(\d{1,2}:\d{2})\s*[-–—~]\s*(\d{1,2}:\d{2})/);
+    if (m) {
+      const pad = (t) => (t.length === 4 ? "0" + t : t);
+      return { start: pad(m[1]), end: pad(m[2]) };
+    }
+    const single = str.match(/(\d{1,2}:\d{2})/);
+    if (single) {
+      const s = single[1].length === 4 ? "0" + single[1] : single[1];
+      return { start: s, end: "" };
+    }
+    return { start: "", end: "" };
+  }
+
+  function shortPersonName(fullName) {
+    const w = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+    return w.length <= 2 ? w.join(" ") : w.slice(-2).join(" ");
+  }
+
+  // ---------- Reusable Department-Filtered Multi-Member Picker Popover ----------
+  let activeMemberPopover = null;
+  function closeMemberPopover() {
+    if (activeMemberPopover) {
+      activeMemberPopover.remove();
+      activeMemberPopover = null;
+    }
+  }
+  document.addEventListener("click", (e) => {
+    if (
+      activeMemberPopover &&
+      !activeMemberPopover.contains(e.target) &&
+      !e.target.closest(".js-mp-trigger")
+    ) {
+      closeMemberPopover();
+    }
+  });
+
+  function renderAssigneeTriggerChips(esc, state, rawOwnerStr, disabled) {
+    const names = String(rawOwnerStr || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (names.length === 0) {
+      return `<span class="mp-placeholder">${disabled ? "—" : "+ Chọn thành viên"}</span>`;
+    }
+
+    return names
+      .map((nm) => {
+        const matched = state.people.find(
+          (p) => p.name === nm || shortPersonName(p.name) === nm
+        );
+        const cls = !matched
+          ? "tone-tm-yellow"
+          : matched.role === "admin"
+          ? "tone-tm-yellow"
+          : teamSelectTone(matched.team);
+        return `<span class="mp-person-pill ${cls}">${esc(shortPersonName(nm))}</span>`;
+      })
+      .join("");
+  }
+
+  function openInlineMemberPopover(anchorBtn, state, esc, defaultDept, currentStr, onChangeNames) {
+    closeMemberPopover();
+    const validDepts = ["Event", "HR", "PR", "admin", "all"];
+    let activeDept = validDepts.includes(defaultDept) ? defaultDept : "Event";
+
+    const selectedSet = new Set(
+      String(currentStr || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+
+    // Normalize short names to full names if matched
+    state.people.forEach((p) => {
+      if (selectedSet.has(shortPersonName(p.name))) {
+        selectedSet.delete(shortPersonName(p.name));
+        selectedSet.add(p.name);
+      }
+    });
+
+    const pop = document.createElement("div");
+    pop.className = "mp-floating-popover";
+    document.body.appendChild(pop);
+    activeMemberPopover = pop;
+
+    function positionPopover() {
+      const rect = anchorBtn.getBoundingClientRect();
+      const top = rect.bottom + window.scrollY + 6;
+      const left = Math.min(
+        window.scrollX + window.innerWidth - 332,
+        Math.max(12, rect.left + window.scrollX)
+      );
+      pop.style.top = `${top}px`;
+      pop.style.left = `${left}px`;
+    }
+
+    function getDeptPeople(dept) {
+      if (dept === "all") return state.people;
+      if (dept === "admin") return state.people.filter((p) => p.role === "admin");
+      return state.people.filter((p) => p.role !== "admin" && p.team === dept);
+    }
+
+    function draw() {
+      const list = getDeptPeople(activeDept);
+      const deptTabs = [
+        { id: "Event", label: "Event (6)", dot: "dot-blue" },
+        { id: "HR", label: "HR (2)", dot: "dot-green" },
+        { id: "PR", label: "PR (2)", dot: "dot-red" },
+        { id: "admin", label: "Trưởng ban", dot: "dot-yellow" },
+        { id: "all", label: "Tất cả", dot: "" },
+      ];
+
+      pop.innerHTML = `
+        <div class="mp-pop-head">
+          <span>CHỌN PHỤ TRÁCH (CHỌN ĐƯỢC NHIỀU NGƯỜI)</span>
+          <button type="button" class="mp-close-x" aria-label="Đóng">✕</button>
+        </div>
+        <div class="mp-dept-tabs">
+          ${deptTabs
+            .map(
+              (t) => `
+              <button type="button" class="mp-dept-tab ${activeDept === t.id ? "is-active" : ""}" data-dept="${t.id}">
+                ${t.dot ? `<span class="nav-dot ${t.dot}"></span>` : ""}
+                <span>${esc(t.label)}</span>
+              </button>`
+            )
+            .join("")}
+        </div>
+        <div class="mp-people-grid">
+          ${list
+            .map((p) => {
+              const checked = selectedSet.has(p.name);
+              const tone = p.role === "admin" ? "tone-tm-yellow" : teamSelectTone(p.team);
+              return `
+                <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" data-name="${esc(p.name)}">
+                  <span class="mp-check-mark">${checked ? "✓" : "+"}</span>
+                  <span>${esc(p.name)}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+        <div class="mp-pop-foot">
+          <button type="button" class="text-link-btn js-mp-pick-dept">+ Chọn cả mảng này</button>
+          <button type="button" class="text-link-btn js-mp-clear">Xóa chọn</button>
+        </div>
+      `;
+
+      pop.querySelector(".mp-close-x").addEventListener("click", closeMemberPopover);
+      pop.querySelectorAll(".mp-dept-tab").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          activeDept = btn.dataset.dept;
+          draw();
+        });
+      });
+
+      pop.querySelectorAll(".mp-choice-chip").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const nm = btn.dataset.name;
+          if (selectedSet.has(nm)) selectedSet.delete(nm);
+          else selectedSet.add(nm);
+          onChangeNames(Array.from(selectedSet).join(", "));
+          draw();
+        });
+      });
+
+      pop.querySelector(".js-mp-pick-dept").addEventListener("click", (e) => {
+        e.stopPropagation();
+        list.forEach((p) => selectedSet.add(p.name));
+        onChangeNames(Array.from(selectedSet).join(", "));
+        draw();
+      });
+
+      pop.querySelector(".js-mp-clear").addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectedSet.clear();
+        onChangeNames("");
+        draw();
+      });
+    }
+
+    draw();
+    positionPopover();
+  }
+
   // ---------- 1. OPEN EVENT DOSSIER (#event/<id>/<tab>) — 6 Index Tabs ----------
   function renderEventWorkspace(ctx, eventId, activeTab) {
     const { state, me, esc, formatRangeVN, badgeClass, saveState, pushUndo, showToast, renderApp } = ctx;
@@ -72,11 +343,11 @@
     const eventPartners = state.prPartners.filter((p) => p.eventId === ev.id);
     const canEdit = me.role === "admin" || (me.canEditSheets !== false && !ev.lockedForMembers);
 
-    // Linked tasks respecting strict RBAC
     const linkedTasks = state.tasks.filter((t) => {
       if (t.eventId !== ev.id) return false;
       if (me.role === "admin") return true;
-      return t.owner === me.id || t.support === me.id || (t.audience === "team" && t.team === me.team);
+      const inMulti = Array.isArray(t.assignees) && t.assignees.includes(me.id);
+      return inMulti || t.owner === me.id || t.support === me.id || (t.audience === "team" && t.team === me.team);
     });
 
     const addLabelMap = {
@@ -99,28 +370,27 @@
     if (tab === "overview") {
       tabBody = `
         <div class="dossier-spread-2page">
-          <!-- Left Page: Cover Info, Editable Description & Linked Tasks -->
           <div class="dossier-page dossier-page-left">
             <div class="dossier-clip-tag">TRANG BÌA HỒ SƠ · ${esc(ev.type || "KEY EVENT")}</div>
 
             <div class="dossier-fields-grid">
               <div class="dossier-field-box">
                 <label for="dos-phase">Giai đoạn học kỳ</label>
-                <input id="dos-phase" class="cell-input js-dos-meta" data-field="phase" value="${esc(ev.phase || "")}" placeholder="Nhập giai đoạn..." ${me.role === "admin" ? "" : "disabled"} />
+                <textarea id="dos-phase" class="cell-textarea js-dos-meta" data-field="phase" rows="1" placeholder="Nhập giai đoạn..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.phase || "")}</textarea>
               </div>
               <div class="dossier-field-row2">
                 <div class="dossier-field-box">
-                  <label for="dos-date">Ngày bắt đầu</label>
-                  <input id="dos-date" type="date" class="cell-input js-dos-meta" data-field="date" value="${esc(ev.date || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  <label for="dos-date">Ngày bắt đầu (Chọn lịch)</label>
+                  <input id="dos-date" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="date" value="${esc(ev.date || "")}" ${me.role === "admin" ? "" : "disabled"} />
                 </div>
                 <div class="dossier-field-box">
-                  <label for="dos-end">Ngày kết thúc</label>
-                  <input id="dos-end" type="date" class="cell-input js-dos-meta" data-field="endDate" value="${esc(ev.endDate || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  <label for="dos-end">Ngày kết thúc (Chọn lịch)</label>
+                  <input id="dos-end" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="endDate" value="${esc(ev.endDate || "")}" ${me.role === "admin" ? "" : "disabled"} />
                 </div>
               </div>
               <div class="dossier-field-box">
                 <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện</label>
-                <textarea id="dos-note" class="dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${canEdit ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
+                <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${canEdit ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
               </div>
             </div>
 
@@ -134,7 +404,7 @@
                         (t) => `
                         <div class="dossier-task-chip">
                           <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                          <span style="flex:1;font-weight:700;">${esc(t.title)}</span>
+                          <span style="flex:1;font-weight:700;word-break:break-word;">${esc(t.title)}</span>
                           <span class="badge ${badgeClass(t.status)}">${esc(t.status)}</span>
                         </div>`
                       )
@@ -143,12 +413,10 @@
             </div>
           </div>
 
-          <!-- Center Notebook Binding Spine -->
           <div class="dossier-center-spine" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
 
-          <!-- Right Page: Pixel Sticky Note + 5 Module Summary Cards -->
           <div class="dossier-page dossier-page-right">
             <div class="dossier-pixel-sticky">
               <div class="dossier-sticky-pin" aria-hidden="true"></div>
@@ -199,40 +467,52 @@
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-scroll">
-            <table class="sheet-table">
+            <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th style="width:135px;">Khung giờ</th>
-                  <th>Hoạt động chính</th>
-                  <th style="width:105px;">Mảng</th>
-                  <th style="width:165px;">Phụ trách</th>
-                  <th style="width:140px;">Trạng thái</th>
-                  <th>Ghi chú vận hành</th>
+                  <th style="width:205px;">Khung giờ (Chọn giờ)</th>
+                  <th style="min-width:210px;">Hoạt động chính</th>
+                  <th style="width:118px;">Mảng</th>
+                  <th style="width:195px;">Phụ trách (Chọn tên)</th>
+                  <th style="width:152px;">Trạng thái</th>
+                  <th style="min-width:170px;">Ghi chú vận hành</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
                 ${wb.timeline
-                  .map(
-                    (row, idx) => `
-                    <tr>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="time" value="${esc(row.time)}" placeholder="08:00 – 08:30" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" placeholder="Nhập hoạt động..." ${canEdit ? "" : "disabled"} /></td>
-                      <td>
-                        <select class="cell-select js-tl-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                          ${["Event", "HR", "PR", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
-                        </select>
-                      </td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" placeholder="Tên người trực" ${canEdit ? "" : "disabled"} /></td>
-                      <td>
-                        <select class="cell-select js-tl-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
-                          ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
-                        </select>
-                      </td>
-                      <td><input class="cell-input js-tl-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
-                      ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-tl" data-idx="${idx}" title="Xóa dòng" aria-label="Xóa dòng">${ICONS.close}</button></td>` : ""}
-                    </tr>`
-                  )
+                  .map((row, idx) => {
+                    const tr = parseTimeSlotRange(row.time);
+                    const deptDefault = ["Event", "HR", "PR"].includes(row.team) ? row.team : "Event";
+                    return `
+                      <tr>
+                        <td>
+                          <div class="time-slot-widget">
+                            <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="start" value="${esc(tr.start)}" title="Giờ bắt đầu" ${canEdit ? "" : "disabled"} />
+                            <span class="time-sep">–</span>
+                            <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="end" value="${esc(tr.end)}" title="Giờ kết thúc" ${canEdit ? "" : "disabled"} />
+                          </div>
+                        </td>
+                        <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="item" rows="1" placeholder="Nhập hoạt động..." ${canEdit ? "" : "disabled"}>${esc(row.item)}</textarea></td>
+                        <td>
+                          <select class="cell-select ${teamSelectTone(row.team)} js-tl-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
+                            ${["Event", "HR", "PR", "Marcom", "Chung"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                          </select>
+                        </td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="tl" data-idx="${idx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                          </button>
+                        </td>
+                        <td>
+                          <select class="cell-select ${statusSelectTone(row.status)} js-tl-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
+                            ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                          </select>
+                        </td>
+                        <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-tl" data-idx="${idx}" title="Xóa dòng" aria-label="Xóa dòng">${ICONS.close}</button></td>` : ""}
+                      </tr>`;
+                  })
                   .join("")}
               </tbody>
             </table>
@@ -248,17 +528,17 @@
             <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
           </div>
           <div class="sheet-scroll">
-            <table class="sheet-table">
+            <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th>Khoản mục chi</th>
-                  <th style="width:120px;">Nhóm</th>
+                  <th style="min-width:190px;">Khoản mục chi</th>
+                  <th style="width:128px;">Nhóm</th>
                   <th style="width:68px;">SL</th>
                   <th style="width:125px;">Đơn giá (đ)</th>
                   <th style="width:130px;">Thành tiền</th>
                   <th style="width:125px;">Thực chi (đ)</th>
-                  <th style="width:130px;">Trạng thái</th>
-                  <th>Ghi chú</th>
+                  <th style="width:145px;">Trạng thái</th>
+                  <th style="min-width:160px;">Ghi chú</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -268,7 +548,7 @@
                     const line = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
                     return `
                       <tr>
-                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="item" value="${esc(row.item)}" placeholder="Tên khoản mục..." ${canEdit ? "" : "disabled"} /></td>
+                        <td><textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="item" rows="1" placeholder="Tên khoản mục..." ${canEdit ? "" : "disabled"}>${esc(row.item)}</textarea></td>
                         <td>
                           <select class="cell-select js-bg-cell" data-idx="${idx}" data-field="category" ${canEdit ? "" : "disabled"}>
                             ${["Hậu cần", "In ấn", "Quà tặng", "Giải thưởng", "Truyền thông", "Dự phòng", "Khác"].map((c) => `<option value="${c}" ${row.category === c ? "selected" : ""}>${c}</option>`).join("")}
@@ -279,11 +559,11 @@
                         <td style="padding-left:12px;"><strong class="js-bg-line-total" data-idx="${idx}">${formatVnd(line)}</strong></td>
                         <td><input type="number" min="0" step="1000" class="cell-input js-bg-cell" data-idx="${idx}" data-field="actual" value="${esc(row.actual)}" ${canEdit ? "" : "disabled"} /></td>
                         <td>
-                          <select class="cell-select js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
+                          <select class="cell-select ${statusSelectTone(row.status)} js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                             ${["Chờ duyệt", "Đã duyệt", "Đã tạm ứng", "Đã quyết toán", "Dự phòng"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                           </select>
                         </td>
-                        <td><input class="cell-input js-bg-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
+                        <td><textarea class="cell-textarea js-bg-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
                         ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-bg" data-idx="${idx}" title="Xóa khoản mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
                       </tr>`;
                   })
@@ -297,15 +577,15 @@
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-scroll">
-            <table class="sheet-table">
+            <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
-                  <th>Tình huống rủi ro</th>
-                  <th style="width:112px;">Mức độ</th>
-                  <th>Cách phòng ngừa</th>
-                  <th>Phương án dự phòng (Plan B)</th>
-                  <th style="width:150px;">Người trực</th>
-                  <th style="width:135px;">Trạng thái</th>
+                  <th style="min-width:185px;">Tình huống rủi ro</th>
+                  <th style="width:120px;">Mức độ</th>
+                  <th style="min-width:190px;">Cách phòng ngừa</th>
+                  <th style="min-width:195px;">Phương án dự phòng (Plan B)</th>
+                  <th style="width:185px;">Người trực (Chọn tên)</th>
+                  <th style="width:148px;">Trạng thái</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
@@ -314,17 +594,21 @@
                   .map(
                     (row, idx) => `
                     <tr>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="risk" value="${esc(row.risk)}" placeholder="Mô tả rủi ro..." ${canEdit ? "" : "disabled"} /></td>
+                      <td><textarea class="cell-textarea js-rk-cell" data-idx="${idx}" data-field="risk" rows="1" placeholder="Mô tả rủi ro..." ${canEdit ? "" : "disabled"}>${esc(row.risk)}</textarea></td>
                       <td>
-                        <select class="cell-select js-rk-cell" data-idx="${idx}" data-field="level" ${canEdit ? "" : "disabled"}>
+                        <select class="cell-select ${statusSelectTone(row.level)} js-rk-cell" data-idx="${idx}" data-field="level" ${canEdit ? "" : "disabled"}>
                           ${["Cao", "Trung bình", "Thấp"].map((lv) => `<option value="${lv}" ${row.level === lv ? "selected" : ""}>${lv}</option>`).join("")}
                         </select>
                       </td>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="prevention" value="${esc(row.prevention)}" placeholder="Chuẩn bị trước..." ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="planB" value="${esc(row.planB)}" placeholder="Xử lý khi xảy ra..." ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-rk-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" ${canEdit ? "" : "disabled"} /></td>
+                      <td><textarea class="cell-textarea js-rk-cell" data-idx="${idx}" data-field="prevention" rows="1" placeholder="Chuẩn bị trước..." ${canEdit ? "" : "disabled"}>${esc(row.prevention)}</textarea></td>
+                      <td><textarea class="cell-textarea js-rk-cell" data-idx="${idx}" data-field="planB" rows="1" placeholder="Xử lý khi xảy ra..." ${canEdit ? "" : "disabled"}>${esc(row.planB)}</textarea></td>
                       <td>
-                        <select class="cell-select js-rk-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
+                        <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="rk" data-idx="${idx}" data-dept="Event" ${canEdit ? "" : "disabled"}>
+                          ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                        </button>
+                      </td>
+                      <td>
+                        <select class="cell-select ${statusSelectTone(row.status)} js-rk-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
                           ${["Đang theo dõi", "Đã kiểm soát", "Đang xảy ra"].map((s) => `<option value="${s}" ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}
                         </select>
                       </td>
@@ -338,43 +622,47 @@
         </div>
       `;
     } else if (tab === "checklist") {
-      const ckPct = ckTotal ? Math.round((ckDone / ckTotal) * 100) : 0;
       tabBody = `
         <div class="sheet-card">
           <div class="sheet-totals strip-green">
             <span>Tiến độ chuẩn bị: <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></span>
           </div>
           <div class="sheet-scroll">
-            <table class="sheet-table">
+            <table class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
                   <th style="width:52px;text-align:center;">Xong</th>
-                  <th>Đầu việc chuẩn bị</th>
-                  <th style="width:105px;">Mảng</th>
-                  <th style="width:160px;">Phụ trách</th>
-                  <th style="width:132px;">Hạn chót</th>
-                  <th>Ghi chú</th>
+                  <th style="min-width:215px;">Đầu việc chuẩn bị</th>
+                  <th style="width:118px;">Mảng</th>
+                  <th style="width:195px;">Phụ trách (Chọn tên)</th>
+                  <th style="width:148px;">Hạn chót (Lịch)</th>
+                  <th style="min-width:165px;">Ghi chú</th>
                   ${canEdit ? `<th style="width:38px;"></th>` : ""}
                 </tr>
               </thead>
               <tbody>
                 ${wb.checklist
-                  .map(
-                    (row, idx) => `
-                    <tr>
-                      <td class="tick-cell"><input type="checkbox" class="tick-box js-ck-toggle" data-idx="${idx}" ${row.done ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="title" value="${esc(row.title)}" style="${row.done ? "text-decoration:line-through;opacity:0.55;" : ""}" ${canEdit ? "" : "disabled"} /></td>
-                      <td>
-                        <select class="cell-select js-ck-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                          ${["Event", "HR", "PR", "Marcom"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
-                        </select>
-                      </td>
-                      <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="owner" value="${esc(row.owner)}" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input type="date" class="cell-input js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
-                      <td><input class="cell-input js-ck-cell" data-idx="${idx}" data-field="note" value="${esc(row.note)}" placeholder="—" ${canEdit ? "" : "disabled"} /></td>
-                      ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
-                    </tr>`
-                  )
+                  .map((row, idx) => {
+                    const deptDefault = ["Event", "HR", "PR"].includes(row.team) ? row.team : "Event";
+                    return `
+                      <tr class="${row.done ? "row-is-done" : ""}">
+                        <td class="tick-cell"><input type="checkbox" class="tick-box js-ck-toggle" data-idx="${idx}" ${row.done ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>
+                        <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="title" rows="1" style="${row.done ? "text-decoration:line-through;opacity:0.6;" : ""}" ${canEdit ? "" : "disabled"}>${esc(row.title)}</textarea></td>
+                        <td>
+                          <select class="cell-select ${teamSelectTone(row.team)} js-ck-cell" data-idx="${idx}" data-field="team" ${canEdit ? "" : "disabled"}>
+                            ${["Event", "HR", "PR", "Marcom"].map((t) => `<option value="${t}" ${row.team === t ? "selected" : ""}>${t}</option>`).join("")}
+                          </select>
+                        </td>
+                        <td>
+                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="ck" data-idx="${idx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
+                            ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
+                          </button>
+                        </td>
+                        <td><input type="date" class="cell-input date-pick-inp js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
+                        <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
+                        ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
+                      </tr>`;
+                  })
                   .join("")}
               </tbody>
             </table>
@@ -388,16 +676,16 @@
             eventPartners.length === 0
               ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK hoặc Mentor cho sự kiện này</span></div>`
               : `<div class="sheet-scroll">
-                  <table class="sheet-table">
+                  <table class="sheet-table sheet-wrap-table">
                     <thead>
                       <tr>
                         <th>Họ tên / Đơn vị</th>
                         <th>Vai trò</th>
                         <th>Tổ chức</th>
                         <th>Liên hệ</th>
-                        <th style="width:152px;">Trạng thái mời</th>
-                        <th>PR phụ trách</th>
-                        <th>Ghi chú</th>
+                        <th style="width:160px;">Trạng thái mời</th>
+                        <th style="width:180px;">PR phụ trách</th>
+                        <th style="min-width:160px;">Ghi chú</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -408,14 +696,18 @@
                             <td><strong>${esc(p.name)}</strong></td>
                             <td><span class="badge badge-red">${esc(p.role)}</span></td>
                             <td>${esc(p.org)}</td>
-                            <td>${esc(p.contact)}</td>
+                            <td style="word-break:break-all;">${esc(p.contact)}</td>
                             <td>
-                              <select class="cell-select js-ev-partner-status" data-id="${esc(p.id)}" ${canEdit ? "" : "disabled"}>
-                                ${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+                              <select class="cell-select ${statusSelectTone(p.status)} js-ev-partner-status" data-id="${esc(p.id)}" ${canEdit ? "" : "disabled"}>
+                                ${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${s}</option>`).join("")}
                               </select>
                             </td>
-                            <td>${esc(p.prOwner)}</td>
-                            <td>${esc(p.note)}</td>
+                            <td>
+                              <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="pr" data-pid="${esc(p.id)}" data-dept="PR" ${canEdit ? "" : "disabled"}>
+                                ${renderAssigneeTriggerChips(esc, state, p.prOwner, !canEdit)}
+                              </button>
+                            </td>
+                            <td style="white-space:pre-wrap;word-break:break-word;">${esc(p.note)}</td>
                           </tr>`
                         )
                         .join("")}
@@ -430,7 +722,6 @@
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
       <section class="open-dossier-shell" aria-label="Sổ Hồ Sơ Sự Kiện">
-        <!-- Dossier Top Header -->
         <div class="open-dossier-header">
           <div class="dossier-head-left">
             <a href="#events" class="btn btn-subtle btn-sm">
@@ -448,7 +739,7 @@
           <div class="dossier-head-right">
             ${
               canEdit
-                ? `<select id="dossier-status-select" class="select-clean" aria-label="Đổi trạng thái sự kiện">
+                ? `<select id="dossier-status-select" class="select-clean ${statusSelectTone(ev.status)}" aria-label="Đổi trạng thái sự kiện">
                      ${EVENT_STATUSES.map((st) => `<option value="${esc(st)}" ${ev.status === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
                    </select>`
                 : `<span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>`
@@ -462,7 +753,6 @@
           </div>
         </div>
 
-        <!-- 6 Horizontal Index Tabs inside the Open Event Dossier -->
         <div class="dossier-index-bar">
           <nav class="folder-tab-strip" style="margin-top:0;" aria-label="6 phân hệ trong Sổ Hồ Sơ">
             <a href="#event/${esc(ev.id)}/overview" class="diecut-tab tab-c-yellow ${tab === "overview" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">1. Tổng quan</a>
@@ -489,6 +779,58 @@
       </section>
     `;
 
+    bindAutoGrowTextareas(appEl);
+
+    // Bind Inline Multi-Member Picker Buttons across Timeline, Risks, Checklist & Guests!
+    appEl.querySelectorAll(".js-mp-trigger").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const kind = btn.dataset.kind;
+        const idx = Number(btn.dataset.idx);
+        const dept = btn.dataset.dept || "Event";
+
+        if (kind === "tl") {
+          openInlineMemberPopover(btn, state, esc, dept, wb.timeline[idx].owner, (nextVal) => {
+            wb.timeline[idx].owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            saveState("Đã cập nhật người phụ trách Timeline");
+          });
+        } else if (kind === "rk") {
+          openInlineMemberPopover(btn, state, esc, dept, wb.risks[idx].owner, (nextVal) => {
+            wb.risks[idx].owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            saveState("Đã cập nhật người trực Rủi ro");
+          });
+        } else if (kind === "ck") {
+          openInlineMemberPopover(btn, state, esc, dept, wb.checklist[idx].owner, (nextVal) => {
+            wb.checklist[idx].owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            saveState("Đã cập nhật phụ trách Checklist");
+          });
+        } else if (kind === "pr") {
+          const pObj = state.prPartners.find((p) => p.id === btn.dataset.pid);
+          if (!pObj) return;
+          openInlineMemberPopover(btn, state, esc, "PR", pObj.prOwner, (nextVal) => {
+            pObj.prOwner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            saveState("Đã cập nhật PR phụ trách");
+          });
+        }
+      });
+    });
+
+    // Bind Dual Time-Slot Pickers (`Khung giờ`) in Timeline!
+    appEl.querySelectorAll(".js-tl-time").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const idx = Number(inp.dataset.idx);
+        const rowTr = inp.closest(".time-slot-widget");
+        const sVal = rowTr.querySelector('[data-part="start"]').value;
+        const eVal = rowTr.querySelector('[data-part="end"]').value;
+        wb.timeline[idx].time = sVal && eVal ? `${sVal} – ${eVal}` : sVal || eVal || "";
+        saveState("Đã lưu khung giờ Timeline");
+      });
+    });
+
     const statusSel = document.getElementById("dossier-status-select");
     if (statusSel) {
       statusSel.addEventListener("change", () => {
@@ -508,7 +850,18 @@
 
     appEl.querySelectorAll(".js-tl-cell").forEach((el) => {
       el.addEventListener("change", () => {
-        wb.timeline[Number(el.dataset.idx)][el.dataset.field] = el.value;
+        const idx = Number(el.dataset.idx);
+        const f = el.dataset.field;
+        wb.timeline[idx][f] = el.value;
+        if (el.tagName === "SELECT") {
+          applyLiveSelectTone(el, f === "team");
+          if (f === "team") {
+            const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
+            if (mpBtn) {
+              mpBtn.dataset.dept = ["Event", "HR", "PR"].includes(el.value) ? el.value : "Event";
+            }
+          }
+        }
         saveState("Đã lưu mốc Timeline");
       });
     });
@@ -522,10 +875,11 @@
     });
 
     appEl.querySelectorAll(".js-bg-cell").forEach((el) => {
-      el.addEventListener("input", () => {
+      const handler = () => {
         const idx = Number(el.dataset.idx);
         const f = el.dataset.field;
         wb.budget[idx][f] = f === "qty" || f === "unitPrice" || f === "actual" ? Number(el.value) || 0 : el.value;
+        if (el.tagName === "SELECT" && f === "status") applyLiveSelectTone(el, false);
         saveState();
         const line = (Number(wb.budget[idx].qty) || 0) * (Number(wb.budget[idx].unitPrice) || 0);
         const lineEl = appEl.querySelector(`.js-bg-line-total[data-idx="${idx}"]`);
@@ -535,7 +889,9 @@
         document.getElementById("budget-total-est").textContent = formatVnd(tEst);
         document.getElementById("budget-total-act").textContent = formatVnd(tAct);
         document.getElementById("budget-total-diff").textContent = formatVnd(tEst - tAct);
-      });
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
     });
     appEl.querySelectorAll(".js-del-bg").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -549,6 +905,7 @@
     appEl.querySelectorAll(".js-rk-cell").forEach((el) => {
       el.addEventListener("change", () => {
         wb.risks[Number(el.dataset.idx)][el.dataset.field] = el.value;
+        if (el.tagName === "SELECT") applyLiveSelectTone(el, false);
         saveState("Đã lưu bảng rủi ro");
       });
     });
@@ -571,7 +928,16 @@
     });
     appEl.querySelectorAll(".js-ck-cell").forEach((el) => {
       el.addEventListener("change", () => {
-        wb.checklist[Number(el.dataset.idx)][el.dataset.field] = el.value;
+        const idx = Number(el.dataset.idx);
+        const f = el.dataset.field;
+        wb.checklist[idx][f] = el.value;
+        if (el.tagName === "SELECT" && f === "team") {
+          applyLiveSelectTone(el, true);
+          const mpBtn = el.closest("tr").querySelector(".js-mp-trigger");
+          if (mpBtn) {
+            mpBtn.dataset.dept = ["Event", "HR", "PR"].includes(el.value) ? el.value : "Event";
+          }
+        }
         saveState("Đã lưu Checklist");
       });
     });
@@ -589,6 +955,7 @@
         const found = state.prPartners.find((p) => p.id === sel.dataset.id);
         if (found) {
           found.status = sel.value;
+          applyLiveSelectTone(sel, false);
           saveState("Đã cập nhật trạng thái khách mời");
         }
       });
@@ -601,14 +968,14 @@
           openPrPartnerModal(ctx, null, ev.id);
           return;
         }
-        if (tab === "timeline") wb.timeline.push({ id: `tl-${Date.now()}`, time: "", item: "", team: "Event", owner: "", status: "Chưa bắt đầu", note: "" });
+        if (tab === "timeline") wb.timeline.push({ id: `tl-${Date.now()}`, time: "08:00 – 08:30", item: "", team: "Event", owner: "", status: "Chưa bắt đầu", note: "" });
         else if (tab === "budget") wb.budget.push({ id: `bg-${Date.now()}`, item: "", category: "Hậu cần", qty: 1, unitPrice: 0, actual: 0, status: "Chờ duyệt", note: "" });
         else if (tab === "risks") wb.risks.push({ id: `rk-${Date.now()}`, risk: "", level: "Trung bình", prevention: "", planB: "", owner: "", status: "Đang theo dõi" });
         else if (tab === "checklist") wb.checklist.push({ id: `ck-${Date.now()}`, done: false, title: "", team: "Event", owner: "", due: ev.date || "", note: "" });
         saveState("Đã thêm dòng mới");
         renderApp();
-        const inputs = document.querySelectorAll("#app tbody tr:last-child input.cell-input");
-        if (inputs[0]) inputs[0].focus();
+        const textareas = document.querySelectorAll("#app tbody tr:last-child textarea.cell-textarea");
+        if (textareas[0]) textareas[0].focus();
       });
     }
 
@@ -626,7 +993,7 @@
     ctx.bindActionButtons(me);
   }
 
-  // ---------- 2. HR KEEPTRACK SHEET (117 Members) ----------
+  // ---------- 2. HR KEEPTRACK SHEET (117 Members, Auto-Wrapping Notes) ----------
   const hrFilter = { query: "", ban: "all", gen: "all", onlyMissingCol: "all" };
 
   function renderHrKeepTrackPanel(ctx, mountEl) {
@@ -683,45 +1050,41 @@
       return roster.filter((m) => {
         if (hrFilter.ban !== "all" && m.ban !== hrFilter.ban) return false;
         if (hrFilter.gen !== "all" && String(m.gen) !== hrFilter.gen) return false;
-        if (hrFilter.onlyMissingCol !== "all" && tracker.checks[m.id] && tracker.checks[m.id][hrFilter.onlyMissingCol]) return false;
-        if (q && ![m.name, m.mssv, m.email, m.ban, m.mang].map(normText).join(" ").includes(q)) return false;
+        if (hrFilter.onlyMissingCol !== "all") {
+          const done = tracker.checks[m.id] && tracker.checks[m.id][hrFilter.onlyMissingCol];
+          if (done) return false;
+        }
+        if (q) {
+          const hay = [m.name, m.mssv, m.email, m.ban, m.mang].map(normText).join(" ");
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
     }
 
     function renderGrid() {
       const filtered = getFiltered();
-      const hasActiveFilter = hrFilter.query || hrFilter.ban !== "all" || hrFilter.gen !== "all" || hrFilter.onlyMissingCol !== "all";
-      document.getElementById("hr-kt-summary").innerHTML =
-        `<span>Đang hiện: <strong>${filtered.length}/${roster.length}</strong></span>` +
-        cols
-          .map((c) => {
-            const done = filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][c.id]).length;
-            const pct = filtered.length ? Math.round((done / filtered.length) * 100) : 0;
-            return `<span>${esc(c.label)}: <strong>${pct}%</strong></span>`;
-          })
-          .join("") +
-        (hasActiveFilter ? `<button type="button" id="hr-reset-filters" class="text-link-btn" style="margin-left:auto;">Xóa bộ lọc</button>` : "");
-
-      const resetFilterBtn = document.getElementById("hr-reset-filters");
-      if (resetFilterBtn) {
-        resetFilterBtn.addEventListener("click", () => {
-          hrFilter.query = "";
-          hrFilter.ban = "all";
-          hrFilter.gen = "all";
-          hrFilter.onlyMissingCol = "all";
-          renderHrKeepTrackPanel(ctx, mountEl);
-        });
-      }
-
+      const summaryEl = document.getElementById("hr-kt-summary");
       const wrapEl = document.getElementById("hr-kt-table-wrap");
+
+      const firstCol = cols[0];
+      const doneFirst = firstCol
+        ? filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][firstCol.id]).length
+        : 0;
+
+      summaryEl.innerHTML = `
+        <span>Đang hiển thị: <strong>${filtered.length}/${roster.length}</strong> thành viên</span>
+        ${firstCol ? `<span>${esc(firstCol.label)}: <strong>${doneFirst}/${filtered.length}</strong> đã tick</span>` : ""}
+        ${hrReadOnly ? `<span class="badge badge-neutral">${ICONS.lock}<span>Chỉ xem</span></span>` : ""}
+      `;
+
       wrapEl.innerHTML = `
-        <table class="sheet-table">
+        <table class="sheet-table sheet-wrap-table">
           <thead>
             <tr>
-              <th class="sheet-sticky-col" style="min-width:205px;">Thành viên</th>
-              <th style="width:125px;">Ban · Mảng</th>
-              <th style="width:60px;">Gen</th>
+              <th class="sheet-sticky-col" style="min-width:190px;">Thành viên</th>
+              <th style="width:135px;">Ban · Mảng</th>
+              <th style="width:62px;">Gen</th>
               ${cols
                 .map((c) => {
                   const done = filtered.filter((m) => tracker.checks[m.id] && tracker.checks[m.id][c.id]).length;
@@ -732,13 +1095,13 @@
                       : c.locked
                       ? `<span style="margin-left:4px;vertical-align:middle;opacity:0.65;" title="Cột đã khóa">${ICONS.lock}</span>`
                       : "";
-                  return `<th style="text-align:center;min-width:130px;">
-                    <div>${esc(c.label)}${lockControl}</div>
+                  return `<th style="text-align:center;min-width:135px;">
+                    <div style="white-space:normal;line-height:1.3;">${esc(c.label)}${lockControl}</div>
                     <span class="col-pct">${done}/${filtered.length} (${pct}%)</span>
                   </th>`;
                 })
                 .join("")}
-              <th style="min-width:160px;">Ghi chú</th>
+              <th style="min-width:185px;">Ghi chú</th>
             </tr>
           </thead>
           <tbody>
@@ -746,13 +1109,21 @@
               .map((m) => {
                 const rowChecks = tracker.checks[m.id] || {};
                 const noteVal = (tracker.notes && tracker.notes[m.id]) || "";
+                const banCls =
+                  m.ban === "Operation"
+                    ? "badge-green"
+                    : m.ban === "Developer"
+                    ? "badge-blue"
+                    : m.ban === "Marcom"
+                    ? "badge-red"
+                    : "badge-yellow";
                 return `
                   <tr>
                     <td class="sheet-sticky-col">
                       <div style="font-weight:700;">${esc(m.name)}</div>
                       <div style="font-size:11.5px;color:var(--ink-muted);">${esc(m.mssv || m.id)}</div>
                     </td>
-                    <td><span class="badge badge-neutral">${esc(m.ban || "CLB")}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
+                    <td><span class="badge ${banCls}">${esc(m.ban || "CLB")}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
                     <td>G${esc(m.gen)}</td>
                     ${cols
                       .map((c) => {
@@ -762,13 +1133,15 @@
                         </td>`;
                       })
                       .join("")}
-                    <td><input class="cell-input js-hr-note" data-mid="${esc(m.id)}" value="${esc(noteVal)}" placeholder="—" ${hrReadOnly ? "disabled" : ""} /></td>
+                    <td><textarea class="cell-textarea js-hr-note" data-mid="${esc(m.id)}" rows="1" placeholder="—" ${hrReadOnly ? "disabled" : ""}>${esc(noteVal)}</textarea></td>
                   </tr>`;
               })
               .join("")}
           </tbody>
         </table>
       `;
+
+      bindAutoGrowTextareas(wrapEl);
 
       wrapEl.querySelectorAll(".js-hr-col-lock").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -840,7 +1213,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label for="f-col-date">Ngày mốc</label>
+                  <label for="f-col-date">Ngày mốc (Chọn lịch)</label>
                   <input id="f-col-date" type="date" />
                 </div>
               </div>
@@ -849,12 +1222,13 @@
           `,
           "Tạo cột",
           (mForm, mDialog) => {
+            bindAutoGrowTextareas(mForm);
             mForm.onsubmit = (e) => {
               e.preventDefault();
               const label = document.getElementById("f-col-label").value.trim();
               if (!label) {
                 const err = document.getElementById("form-error");
-                err.textContent = "Chưa có tên cột: Hãy nhập tên hoạt động cần theo dõi (VD: Cmt bài Hackathon).";
+                err.textContent = "Chưa có tên cột: Hãy nhập tên hoạt động cần theo dõi.";
                 err.classList.remove("hidden");
                 document.getElementById("f-col-label").focus();
                 return;
@@ -892,7 +1266,7 @@
     renderGrid();
   }
 
-  // ---------- 3. PR PARTNERS SHEET ----------
+  // ---------- 3. PR PARTNERS SHEET (With PR Multi-Member Picker & Color-Coded Statuses) ----------
   const prFilter = { eventId: "all", role: "all" };
 
   function openPrPartnerModal(ctx, partnerId, defaultEventId) {
@@ -909,6 +1283,14 @@
       prOwner: "Nguyễn Anh Kiệt",
       note: "",
     };
+
+    const prPeople = state.people.filter((m) => m.team === "PR" || m.role === "admin");
+    const initOwners = new Set(
+      String(p.prOwner || "")
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+    );
 
     openModal(
       existing ? "Cập nhật khách mời / đối tác" : "Thêm BGK · Mentor · Khách mời",
@@ -938,14 +1320,23 @@
               <input id="f-pr-contact" value="${esc(p.contact)}" placeholder="email@domain.com" />
             </div>
           </div>
-          <div class="form-two-col">
-            <div class="field">
-              <label for="f-pr-status">Trạng thái mời</label>
-              <select id="f-pr-status">${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
-            </div>
-            <div class="field">
-              <label for="f-pr-owner">PR phụ trách</label>
-              <input id="f-pr-owner" value="${esc(p.prOwner)}" />
+          <div class="field">
+            <label for="f-pr-status">Trạng thái mời</label>
+            <select id="f-pr-status">${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+          </div>
+          <div class="field">
+            <label>PR phụ trách (Bấm chọn nhanh thành viên PR / Trưởng ban — chọn được nhiều người)</label>
+            <div class="mp-modal-chips" id="f-pr-owner-chips">
+              ${prPeople
+                .map((m) => {
+                  const picked = initOwners.has(m.name);
+                  const tone = m.role === "admin" ? "tone-tm-yellow" : "tone-tm-red";
+                  return `<button type="button" class="mp-choice-chip ${tone} ${picked ? "is-picked" : ""} js-pr-pick" data-name="${esc(m.name)}">
+                    <span class="mp-check-mark">${picked ? "✓" : "+"}</span>
+                    <span>${esc(m.name)}</span>
+                  </button>`;
+                })
+                .join("")}
             </div>
           </div>
           <div class="field">
@@ -957,6 +1348,16 @@
       `,
       "Lưu đối tác",
       (mForm, mDialog) => {
+        mForm.querySelectorAll(".js-pr-pick").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nm = btn.dataset.name;
+            if (initOwners.has(nm)) initOwners.delete(nm);
+            else initOwners.add(nm);
+            btn.classList.toggle("is-picked", initOwners.has(nm));
+            btn.querySelector(".mp-check-mark").textContent = initOwners.has(nm) ? "✓" : "+";
+          });
+        });
+
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const name = document.getElementById("f-pr-name").value.trim();
@@ -975,7 +1376,7 @@
             org: document.getElementById("f-pr-org").value.trim(),
             contact: document.getElementById("f-pr-contact").value.trim(),
             status: document.getElementById("f-pr-status").value,
-            prOwner: document.getElementById("f-pr-owner").value.trim(),
+            prOwner: Array.from(initOwners).join(", "),
             note: document.getElementById("f-pr-note").value.trim(),
           };
           if (existing) Object.assign(existing, payload);
@@ -1020,17 +1421,17 @@
 
       <div class="sheet-card">
         <div class="sheet-scroll">
-          <table class="sheet-table">
+          <table class="sheet-table sheet-wrap-table">
             <thead>
               <tr>
-                <th>Sự kiện</th>
-                <th>Họ tên / Đơn vị</th>
+                <th style="min-width:155px;">Sự kiện</th>
+                <th style="min-width:165px;">Họ tên / Đơn vị</th>
                 <th>Vai trò</th>
-                <th>Tổ chức</th>
+                <th style="min-width:150px;">Tổ chức</th>
                 <th>Liên hệ</th>
-                <th style="width:152px;">Trạng thái mời</th>
-                <th>PR phụ trách</th>
-                <th>Ghi chú</th>
+                <th style="width:158px;">Trạng thái mời</th>
+                <th style="width:185px;">PR phụ trách (Chọn)</th>
+                <th style="min-width:170px;">Ghi chú</th>
                 ${!prReadOnly ? `<th style="width:68px;"></th>` : ""}
               </tr>
             </thead>
@@ -1044,14 +1445,18 @@
                       <td><strong>${esc(p.name)}</strong></td>
                       <td><span class="badge badge-red">${esc(p.role)}</span></td>
                       <td>${esc(p.org)}</td>
-                      <td>${esc(p.contact)}</td>
+                      <td style="word-break:break-all;">${esc(p.contact)}</td>
                       <td>
-                        <select class="cell-select js-pr-st" data-id="${esc(p.id)}" ${prReadOnly ? "disabled" : ""}>
+                        <select class="cell-select ${statusSelectTone(p.status)} js-pr-st" data-id="${esc(p.id)}" ${prReadOnly ? "disabled" : ""}>
                           ${PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
                         </select>
                       </td>
-                      <td>${esc(p.prOwner)}</td>
-                      <td>${esc(p.note)}</td>
+                      <td>
+                        <button type="button" class="mp-trigger-btn js-pr-mp" data-id="${esc(p.id)}" ${prReadOnly ? "disabled" : ""}>
+                          ${renderAssigneeTriggerChips(esc, state, p.prOwner, prReadOnly)}
+                        </button>
+                      </td>
+                      <td style="white-space:pre-wrap;word-break:break-word;">${esc(p.note)}</td>
                       ${
                         !prReadOnly
                           ? `<td class="row-del-cell">
@@ -1080,8 +1485,21 @@
         const item = state.prPartners.find((p) => p.id === sel.dataset.id);
         if (item) {
           item.status = sel.value;
+          applyLiveSelectTone(sel, false);
           saveState(`Đã lưu trạng thái "${item.name}"`);
         }
+      });
+    });
+    mountEl.querySelectorAll(".js-pr-mp").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const item = state.prPartners.find((p) => p.id === btn.dataset.id);
+        if (!item) return;
+        openInlineMemberPopover(btn, state, esc, "PR", item.prOwner, (nextVal) => {
+          item.prOwner = nextVal;
+          btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+          saveState(`Đã cập nhật PR phụ trách "${item.name}"`);
+        });
       });
     });
     mountEl.querySelectorAll(".js-pr-edit").forEach((btn) => btn.addEventListener("click", () => openPrPartnerModal(ctx, btn.dataset.id)));
@@ -1103,7 +1521,7 @@
     });
   }
 
-  // ---------- 4. PR MEETING MINUTES (Consolidated Controls: Lock Inside Edit Modal!) ----------
+  // ---------- 4. PR MEETING MINUTES (With Member Chip Pickers & Calendar Date!) ----------
   function openMeetingModal(ctx, meetingId) {
     const { state, me, esc, saveState, pushUndo, openModal, renderApp } = ctx;
     const existing = meetingId ? state.meetings.find((m) => m.id === meetingId) : null;
@@ -1112,7 +1530,7 @@
       title: "",
       scope: "Ban Operation",
       recorder: me.name,
-      attendees: "",
+      attendees: "Cả Ban Operation Gen 6",
       summary: "",
       decisions: "",
       postReport: "",
@@ -1120,6 +1538,7 @@
       actionItems: [],
     };
     const actionText = (mt.actionItems || []).map((a) => a.text).join("\n");
+    const prRecorders = state.people.filter((p) => p.team === "PR" || p.role === "admin");
 
     openModal(
       existing ? "Biên bản họp CLB" : "Ghi biên bản họp mới",
@@ -1131,7 +1550,7 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-mt-date">Ngày họp</label>
+              <label for="f-mt-date">Ngày họp (Chọn lịch)</label>
               <input id="f-mt-date" type="date" value="${esc(mt.date)}" />
             </div>
             <div class="field">
@@ -1143,8 +1562,10 @@
           </div>
           <div class="form-two-col">
             <div class="field">
-              <label for="f-mt-recorder">Thư ký PR</label>
-              <input id="f-mt-recorder" value="${esc(mt.recorder)}" />
+              <label for="f-mt-recorder">Thư ký PR (Chọn tên)</label>
+              <select id="f-mt-recorder">
+                ${prRecorders.map((p) => `<option value="${esc(p.name)}" ${mt.recorder === p.name ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+              </select>
             </div>
             <div class="field">
               <label for="f-mt-att">Thành phần tham dự</label>
@@ -1180,6 +1601,7 @@
       `,
       "Lưu biên bản",
       (mForm, mDialog) => {
+        bindAutoGrowTextareas(mForm);
         mForm.onsubmit = (e) => {
           e.preventDefault();
           const title = document.getElementById("f-mt-title").value.trim();
@@ -1201,7 +1623,7 @@
             title,
             date: document.getElementById("f-mt-date").value,
             scope: document.getElementById("f-mt-scope").value,
-            recorder: document.getElementById("f-mt-recorder").value.trim(),
+            recorder: document.getElementById("f-mt-recorder").value,
             attendees: document.getElementById("f-mt-att").value.trim(),
             summary: document.getElementById("f-mt-summary").value.trim(),
             decisions: document.getElementById("f-mt-dec").value.trim(),
@@ -1263,8 +1685,8 @@
                 </div>
 
                 <div class="meeting-cols">
-                  <div class="meeting-note-box"><strong style="display:block;margin-bottom:4px;font-size:12px;color:var(--ink-secondary);">Tóm tắt</strong>${esc(mt.summary)}</div>
-                  <div class="meeting-note-box"><strong style="display:block;margin-bottom:4px;font-size:12px;color:var(--ink-secondary);">Quyết định chốt</strong>${esc(mt.decisions)}</div>
+                  <div class="meeting-note-box" style="white-space:pre-wrap;word-break:break-word;"><strong style="display:block;margin-bottom:4px;font-size:12px;color:var(--ink-secondary);">Tóm tắt</strong>${esc(mt.summary)}</div>
+                  <div class="meeting-note-box" style="white-space:pre-wrap;word-break:break-word;"><strong style="display:block;margin-bottom:4px;font-size:12px;color:var(--ink-secondary);">Quyết định chốt</strong>${esc(mt.decisions)}</div>
                 </div>
 
                 ${
@@ -1274,7 +1696,7 @@
                           .map(
                             (ai) => `
                             <div class="action-row">
-                              <span>${esc(ai.text)}${ai.due ? ` <span style="color:var(--ink-muted);">· ${esc(formatDateVN(ai.due))}</span>` : ""}</span>
+                              <span style="word-break:break-word;">${esc(ai.text)}${ai.due ? ` <span style="color:var(--ink-muted);">· ${esc(formatDateVN(ai.due))}</span>` : ""}</span>
                               ${
                                 ai.convertedTaskId
                                   ? `<span class="badge badge-green">Đã giao (${esc(ai.convertedTaskId)})</span>`
@@ -1324,5 +1746,8 @@
     openPrPartnerModal,
     openMeetingModal,
     downloadCsv,
+    statusSelectTone,
+    teamSelectTone,
+    bindAutoGrowTextareas,
   };
 })();
