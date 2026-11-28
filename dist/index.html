@@ -8797,7 +8797,7 @@ a.gw-badge:hover {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-right: 24px;
+  padding-right: 36px;
 }
 
 .ck-st-chip {
@@ -8845,8 +8845,9 @@ a.gw-badge:hover {
   position: absolute;
   right: 7px;
   bottom: 7px;
-  height: 21px;
-  width: auto;
+  height: 20px;
+  max-width: 25px;
+  object-fit: contain;
   pointer-events: none;
   opacity: 0.92;
 }
@@ -8883,6 +8884,8 @@ a.gw-badge:hover {
   --pnb-tape: #2563EB;
   --pnb-seal: #DC2626;
   position: relative;
+  display: flex;
+  flex-direction: column;
   margin-top: 22px;
   margin-right: 16px;
   transition: transform 0.18s ease;
@@ -9019,6 +9022,7 @@ a.gw-badge:hover {
 .pnb-cover-body {
   position: relative;
   z-index: 2;
+  flex: 1;
   background: var(--pnb-cover);
   border: 2px solid #23262B;
   border-radius: 6px 10px 10px 6px;
