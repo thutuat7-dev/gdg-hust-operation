@@ -2153,18 +2153,18 @@
             <table class="sheet-table task-sheet-table is-multiline-sheet">
               <thead>
                 <tr>
-                  <th style="width:36px;text-align:center;">
+                  <th style="width:36px;min-width:36px;text-align:center;">
                     <input type="checkbox" id="ts-check-all" class="tick-box" aria-label="Chọn tất cả" />
                   </th>
-                  <th style="min-width:250px;width:28%;">Tên công việc &amp; Đầu ra</th>
-                  <th style="width:94px;">Mảng</th>
-                  <th style="min-width:155px;width:15%;">Giao cho ai</th>
-                  <th style="min-width:155px;width:15%;">Sự kiện</th>
-                  <th style="min-width:136px;width:12%;">Tài liệu</th>
-                  <th style="width:120px;">Hạn chót</th>
-                  <th style="width:96px;">Ưu tiên</th>
-                  <th style="width:124px;">Tiến độ</th>
-                  <th style="width:86px;text-align:right;">Thao tác</th>
+                  <th style="min-width:230px;">Tên công việc &amp; Đầu ra</th>
+                  <th style="min-width:86px;width:86px;">Mảng</th>
+                  <th style="min-width:136px;">Giao cho ai</th>
+                  <th style="min-width:134px;">Sự kiện</th>
+                  <th style="min-width:116px;">Tài liệu</th>
+                  <th style="min-width:118px;width:118px;">Hạn chót</th>
+                  <th style="min-width:110px;width:110px;">Ưu tiên</th>
+                  <th style="min-width:124px;width:124px;">Tiến độ</th>
+                  <th style="min-width:86px;width:86px;text-align:right;">Thao tác</th>
                 </tr>
               </thead>
               <tbody>

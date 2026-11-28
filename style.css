@@ -9823,6 +9823,9 @@ a.gw-badge:hover {
   border: 1.6px solid #23262B !important;
   border-radius: 8px !important;
   height: 34px;
+  min-width: 100%;
+  padding-left: 8px !important;
+  padding-right: 22px !important;
 }
 .ts-pill-sel.tone-tm-blue   { background-color: #DBEAFE !important; color: #1E3A8A !important; }
 .ts-pill-sel.tone-tm-green  { background-color: #DCFCE7 !important; color: #14532D !important; }
