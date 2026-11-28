@@ -542,7 +542,7 @@
 
         <!-- Isometric Pixel Viewport -->
         <div id="px-stage-wrap" class="px-stage-wrap">
-          <canvas id="px-office-canvas" width="1180" height="580" class="px-office-canvas"></canvas>
+          <canvas id="px-office-canvas" width="1180" height="678" class="px-office-canvas"></canvas>
 
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
@@ -591,10 +591,10 @@
       hust: document.getElementById("sp-hust"),
     };
 
-    const ORIGIN_X = 540;
-    const ORIGIN_Y = 138;
+    const ORIGIN_X = 520;
+    const ORIGIN_Y = 136;
     const TILE_W = 33.5;
-    const TILE_H = 16.2;
+    const TILE_H = 16.0;
     const DARK_EDGE = "#262930";
 
     function isoProject(gx, gy, gz) {
