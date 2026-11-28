@@ -519,13 +519,20 @@
   }
 
   function getMyNotifications(me) {
-    if (me.role === "admin") return state.notifications.slice(0, 20);
-    return state.notifications.filter(
-      (n) =>
+    if (!me) return [];
+    const myEmail = (me.email || "").trim().toLowerCase();
+    const myName = (me.name || "").trim();
+    return state.notifications.filter((n) => {
+      if (!n || String(n.id || "").startsWith("nt-chat-")) return false;
+      // NEVER show notifications triggered/sent by yourself!
+      if (n.senderId && n.senderId === me.id) return false;
+      if (n.senderName && myName && String(n.senderName).trim() === myName) return false;
+      return (
         n.recipientId === me.id ||
-        (n.recipientEmail && me.email && n.recipientEmail.toLowerCase() === me.email.toLowerCase()) ||
+        (n.recipientEmail && myEmail && n.recipientEmail.toLowerCase() === myEmail) ||
         (n.recipientTeam && n.recipientTeam === me.team)
-    );
+      );
+    });
   }
 
   function buildGmailComposeUrl(toEmails, subject, body) {
@@ -571,12 +578,14 @@
 
     const nowIso = new Date().toISOString();
     recipients.forEach((rec) => {
+      if (!rec || rec.id === me.id) return; // Never spam your own mailbox when you assign a task!
       state.notifications.unshift({
         id: `nt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         recipientId: rec.id,
         recipientEmail: rec.email || "",
         recipientName: rec.name,
         recipientTeam: task.audience === "team" ? task.team : "",
+        senderId: me.id,
         senderName: me.name,
         senderTitle,
         taskId: task.id,

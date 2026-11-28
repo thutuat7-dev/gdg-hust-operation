@@ -824,6 +824,20 @@
       return isoProject(rec.gx, rec.gy, (rec.zBase || 0) + 22);
     }
 
+    function getSeatedCharacterScreenPoint(rec) {
+      if (rec.isGen6Table) {
+        const slotIdx = GEN6_BASE_SEATS.findIndex((s) => s.code === rec.code);
+        if (slotIdx >= 4) {
+          return isoProject(rec.gx, rec.gy - 0.12, 12);
+        }
+        return isoProject(rec.gx, 12.22, 11);
+      }
+      if (rec.isFacingOut) {
+        return isoProject(rec.gx, rec.gy - 0.26, (rec.zBase || 0) + 13);
+      }
+      return isoProject(rec.gx - 0.06, rec.gy + 0.46, (rec.zBase || 0) + 12);
+    }
+
     function hitTestCanvas(sx, sy) {
       // Generous hitbox over PR Cat Mascot + PLAY badge + Sofa so clicking anywhere near the cat launches the Cat Chase Game!
       const catPt = isoProject(15.9, 10.6, 20);
@@ -831,8 +845,42 @@
         return { type: "station", station: WALL_STATIONS.find((s) => s.id === "cat_game") };
       }
 
+      // 1. Hit-test ROAMING online colleagues first (anywhere on the floor + overhead name pill!)
+      for (const rec of deskRecords) {
+        if (rec.person.id === me.id || !rec.isOnline) continue;
+        if (!isRemotePeerAtDesk(rec.person.id)) {
+          const anim = runtime.remoteAnim[rec.person.id] ||
+            (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id)) || { gx: rec.gx, gy: rec.gy };
+          const footPt = isoProject(anim.gx, anim.gy, 0);
+          if (Math.abs(sx - footPt.x) <= 34 && sy >= footPt.y - 104 && sy <= footPt.y + 8) {
+            return { type: "person", rec };
+          }
+        }
+      }
+
+      // 2. Hit-test YOUR OWN roaming character if standing away from own desk!
+      if (!runtime.meAtOwnDesk) {
+        const myFoot = isoProject(runtime.meGx, runtime.meGy, 0);
+        if (Math.abs(sx - myFoot.x) <= 32 && sy >= myFoot.y - 102 && sy <= myFoot.y + 8) {
+          const meRec = deskRecords.find((r) => r.person.id === me.id) || myRecord;
+          return { type: "self_roamer", rec: meRec };
+        }
+      }
+
+      // 3. Hit-test SEATED characters (body + Top Hat + overhead name pill!)
+      for (const rec of deskRecords) {
+        const isSelf = rec.person.id === me.id;
+        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
+        if (!isOcc) continue;
+        const seatPt = getSeatedCharacterScreenPoint(rec);
+        if (Math.abs(sx - seatPt.x) <= 34 && sy >= seatPt.y - 78 && sy <= seatPt.y + 14) {
+          return { type: "person", rec };
+        }
+      }
+
+      // 4. Hit-test individual desks & Gen 6 seat positions
       let bestDesk = null;
-      let bestDist = 40;
+      let bestDist = 42;
       deskRecords.forEach((rec) => {
         const pt = getDeskScreenCenter(rec);
         const d = Math.hypot(sx - pt.x, sy - pt.y);
@@ -1011,21 +1059,7 @@
           const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), msg);
           pushMyCloudPresence(me, { chatId: cid, chatText: msg, chatFromName: shortNameOf(me) }, true);
-          state.notifications.unshift({
-            id: "nt-chat-" + Date.now(),
-            recipientId: rec.person.id,
-            recipientEmail: rec.person.email || "",
-            senderName: me.name,
-            senderTitle: me.title || "Operation",
-            taskId: "",
-            taskTitle: `Tin nhắn từ ${shortNameOf(me)}`,
-            message: `${shortNameOf(me)} nhắn tại phòng: "${msg}"`,
-            createdAt: new Date().toISOString(),
-            read: false,
-            emailSentVia: "Văn phòng GDG-HUST",
-          });
-          ctx.saveState();
-          // Broadcast real message to other open tabs ONLY — no fake auto-reply!
+          // Quick room chat ONLY pops live overhead speech bubbles — NEVER spams Mail notifications!
           if (presenceBus) {
             presenceBus.postMessage({
               type: "chat_signal",
@@ -1035,6 +1069,7 @@
               text: msg,
             });
           }
+          inp.focus();
         };
       }
 
@@ -1077,19 +1112,22 @@
           };
           ctx.pushUndo(`Đã giao "${title}" cho ${shortNameOf(rec.person)}`);
           state.tasks.unshift(newTask);
-          state.notifications.unshift({
-            id: "nt-assign-" + Date.now(),
-            recipientId: rec.person.id,
-            recipientEmail: rec.person.email || "",
-            senderName: me.name,
-            senderTitle: me.title || "Trưởng ban Operation",
-            taskId: newTask.id,
-            taskTitle: title,
-            message: `${shortNameOf(me)} vừa giao bạn công việc mới: "${title}"${due ? ` (Hạn ${ctx.formatShortDateVN(due)})` : ""}`,
-            createdAt: new Date().toISOString(),
-            read: false,
-            emailSentVia: "Giao tại bàn GDG-HUST",
-          });
+          if (rec.person.id !== me.id) {
+            state.notifications.unshift({
+              id: "nt-assign-" + Date.now(),
+              recipientId: rec.person.id,
+              recipientEmail: rec.person.email || "",
+              senderId: me.id,
+              senderName: me.name,
+              senderTitle: me.title || "Trưởng ban Operation",
+              taskId: newTask.id,
+              taskTitle: title,
+              message: `${shortNameOf(me)} vừa giao bạn công việc mới: "${title}"${due ? ` (Hạn ${ctx.formatShortDateVN(due)})` : ""}`,
+              createdAt: new Date().toISOString(),
+              read: false,
+              emailSentVia: "Giao tại bàn GDG-HUST",
+            });
+          }
           ctx.saveState();
           deskRecords = buildDeskRecords(state, me);
           runtime.assignOpenForCode = null;
@@ -1946,16 +1984,24 @@
         return;
       }
 
-      // Clicking a Colleague's Desk -> Walk over beside them & open Bottom-Right Corner Mini-Dock!
-      const visitGx = Math.max(1.3, rec.gx - 0.82);
-      const visitGy = Math.min(13.5, rec.gy + 0.58);
+      // Clicking a Colleague (either their character anywhere in the room OR their desk):
+      // 1) Open Mini-Dock IMMEDIATELY (0ms delay!) for instant wave/chat/assign!
+      // 2) Simultaneously walk your character over beside where that colleague actually is!
+      let targetGx = rec.gx - 0.82;
+      let targetGy = rec.gy + 0.58;
+      if (rec.isOnline && !isRemotePeerAtDesk(rec.person.id)) {
+        const remLoc = runtime.remoteAnim[rec.person.id] ||
+          (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id));
+        if (remLoc && Number.isFinite(remLoc.gx) && Number.isFinite(remLoc.gy)) {
+          targetGx = remLoc.gx - 0.78;
+          targetGy = remLoc.gy + 0.35;
+        }
+      }
+      const visitGx = Math.max(1.3, Math.min(17.0, targetGx));
+      const visitGy = Math.max(1.3, Math.min(13.5, targetGy));
 
-      walkCharacterTo(visitGx, visitGy, () => {
-        const freshRec = deskRecords.find((r) => r.code === code);
-        if (!freshRec) return;
-        // DO NOT auto-greet or fake a reply from the other side — let user choose action in mini-dock!
-        openMiniDock(code);
-      });
+      walkCharacterTo(visitGx, visitGy, null);
+      openMiniDock(code);
     }
 
     function triggerWaterPlant(pl) {
@@ -2010,9 +2056,11 @@
       hoverTag.style.left = `${ev.clientX - rect.left}px`;
       hoverTag.style.top = `${ev.clientY - rect.top - 10}px`;
 
-      if (hit.type === "desk") {
+      if (hit.type === "person" || hit.type === "desk") {
         const r = hit.rec;
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)})`;
+      } else if (hit.type === "self_roamer") {
+        hoverTag.innerHTML = `<strong>${esc(shortNameOf(me))}</strong> (Ghi chú của tôi)`;
       } else if (hit.type === "plant") {
         hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
@@ -2033,7 +2081,8 @@
         closeMiniDock();
         return;
       }
-      if (hit.type === "desk") triggerGoToDesk(hit.rec.code);
+      if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
+      else if (hit.type === "self_roamer") openOverlay("note");
       else if (hit.type === "plant") triggerWaterPlant(hit.plant);
       else if (hit.type === "gen6_table") walkCharacterTo(5.2, 12.6, null);
       else if (hit.type === "station") triggerGoToStation(hit.station);
