@@ -4,569 +4,660 @@
   const { ICONS } = window.GDG_ART;
 
   // ============================================================================
-  // GDG-HUST 3D ISOMETRIC SPATIAL STUDIO ENGINE (v12 — SAMS-Inspired 3D Diorama)
-  // - True 30° mathematical 3D isometric projection (x, y, z) -> (sx, sy)
-  // - Painter's-algorithm live 3D depth occlusion (characters walk behind/in front of 3D desks!)
-  // - Strict Online Presence: Offline members have EMPTY 3D workstations (no person sitting)
-  // - Real cross-tab BroadcastChannel/localStorage presence + optional 1-click shift preview
+  // GDG-HUST 3D ISOMETRIC PIXEL-ART STUDIO ENGINE (v13 — Game Dev Story × SAMS)
+  // - True 2:1 Integer Scanline Pixel-Art 3D Renderer (Zero blurry anti-aliasing!)
+  // - Panoramic pixel windows overlooking HUST B1, C7 & Ta Quang Buu Library
   // - 4 GDG Brand Rooms: 2 Trưởng ban (Yellow), 6 Event (Blue), 2 HR (Green), 2 PR (Red)
+  // - Strict Online/Offline: Offline = empty 3D pixel chair & dark screen;
+  //   Online = animated 3D pixel character + overhead live task notification bubble!
+  // - ALL-IN-ONE IN-STUDIO INTERACTION:
+  //   * Click any desk/person -> Instant anchored popover with INLINE task assignment & status ticks!
+  //   * Click Whiteboard / Kanban / HR Cabinet / PR Lounge / Vault -> Interactive live feature drawer right inside the studio!
   // ============================================================================
 
-  const PRESENCE_STORAGE_KEY = "gdg-hust-ope-3d-presence-v12";
-  const PRESENCE_TTL_MS = 45000;
-  const TAB_SESSION_ID = "tab_" + Math.random().toString(36).slice(2, 10);
+  const PRESENCE_KEY = "gdg-hust-ope-px3d-presence-v13";
+  const PRESENCE_TTL = 45000;
+  const TAB_ID = "pxtab_" + Math.random().toString(36).slice(2, 10);
 
-  let presenceChannel = null;
+  let presenceBus = null;
   try {
     if (typeof BroadcastChannel !== "undefined") {
-      presenceChannel = new BroadcastChannel("gdg_hust_3d_studio_v12");
+      presenceBus = new BroadcastChannel("gdg_hust_px3d_bus_v13");
     }
   } catch (_e) {
-    presenceChannel = null;
+    presenceBus = null;
   }
 
-  // Isometric Camera Constants (fits cleanly inside viewBox 0 0 1060 660)
-  const ORIGIN_X = 486;
-  const ORIGIN_Y = 98;
-  const TILE_W = 26.2;
-  const TILE_H = 14.6;
-  const Z_SCALE = 17.2;
+  // Logical Pixel Buffer Size (scaled ~2x-2.3x with image-rendering: pixelated!)
+  const PW = 580;
+  const PH = 328;
+  const OX = 278;
+  const OY = 56;
+  const TW = 14; // exact 2:1 pixel ratio (14px horizontal : 7px vertical per tile!)
+  const TH = 7;
 
-  function iso(x, y, z) {
-    const zz = z || 0;
+  function isoPx(tx, ty, tz) {
+    const z = tz || 0;
     return [
-      +(ORIGIN_X + (x - y) * TILE_W).toFixed(1),
-      +(ORIGIN_Y + (x + y) * TILE_H - zz * Z_SCALE).toFixed(1),
+      Math.round(OX + (tx - ty) * TW),
+      Math.round(OY + (tx + ty) * TH - z),
     ];
   }
 
-  function pts(coords) {
-    return coords.map((c) => `${c[0]},${c[1]}`).join(" ");
-  }
-
-  function screenToIsoFloor(sx, sy) {
-    const dx = (sx - ORIGIN_X) / TILE_W;
-    const dy = (sy - ORIGIN_Y) / TILE_H;
+  function screenToTile(pxX, pxY) {
+    const dx = (pxX - OX) / TW;
+    const dy = (pxY - OY) / TH;
     return {
-      x: Math.max(1.1, Math.min(18.8, (dy + dx) / 2)),
-      y: Math.max(1.1, Math.min(15.3, (dy - dx) / 2)),
+      x: Math.max(1.2, Math.min(18.2, (dy + dx) / 2)),
+      y: Math.max(1.2, Math.min(15.8, (dy - dx) / 2)),
     };
   }
 
-  // Extruded 3D Isometric Prism helper: x..x+w, y..y+d, z..z+h
-  function renderIsoBox(x, y, z, w, d, h, topFill, leftFill, rightFill, strokeColor, strokeWidth) {
-    const sw = strokeWidth == null ? 0.8 : strokeWidth;
-    const sc = strokeColor || "rgba(30,35,45,0.18)";
-    // Top 4 vertices (at z + h)
-    const t0 = iso(x, y, z + h);
-    const t1 = iso(x + w, y, z + h);
-    const t2 = iso(x + w, y + d, z + h);
-    const t3 = iso(x, y + d, z + h);
-    // Bottom visible 3 vertices (at z)
-    const b1 = iso(x + w, y, z);
-    const b2 = iso(x + w, y + d, z);
-    const b3 = iso(x, y + d, z);
-
-    return `
-      <polygon points="${pts([t3, t2, b2, b3])}" fill="${leftFill}" stroke="${sc}" stroke-width="${sw}" stroke-linejoin="round" />
-      <polygon points="${pts([t2, t1, b1, b2])}" fill="${rightFill}" stroke="${sc}" stroke-width="${sw}" stroke-linejoin="round" />
-      <polygon points="${pts([t0, t1, t2, t3])}" fill="${topFill}" stroke="${sc}" stroke-width="${sw}" stroke-linejoin="round" />
-    `;
+  // ---------- Crisp Integer Scanline Pixel Primitives (Zero Anti-Aliasing!) ----------
+  function pxRect(ctx, x, y, w, h, col) {
+    if (w <= 0 || h <= 0) return;
+    ctx.fillStyle = col;
+    ctx.fillRect(x | 0, y | 0, w | 0, h | 0);
   }
 
-  function renderIsoRug(x, y, w, d, fill, borderColor) {
-    const p0 = iso(x, y, 0.02);
-    const p1 = iso(x + w, y, 0.02);
-    const p2 = iso(x + w, y + d, 0.02);
-    const p3 = iso(x, y + d, 0.02);
-    return `
-      <polygon points="${pts([p0, p1, p2, p3])}" fill="${fill}" stroke="${borderColor}" stroke-width="1.6" stroke-linejoin="round" />
-    `;
+  function pxLine(ctx, x0, y0, x1, y1, col) {
+    let ax = x0 | 0;
+    let ay = y0 | 0;
+    const bx = x1 | 0;
+    const by = y1 | 0;
+    const dx = Math.abs(bx - ax);
+    const sx = ax < bx ? 1 : -1;
+    const dy = -Math.abs(by - ay);
+    const sy = ay < by ? 1 : -1;
+    let err = dx + dy;
+    ctx.fillStyle = col;
+    while (true) {
+      ctx.fillRect(ax, ay, 1, 1);
+      if (ax === bx && ay === by) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        ax += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        ay += sy;
+      }
+    }
   }
 
-  // Exact 3D Desk Slot Assignment for the 12 Operation Members (2 Lead + 6 Event + 2 HR + 2 PR)
-  const DESK_SLOTS_BY_ROOM = {
+  function pxPoly(ctx, pts, fillCol, strokeCol) {
+    if (!pts || pts.length < 3) return;
+    let minY = 9999;
+    let maxY = -9999;
+    for (let i = 0; i < pts.length; i++) {
+      const py = pts[i][1] | 0;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    if (fillCol) {
+      ctx.fillStyle = fillCol;
+      for (let y = minY; y <= maxY; y++) {
+        const nodes = [];
+        let j = pts.length - 1;
+        for (let i = 0; i < pts.length; i++) {
+          const yi = pts[i][1];
+          const yj = pts[j][1];
+          const xi = pts[i][0];
+          const xj = pts[j][0];
+          if ((yi < y + 0.5 && yj >= y + 0.5) || (yj < y + 0.5 && yi >= y + 0.5)) {
+            nodes.push(Math.round(xi + ((y + 0.5 - yi) / (yj - yi)) * (xj - xi)));
+          }
+          j = i;
+        }
+        nodes.sort((a, b) => a - b);
+        for (let k = 0; k < nodes.length - 1; k += 2) {
+          const xStart = nodes[k];
+          const xEnd = nodes[k + 1];
+          if (xEnd >= xStart) {
+            ctx.fillRect(xStart, y, xEnd - xStart + 1, 1);
+          }
+        }
+      }
+    }
+    if (strokeCol) {
+      for (let i = 0; i < pts.length; i++) {
+        const next = pts[(i + 1) % pts.length];
+        pxLine(ctx, pts[i][0], pts[i][1], next[0], next[1], strokeCol);
+      }
+    }
+  }
+
+  // Extruded 3D Isometric Pixel Prism: tx..tx+tw, ty..ty+td, tz..tz+th (th in z-pixels)
+  function pxPrism(ctx, tx, ty, tz, tw, td, th, topC, leftC, rightC, outC) {
+    const stroke = outC === null ? null : outC || "#1E1F22";
+    const t0 = isoPx(tx, ty, tz + th);
+    const t1 = isoPx(tx + tw, ty, tz + th);
+    const t2 = isoPx(tx + tw, ty + td, tz + th);
+    const t3 = isoPx(tx, ty + td, tz + th);
+    const b1 = isoPx(tx + tw, ty, tz);
+    const b2 = isoPx(tx + tw, ty + td, tz);
+    const b3 = isoPx(tx, ty + td, tz);
+
+    if (th > 0) {
+      pxPoly(ctx, [t3, t2, b2, b3], leftC, stroke);
+      pxPoly(ctx, [t2, t1, b1, b2], rightC, stroke);
+    }
+    pxPoly(ctx, [t0, t1, t2, t3], topC, stroke);
+  }
+
+  function pxCarpet(ctx, tx, ty, tw, td, cMain, cCheck, cBorder) {
+    const p0 = isoPx(tx, ty, 0);
+    const p1 = isoPx(tx + tw, ty, 0);
+    const p2 = isoPx(tx + tw, ty + td, 0);
+    const p3 = isoPx(tx, ty + td, 0);
+    pxPoly(ctx, [p0, p1, p2, p3], cMain, cBorder);
+    // Subtle pixel checkerboard tile texture
+    for (let ix = 0; ix < Math.floor(tw); ix++) {
+      for (let iy = 0; iy < Math.floor(td); iy++) {
+        if ((ix + iy) % 2 === 0) {
+          const q0 = isoPx(tx + ix + 0.12, ty + iy + 0.12, 0);
+          const q1 = isoPx(tx + ix + 0.88, ty + iy + 0.12, 0);
+          const q2 = isoPx(tx + ix + 0.88, ty + iy + 0.88, 0);
+          const q3 = isoPx(tx + ix + 0.12, ty + iy + 0.88, 0);
+          pxPoly(ctx, [q0, q1, q2, q3], cCheck, null);
+        }
+      }
+    }
+    pxPoly(ctx, [p0, p1, p2, p3], null, cBorder);
+  }
+
+  // ---------- 12 Permanent 3D Pixel Desks Across the 4 Club Rooms ----------
+  const DESK_SLOTS = {
     admin: [
-      { code: "L-01", x: 2.3, y: 3.0, chairDx: 0.45, chairDy: 1.25 },
-      { code: "L-02", x: 5.1, y: 3.0, chairDx: 0.45, chairDy: 1.25 },
+      { code: "L-01", x: 2.2, y: 2.9 },
+      { code: "L-02", x: 5.0, y: 2.9 },
     ],
     HR: [
-      { code: "HR-01", x: 2.3, y: 10.6, chairDx: 0.45, chairDy: 1.25 },
-      { code: "HR-02", x: 5.1, y: 10.6, chairDx: 0.45, chairDy: 1.25 },
+      { code: "HR-01", x: 2.2, y: 10.6 },
+      { code: "HR-02", x: 5.0, y: 10.6 },
     ],
     Event: [
-      { code: "E-01", x: 10.3, y: 2.9, chairDx: 0.45, chairDy: 1.22 },
-      { code: "E-02", x: 13.2, y: 2.9, chairDx: 0.45, chairDy: 1.22 },
-      { code: "E-03", x: 16.1, y: 2.9, chairDx: 0.45, chairDy: 1.22 },
-      { code: "E-04", x: 10.3, y: 6.5, chairDx: 0.45, chairDy: 1.22 },
-      { code: "E-05", x: 13.2, y: 6.5, chairDx: 0.45, chairDy: 1.22 },
-      { code: "E-06", x: 16.1, y: 6.5, chairDx: 0.45, chairDy: 1.22 },
+      { code: "E-01", x: 10.2, y: 2.8 },
+      { code: "E-02", x: 13.0, y: 2.8 },
+      { code: "E-03", x: 15.8, y: 2.8 },
+      { code: "E-04", x: 10.2, y: 6.5 },
+      { code: "E-05", x: 13.0, y: 6.5 },
+      { code: "E-06", x: 15.8, y: 6.5 },
     ],
     PR: [
-      { code: "PR-01", x: 10.4, y: 11.4, chairDx: 0.45, chairDy: 1.25 },
-      { code: "PR-02", x: 13.3, y: 11.4, chairDx: 0.45, chairDy: 1.25 },
+      { code: "PR-01", x: 10.3, y: 11.4 },
+      { code: "PR-02", x: 13.2, y: 11.4 },
     ],
   };
 
-  const GATE_ENTRY_POS = { x: 17.5, y: 14.1 };
-
-  const MOOD_PRESETS = [
-    { id: "focus", label: "Đang chạy việc", dot: "#428EFF" },
-    { id: "sync", label: "Cần phối hợp", dot: "#FF5145" },
-    { id: "meet", label: "Họp 5 phút", dot: "#FFBB00" },
-    { id: "done", label: "Well done!", dot: "#3EBC5C" },
+  // Interactive 3D Pixel Wall & Room Props (Hitboxes in tile space)
+  const INTERACTIVE_PROPS = [
+    { id: "vault", label: "Két Phân Quyền & Thẻ TV", color: "#34A853", tx: 1.2, ty: 1.2, tz: 26, walkX: 2.1, walkY: 2.5 },
+    { id: "roadmap", label: "Bảng Lịch & Sự Kiện", color: "#FBBC04", tx: 0.4, ty: 5.2, tz: 32, walkX: 1.5, walkY: 5.3 },
+    { id: "keeptrack", label: "Tủ Hồ Sơ HR (117 TV)", color: "#34A853", tx: 0.9, ty: 12.8, tz: 24, walkX: 1.9, walkY: 12.6 },
+    { id: "kanban", label: "Bảng Thông Báo & Việc", color: "#EA4335", tx: 13.4, ty: 0.4, tz: 32, walkX: 13.4, walkY: 1.9 },
+    { id: "pr_hub", label: "Bàn Họp & Đối Tác PR", color: "#4285F4", tx: 16.4, ty: 12.6, tz: 18, walkX: 15.2, walkY: 13.2 },
   ];
 
-  // Runtime Studio UI State
-  const studioState = {
-    selectedType: "desk", // "desk" | "station" | "room"
-    selectedId: "",
-    hoveredDeskId: "",
-    inspectorTab: "personal",
-    hasWalkedEntrance: false,
-    mePos: { x: GATE_ENTRY_POS.x, y: GATE_ENTRY_POS.y },
-    meTarget: null,
-    meFacingLeft: true,
+  const DOOR_POS = { x: 8.4, y: 15.6 };
+
+  const MOOD_PRESETS = [
+    { id: "auto", label: "Tự động hiện việc", dot: "#4285F4" },
+    { id: "focus", label: "Đang chạy deadline!", dot: "#EA4335" },
+    { id: "sync", label: "Cần phối hợp!", dot: "#FBBC04" },
+    { id: "done", label: "Well done!", dot: "#34A853" },
+  ];
+
+  const studio = {
+    hasEntered: false,
+    mePos: { x: DOOR_POS.x, y: DOOR_POS.y },
+    meFacingLeft: false,
     isWalking: false,
-    animFrame: null,
-    walkPhase: 0,
-    zoom: 1,
-    simulatedOnline: {}, // user can toggle teammates online/offline to preview multi-user 3D studio
+    tick: 0,
+    rafId: null,
+    waypoints: [],
+    hoveredItem: null, // { type: 'desk'|'prop', id: string }
+    activePopover: null, // { type: 'desk'|'prop', id: string, tab: string }
+    simulatedOnline: {},
   };
 
-  // ---------- Cross-Tab Real Online Presence Heartbeat ----------
-  function readRealOnlineMap(currentMeId) {
+  // ---------- Real Cross-Tab Presence + Shift Simulation ----------
+  function getOnlineSet(currentMeId) {
     const now = Date.now();
     let map = {};
     try {
-      const raw = localStorage.getItem(PRESENCE_STORAGE_KEY);
+      const raw = localStorage.getItem(PRESENCE_KEY);
       if (raw) map = JSON.parse(raw) || {};
     } catch (_e) {
       map = {};
     }
-    const cleaned = {};
-    Object.keys(map).forEach((tabKey) => {
-      const entry = map[tabKey];
-      if (entry && entry.personId && now - (entry.ts || 0) < PRESENCE_TTL_MS) {
-        cleaned[tabKey] = entry;
+    const next = {};
+    Object.keys(map).forEach((k) => {
+      if (map[k] && map[k].personId && now - (map[k].ts || 0) < PRESENCE_TTL) {
+        next[k] = map[k];
       }
     });
-    if (currentMeId) {
-      cleaned[TAB_SESSION_ID] = { personId: currentMeId, ts: now };
-    }
+    if (currentMeId) next[TAB_ID] = { personId: currentMeId, ts: now };
     try {
-      localStorage.setItem(PRESENCE_STORAGE_KEY, JSON.stringify(cleaned));
+      localStorage.setItem(PRESENCE_KEY, JSON.stringify(next));
     } catch (_e) {}
 
-    const onlinePersonIds = new Set();
-    Object.values(cleaned).forEach((entry) => onlinePersonIds.add(entry.personId));
-    if (currentMeId) onlinePersonIds.add(currentMeId);
-    Object.keys(studioState.simulatedOnline).forEach((pid) => {
-      if (studioState.simulatedOnline[pid]) onlinePersonIds.add(pid);
+    const set = new Set();
+    Object.values(next).forEach((v) => set.add(v.personId));
+    if (currentMeId) set.add(currentMeId);
+    Object.keys(studio.simulatedOnline).forEach((pid) => {
+      if (studio.simulatedOnline[pid]) set.add(pid);
     });
-    return onlinePersonIds;
+    return set;
   }
 
-  function clearMyPresence() {
+  function clearTabPresence() {
     try {
-      const raw = localStorage.getItem(PRESENCE_STORAGE_KEY);
+      const raw = localStorage.getItem(PRESENCE_KEY);
       if (!raw) return;
       const map = JSON.parse(raw) || {};
-      delete map[TAB_SESSION_ID];
-      localStorage.setItem(PRESENCE_STORAGE_KEY, JSON.stringify(map));
-      if (presenceChannel) presenceChannel.postMessage({ type: "presence_changed" });
+      delete map[TAB_ID];
+      localStorage.setItem(PRESENCE_KEY, JSON.stringify(map));
+      if (presenceBus) presenceBus.postMessage({ type: "sync" });
     } catch (_e) {}
   }
+  window.addEventListener("beforeunload", clearTabPresence);
 
-  window.addEventListener("beforeunload", clearMyPresence);
-
-  function shortNameOf(fullName) {
-    const parts = String(fullName || "").trim().split(/\s+/);
+  function shortNameOf(name) {
+    const parts = String(name || "").trim().split(/\s+/);
     return parts.length <= 2 ? parts.join(" ") : parts.slice(-2).join(" ");
   }
 
-  function getDeptTheme(person) {
+  function getPaletteForPerson(person) {
     if (!person || person.role === "admin") {
       return {
-        key: "admin",
-        color: "#F5B400",
-        bright: "#FFCC33",
-        deep: "#C98A00",
-        soft: "#FFF7DB",
-        badgeCls: "badge-yellow",
-        roomLabel: "Bàn Trưởng Ban",
+        shirt: "#FFBB00",
+        shirtDark: "#CC8E00",
+        shirtLight: "#FFE169",
+        badge: "badge-yellow",
+        room: "Bàn Trưởng Ban",
+        hex: "#FFBB00",
       };
     }
     if (person.team === "HR") {
       return {
-        key: "HR",
-        color: "#34A853",
-        bright: "#57CA76",
-        deep: "#1E7E38",
-        soft: "#E6F6EC",
-        badgeCls: "badge-green",
-        roomLabel: "Phòng Mảng HR",
+        shirt: "#34A853",
+        shirtDark: "#1E7E38",
+        shirtLight: "#6EE08E",
+        badge: "badge-green",
+        room: "Phòng Mảng HR",
+        hex: "#34A853",
       };
     }
     if (person.team === "PR") {
       return {
-        key: "PR",
-        color: "#EA4335",
-        bright: "#FF6F63",
-        deep: "#B8251A",
-        soft: "#FCEAE8",
-        badgeCls: "badge-red",
-        roomLabel: "Phòng Mảng PR",
+        shirt: "#EA4335",
+        shirtDark: "#B32217",
+        shirtLight: "#FF7B70",
+        badge: "badge-red",
+        room: "Phòng Mảng PR",
+        hex: "#EA4335",
       };
     }
     return {
-      key: "Event",
-      color: "#4285F4",
-      bright: "#6EA6FF",
-      deep: "#1E5BC6",
-      soft: "#E8F0FE",
-      badgeCls: "badge-blue",
-      roomLabel: "Phòng Mảng Event",
+      shirt: "#4285F4",
+      shirtDark: "#1E5BC6",
+      shirtLight: "#7EB1FF",
+      badge: "badge-blue",
+      room: "Phòng Mảng Event",
+      hex: "#4285F4",
     };
   }
 
-  // ---------- 3D Shaded SAMS-Style Character Renderer (Standalone Badge SVG + 3D Floor Sprite) ----------
-  function renderCharacter3DShapes(person, cx, cy, scale, isWalking, walkPhase, facingLeft) {
-    const theme = getDeptTheme(person);
+  // ---------- Pixel-Art Character Sprite Renderer (Canvas + Standalone SVG for Badges!) ----------
+  function drawPixelCharacterOnCanvas(ctx, person, cx, cy, isSeated, isWalking, tick, facingLeft, hasUrgentFire) {
+    const pal = getPaletteForPerson(person);
     const num = parseInt(String((person && person.id) || "1").replace(/\D/g, ""), 10) || 1;
+    const hairColors = ["#231F20", "#4A2E1B", "#1E293B", "#5C3A21", "#2B2118"];
+    const hairC = hairColors[num % hairColors.length];
     const hasGlasses = num % 3 === 1;
-    const hasHeadset = num % 4 === 2;
-    const hasAntenna = person && person.role === "admin";
-    const bob = isWalking ? Math.abs(Math.sin(walkPhase)) * 4.5 : 0;
-    const footSwing = isWalking ? Math.sin(walkPhase) * 3.5 : 0;
-    const dir = facingLeft ? -1 : 1;
-    const gradId = `ch3d_${(person && person.id) || "x"}_${Math.round(scale * 10)}`;
+    const hasCap = num % 5 === 3;
+    const bob = isWalking ? ((Math.floor(tick / 4) % 2 === 0) ? -2 : 0) : isSeated && (Math.floor(tick / 15) % 2 === 0) ? -1 : 0;
+    const x = Math.round(cx);
+    const y = Math.round(cy + bob);
 
-    return `
-      <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) scale(${scale.toFixed(3)})">
-        <defs>
-          <radialGradient id="${gradId}_body" cx="35%" cy="28%" r="70%">
-            <stop offset="0%" stop-color="${theme.bright}" />
-            <stop offset="58%" stop-color="${theme.color}" />
-            <stop offset="100%" stop-color="${theme.deep}" />
-          </radialGradient>
-          <radialGradient id="${gradId}_head" cx="36%" cy="30%" r="68%">
-            <stop offset="0%" stop-color="#FFF5EB" />
-            <stop offset="65%" stop-color="#FAD8C0" />
-            <stop offset="100%" stop-color="#E2B191" />
-          </radialGradient>
-        </defs>
+    // Optional Game Dev Story Urgent Pixel Fire Aura!
+    if (hasUrgentFire && isSeated) {
+      const flick = Math.floor(tick / 5) % 2;
+      pxRect(ctx, x - 9, y - 20 - flick, 18, 16 + flick, "rgba(255, 81, 69, 0.32)");
+      pxRect(ctx, x - 7, y - 23 + flick, 4, 5, "#FF5145");
+      pxRect(ctx, x + 4, y - 22 - flick, 4, 5, "#FFBB00");
+      pxRect(ctx, x - 1, y - 26 + flick, 3, 4, "#FF8C00");
+    }
 
-        <!-- Soft 3D Ground Contact Shadow -->
-        <ellipse cx="0" cy="4" rx="14" ry="6.5" fill="rgba(22, 27, 38, 0.22)" />
+    // Ground pixel shadow
+    pxRect(ctx, x - 6, cy + 1, 12, 3, "rgba(20, 22, 28, 0.28)");
 
-        <!-- 3D Rounded Feet -->
-        <ellipse cx="${(-5 + footSwing).toFixed(1)}" cy="1.5" rx="4.6" ry="2.8" fill="#2A303C" />
-        <ellipse cx="${(5 - footSwing).toFixed(1)}" cy="1.5" rx="4.6" ry="2.8" fill="#1E232D" />
+    // Legs / Shoes
+    if (!isSeated) {
+      const stepL = isWalking && Math.floor(tick / 4) % 2 === 0 ? -1 : 0;
+      const stepR = isWalking && Math.floor(tick / 4) % 2 === 1 ? -1 : 0;
+      pxRect(ctx, x - 4, y - 4 + stepL, 3, 5, "#1E1F22");
+      pxRect(ctx, x + 1, y - 4 + stepR, 3, 5, "#1E1F22");
+    }
 
-        <g transform="translate(0, ${(-bob).toFixed(1)})">
-          <!-- Rounded 3D Vinyl Torso (SAMS Studio Aesthetic in GDG Brand Color!) -->
-          <path d="M -11.5 -3 C -12.5 -17, -8.5 -24, 0 -24 C 8.5 -24, 12.5 -17, 11.5 -3 C 11 1, -11 1, -11.5 -3 Z"
-                fill="url(#${gradId}_body)" stroke="rgba(20,25,35,0.22)" stroke-width="0.9" />
-          <!-- GDG Lanyard / Badge Detail on Torso -->
-          <path d="M -3.5 -22 L 0 -13 L 3.5 -22" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.3" stroke-linecap="round" />
-          <rect x="-2.6" y="-14" width="5.2" height="6.2" rx="1.2" fill="#FFFFFF" opacity="0.92" />
+    // Pixel Torso (GDG Team Shirt with crisp 1px #1E1F22 outline!)
+    pxRect(ctx, x - 6, y - 13, 12, 10, "#1E1F22");
+    pxRect(ctx, x - 5, y - 12, 10, 8, pal.shirt);
+    pxRect(ctx, x - 5, y - 12, 3, 8, pal.shirtLight);
+    pxRect(ctx, x + 3, y - 12, 2, 8, pal.shirtDark);
+    // White Club Lanyard pixel detail
+    pxRect(ctx, x - 1, y - 11, 2, 4, "#FFFFFF");
 
-          <!-- 3D Rounded Arms -->
-          <ellipse cx="-12" cy="-12" rx="3.4" ry="6.5" transform="rotate(14 -12 -12)" fill="url(#${gradId}_body)" />
-          <ellipse cx="12" cy="-12" rx="3.4" ry="6.5" transform="rotate(-14 12 -12)" fill="url(#${gradId}_body)" />
+    // Typing / Swinging Pixel Arms
+    const armShift = isSeated && Math.floor(tick / 6) % 2 === 0 ? -1 : 0;
+    pxRect(ctx, x - 7, y - 11 + armShift, 2, 6, "#1E1F22");
+    pxRect(ctx, x - 6, y - 10 + armShift, 1, 4, "#FAD6B8");
+    pxRect(ctx, x + 5, y - 11 - armShift, 2, 6, "#1E1F22");
+    pxRect(ctx, x + 5, y - 10 - armShift, 1, 4, "#FAD6B8");
 
-          <!-- Smooth 3D Spherical/Squircle Head -->
-          <rect x="-11.5" y="-44" width="23" height="21.5" rx="10.5" fill="url(#${gradId}_head)" stroke="rgba(20,25,35,0.18)" stroke-width="0.85" />
+    // Pixel Head (12x11 crisp pixel head!)
+    pxRect(ctx, x - 6, y - 24, 12, 11, "#1E1F22");
+    pxRect(ctx, x - 5, y - 23, 10, 9, "#FAD6B8");
+    pxRect(ctx, x + 3, y - 23, 2, 9, "#E5B896");
 
-          <!-- Stylized 3D Hair / Cap -->
-          <path d="M -11.5 -36 C -12 -45.5, 12 -45.5, 11.5 -36 C 8 -40, -8 -40, -11.5 -36 Z"
-                fill="${num % 2 === 0 ? "#282C37" : "#4A3528"}" />
+    // Pixel Hair / Cap
+    pxRect(ctx, x - 6, y - 25, 12, 4, "#1E1F22");
+    pxRect(ctx, x - 5, y - 24, 10, 3, hasCap ? pal.shirt : hairC);
+    if (num % 2 === 0) {
+      pxRect(ctx, x - 6, y - 22, 2, 4, hairC);
+      pxRect(ctx, x + 4, y - 22, 2, 4, hairC);
+    }
 
-          ${
-            hasAntenna
-              ? `<circle cx="0" cy="-46.5" r="3" fill="#FFBB00" stroke="#FFFFFF" stroke-width="1" />`
-              : ""
-          }
-          ${
-            hasHeadset
-              ? `<path d="M -12 -34 C -12 -46, 12 -46, 12 -34" fill="none" stroke="${theme.color}" stroke-width="2.2" />
-                 <rect x="-13.8" y="-36.5" width="3.2" height="6.5" rx="1.5" fill="${theme.deep}" />
-                 <rect x="10.6" y="-36.5" width="3.2" height="6.5" rx="1.5" fill="${theme.deep}" />`
-              : ""
-          }
+    // Crown pixel for Trưởng Ban
+    if (person && person.role === "admin") {
+      pxRect(ctx, x - 3, y - 27, 6, 2, "#FFBB00");
+      pxRect(ctx, x - 3, y - 28, 1, 1, "#FFBB00");
+      pxRect(ctx, x, y - 28, 1, 1, "#FFBB00");
+      pxRect(ctx, x + 2, y - 28, 1, 1, "#FFBB00");
+    }
 
-          <!-- Expressive Minimalist Eyes (facing direction) -->
-          <g transform="translate(${(dir * 2.1).toFixed(1)}, 0)">
-            <circle cx="-4" cy="-32.5" r="1.65" fill="#1E222B" />
-            <circle cx="4" cy="-32.5" r="1.65" fill="#1E222B" />
-            <circle cx="-4.5" cy="-33.1" r="0.55" fill="#FFFFFF" />
-            <circle cx="3.5" cy="-33.1" r="0.55" fill="#FFFFFF" />
-            ${
-              hasGlasses
-                ? `<rect x="-7.4" y="-35.2" width="6.2" height="4.8" rx="1.4" fill="none" stroke="#2D3340" stroke-width="1.1" />
-                   <rect x="1.2" y="-35.2" width="6.2" height="4.8" rx="1.4" fill="none" stroke="#2D3340" stroke-width="1.1" />
-                   <line x1="-1.2" y1="-33" x2="1.2" y2="-33" stroke="#2D3340" stroke-width="1" />`
-                : ""
-            }
-          </g>
-        </g>
-      </g>
-    `;
+    // Eyes & Glasses
+    const eyeDir = facingLeft ? -1 : 1;
+    pxRect(ctx, x - 3 + eyeDir, y - 19, 2, 2, "#1E1F22");
+    pxRect(ctx, x + 2 + eyeDir, y - 19, 2, 2, "#1E1F22");
+    if (hasGlasses) {
+      pxRect(ctx, x - 4 + eyeDir, y - 20, 4, 1, "#1E1F22");
+      pxRect(ctx, x + 1 + eyeDir, y - 20, 4, 1, "#1E1F22");
+    }
   }
 
-  // Standalone 3D Portrait SVG (used in Inspector, #people ID Badges, Crew Dock)
+  // Crisp 8-bit Pixel Portrait SVG (for ID cards, Popovers & Crew Dock — matches Club Pixel Style!)
   function renderPixelCharacterSvg(person, size) {
-    const sz = size || 44;
+    const sz = size || 42;
+    const pal = getPaletteForPerson(person);
+    const num = parseInt(String((person && person.id) || "1").replace(/\D/g, ""), 10) || 1;
+    const hairColors = ["#231F20", "#4A2E1B", "#1E293B", "#5C3A21", "#2B2118"];
+    const hairC = hairColors[num % hairColors.length];
+    const hasGlasses = num % 3 === 1;
+    const isLead = person && person.role === "admin";
+
     return `
-      <svg viewBox="-22 -52 44 60" width="${sz}" height="${sz}" aria-hidden="true" style="overflow:visible;display:block;">
-        ${renderCharacter3DShapes(person, 0, 2, 1, false, 0, false)}
+      <svg viewBox="0 0 16 16" width="${sz}" height="${sz}" shape-rendering="crispEdges" aria-hidden="true" style="display:block;image-rendering:pixelated;">
+        ${isLead ? `<rect x="6" y="0" width="4" height="1" fill="#FFBB00"/><rect x="5" y="1" width="6" height="1" fill="#1E1F22"/>` : ""}
+        <!-- Hair & Head Outline -->
+        <rect x="4" y="2" width="8" height="8" fill="#1E1F22"/>
+        <rect x="5" y="2" width="6" height="2" fill="${hairC}"/>
+        <rect x="5" y="4" width="6" height="5" fill="#FAD6B8"/>
+        <rect x="9" y="4" width="2" height="5" fill="#E5B896"/>
+        <!-- Eyes -->
+        <rect x="6" y="5" width="1" height="2" fill="#1E1F22"/>
+        <rect x="9" y="5" width="1" height="2" fill="#1E1F22"/>
+        ${hasGlasses ? `<rect x="5" y="5" width="3" height="1" fill="#1E1F22"/><rect x="8" y="5" width="3" height="1" fill="#1E1F22"/>` : ""}
+        <!-- Body -->
+        <rect x="3" y="10" width="10" height="5" fill="#1E1F22"/>
+        <rect x="4" y="10" width="8" height="4" fill="${pal.shirt}"/>
+        <rect x="4" y="10" width="2" height="4" fill="${pal.shirtLight}"/>
+        <rect x="7" y="10" width="2" height="3" fill="#FFFFFF"/>
       </svg>
     `;
   }
 
-  // ---------- 3D Isometric Workstation Renderer (Desk + Pedestal + Monitor(s) + Chair) ----------
-  function render3DWorkstation(slot, person, isOnline, isSelected, isHovered, openCount, isDualMonitor) {
-    const theme = getDeptTheme(person);
+  // ---------- Draw Panoramic HUST Campus Skyline Windows & 3D Pixel Cutaway Room ----------
+  function drawStudioArchitecture(ctx, tick, hoveredPropId) {
+    ctx.clearRect(0, 0, PW, PH);
+
+    // 1. Thick 3D Extruded Floor Slab & Parquet Wood Base
+    pxPrism(ctx, 0, 0, -7, 19, 16.8, 7, "#E8D5B7", "#C6AE8B", "#AD9472", "#1E1F22");
+
+    // Subtle Parquet Wood Plank Lines on Corridor
+    for (let gx = 1; gx < 19; gx++) {
+      const a = isoPx(gx, 0.4, 0);
+      const b = isoPx(gx, 16.6, 0);
+      pxLine(ctx, a[0], a[1], b[0], b[1], "rgba(155, 122, 82, 0.25)");
+    }
+    for (let gy = 1; gy < 16; gy++) {
+      const a = isoPx(0.4, gy, 0);
+      const b = isoPx(18.8, gy, 0);
+      pxLine(ctx, a[0], a[1], b[0], b[1], "rgba(155, 122, 82, 0.25)");
+    }
+
+    // 2. 4 GDG Brand-Colored Pixel Carpets (2 Trưởng ban, 2 HR, 6 Event, 2 PR)
+    pxCarpet(ctx, 1.4, 1.5, 6.3, 5.2, "#FFF2BA", "#FFE787", "#C98A00"); // Trưởng ban (Yellow)
+    pxCarpet(ctx, 1.4, 9.2, 6.3, 5.4, "#D2F4DF", "#BCEAD0", "#23823C"); // HR (Green)
+    pxCarpet(ctx, 9.3, 1.5, 9.1, 7.6, "#D6E6FF", "#C0D8FF", "#2563EB"); // Event (Blue - Largest!)
+    pxCarpet(ctx, 9.3, 10.1, 8.2, 4.9, "#FFDAD6", "#FFC7C2", "#C5221F"); // PR (Red)
+
+    // Entrance Check-in Welcome Mat ("GDG CLB")
+    pxCarpet(ctx, 7.6, 15.1, 2.2, 1.4, "#4A5568", "#2D3748", "#1E1F22");
+
+    // 3. 3D Cutaway Back-Left & Back-Right Walls (height = 42px)
+    pxPrism(ctx, 0, 0, 0, 0.45, 16.8, 42, "#EAE3D2", "#DFD6C3", "#F5F0E4", "#1E1F22");
+    pxPrism(ctx, 0, 0, 0, 19, 0.45, 42, "#EAE3D2", "#F8F4EA", "#E6DEC9", "#1E1F22");
+
+    // 4. Game Dev Story Panoramic Isometric Pixel Windows (with HUST B1/C7/Library Skyline!)
+    function drawIsoWindowLeft(wy, wd, buildingColor) {
+      const p0 = isoPx(0.46, wy, 35);
+      const p1 = isoPx(0.46, wy + wd, 35);
+      const p2 = isoPx(0.46, wy + wd, 16);
+      const p3 = isoPx(0.46, wy, 16);
+      pxPoly(ctx, [p0, p1, p2, p3], "#BCE3FF", "#1E1F22");
+      // Tiny HUST Campus Skyline Silhouette inside window!
+      const b0 = isoPx(0.46, wy + 0.5, 25);
+      const b1 = isoPx(0.46, wy + wd * 0.55, 25);
+      const b2 = isoPx(0.46, wy + wd * 0.55, 16);
+      const b3 = isoPx(0.46, wy + 0.5, 16);
+      pxPoly(ctx, [b0, b1, b2, b3], buildingColor, null);
+      // Window Mullion Bar
+      const m0 = isoPx(0.46, wy + wd / 2, 35);
+      const m1 = isoPx(0.46, wy + wd / 2, 16);
+      pxLine(ctx, m0[0], m0[1], m1[0], m1[1], "#4A5568");
+    }
+
+    function drawIsoWindowRight(wx, ww, buildingColor) {
+      const p0 = isoPx(wx, 0.46, 35);
+      const p1 = isoPx(wx + ww, 0.46, 35);
+      const p2 = isoPx(wx + ww, 0.46, 16);
+      const p3 = isoPx(wx, 0.46, 16);
+      pxPoly(ctx, [p0, p1, p2, p3], "#C7E8FF", "#1E1F22");
+      const b0 = isoPx(wx + 0.4, 0.46, 26);
+      const b1 = isoPx(wx + ww * 0.5, 0.46, 26);
+      const b2 = isoPx(wx + ww * 0.5, 0.46, 16);
+      const b3 = isoPx(wx + 0.4, 0.46, 16);
+      pxPoly(ctx, [b0, b1, b2, b3], buildingColor, null);
+      const m0 = isoPx(wx + ww / 2, 0.46, 35);
+      const m1 = isoPx(wx + ww / 2, 0.46, 16);
+      pxLine(ctx, m0[0], m0[1], m1[0], m1[1], "#4A5568");
+    }
+
+    drawIsoWindowLeft(7.2, 3.0, "#3EBC5C"); // Library green outside window
+    drawIsoWindowRight(3.2, 3.8, "#428EFF"); // B1 blue outside window
+    drawIsoWindowRight(7.6, 3.2, "#FFBB00"); // C7 yellow outside window
+
+    // 5. Interactive Wall Props:
+    // (a) 3D Pixel Whiteboard on Left Wall ("Bảng Lịch & Sự kiện")
+    const wbHi = hoveredPropId === "roadmap" ? "#FFF8C5" : "#FFFFFF";
+    pxPrism(ctx, 0.46, 3.3, 14, 0.2, 3.2, 20, "#CBD5E1", "#94A3B8", wbHi, "#1E1F22");
+    // Pixel chart bars on Whiteboard
+    const wba = isoPx(0.68, 3.9, 28);
+    const wbb = isoPx(0.68, 5.7, 25);
+    pxLine(ctx, wba[0], wba[1], wbb[0], wbb[1], "#EA4335");
+    pxLine(ctx, wba[0], wba[1] + 5, wbb[0], wbb[1] + 4, "#4285F4");
+
+    // (b) 3D Pixel Kanban Sticky Wall on Right Wall ("Bảng Thông Báo & Công Việc")
+    const kbHi = hoveredPropId === "kanban" ? "#FFF8C5" : "#FDFBF7";
+    pxPrism(ctx, 11.4, 0.46, 13, 5.6, 0.2, 21, "#D97706", kbHi, "#B45309", "#1E1F22");
+    const stickyColors = ["#FFBB00", "#428EFF", "#FF5145", "#3EBC5C"];
+    for (let sc = 0; sc < 4; sc++) {
+      pxPrism(ctx, 11.8 + sc * 1.25, 0.67, 24, 0.85, 0.06, 6, stickyColors[sc], stickyColors[sc], stickyColors[sc], "#1E1F22");
+      if (sc < 3) {
+        pxPrism(ctx, 11.8 + sc * 1.25, 0.67, 16, 0.85, 0.06, 6, stickyColors[(sc + 1) % 4], stickyColors[(sc + 1) % 4], stickyColors[(sc + 1) % 4], "#1E1F22");
+      }
+    }
+  }
+
+  // ---------- Depth-Sorted 3D Pixel Furniture & Workstations ----------
+  function drawWorkstation3DPixel(ctx, slot, person, isOnline, isSelected, isHovered, openCount, tick) {
     const x = slot.x;
     const y = slot.y;
-    const w = 1.95;
-    const d = 1.05;
+    const pal = getPaletteForPerson(person);
+    const isLead = person && person.role === "admin";
 
-    // Ground shadow under desk
-    const s0 = iso(x - 0.08, y - 0.08, 0.03);
-    const s1 = iso(x + w + 0.12, y - 0.08, 0.03);
-    const s2 = iso(x + w + 0.12, y + d + 0.55, 0.03);
-    const s3 = iso(x - 0.08, y + d + 0.55, 0.03);
-
-    const highlightRing =
-      isSelected || isHovered
-        ? renderIsoRug(
-            x - 0.22,
-            y - 0.2,
-            w + 0.44,
-            d + 0.95,
-            isSelected ? "rgba(66,133,244,0.14)" : "rgba(255,255,255,0.45)",
-            isSelected ? theme.color : "rgba(30,35,45,0.35)"
-          )
-        : "";
-
-    // Desk Legs & White Drawer Cabinet (just like SAMS Desk 01!)
-    const leftLeg = renderIsoBox(x + 0.08, y + 0.08, 0, 0.14, d - 0.16, 0.74, "#E9E5DC", "#D5CFC4", "#C2BBB0");
-    const drawerUnit = renderIsoBox(x + w - 0.58, y + 0.08, 0, 0.5, d - 0.14, 0.74, "#FFFFFF", "#F1EFEA", "#DFDCD4");
-
-    // Warm Oak / Crisp White 3D Tabletop Slab
-    const deskTop =
-      person && person.role === "admin"
-        ? renderIsoBox(x, y, 0.74, w, d, 0.11, "#E8C99B", "#CFA874", "#B68E5B")
-        : renderIsoBox(x, y, 0.74, w, d, 0.11, "#FFFFFF", "#EDEAE3", "#DAD5CB");
-
-    // 3D Monitor(s) on Desk: Glows vibrantly when ONLINE, dark sleep mode when OFFLINE!
-    const screenFill = isOnline ? theme.color : "#2A303B";
-    const screenGlow = isOnline ? theme.bright : "#373E4C";
-    let monitorsHtml = "";
-    if (isDualMonitor) {
-      // Stand + Dual Side-by-Side 3D Monitors
-      monitorsHtml += renderIsoBox(x + 0.48, y + 0.22, 0.85, 0.35, 0.14, 0.1, "#D0D4DC", "#B4B9C4", "#9AA0AC");
-      monitorsHtml += renderIsoBox(x + 0.22, y + 0.24, 0.95, 0.72, 0.08, 0.52, "#323742", screenFill, "#1F232B");
-      monitorsHtml += renderIsoBox(x + 0.98, y + 0.24, 0.95, 0.72, 0.08, 0.52, "#323742", screenGlow, "#1F232B");
-    } else {
-      monitorsHtml += renderIsoBox(x + 0.8, y + 0.22, 0.85, 0.34, 0.14, 0.1, "#D0D4DC", "#B4B9C4", "#9AA0AC");
-      monitorsHtml += renderIsoBox(x + 0.52, y + 0.24, 0.95, 0.9, 0.08, 0.52, "#323742", screenFill, "#1F232B");
+    // Highlight floor plate when selected or hovered
+    if (isSelected || isHovered) {
+      const h0 = isoPx(x - 0.2, y - 0.2, 0);
+      const h1 = isoPx(x + 2.1, y - 0.2, 0);
+      const h2 = isoPx(x + 2.1, y + 1.85, 0);
+      const h3 = isoPx(x - 0.2, y + 1.85, 0);
+      pxPoly(ctx, [h0, h1, h2, h3], isSelected ? "rgba(255, 255, 255, 0.72)" : "rgba(255, 255, 255, 0.45)", "#1E1F22");
     }
 
-    // Keyboard & Tiny Mug on Desk
-    const keyboard = renderIsoBox(x + 0.66, y + 0.58, 0.85, 0.56, 0.22, 0.03, isOnline ? "#F4F6FA" : "#E4E6EB", "#CFD3DC", "#B8BDC8");
-    const mug = renderIsoBox(x + 1.52, y + 0.62, 0.85, 0.16, 0.16, 0.16, "#FFFFFF", theme.color, theme.deep);
+    // 3D Pixel Desk Pedestals & Warm Wood / Cream Tabletop (Game Dev Story Desk!)
+    const topCol = isLead ? "#E6B87D" : "#F8F5EC";
+    const leftCol = isLead ? "#C89658" : "#DFD9C8";
+    const rightCol = isLead ? "#A8793E" : "#C7BFA9";
 
-    // 3D Ergonomic Swivel Chair (Tucked neatly in if OFFLINE, pulled slightly back if ONLINE!)
-    const chairY = isOnline ? y + 1.08 : y + 0.88;
-    const chairX = x + 0.64;
-    const chairBase = renderIsoBox(chairX + 0.22, chairY + 0.22, 0, 0.2, 0.2, 0.34, "#666D7A", "#4A505C", "#353A44");
-    const chairSeat = renderIsoBox(chairX, chairY, 0.34, 0.66, 0.58, 0.11, "#FFFFFF", "#EAECEF", "#D4D8DF");
-    const chairBack = renderIsoBox(chairX, chairY + 0.44, 0.45, 0.66, 0.13, 0.48, "#FFFFFF", "#F0F2F5", "#D6DAE2");
+    pxPrism(ctx, x + 0.05, y + 0.08, 0, 0.32, 0.92, 10, topCol, leftCol, rightCol, "#1E1F22");
+    pxPrism(ctx, x + 1.38, y + 0.08, 0, 0.52, 0.92, 10, "#FFFFFF", "#E2E8F0", "#CBD5E1", "#1E1F22");
+    pxPrism(ctx, x, y, 10, 1.95, 1.08, 3, topCol, leftCol, rightCol, "#1E1F22");
 
-    // Small Color Status LED on Desk Corner
-    const ledPt = iso(x + 0.16, y + d - 0.14, 0.87);
-    const ledDot = `<circle cx="${ledPt[0]}" cy="${ledPt[1]}" r="3" fill="${isOnline ? "#34A853" : "#C4C9D4"}" />`;
-
-    return `
-      <g class="iso-desk-group" data-person-id="${person ? person.id : ""}" data-depth="${(x + y + 1.1).toFixed(2)}" style="cursor:pointer;">
-        <polygon points="${pts([s0, s1, s2, s3])}" fill="rgba(25, 30, 42, 0.08)" />
-        ${highlightRing}
-        ${leftLeg}
-        ${drawerUnit}
-        ${deskTop}
-        ${monitorsHtml}
-        ${keyboard}
-        ${mug}
-        ${ledDot}
-        ${!isOnline ? chairBase + chairSeat + chairBack : ""}
-      </g>
-    `;
-  }
-
-  function renderChairBehindSeatedCharacter(slot) {
-    const chairX = slot.x + 0.64;
-    const chairY = slot.y + 1.08;
-    return `
-      <g data-depth="${(slot.x + slot.y + 1.72).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(chairX + 0.22, chairY + 0.22, 0, 0.2, 0.2, 0.34, "#666D7A", "#4A505C", "#353A44")}
-        ${renderIsoBox(chairX, chairY, 0.34, 0.66, 0.58, 0.11, "#FFFFFF", "#EAECEF", "#D4D8DF")}
-        ${renderIsoBox(chairX, chairY + 0.44, 0.45, 0.66, 0.13, 0.48, "#FFFFFF", "#F0F2F5", "#D6DAE2")}
-      </g>
-    `;
-  }
-
-  // ---------- 3D Studio Wall Props (Whiteboard, Steel Vault, Kanban Wall, Bookshelf, Potted Plants, Turnstile Gate) ----------
-  function renderStudioProps3D() {
-    // 1. Back-Corner Brushed Steel Vault (SAMS Vault!)
-    const vaultBody = renderIsoBox(0.65, 0.65, 0, 1.85, 1.75, 2.35, "#D9DDE4", "#B8BEC9", "#959CA9", "rgba(30,35,45,0.28)", 1);
-    const vaultDoor = renderIsoBox(0.85, 2.36, 0.25, 1.4, 0.1, 1.85, "#E4E8EF", "#C5CBD6", "#9FA6B3", "rgba(30,35,45,0.3)", 0.9);
-    const dialCenter = iso(1.55, 2.48, 1.18);
-
-    // 2. Left-Wall 3D Framed Whiteboard (Roadmap)
-    const wbBoard = renderIsoBox(0.32, 3.3, 1.15, 0.14, 3.3, 2.1, "#FFFFFF", "#E6ECF5", "#FFFFFF", "#9AA4B4", 1);
-    const wbTray = renderIsoBox(0.42, 3.6, 1.08, 0.18, 2.6, 0.08, "#CFD6E2", "#B0B8C7", "#969FAF");
-    const wbDiagramA = iso(0.48, 4.0, 2.65);
-    const wbDiagramB = iso(0.48, 5.8, 2.25);
-    const wbDiagramC = iso(0.48, 4.9, 1.75);
-
-    // 3. Left-Wall Bookshelf & Archive (PR / Meetings)
-    const shelf = renderIsoBox(0.36, 9.6, 0, 0.72, 2.6, 2.55, "#4E5565", "#3C4250", "#2D323E");
-    const books1 = renderIsoBox(0.48, 9.85, 1.55, 0.48, 0.55, 0.62, "#FF6F63", "#EA4335", "#B8251A");
-    const books2 = renderIsoBox(0.48, 10.5, 1.55, 0.48, 0.6, 0.62, "#FFCC33", "#F5B400", "#C98A00");
-    const books3 = renderIsoBox(0.48, 11.2, 1.55, 0.48, 0.65, 0.62, "#6EA6FF", "#4285F4", "#1E5BC6");
-    const books4 = renderIsoBox(0.48, 10.0, 0.65, 0.48, 0.9, 0.62, "#57CA76", "#34A853", "#1E7E38");
-
-    // 4. Right-Wall 3D Kanban Wall (4 Sticky Columns!)
-    const kbBoard = renderIsoBox(11.4, 0.32, 1.15, 5.4, 0.14, 2.15, "#FFFFFF", "#FFFFFF", "#EEF2F8", "#9AA4B4", 1);
-    const stickyCols = [
-      { dx: 11.8, color: "#FFE082" },
-      { dx: 13.0, color: "#AECBFA" },
-      { dx: 14.2, color: "#F6AEA9" },
-      { dx: 15.4, color: "#A8DAB5" },
-    ]
-      .map((col, idx) => {
-        const c1 = renderIsoBox(col.dx, 0.46, 2.35, 0.85, 0.05, 0.42, col.color, col.color, col.color, "rgba(0,0,0,0.08)", 0.5);
-        const c2 =
-          idx < 3
-            ? renderIsoBox(col.dx, 0.46, 1.72, 0.85, 0.05, 0.42, col.color, col.color, col.color, "rgba(0,0,0,0.08)", 0.5)
-            : "";
-        return c1 + c2;
-      })
-      .join("");
-
-    // 5. Potted Studio Plants (SAMS Monstera Greenery!)
-    function renderPlant(px, py) {
-      const pot = renderIsoBox(px, py, 0, 0.58, 0.58, 0.58, "#FFFFFF", "#EAE6DF", "#D5CFC6");
-      const topPt = iso(px + 0.29, py + 0.29, 0.65);
-      return `
-        <g data-depth="${(px + py + 0.6).toFixed(2)}" pointer-events="none">
-          ${pot}
-          <ellipse cx="${topPt[0] - 6}" cy="${topPt[1] - 12}" rx="6.5" ry="13" transform="rotate(-24 ${topPt[0] - 6} ${topPt[1] - 12})" fill="#2E9B4B" />
-          <ellipse cx="${topPt[0] + 6}" cy="${topPt[1] - 13}" rx="6.5" ry="13" transform="rotate(22 ${topPt[0] + 6} ${topPt[1] - 13})" fill="#3EBC5C" />
-          <ellipse cx="${topPt[0]}" cy="${topPt[1] - 17}" rx="5.8" ry="14" fill="#23823C" />
-        </g>
-      `;
+    // Monitor Stand + 3D Pixel Monitor (Glowing & Animated if Online; Dark Standby if Offline!)
+    const scrMain = isOnline ? pal.shirt : "#262B36";
+    const scrAlt = isOnline && Math.floor(tick / 10) % 2 === 0 ? "#FFFFFF" : pal.shirtLight;
+    pxPrism(ctx, x + 0.78, y + 0.22, 13, 0.36, 0.18, 2, "#94A3B8", "#64748B", "#475569", "#1E1F22");
+    pxPrism(ctx, x + 0.48, y + 0.24, 15, 0.96, 0.12, 9, "#334155", scrMain, "#1E293B", "#1E1F22");
+    if (isOnline) {
+      const sp = isoPx(x + 0.72, y + 0.38, 21);
+      pxRect(ctx, sp[0] - 3, sp[1], 6, 1, scrAlt);
+      pxRect(ctx, sp[0] - 2, sp[1] + 2, 4, 1, "#FFFFFF");
     }
 
-    // 6. HR Filing Cabinet + PR Cozy Studio Pouf
-    const hrCabinet = `
-      <g data-depth="${(1.1 + 13.6 + 0.8).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(0.95, 13.3, 0, 0.85, 1.1, 1.45, "#E6F6EC", "#B8E6C7", "#88CFA0")}
-      </g>
-    `;
-    const prPouf = `
-      <g data-depth="${(15.2 + 13.6 + 0.8).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(15.0, 13.1, 0, 1.25, 1.25, 0.42, "#FFF4F2", "#FAD2CF", "#F2B0AA")}
-        ${renderIsoBox(15.18, 13.28, 0.42, 0.88, 0.88, 0.24, "#FF6F63", "#EA4335", "#C5221F")}
-      </g>
-    `;
+    // Pixel Keyboard & Team-Colored Mug
+    pxPrism(ctx, x + 0.62, y + 0.62, 13, 0.62, 0.26, 1, "#FFFFFF", "#CBD5E1", "#94A3B8", "#1E1F22");
+    pxPrism(ctx, x + 1.54, y + 0.64, 13, 0.2, 0.2, 4, "#FFFFFF", pal.shirt, pal.shirtDark, "#1E1F22");
 
-    // 7. 3D Brushed Metal & Glass Security Turnstile Gate (Front-Right Entrance!)
-    const gatePillarA = `
-      <g data-depth="${(16.9 + 13.4 + 0.7).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(16.8, 13.2, 0, 0.36, 1.35, 1.32, "#E8ECF2", "#C7CED9", "#9EA7B5")}
-        ${renderIsoBox(17.16, 13.55, 0.22, 0.45, 0.08, 0.88, "rgba(138,180,248,0.45)", "rgba(138,180,248,0.32)", "rgba(66,133,244,0.38)", "#6EA6FF", 0.8)}
-      </g>
-    `;
-    const gatePillarB = `
-      <g data-depth="${(18.2 + 13.4 + 0.7).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(17.75, 13.55, 0.22, 0.45, 0.08, 0.88, "rgba(138,180,248,0.45)", "rgba(138,180,248,0.32)", "rgba(66,133,244,0.38)", "#6EA6FF", 0.8)}
-        ${renderIsoBox(18.2, 13.2, 0, 0.36, 1.35, 1.32, "#E8ECF2", "#C7CED9", "#9EA7B5")}
-      </g>
-    `;
+    // If OFFLINE and has pending tasks on desk -> cute pixel yellow folder/envelope waiting on desk!
+    if (!isOnline && openCount > 0) {
+      const bobFolder = Math.floor(tick / 12) % 2;
+      pxPrism(ctx, x + 0.14, y + 0.55, 13 + bobFolder, 0.36, 0.28, 2, "#FFBB00", "#E09E00", "#B87D00", "#1E1F22");
+    }
 
-    // 8. Low 3D Translucent Room Partitions
-    const leadEventGlass = `
-      <g data-depth="${(8.55 + 3.8).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(8.45, 1.5, 0, 0.14, 5.2, 1.15, "#FFFFFF", "rgba(255,255,255,0.68)", "rgba(218,226,238,0.72)", "rgba(30,35,45,0.14)", 0.7)}
-      </g>
-    `;
-    const hrPrGlass = `
-      <g data-depth="${(8.55 + 11.8).toFixed(2)}" pointer-events="none">
-        ${renderIsoBox(8.45, 9.8, 0, 0.14, 4.8, 1.15, "#FFFFFF", "rgba(255,255,255,0.68)", "rgba(218,226,238,0.72)", "rgba(30,35,45,0.14)", 0.7)}
-      </g>
-    `;
-
-    return {
-      wallStaticHtml: `
-        <!-- Vault -->
-        <g class="js-iso-station" data-station="vault" style="cursor:pointer;">
-          ${vaultBody}
-          ${vaultDoor}
-          <circle cx="${dialCenter[0]}" cy="${dialCenter[1]}" r="8.5" fill="#7B8494" stroke="#FFFFFF" stroke-width="1.5" />
-          <circle cx="${dialCenter[0]}" cy="${dialCenter[1]}" r="3" fill="#E8ECF2" />
-        </g>
-
-        <!-- Whiteboard -->
-        <g class="js-iso-station" data-station="roadmap" style="cursor:pointer;">
-          ${wbBoard}
-          ${wbTray}
-          <line x1="${wbDiagramA[0]}" y1="${wbDiagramA[1]}" x2="${wbDiagramB[0]}" y2="${wbDiagramB[1]}" stroke="#4285F4" stroke-width="2" stroke-linecap="round" />
-          <line x1="${wbDiagramA[0]}" y1="${wbDiagramA[1] + 10}" x2="${wbDiagramC[0]}" y2="${wbDiagramC[1]}" stroke="#EA4335" stroke-width="2" stroke-linecap="round" />
-          <circle cx="${wbDiagramA[0]}" cy="${wbDiagramA[1]}" r="3" fill="#F5B400" />
-          <circle cx="${wbDiagramB[0]}" cy="${wbDiagramB[1]}" r="3" fill="#34A853" />
-        </g>
-
-        <!-- Archive Bookshelf -->
-        <g class="js-iso-station" data-station="archive" style="cursor:pointer;">
-          ${shelf}${books1}${books2}${books3}${books4}
-        </g>
-
-        <!-- Kanban Sticky Wall -->
-        <g class="js-iso-station" data-station="kanban" style="cursor:pointer;">
-          ${kbBoard}
-          ${stickyCols}
-        </g>
-      `,
-      depthPropsList: [
-        renderPlant(0.75, 7.5),
-        renderPlant(18.2, 1.2),
-        hrCabinet,
-        prPouf,
-        leadEventGlass,
-        hrPrGlass,
-        gatePillarA,
-        gatePillarB,
-      ],
-    };
+    // If OFFLINE -> Empty 3D Pixel Swivel Chair tucked cleanly behind desk!
+    if (!isOnline) {
+      drawChair3DPixel(ctx, x + 0.64, y + 0.92);
+    }
   }
 
-  function getPersonDeskTasks(state, person) {
+  function drawChair3DPixel(ctx, cx, cy) {
+    pxPrism(ctx, cx + 0.2, cy + 0.2, 0, 0.22, 0.22, 5, "#475569", "#334155", "#1E293B", "#1E1F22");
+    pxPrism(ctx, cx, cy, 5, 0.65, 0.6, 3, "#4A5568", "#2D3748", "#1A202C", "#1E1F22");
+    pxPrism(ctx, cx, cy + 0.45, 8, 0.65, 0.16, 8, "#4A5568", "#374151", "#1F2937", "#1E1F22");
+  }
+
+  function drawRoomPropsList(hoveredPropId, tick) {
+    return [
+      // 1. Corner Steel Safe + Trophy ("vault")
+      {
+        depth: 1.5 + 1.5,
+        draw: (ctx) => {
+          const hi = hoveredPropId === "vault" ? "#E2F5EA" : "#CBD5E1";
+          pxPrism(ctx, 0.7, 0.7, 0, 1.5, 1.4, 24, hi, "#94A3B8", "#64748B", "#1E1F22");
+          const dial = isoPx(1.4, 2.12, 12);
+          pxRect(ctx, dial[0] - 2, dial[1] - 2, 5, 5, "#FFBB00");
+          // Golden Club Trophy on top of Vault!
+          pxPrism(ctx, 1.15, 1.15, 24, 0.5, 0.5, 7, "#FFE169", "#FFBB00", "#CC8E00", "#1E1F22");
+        },
+      },
+      // 2. HR Green KeepTrack Filing Cabinets + Lush Pixel Plants ("keeptrack")
+      {
+        depth: 0.9 + 12.8,
+        draw: (ctx) => {
+          const hi = hoveredPropId === "keeptrack" ? "#A7F3D0" : "#6EE7B7";
+          pxPrism(ctx, 0.55, 11.8, 0, 0.85, 1.9, 23, hi, "#34A853", "#1E7E38", "#1E1F22");
+          // Pixel Plant beside HR
+          pxPrism(ctx, 0.65, 8.2, 0, 0.65, 0.65, 8, "#FFFFFF", "#E2E8F0", "#CBD5E1", "#1E1F22");
+          const pt = isoPx(0.95, 8.5, 10);
+          pxRect(ctx, pt[0] - 6, pt[1] - 10, 12, 9, "#1E1F22");
+          pxRect(ctx, pt[0] - 5, pt[1] - 9, 10, 7, "#34A853");
+          pxRect(ctx, pt[0] - 3, pt[1] - 12, 6, 4, "#4ADE80");
+        },
+      },
+      // 3. PR Red Vending Machine + Sofa Meeting Lounge ("pr_hub" — Game Dev Story Signature!)
+      {
+        depth: 16.5 + 12.8,
+        draw: (ctx) => {
+          const hi = hoveredPropId === "pr_hub" ? "#FCA5A5" : "#FF5145";
+          // Red Pixel Vending Machine
+          pxPrism(ctx, 16.8, 10.6, 0, 1.1, 1.2, 25, hi, "#EA4335", "#B32217", "#1E1F22");
+          const vm = isoPx(16.8, 11.2, 16);
+          pxRect(ctx, vm[0] - 4, vm[1] - 4, 6, 8, "#E0F2FE");
+          // Cozy Meeting Sofa + Coffee Table
+          pxPrism(ctx, 15.2, 12.8, 0, 2.1, 1.1, 6, "#FFF1F0", "#FECACA", "#F87171", "#1E1F22");
+          pxPrism(ctx, 15.2, 13.65, 6, 2.1, 0.3, 7, "#FF6F63", "#EA4335", "#B91C1C", "#1E1F22");
+          pxPrism(ctx, 15.5, 11.8, 0, 1.4, 0.7, 5, "#FDE68A", "#F59E0B", "#B45309", "#1E1F22");
+        },
+      },
+      // 4. Low 3D Pixel Room Dividers (Wood + Frosted Glass)
+      {
+        depth: 8.3 + 4.1,
+        draw: (ctx) => {
+          pxPrism(ctx, 8.2, 1.6, 0, 0.22, 5.0, 11, "#FFFFFF", "#CBD5E1", "#94A3B8", "#1E1F22");
+        },
+      },
+      {
+        depth: 8.3 + 11.8,
+        draw: (ctx) => {
+          pxPrism(ctx, 8.2, 9.5, 0, 0.22, 5.0, 11, "#FFFFFF", "#CBD5E1", "#94A3B8", "#1E1F22");
+        },
+      },
+      // 5. Pixel Club Black Cat Sitting on the Studio Rug!
+      {
+        depth: 8.8 + 8.9,
+        draw: (ctx) => {
+          const cp = isoPx(8.7, 8.9, 0);
+          const tailWag = Math.floor(tick / 14) % 2;
+          pxRect(ctx, cp[0] - 4, cp[1] - 7, 8, 7, "#1E1F22");
+          pxRect(ctx, cp[0] - 4, cp[1] - 9, 2, 2, "#1E1F22");
+          pxRect(ctx, cp[0] + 2, cp[1] - 9, 2, 2, "#1E1F22");
+          pxRect(ctx, cp[0] - 2, cp[1] - 6, 1, 1, "#FFBB00");
+          pxRect(ctx, cp[0] + 1, cp[1] - 6, 1, 1, "#FFBB00");
+          pxRect(ctx, cp[0] + 4, cp[1] - 4 - tailWag, 3, 2, "#1E1F22");
+        },
+      },
+    ];
+  }
+
+  function getOpenTasksForPerson(state, person) {
     return state.tasks.filter((t) => {
       if (t.status === "Hoàn thành" || t.status === "Hủy") return false;
       if (person.role === "admin") return t.owner === person.id || t.support === person.id;
       if (t.audience === "team" && t.team === person.team) {
-        const myProg = t.progress && t.progress[person.id];
-        return myProg !== "Hoàn thành";
+        const st = t.progress && t.progress[person.id];
+        return st !== "Hoàn thành";
       }
       return t.owner === person.id || t.support === person.id;
     });
   }
 
-  // ---------- Main Entry: Render SAMS 3D Spatial Studio Into #virtual-office-mount ----------
+  // ============================================================================
+  // MAIN RENDERER: FULL-WIDTH 3D PIXEL STUDIO + IN-ROOM POPOVERS & FEATURE WINDOWS
+  // ============================================================================
   function renderVirtualOfficeSection(ctx, mountEl) {
     if (!mountEl) return;
     const {
@@ -580,994 +671,1180 @@
       pushUndo,
       showToast,
       renderApp,
-      openTaskForPerson,
       openTaskEdit,
       nudgeTaskById,
     } = ctx;
 
     if (!state.officeMoods) state.officeMoods = {};
-    if (!studioState.selectedId) {
-      studioState.selectedType = "desk";
-      studioState.selectedId = me.id;
+    if (studio.rafId) {
+      cancelAnimationFrame(studio.rafId);
+      studio.rafId = null;
     }
 
-    if (studioState.animFrame) {
-      cancelAnimationFrame(studioState.animFrame);
-      studioState.animFrame = null;
-    }
+    const onlineSet = getOnlineSet(me.id);
 
-    const onlineIds = readRealOnlineMap(me.id);
-
-    // Map all 12 active Operation members to their permanent 3D desks
+    // Map all 12 real accounts to their permanent 3D pixel desks
     const admins = state.people.filter((p) => p.role === "admin");
     const hrMembers = state.people.filter((p) => p.role !== "admin" && p.team === "HR");
     const eventMembers = state.people.filter((p) => p.role !== "admin" && p.team === "Event");
     const prMembers = state.people.filter((p) => p.role !== "admin" && p.team === "PR");
 
-    const deskAssignments = [];
-    function assignGroup(members, slots, roomKey) {
-      slots.forEach((slot, idx) => {
-        const person = members[idx] || null;
-        if (person) {
-          deskAssignments.push({
-            slot,
-            person,
-            roomKey,
-            isOnline: onlineIds.has(person.id),
-            openTasks: getPersonDeskTasks(state, person),
-          });
-        }
+    const desks = [];
+    function mapRoom(list, slots, roomKey) {
+      slots.forEach((slot, i) => {
+        const p = list[i];
+        if (!p) return;
+        const openTasks = getOpenTasksForPerson(state, p);
+        const hasUrgent = openTasks.some((t) => t.priority === "Cao" || t.status === "Bị chặn" || !t.due);
+        desks.push({
+          slot,
+          person: p,
+          roomKey,
+          isOnline: onlineSet.has(p.id),
+          openTasks,
+          hasUrgent,
+        });
       });
     }
-    assignGroup(admins, DESK_SLOTS_BY_ROOM.admin, "admin");
-    assignGroup(hrMembers, DESK_SLOTS_BY_ROOM.HR, "HR");
-    assignGroup(eventMembers, DESK_SLOTS_BY_ROOM.Event, "Event");
-    assignGroup(prMembers, DESK_SLOTS_BY_ROOM.PR, "PR");
+    mapRoom(admins, DESK_SLOTS.admin, "admin");
+    mapRoom(hrMembers, DESK_SLOTS.HR, "HR");
+    mapRoom(eventMembers, DESK_SLOTS.Event, "Event");
+    mapRoom(prMembers, DESK_SLOTS.PR, "PR");
 
-    const myAssignment = deskAssignments.find((a) => a.person.id === me.id) || deskAssignments[0];
+    const myDesk = desks.find((d) => d.person.id === me.id) || desks[0];
+    const myChairPos = { x: myDesk.slot.x + 0.95, y: myDesk.slot.y + 1.15 };
 
-    const openTasksAll = state.tasks.filter((t) => t.status !== "Hoàn thành" && t.status !== "Hủy");
-    const issueTasksAll = state.tasks.filter(
-      (t) => t.status !== "Hoàn thành" && t.status !== "Hủy" && (!t.due || t.status === "Bị chặn" || t.priority === "Cao")
-    );
-    const upcomingEvents = state.events.filter((e) => e.status !== "Hoàn thành" && e.status !== "Hủy");
-    const nextEv = upcomingEvents[0];
-    const lockedCount = state.events.filter((e) => e.lockedForMembers).length;
-    const onlineCount = deskAssignments.filter((d) => d.isOnline).length;
-    const emptyDeskCount = deskAssignments.length - onlineCount;
-
-    // Build Base 3D Studio Floor + Cutaway Walls
-    const floorShadowPts = pts([iso(-0.4, -0.4, -0.95), iso(19.8, -0.4, -0.95), iso(19.8, 16.2, -0.95), iso(-0.4, 16.2, -0.95)]);
-    const slabHtml = renderIsoBox(0, 0, -0.78, 19.4, 15.8, 0.78, "#FCFBF8", "#E6DFD3", "#D4CCC0", "rgba(30,35,45,0.14)", 1);
-    const leftWallHtml = renderIsoBox(0, 0, 0, 0.32, 15.8, 4.35, "#FFFFFF", "#EAE4D9", "#F3EFE7", "rgba(30,35,45,0.14)", 0.9);
-    const rightWallHtml = renderIsoBox(0, 0, 0, 19.4, 0.32, 4.35, "#FFFFFF", "#F6F3EC", "#EDE7DC", "rgba(30,35,45,0.14)", 0.9);
-
-    // Subtle Isometric Architectural Floor Grid Lines
-    let gridLinesHtml = "";
-    for (let gx = 2; gx <= 18; gx += 2) {
-      const a = iso(gx, 0.35, 0.01);
-      const b = iso(gx, 15.6, 0.01);
-      gridLinesHtml += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="rgba(30,35,45,0.035)" stroke-width="1" />`;
-    }
-    for (let gy = 2; gy <= 14; gy += 2) {
-      const a = iso(0.35, gy, 0.01);
-      const b = iso(19.2, gy, 0.01);
-      gridLinesHtml += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="rgba(30,35,45,0.035)" stroke-width="1" />`;
-    }
-
-    // 4 GDG Brand-Colored 3D Woven Zone Rugs
-    const rugsHtml = `
-      <g class="js-iso-room" data-room="admin" style="cursor:pointer;">
-        ${renderIsoRug(1.5, 1.6, 6.4, 5.2, "rgba(255, 187, 0, 0.13)", "rgba(245, 180, 0, 0.45)")}
-      </g>
-      <g class="js-iso-room" data-room="HR" style="cursor:pointer;">
-        ${renderIsoRug(1.5, 9.2, 6.4, 5.2, "rgba(52, 168, 83, 0.12)", "rgba(52, 168, 83, 0.42)")}
-      </g>
-      <g class="js-iso-room" data-room="Event" style="cursor:pointer;">
-        ${renderIsoRug(9.4, 1.6, 9.1, 7.6, "rgba(66, 133, 244, 0.12)", "rgba(66, 133, 244, 0.42)")}
-      </g>
-      <g class="js-iso-room" data-room="PR" style="cursor:pointer;">
-        ${renderIsoRug(9.4, 10.1, 6.8, 4.6, "rgba(234, 67, 53, 0.11)", "rgba(234, 67, 53, 0.4)")}
-      </g>
-    `;
-
-    // 3D GDG Brand Emblem Mounted on Right Back Wall
-    const logoWallAnchor = iso(6.2, 0.34, 3.05);
-    const wallBrandHtml = `
-      <g transform="translate(${logoWallAnchor[0]}, ${logoWallAnchor[1]}) skewY(29)" pointer-events="none">
-        <rect x="-46" y="-14" width="92" height="26" rx="6" fill="#FFFFFF" stroke="rgba(30,35,45,0.12)" stroke-width="1" />
-        <circle cx="-31" cy="-1" r="4.2" fill="#4285F4" />
-        <circle cx="-20" cy="-1" r="4.2" fill="#EA4335" />
-        <circle cx="-9" cy="-1" r="4.2" fill="#FFBB00" />
-        <circle cx="2" cy="-1" r="4.2" fill="#34A853" />
-        <text x="12" y="3" font-size="10.5" font-weight="800" fill="#202124" font-family="Google Sans, Inter, sans-serif">GDG</text>
-      </g>
-    `;
-
-    const props3D = renderStudioProps3D();
-
-    // Compute percentage positions on the 1060x660 stage for crisp SAMS HTML Floating Callout Pills!
-    function stagePct(x, y, z) {
-      const [sx, sy] = iso(x, y, z || 0);
-      return {
-        left: `${((sx / 1060) * 100).toFixed(2)}%`,
-        top: `${((sy / 660) * 100).toFixed(2)}%`,
-      };
-    }
-
-    const posVault = { left: "47.5%", top: "6.5%" };
-    const posRoadmap = { left: "23.5%", top: "17.5%" };
-    const posArchive = { left: "13.5%", top: "34.5%" };
-    const posKanban = { left: "78.5%", top: "24.5%" };
-    const posGate = { left: "69.5%", top: "82.5%" };
-
-    const posZoneLead = { left: "41.5%", top: "45.5%" };
-    const posZoneEvent = { left: "78.5%", top: "58.5%" };
-    const posZoneHr = { left: "22.5%", top: "63.5%" };
-    const posZonePr = { left: "42.5%", top: "76.5%" };
-
-    function buildRightPanelHtml() {
-      if (studioState.selectedType === "station") {
-        const st = studioState.selectedId;
-        const map = {
-          roadmap: {
-            dot: "#F5B400",
-            tag: "Whiteboard · Kế hoạch học kỳ",
-            title: nextEv ? nextEv.name : "Lộ trình 12 Sự kiện",
-            desc: nextEv
-              ? `Diễn ra ngày ${formatDateVN(nextEv.date)} · Đang có ${upcomingEvents.length} sự kiện sắp chạy trong học kỳ.`
-              : "Toàn bộ timeline và folder sự kiện CLB theo từng tháng.",
-            ctaHref: "#events",
-            ctaText: "Mở Timeline & Folder Sự kiện",
-            items: upcomingEvents.slice(0, 4).map((e) => ({
-              title: e.name,
-              sub: `${formatShortDateVN(e.date)} · ${e.status}`,
-              href: `#event/${e.id}/timeline`,
-            })),
-          },
-          kanban: {
-            dot: "#EA4335",
-            tag: "Kanban Wall · Điều phối công việc",
-            title: `${openTasksAll.length} việc đang mở (${issueTasksAll.length} cần chú ý)`,
-            desc: "Tường Kanban 4 cột theo dõi toàn bộ đầu việc HR, PR và Event.",
-            ctaHref: "#tasks",
-            ctaText: "Mở Bảng Kanban Công việc",
-            items: openTasksAll.slice(0, 4).map((t) => ({
-              title: t.title,
-              sub: `${t.team} · ${t.due ? "Hạn " + formatShortDateVN(t.due) : "Chưa chốt hạn"}`,
-              taskId: t.id,
-            })),
-          },
-          vault: {
-            dot: "#34A853",
-            tag: "Két Phân Quyền · Vault",
-            title: `Đang khóa ${lockedCount}/${state.events.length} sự kiện hoàn thành`,
-            desc: "Kiểm soát quyền xem sự kiện cũ, khóa chỉnh sửa HR KeepTrack và Sheet PR.",
-            ctaHref: me.role === "admin" ? "#people" : "#events",
-            ctaText: me.role === "admin" ? "Quản lý Thẻ ID & Phân quyền" : "Xem Sự kiện được mở",
-            items: state.events.slice(0, 4).map((e) => ({
-              title: e.name,
-              sub: e.lockedForMembers ? "Đang khóa thành viên" : "Đang mở truy cập",
-              href: `#events`,
-            })),
-          },
-          archive: {
-            dot: "#4285F4",
-            tag: "Kệ Hồ Sơ · Đối tác & Biên bản họp",
-            title: `${state.prPartners.length} Đối tác · ${(state.meetings || []).length} Biên bản họp`,
-            desc: "Lưu trữ danh sách BGK, Diễn giả, Mentor và biên bản họp định kỳ toàn CLB.",
-            ctaHref: "#PR/meetings",
-            ctaText: "Mở Sổ Biên Bản & Đối Tác",
-            items: state.prPartners.slice(0, 4).map((p) => ({
-              title: p.name,
-              sub: `${p.role || "Khách mời"} · ${p.status}`,
-              href: "#PR/partners",
-            })),
-          },
-        };
-        const info = map[st] || map.kanban;
-        return `
-          <div class="sams-panel-head">
-            <div class="sams-kicker"><span class="sams-dot" style="background:${info.dot};"></span><span>${esc(info.tag)}</span></div>
-            <h2 class="sams-panel-title">${esc(info.title)}</h2>
-            <p class="sams-panel-sub">${esc(info.desc)}</p>
-          </div>
-          <div class="sams-task-list">
-            ${info.items
-              .map((it) =>
-                it.taskId
-                  ? `<div class="sams-task-card js-open-task-modal" data-task-id="${esc(it.taskId)}" role="button" tabindex="0">
-                      <div class="sams-task-name">${esc(it.title)}</div>
-                      <div class="sams-task-meta">${esc(it.sub)}</div>
-                    </div>`
-                  : `<a href="${esc(it.href)}" class="sams-task-card" style="text-decoration:none;color:inherit;">
-                      <div class="sams-task-name">${esc(it.title)}</div>
-                      <div class="sams-task-meta">${esc(it.sub)}</div>
-                    </a>`
-              )
-              .join("")}
-          </div>
-          <div class="sams-panel-foot">
-            <a href="${esc(info.ctaHref)}" class="btn btn-primary" style="width:100%;justify-content:center;">
-              <span>${esc(info.ctaText)}</span>${ICONS.arrowRight}
-            </a>
-          </div>
-        `;
-      }
-
-      if (studioState.selectedType === "room") {
-        const rk = studioState.selectedId;
-        const roomDesks = deskAssignments.filter((d) => d.roomKey === rk);
-        const roomOnline = roomDesks.filter((d) => d.isOnline).length;
-        const roomMeta = {
-          admin: { title: "Khu Bàn Trưởng Ban (2 bàn)", color: "#F5B400", href: "#tasks", cta: "Bảng điều phối chung" },
-          Event: { title: "Phòng Mảng Event (6 bàn)", color: "#4285F4", href: "#Event/workspaces", cta: "Mở Không gian Event" },
-          HR: { title: `Phòng Mảng HR (2 bàn · ${state.clubRoster.length} TV)`, color: "#34A853", href: "#HR/keeptrack", cta: "Mở HR KeepTrack" },
-          PR: { title: `Phòng Mảng PR (2 bàn · ${state.prPartners.length} đối tác)`, color: "#EA4335", href: "#PR/partners", cta: "Mở Không gian PR" },
-        }[rk] || { title: "Phòng làm việc", color: "#4285F4", href: "#tasks", cta: "Xem công việc" };
-
-        const roomTasks =
-          rk === "admin" ? openTasksAll : openTasksAll.filter((t) => t.team === rk);
-
-        return `
-          <div class="sams-panel-head">
-            <div class="sams-kicker"><span class="sams-dot" style="background:${roomMeta.color};"></span><span>${roomOnline}/${roomDesks.length} thành viên đang ngồi làm việc</span></div>
-            <h2 class="sams-panel-title">${esc(roomMeta.title)}</h2>
-            <p class="sams-panel-sub">Bấm vào từng bàn 3D để xem đầu việc cá nhân của thành viên đó.</p>
-          </div>
-          <div class="sams-task-list">
-            ${roomDesks
-              .map(
-                (d) => `
-                <button type="button" class="sams-member-row js-pick-desk-panel" data-person-id="${esc(d.person.id)}">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="sams-dot" style="background:${d.isOnline ? "#34A853" : "#C4C9D4"};"></span>
-                    <div style="text-align:left;min-width:0;">
-                      <div style="font-weight:700;font-size:13px;color:var(--ink);">${esc(d.person.name)}</div>
-                      <div style="font-size:11.5px;color:var(--ink-muted);">${esc(d.slot.code)} · ${d.isOnline ? "Đang trực tuyến tại bàn" : "Ngoại tuyến (Bàn trống)"}</div>
-                    </div>
-                  </div>
-                  <span class="badge ${d.openTasks.length ? "badge-yellow" : "badge-neutral"}">${d.openTasks.length} việc</span>
-                </button>`
-              )
-              .join("")}
-            <div style="font-size:11.5px;font-weight:700;color:var(--ink-muted);margin-top:6px;">VIỆC CHUNG CỦA MẢNG (${roomTasks.length})</div>
-            ${roomTasks
-              .slice(0, 3)
-              .map(
-                (t) => `
-                <div class="sams-task-card js-open-task-modal" data-task-id="${esc(t.id)}" role="button" tabindex="0">
-                  <div class="sams-task-name">${esc(t.title)}</div>
-                  <div class="sams-task-meta">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"} · ${esc(t.status)}</div>
-                </div>`
-              )
-              .join("")}
-          </div>
-          <div class="sams-panel-foot">
-            <a href="${esc(roomMeta.href)}" class="btn btn-primary" style="width:100%;justify-content:center;">
-              <span>${esc(roomMeta.cta)}</span>${ICONS.arrowRight}
-            </a>
-          </div>
-        `;
-      }
-
-      // Default: Inspecting a specific 3D Desk!
-      const deskEntry =
-        deskAssignments.find((d) => d.person.id === studioState.selectedId) || myAssignment;
-      const target = deskEntry.person;
-      const isMeDesk = target.id === me.id;
-      const theme = getDeptTheme(target);
-      const canUpdateInline = isMeDesk || me.role === "admin";
-
-      const personalTasks =
-        target.role === "admin"
-          ? state.tasks.filter((t) => t.owner === target.id || t.support === target.id || (isMeDesk && t.status !== "Hoàn thành"))
-          : state.tasks.filter((t) => t.owner === target.id || t.support === target.id);
-
-      const sharedTasks =
-        target.role === "admin"
-          ? openTasksAll
-          : state.tasks.filter((t) => t.team === target.team && (t.audience === "team" || t.owner !== target.id));
-
-      const activeTasks = studioState.inspectorTab === "personal" ? personalTasks : sharedTasks;
-
-      const deptJumpHref =
-        target.role === "admin"
-          ? "#tasks"
-          : target.team === "HR"
-          ? "#HR/keeptrack"
-          : target.team === "PR"
-          ? "#PR/partners"
-          : "#Event/workspaces";
-
-      const deptJumpLabel =
-        target.role === "admin"
-          ? "Mở Bảng Kanban Công Việc"
-          : target.team === "HR"
-          ? `Mở KeepTrack (${state.clubRoster.length} TV)`
-          : target.team === "PR"
-          ? "Mở Đối Tác & Biên Bản Họp"
-          : "Mở Mini-Sheet Sự Kiện";
-
-      return `
-        <div class="sams-panel-head">
-          <div class="sams-desk-id-row">
-            <span class="sams-desk-chip" style="background:${theme.soft};color:${theme.deep};">Bàn ${esc(deskEntry.slot.code)} · ${esc(theme.roomLabel)}</span>
-            <span class="sams-presence-pill ${deskEntry.isOnline ? "is-online" : "is-offline"}">
-              <span class="sams-dot" style="background:${deskEntry.isOnline ? "#34A853" : "#9AA0A6"};"></span>
-              <span>${deskEntry.isOnline ? "Đang ngồi làm việc" : "Offline · Ghế trống"}</span>
-            </span>
-          </div>
-
-          <div class="sams-person-hero">
-            <div class="sams-avatar-3d" style="background:${theme.soft};">
-              ${renderPixelCharacterSvg(target, 48)}
-            </div>
-            <div style="min-width:0;flex:1;">
-              <h2 class="sams-panel-title" style="margin:0;">${esc(target.name)}</h2>
-              <div class="sams-person-mail">${esc(target.email || "")}</div>
-            </div>
-          </div>
-
-          ${
-            !deskEntry.isOnline
-              ? `<div class="sams-offline-banner">
-                   Thành viên hiện không online nên bàn 3D đang để trống. Bạn vẫn xem hoặc giao việc để sẵn trên bàn này.
-                 </div>`
-              : ""
-          }
-
-          <div class="sams-seg-tabs" role="tablist">
-            <button type="button" class="sams-seg-btn ${studioState.inspectorTab === "personal" ? "is-active" : ""}" data-ins-tab="personal">
-              ${isMeDesk ? "Việc của tôi" : "Việc tại bàn"} (${personalTasks.length})
-            </button>
-            <button type="button" class="sams-seg-btn ${studioState.inspectorTab === "shared" ? "is-active" : ""}" data-ins-tab="shared">
-              Việc chung ${target.role === "admin" ? "CLB" : target.team} (${sharedTasks.length})
-            </button>
-          </div>
-        </div>
-
-        <div class="sams-task-list">
-          ${
-            activeTasks.length === 0
-              ? `<div class="sams-empty-desk">
-                   <span>Hiện chưa có đầu việc nào trong mục này.</span>
-                 </div>`
-              : activeTasks
-                  .slice(0, 6)
-                  .map((t) => {
-                    const effStatus =
-                      t.audience === "team" && target.role === "member" && t.progress && t.progress[target.id]
-                        ? t.progress[target.id]
-                        : t.status;
-                    return `
-                      <div class="sams-task-card">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                          <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                          <span style="font-size:11.5px;font-weight:600;color:${t.due ? "var(--ink-muted)" : "var(--g-red-ink)"};">
-                            ${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa chốt hạn"}
-                          </span>
-                        </div>
-                        <div class="sams-task-name js-open-task-modal" data-task-id="${esc(t.id)}" role="button" tabindex="0">${esc(t.title)}</div>
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
-                          ${
-                            canUpdateInline
-                              ? `<select class="sams-status-select js-ins-status" data-task-id="${esc(t.id)}" data-person-id="${esc(target.id)}">
-                                  ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
-                                    .map((st) => `<option value="${st}" ${effStatus === st ? "selected" : ""}>${st}</option>`)
-                                    .join("")}
-                                </select>`
-                              : `<span class="badge ${badgeClass(effStatus)}">${esc(effStatus)}</span>`
-                          }
-                          ${
-                            me.role === "admin" && t.status !== "Hoàn thành"
-                              ? `<button type="button" class="sams-mini-icon-btn js-ins-nudge" data-task-id="${esc(t.id)}" title="Nhắc việc qua Gmail">${ICONS.mail}</button>`
-                              : ""
-                          }
-                        </div>
-                      </div>`;
-                  })
-                  .join("")
-          }
-        </div>
-
-        <div class="sams-panel-foot">
-          ${
-            me.role === "admin" && target.role !== "admin"
-              ? `<button type="button" class="btn btn-primary js-assign-desk-btn" data-person-id="${esc(target.id)}" data-team="${esc(target.team)}" style="width:100%;justify-content:center;">
-                   ${ICONS.plus}<span>Giao việc vào bàn ${esc(shortNameOf(target.name))}</span>
-                 </button>`
-              : `<a href="${esc(deptJumpHref)}" class="btn btn-primary" style="width:100%;justify-content:center;">
-                   <span>${esc(deptJumpLabel)}</span>${ICONS.arrowRight}
-                 </a>`
-          }
-        </div>
-      `;
-    }
-
-    const myMoodId = state.officeMoods[me.id] || "focus";
+    const onlineCount = desks.filter((d) => d.isOnline).length;
+    const emptyCount = desks.length - onlineCount;
+    const openAll = state.tasks.filter((t) => t.status !== "Hoàn thành" && t.status !== "Hủy");
+    const upcomingEvs = state.events.filter((e) => e.status !== "Hoàn thành" && e.status !== "Hủy");
+    const lockedEvs = state.events.filter((e) => e.lockedForMembers).length;
+    const myMood = state.officeMoods[me.id] || "auto";
 
     mountEl.innerHTML = `
-      <section class="sams-studio-shell" aria-label="Văn phòng 3D GDG-HUST Operation">
-        <!-- Minimalist SAMS Top Studio Header -->
-        <div class="sams-top-bar">
-          <div>
-            <h1 class="sams-studio-heading">Chào ${esc(shortNameOf(me.name))} · Văn phòng 3D Operation</h1>
-            <p class="sams-studio-subtitle">
-              <strong>${onlineCount} người đang online</strong> ngồi tại bàn · <strong>${emptyDeskCount} bàn đang trống</strong> (offline). Bấm vào bàn hoặc tường 3D để di chuyển & xem việc.
-            </p>
+      <section class="px-studio-wrap" aria-label="Văn phòng 3D Pixel GDG-HUST Operation">
+        <!-- Compact Top Studio Toolbar -->
+        <div class="px-studio-topbar">
+          <div class="px-topbar-left">
+            <span class="px-live-badge"><i class="px-blink-dot"></i>LIVE 3D PIXEL</span>
+            <h1 class="px-studio-title">Văn phòng GDG-HUST · Chào ${esc(shortNameOf(me.name))}!</h1>
+            <span class="px-studio-meta"><strong>${onlineCount}</strong> đang ngồi làm · <strong>${emptyCount}</strong> bàn trống · Bấm trực tiếp vào <strong>người / bàn / bảng trên tường</strong> để thao tác ngay</span>
           </div>
 
-          <div class="sams-top-actions">
-            <button type="button" id="btn-back-my-3d-desk" class="btn btn-subtle btn-sm">
-              <span>Về bàn của tôi (${esc(myAssignment.slot.code)})</span>
+          <div class="px-topbar-right">
+            <button type="button" id="btn-px-my-desk" class="btn btn-yellow btn-sm">
+              <span>Về bàn ${esc(myDesk.slot.code)}</span>
             </button>
-            ${
-              me.role === "admin"
-                ? `<button type="button" class="btn btn-primary btn-sm js-add-task">${ICONS.plus}<span>Giao việc mới</span></button>`
-                : ""
-            }
           </div>
         </div>
 
-        <!-- Main Split: Left 3D Isometric Cutaway Studio | Right Context Inspector -->
-        <div class="sams-main-grid">
-          <div class="sams-stage-card">
-            <div id="iso-stage-viewport" class="iso-stage-viewport" tabindex="0" aria-label="Không gian văn phòng 3D tương tác">
-              <svg id="iso-studio-svg" viewBox="0 0 1060 660" class="iso-studio-svg" role="img" aria-label="Mô hình 3D văn phòng CLB GDG-HUST">
-                <defs>
-                  <filter id="studioFloorDrop" x="-12%" y="-12%" width="124%" height="128%">
-                    <feGaussianBlur stdDeviation="16" />
-                  </filter>
-                </defs>
-
-                <!-- Soft Ambient Studio Drop Shadow -->
-                <polygon points="${floorShadowPts}" fill="rgba(32, 36, 48, 0.12)" filter="url(#studioFloorDrop)" />
-
-                <!-- 3D Extruded Floor Slab & Cutaway Walls -->
-                ${slabHtml}
-                ${gridLinesHtml}
-                ${rugsHtml}
-                ${leftWallHtml}
-                ${rightWallHtml}
-                ${wallBrandHtml}
-
-                <!-- 3D Interactive Wall Landmarks -->
-                ${props3D.wallStaticHtml}
-
-                <!-- Dynamic Depth-Sorted 3D Layer (All 12 3D Desks, Partitions, Plants, Gate & Online 3D Characters!) -->
-                <g id="iso-dynamic-scene"></g>
-              </svg>
-
-              <!-- SAMS Floating KPI Callout Pills (Replaces Cluttered 2D KPI Boxes!) -->
-              <button type="button" class="sams-callout-pill js-pill-station" data-station="roadmap" style="left:${posRoadmap.left};top:${posRoadmap.top};">
-                <span class="sams-dot" style="background:#F5B400;"></span>
-                <span class="pill-main">Lộ trình</span>
-                <span class="pill-sub">${esc(nextEv ? shortEventLabel(nextEv.name) + " · " + formatShortDateVN(nextEv.date) : upcomingEvents.length + " sự kiện")}</span>
-              </button>
-
-              <button type="button" class="sams-callout-pill js-pill-station" data-station="vault" style="left:${posVault.left};top:${posVault.top};">
-                <span class="sams-dot" style="background:#34A853;"></span>
-                <span class="pill-main">Két khóa TV</span>
-                <span class="pill-sub">${lockedCount}/${state.events.length} sự kiện</span>
-              </button>
-
-              <button type="button" class="sams-callout-pill js-pill-station" data-station="kanban" style="left:${posKanban.left};top:${posKanban.top};">
-                <span class="sams-dot" style="background:#EA4335;"></span>
-                <span class="pill-main">Kanban Wall</span>
-                <span class="pill-sub">${openTasksAll.length} mở · ${issueTasksAll.length} cần xử lý</span>
-              </button>
-
-              <button type="button" class="sams-callout-pill js-pill-station" data-station="archive" style="left:${posArchive.left};top:${posArchive.top};">
-                <span class="sams-dot" style="background:#4285F4;"></span>
-                <span class="pill-main">Họp & Đối tác</span>
-                <span class="pill-sub">${state.prPartners.length} đơn vị</span>
-              </button>
-
-              <div class="sams-gate-pill" style="left:${posGate.left};top:${posGate.top};" aria-hidden="true">
-                <span class="sams-dot" style="background:#EA4335;"></span>
-                <span>Cổng Check-in</span>
-              </div>
-
-              <!-- Subtle Floating 3D Zone Labels -->
-              <button type="button" class="sams-zone-tag z-yellow js-pill-room" data-room="admin" style="left:${posZoneLead.left};top:${posZoneLead.top};">Trưởng ban · 2 bàn</button>
-              <button type="button" class="sams-zone-tag z-blue js-pill-room" data-room="Event" style="left:${posZoneEvent.left};top:${posZoneEvent.top};">Phòng Event · 6 bàn</button>
-              <button type="button" class="sams-zone-tag z-green js-pill-room" data-room="HR" style="left:${posZoneHr.left};top:${posZoneHr.top};">Phòng HR · 2 bàn</button>
-              <button type="button" class="sams-zone-tag z-red js-pill-room" data-room="PR" style="left:${posZonePr.left};top:${posZonePr.top};">Phòng PR · 2 bàn</button>
-
-              <!-- Dynamic Floating Desk Tooltip / Active Speech Overlay -->
-              <div id="iso-floating-overlays" class="iso-floating-overlays"></div>
-
-              <!-- Mood Reaction Strip Floating Cleanly at Bottom-Left of Stage -->
-              <div class="sams-mood-bar">
-                <span class="mood-bar-label">Trạng thái của bạn:</span>
-                ${MOOD_PRESETS.map(
-                  (m) => `
-                  <button type="button" class="sams-mood-chip ${myMoodId === m.id ? "is-active" : ""} js-mood-btn" data-mood="${m.id}">
-                    <span class="sams-dot" style="background:${m.dot};"></span>
-                    <span>${esc(m.label)}</span>
-                  </button>`
-                ).join("")}
-              </div>
+        <!-- Retro Google 4-Dot Pixel Studio Frame -->
+        <div class="px-studio-window">
+          <div class="win-chrome-bar px-chrome-compact">
+            <div class="win-dots" aria-hidden="true">
+              <span class="wd-blue"></span><span class="wd-red"></span><span class="wd-yellow"></span><span class="wd-green"></span>
             </div>
-
-            <!-- SAMS Bottom Crew Presence Dock (Online = Sitting in 3D, Offline = Empty 3D Desk!) -->
-            <div class="sams-crew-dock" aria-label="Danh sách trực tuyến 12 bàn làm việc">
-              <div class="crew-dock-scroll">
-                ${deskAssignments
-                  .map((d) => {
-                    const th = getDeptTheme(d.person);
-                    const isSelf = d.person.id === me.id;
-                    const isSel = studioState.selectedType === "desk" && studioState.selectedId === d.person.id;
-                    return `
-                      <div class="crew-dock-item ${isSel ? "is-selected" : ""} ${d.isOnline ? "is-online" : "is-offline"}">
-                        <button type="button" class="crew-dock-main js-dock-focus" data-person-id="${esc(d.person.id)}" title="Di chuyển tới bàn ${esc(d.slot.code)} của ${esc(d.person.name)}">
-                          <span class="crew-mini-fig" style="background:${th.soft};">
-                            ${renderPixelCharacterSvg(d.person, 28)}
-                          </span>
-                          <span class="crew-dock-text">
-                            <span class="crew-dock-name">${esc(shortNameOf(d.person.name))}${isSelf ? " (Bạn)" : ""}</span>
-                            <span class="crew-dock-status">
-                              <span class="sams-dot" style="background:${d.isOnline ? "#34A853" : "#C4C9D4"};"></span>
-                              <span>${d.isOnline ? "Online" : "Offline"} · ${esc(d.slot.code)}</span>
-                            </span>
-                          </span>
-                        </button>
-                        ${
-                          !isSelf
-                            ? `<button type="button" class="crew-sim-toggle js-toggle-sim-online" data-person-id="${esc(d.person.id)}" title="${d.isOnline ? "Cho rời bàn (Offline)" : "Mô phỏng thành viên này Online vào bàn 3D"}">
-                                 ${d.isOnline ? "Rời" : "+Vào"}
-                               </button>`
-                            : ""
-                        }
-                      </div>`;
-                  })
-                  .join("")}
-              </div>
+            <span class="win-title-txt">GDG-HUST PIXEL CLUBHOUSE · 2 TRƯỞNG BAN · 6 EVENT · 2 HR · 2 PR</span>
+            <div class="px-mood-inline">
+              ${MOOD_PRESETS.map(
+                (m) => `
+                <button type="button" class="px-mood-pill ${myMood === m.id ? "is-active" : ""} js-px-mood" data-mood="${m.id}">
+                  <i style="background:${m.dot};"></i>${esc(m.label)}
+                </button>`
+              ).join("")}
             </div>
           </div>
 
-          <!-- Right SAMS Inspector Panel -->
-          <aside id="sams-inspector-panel" class="sams-inspector-card" aria-live="polite">
-            ${buildRightPanelHtml()}
-          </aside>
+          <!-- Interactive 3D Isometric Pixel Stage -->
+          <div id="px-stage-box" class="px-stage-box" tabindex="0">
+            <canvas id="px-office-canvas" width="${PW}" height="${PH}" class="px-office-canvas"></canvas>
+
+            <!-- Clickable Pixel Prop Callout Badges + Seated Member Live Task Notification Bubbles! -->
+            <div id="px-html-hud" class="px-html-hud"></div>
+
+            <!-- IN-STUDIO INTERACTIVE POPOVER / FEATURE WINDOW (Assign Tasks, Edit Events, Kanban, KeepTrack, Meetings RIGHT HERE!) -->
+            <div id="px-inroom-modal" class="px-inroom-modal hidden" role="dialog" aria-live="polite"></div>
+          </div>
+
+          <!-- Compact Bottom Crew Presence Bar (Click to Walk/Assign; +Vào to Test Multi-User Online!) -->
+          <div class="px-crew-strip">
+            ${desks
+              .map((d) => {
+                const pal = getPaletteForPerson(d.person);
+                const isSelf = d.person.id === me.id;
+                const isAct =
+                  studio.activePopover &&
+                  studio.activePopover.type === "desk" &&
+                  studio.activePopover.id === d.person.id;
+                return `
+                  <div class="px-crew-chip ${d.isOnline ? "is-on" : "is-off"} ${isAct ? "is-selected" : ""}">
+                    <button type="button" class="px-crew-btn js-crew-click" data-person-id="${esc(d.person.id)}" title="Bấm để đi tới bàn & giao/xem việc của ${esc(d.person.name)}">
+                      <span class="px-crew-ava" style="background:${pal.shirt}22;border-color:${pal.hex};">
+                        ${renderPixelCharacterSvg(d.person, 22)}
+                      </span>
+                      <span class="px-crew-info">
+                        <span class="px-crew-nm">${esc(shortNameOf(d.person.name))}${isSelf ? " ★" : ""}</span>
+                        <span class="px-crew-st">
+                          <i style="background:${d.isOnline ? "#34A853" : "#9AA0A6"};"></i>${esc(d.slot.code)}${d.openTasks.length ? ` · ${d.openTasks.length} việc` : ""}
+                        </span>
+                      </span>
+                    </button>
+                    ${
+                      !isSelf
+                        ? `<button type="button" class="px-sim-btn js-sim-online" data-person-id="${esc(d.person.id)}" title="${d.isOnline ? "Cho rời bàn (Offline)" : "Mô phỏng Online ngồi vào bàn"}">${d.isOnline ? "Rời" : "+Vào"}</button>`
+                        : ""
+                    }
+                  </div>`;
+              })
+              .join("")}
+          </div>
         </div>
       </section>
     `;
 
-    function shortEventLabel(name) {
-      const s = String(name || "");
-      return s.length > 20 ? s.slice(0, 19) + "…" : s;
+    const canvas = document.getElementById("px-office-canvas");
+    const c2d = canvas.getContext("2d");
+    c2d.imageSmoothingEnabled = false;
+    const hudEl = document.getElementById("px-html-hud");
+    const modalEl = document.getElementById("px-inroom-modal");
+    const stageBox = document.getElementById("px-stage-box");
+
+    // Entrance walk on fresh login!
+    if (!studio.hasEntered) {
+      studio.hasEntered = true;
+      studio.mePos = { x: DOOR_POS.x, y: DOOR_POS.y };
+      walkMeTo(myChairPos.x, myChairPos.y);
+    } else if (!studio.waypoints.length && (!studio.mePos || !studio.mePos.x)) {
+      studio.mePos = { x: myChairPos.x, y: myChairPos.y };
     }
 
-    const svgEl = document.getElementById("iso-studio-svg");
-    const dynamicSceneEl = document.getElementById("iso-dynamic-scene");
-    const overlaysEl = document.getElementById("iso-floating-overlays");
-    const inspectorEl = document.getElementById("sams-inspector-panel");
-    const viewportEl = document.getElementById("iso-stage-viewport");
-
-    // Initialize `me` 3D position: walk in from 3D Security Gate on fresh login!
-    const mySeatX = myAssignment.slot.x + 0.96;
-    const mySeatY = myAssignment.slot.y + 0.92;
-
-    if (!studioState.hasWalkedEntrance) {
-      studioState.hasWalkedEntrance = true;
-      studioState.mePos = { x: GATE_ENTRY_POS.x, y: GATE_ENTRY_POS.y };
-      startWalkingTo(mySeatX, mySeatY);
-    } else if (!studioState.meTarget && (!studioState.mePos || !studioState.mePos.x)) {
-      studioState.mePos = { x: mySeatX, y: mySeatY };
+    function pctPos(tx, ty, tz) {
+      const [sx, sy] = isoPx(tx, ty, tz || 0);
+      return {
+        left: `${((sx / PW) * 100).toFixed(2)}%`,
+        top: `${((sy / PH) * 100).toFixed(2)}%`,
+      };
     }
 
-    function renderDynamicSceneFrame() {
-      if (!dynamicSceneEl) return;
-      const items = [];
-
-      // 1. Add static depth-sorted 3D props (plants, partitions, gate pillars)
-      props3D.depthPropsList.forEach((markup) => {
-        const match = markup.match(/data-depth="([^"]+)"/);
-        items.push({ depth: match ? parseFloat(match[1]) : 10, html: markup });
-      });
-
-      // 2. Add all 12 3D Isometric Workstations (Empty chair if Offline; Glowing monitor if Online!)
-      deskAssignments.forEach((d) => {
-        const isSel = studioState.selectedType === "desk" && studioState.selectedId === d.person.id;
-        const isHov = studioState.hoveredDeskId === d.person.id;
-        const isDual = d.person.role === "admin";
-        items.push({
-          depth: d.slot.x + d.slot.y + 1.1,
-          html: render3DWorkstation(
-            d.slot,
-            d.person,
-            d.isOnline,
-            isSel,
-            isHov,
-            d.openTasks.length,
-            isDual
-          ),
-        });
-
-        // Render ONLINE Colleagues (excluding `me`, since `me` is the live-walking 3D avatar!)
-        if (d.isOnline && d.person.id !== me.id) {
-          const cx = d.slot.x + 0.96;
-          const cy = d.slot.y + 0.92;
-          const [sx, sy] = iso(cx, cy, 0.25);
-          items.push({
-            depth: cx + cy - 0.08,
-            html: `<g class="iso-colleague-char" data-person-id="${d.person.id}" style="cursor:pointer;">
-              ${renderCharacter3DShapes(d.person, sx, sy, 0.92, false, 0, true)}
-            </g>`,
-          });
-          items.push({
-            depth: d.slot.x + d.slot.y + 2.15,
-            html: renderChairBehindSeatedCharacter(d.slot),
-          });
-        }
-      });
-
-      // 3. Render `me` (Logged-in User's Live 3D Character!)
-      const mx = studioState.mePos.x;
-      const my = studioState.mePos.y;
-      const nearOwnChair = Math.hypot(mx - mySeatX, my - mySeatY) < 0.35 && !studioState.isWalking;
-      const [msx, msy] = iso(mx, my, nearOwnChair ? 0.25 : 0.05);
-
-      items.push({
-        depth: mx + my + (nearOwnChair ? -0.05 : 0.25),
-        html: `<g id="iso-me-3d-avatar" pointer-events="none">
-          ${renderCharacter3DShapes(
-            me,
-            msx,
-            msy,
-            nearOwnChair ? 0.95 : 1.02,
-            studioState.isWalking,
-            studioState.walkPhase,
-            studioState.meFacingLeft
-          )}
-        </g>`,
-      });
-
-      if (nearOwnChair) {
-        items.push({
-          depth: myAssignment.slot.x + myAssignment.slot.y + 2.15,
-          html: renderChairBehindSeatedCharacter(myAssignment.slot),
-        });
-      } else {
-        // When `me` walks away to inspect another desk/wall, render empty chair at `me`'s desk!
-        items.push({
-          depth: myAssignment.slot.x + myAssignment.slot.y + 2.05,
-          html: renderChairBehindSeatedCharacter(myAssignment.slot),
-        });
-      }
-
-      items.sort((a, b) => a.depth - b.depth);
-      dynamicSceneEl.innerHTML = items.map((it) => it.html).join("");
-
-      // Bind desk click & hover listeners on freshly sorted SVG groups
-      dynamicSceneEl.querySelectorAll(".iso-desk-group, .iso-colleague-char").forEach((el) => {
-        const pid = el.getAttribute("data-person-id");
-        if (!pid) return;
-        el.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          focusDeskById(pid, true);
-        });
-        el.addEventListener("mouseenter", () => {
-          if (studioState.hoveredDeskId !== pid) {
-            studioState.hoveredDeskId = pid;
-            renderFloatingOverlays();
-          }
-        });
-        el.addEventListener("mouseleave", () => {
-          if (studioState.hoveredDeskId === pid) {
-            studioState.hoveredDeskId = "";
-            renderFloatingOverlays();
-          }
-        });
-      });
-
-      renderFloatingOverlays();
-    }
-
-    function renderFloatingOverlays() {
-      if (!overlaysEl) return;
+    // Build Overhead Task Notification Bubbles + Clickable Studio Prop Pills!
+    function renderHudOverlays() {
+      if (!hudEl) return;
       let html = "";
 
-      // 1. Floating `BẠN` + Mood Speech Pill above `me`'s 3D head
-      const [msx, msy] = iso(studioState.mePos.x, studioState.mePos.y, 2.15);
-      const moodId = state.officeMoods[me.id] || "focus";
-      const moodObj = MOOD_PRESETS.find((m) => m.id === moodId) || MOOD_PRESETS[0];
-      html += `
-        <div class="iso-me-float-tag" style="left:${((msx / 1060) * 100).toFixed(2)}%;top:${((msy / 660) * 100).toFixed(2)}%;">
-          <span class="me-you-badge">BẠN</span>
-          <span class="me-mood-text"><span class="sams-dot" style="background:${moodObj.dot};"></span>${esc(moodObj.label)}</span>
-        </div>
-      `;
+      // 1. 5 Interactive Wall/Room Prop Pills (Click opens live interactive drawer RIGHT IN THE STUDIO!)
+      const propSummaries = {
+        vault: `Két & TV (${lockedEvs}/${state.events.length} khóa)`,
+        roadmap: `Lịch Sự Kiện (${upcomingEvs.length} sắp tới)`,
+        keeptrack: `Tủ KeepTrack (${state.clubRoster.length} TV)`,
+        kanban: `Bảng Việc (${openAll.length} mở)`,
+        pr_hub: `Họp & BGK (${state.prPartners.length} ĐT)`,
+      };
+      const propPositions = {
+        vault: { left: "47.5%", top: "7.5%" },
+        roadmap: { left: "24.5%", top: "17.5%" },
+        keeptrack: { left: "14.5%", top: "45.5%" },
+        kanban: { left: "76.5%", top: "21.5%" },
+        pr_hub: { left: "76.5%", top: "74.5%" },
+      };
 
-      // 2. Clean SAMS Pill ONLY for Online Colleagues + Currently Selected/Hovered Desk (Zero Clutter on Offline Desks!)
-      deskAssignments.forEach((d) => {
-        if (d.person.id === me.id) return;
-        const isSelected = studioState.selectedType === "desk" && studioState.selectedId === d.person.id;
-        const isHovered = studioState.hoveredDeskId === d.person.id;
-        if (!d.isOnline && !isSelected && !isHovered) return;
-
-        const [dsx, dsy] = iso(d.slot.x + 0.95, d.slot.y + 0.72, d.isOnline ? 2.02 : 1.55);
+      INTERACTIVE_PROPS.forEach((pr) => {
+        const pos = propPositions[pr.id];
+        const isOpen =
+          studio.activePopover && studio.activePopover.type === "prop" && studio.activePopover.id === pr.id;
         html += `
-          <div class="iso-desk-float-pill ${isSelected ? "is-selected" : ""}" style="left:${((dsx / 1060) * 100).toFixed(2)}%;top:${((dsy / 660) * 100).toFixed(2)}%;">
-            <span class="sams-dot" style="background:${d.isOnline ? "#34A853" : "#9AA0A6"};"></span>
-            <span>${esc(shortNameOf(d.person.name))}</span>
-            <span class="pill-desk-meta">${d.isOnline ? `${d.openTasks.length} việc` : "Trống"}</span>
-          </div>
+          <button type="button" class="px-prop-tag ${isOpen ? "is-active" : ""} js-hud-prop" data-prop="${pr.id}" style="left:${pos.left};top:${pos.top};">
+            <i style="background:${pr.color};"></i>
+            <span>${esc(propSummaries[pr.id])}</span>
+          </button>
         `;
       });
 
-      overlaysEl.innerHTML = html;
-    }
+      // 2. Room Floor Corner Mini-Labels
+      html += `
+        <span class="px-room-lbl rlbl-yellow" style="left:41%;top:43%;">TRƯỞNG BAN (2)</span>
+        <span class="px-room-lbl rlbl-green" style="left:25%;top:69%;">PHÒNG HR (2)</span>
+        <span class="px-room-lbl rlbl-blue" style="left:76%;top:54%;">PHÒNG EVENT (6)</span>
+        <span class="px-room-lbl rlbl-red" style="left:46%;top:77%;">PHÒNG PR (2)</span>
+      `;
 
-    // Smooth 60fps Isometric Walking Controller (Routes cleanly via central studio corridor!)
-    function buildWaypoints(from, to) {
-      const aisleX = 8.35;
-      const ptsList = [];
-      // If crossing between rooms, step into the main central aisle first for natural office movement!
-      const crossesRooms =
-        Math.abs(from.x - to.x) > 4.2 || Math.abs(from.y - to.y) > 4.2;
-      if (crossesRooms) {
-        ptsList.push({ x: aisleX, y: Math.max(2.2, Math.min(14.0, from.y)) });
-        ptsList.push({ x: aisleX, y: Math.max(2.2, Math.min(14.0, to.y)) });
-      }
-      ptsList.push({ x: to.x, y: to.y });
-      return ptsList;
-    }
-
-    function startWalkingTo(tx, ty) {
-      if (studioState.animFrame) {
-        cancelAnimationFrame(studioState.animFrame);
-        studioState.animFrame = null;
-      }
-      const waypoints = buildWaypoints(studioState.mePos, { x: tx, y: ty });
-      studioState.isWalking = true;
-
-      function stepFrame() {
-        if (!waypoints.length) {
-          studioState.isWalking = false;
-          studioState.animFrame = null;
-          renderDynamicSceneFrame();
+      // 3. OVERHEAD LIVE TASK NOTIFICATION BUBBLES on ALL ONLINE SEATED MEMBERS!
+      // ("ngồi ở bàn làm việc thì hiện trên đầu là đang còn việc này" — Clickable to act immediately!)
+      desks.forEach((d) => {
+        const isSelf = d.person.id === me.id;
+        if (!d.isOnline) {
+          // Offline desk: only show subtle pill if hovered OR if pending tasks wait on desk!
+          const isHov =
+            studio.hoveredItem && studio.hoveredItem.type === "desk" && studio.hoveredItem.id === d.person.id;
+          if (isHov) {
+            const p = pctPos(d.slot.x + 0.95, d.slot.y + 0.5, 22);
+            html += `
+              <button type="button" class="px-char-bubble is-offline-tip js-hud-desk" data-person-id="${esc(d.person.id)}" style="left:${p.left};top:${p.top};">
+                <span>${esc(shortNameOf(d.person.name))} (Offline) · ${d.openTasks.length ? `Còn ${d.openTasks.length} việc chờ` : "Bàn trống"} · Bấm để giao việc</span>
+              </button>
+            `;
+          }
           return;
         }
-        const target = waypoints[0];
-        const dx = target.x - studioState.mePos.x;
-        const dy = target.y - studioState.mePos.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = 0.22;
 
-        if (dist <= speed) {
-          studioState.mePos.x = target.x;
-          studioState.mePos.y = target.y;
-          waypoints.shift();
+        // Determine position: if `isSelf`, follow `studio.mePos`!
+        const cx = isSelf ? studio.mePos.x : d.slot.x + 0.95;
+        const cy = isSelf ? studio.mePos.y : d.slot.y + 1.15;
+        const pos = pctPos(cx, cy, 31);
+
+        // Compute overhead task alert text!
+        const chosenMood = state.officeMoods[d.person.id] || "auto";
+        let bubbleLabel = "";
+        let bubbleCls = "b-blue";
+
+        if (chosenMood !== "auto") {
+          const m = MOOD_PRESETS.find((x) => x.id === chosenMood);
+          bubbleLabel = m ? m.label : "";
+          bubbleCls = chosenMood === "done" ? "b-green" : chosenMood === "focus" ? "b-red" : "b-yellow";
+        } else if (d.openTasks.length > 0) {
+          const topTask = d.openTasks[0];
+          const shortTitle =
+            topTask.title.length > 22 ? topTask.title.slice(0, 21) + "…" : topTask.title;
+          bubbleLabel =
+            d.openTasks.length > 1
+              ? `Còn ${d.openTasks.length} việc: ${shortTitle}`
+              : `Đang còn: ${shortTitle}`;
+          bubbleCls = d.hasUrgent ? "b-red" : "b-yellow";
         } else {
-          const vx = (dx / dist) * speed;
-          const vy = (dy / dist) * speed;
-          // Screen-space horizontal direction determines left/right facing
-          studioState.meFacingLeft = vx - vy < 0;
-          studioState.mePos.x += vx;
-          studioState.mePos.y += vy;
-          studioState.walkPhase += 0.42;
+          bubbleLabel = "Đã xong hết việc!";
+          bubbleCls = "b-green";
         }
-        renderDynamicSceneFrame();
-        studioState.animFrame = requestAnimationFrame(stepFrame);
-      }
 
-      studioState.animFrame = requestAnimationFrame(stepFrame);
-    }
-
-    function refreshInspectorAndDock() {
-      if (inspectorEl) {
-        inspectorEl.innerHTML = buildRightPanelHtml();
-        bindInspectorEvents();
-      }
-      mountEl.querySelectorAll(".crew-dock-item").forEach((el) => {
-        const btn = el.querySelector(".js-dock-focus");
-        const pid = btn ? btn.dataset.personId : "";
-        el.classList.toggle("is-selected", studioState.selectedType === "desk" && studioState.selectedId === pid);
-      });
-    }
-
-    function focusDeskById(personId, walkThere) {
-      const found = deskAssignments.find((d) => d.person.id === personId);
-      if (!found) return;
-      studioState.selectedType = "desk";
-      studioState.selectedId = personId;
-      if (walkThere) {
-        if (personId === me.id) {
-          startWalkingTo(mySeatX, mySeatY);
-        } else {
-          // Walk respectfully right beside the colleague's 3D desk!
-          startWalkingTo(found.slot.x + 1.0, Math.min(15.0, found.slot.y + 1.85));
-        }
-      }
-      refreshInspectorAndDock();
-      renderDynamicSceneFrame();
-    }
-
-    function focusStation(stationId) {
-      studioState.selectedType = "station";
-      studioState.selectedId = stationId;
-      const stationWalkSpots = {
-        roadmap: { x: 1.5, y: 4.9 },
-        vault: { x: 2.3, y: 2.8 },
-        kanban: { x: 13.8, y: 1.7 },
-        archive: { x: 1.8, y: 11.0 },
-      };
-      const sp = stationWalkSpots[stationId] || { x: 8.4, y: 6.0 };
-      startWalkingTo(sp.x, sp.y);
-      refreshInspectorAndDock();
-    }
-
-    function focusRoom(roomKey) {
-      studioState.selectedType = "room";
-      studioState.selectedId = roomKey;
-      const roomCenters = {
-        admin: { x: 4.5, y: 5.5 },
-        Event: { x: 13.5, y: 5.2 },
-        HR: { x: 4.5, y: 12.6 },
-        PR: { x: 12.2, y: 13.2 },
-      };
-      const rc = roomCenters[roomKey] || { x: 8.4, y: 7.5 };
-      startWalkingTo(rc.x, rc.y);
-      refreshInspectorAndDock();
-    }
-
-    function bindInspectorEvents() {
-      if (!inspectorEl) return;
-      inspectorEl.querySelectorAll(".sams-seg-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          studioState.inspectorTab = btn.dataset.insTab;
-          refreshInspectorAndDock();
-        });
+        html += `
+          <button
+            type="button"
+            class="px-char-bubble ${bubbleCls} js-hud-desk"
+            data-person-id="${esc(d.person.id)}"
+            style="left:${pos.left};top:${pos.top};"
+            title="Bấm vào để xem & giao việc ngay tại bàn của ${esc(d.person.name)}"
+          >
+            ${isSelf ? `<span class="px-you-tag">BẠN</span>` : `<span class="px-who-tag">${esc(shortNameOf(d.person.name))}</span>`}
+            <span>${esc(bubbleLabel)}</span>
+          </button>
+        `;
       });
 
-      inspectorEl.querySelectorAll(".js-ins-status").forEach((sel) => {
-        sel.addEventListener("change", () => {
-          const task = state.tasks.find((t) => t.id === sel.dataset.taskId);
-          if (!task) return;
-          pushUndo(`Đã đổi trạng thái "${task.title}" → ${sel.value}`);
-          const pid = sel.dataset.personId;
-          const pObj = state.people.find((x) => x.id === pid);
-          if (task.audience === "team" && pObj && pObj.role === "member") {
-            if (!task.progress) task.progress = {};
-            task.progress[pid] = sel.value;
-          } else {
-            task.status = sel.value;
-          }
-          saveState();
-          renderApp();
-        });
-      });
+      hudEl.innerHTML = html;
 
-      inspectorEl.querySelectorAll(".js-open-task-modal").forEach((el) => {
-        el.addEventListener("click", () => {
-          if (openTaskEdit) openTaskEdit(el.dataset.taskId);
-        });
-      });
-
-      inspectorEl.querySelectorAll(".js-ins-nudge").forEach((btn) => {
+      hudEl.querySelectorAll(".js-hud-prop").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (nudgeTaskById) nudgeTaskById(btn.dataset.taskId);
+          openPropStudioWindow(btn.dataset.prop);
         });
       });
 
-      inspectorEl.querySelectorAll(".js-assign-desk-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          if (openTaskForPerson) openTaskForPerson(btn.dataset.team, btn.dataset.personId);
+      hudEl.querySelectorAll(".js-hud-desk").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openDeskPopover(btn.dataset.personId);
         });
-      });
-
-      inspectorEl.querySelectorAll(".js-pick-desk-panel").forEach((btn) => {
-        btn.addEventListener("click", () => focusDeskById(btn.dataset.personId, true));
       });
     }
 
-    // Bind Wall Stations & Zone Pills
-    mountEl.querySelectorAll(".js-iso-station, .js-pill-station").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        focusStation(el.dataset.station);
+    // ==========================================================================
+    // ALL-IN-ONE IN-STUDIO POPOVERS & LIVE FEATURE WINDOWS (No Page Jump Needed!)
+    // ==========================================================================
+    function closeInRoomModal() {
+      studio.activePopover = null;
+      modalEl.classList.add("hidden");
+      modalEl.innerHTML = "";
+      renderHudOverlays();
+    }
+
+    function openDeskPopover(personId) {
+      const d = desks.find((x) => x.person.id === personId);
+      if (!d) return;
+      if (personId === me.id) {
+        walkMeTo(myChairPos.x, myChairPos.y);
+      } else {
+        walkMeTo(d.slot.x + 1.0, Math.min(15.6, d.slot.y + 1.95));
+      }
+      const prevTab =
+        studio.activePopover && studio.activePopover.type === "desk" && studio.activePopover.id === personId
+          ? studio.activePopover.tab
+          : "personal";
+      studio.activePopover = { type: "desk", id: personId, tab: prevTab };
+      renderInRoomModal();
+      renderHudOverlays();
+    }
+
+    function openPropStudioWindow(propId) {
+      const pr = INTERACTIVE_PROPS.find((p) => p.id === propId);
+      if (pr) walkMeTo(pr.walkX, pr.walkY);
+      studio.activePopover = { type: "prop", id: propId, tab: "main" };
+      renderInRoomModal();
+      renderHudOverlays();
+    }
+
+    function renderInRoomModal() {
+      if (!studio.activePopover) {
+        modalEl.classList.add("hidden");
+        return;
+      }
+      modalEl.classList.remove("hidden");
+
+      // ---------- A. DIRECT DESK POPOVER (Inline Task Assignment + Tick Status + Shared Work!) ----------
+      if (studio.activePopover.type === "desk") {
+        const d = desks.find((x) => x.person.id === studio.activePopover.id) || myDesk;
+        const target = d.person;
+        const pal = getPaletteForPerson(target);
+        const isMeDesk = target.id === me.id;
+        const canEditTasks = isMeDesk || me.role === "admin";
+        const tab = studio.activePopover.tab || "personal";
+
+        const personalTasks =
+          target.role === "admin"
+            ? state.tasks.filter((t) => t.owner === target.id || t.support === target.id || (isMeDesk && t.status !== "Hoàn thành"))
+            : state.tasks.filter((t) => t.owner === target.id || t.support === target.id);
+
+        const sharedTasks =
+          target.role === "admin"
+            ? openAll
+            : state.tasks.filter((t) => t.team === target.team && (t.audience === "team" || t.owner !== target.id));
+
+        const list = tab === "personal" ? personalTasks : sharedTasks;
+
+        // Position card smartly on the opposite side of the desk so you see the character AND the card!
+        const [dsx] = isoPx(d.slot.x + 1, d.slot.y + 1, 10);
+        const dockSideClass = dsx > PW * 0.52 ? "dock-left" : "dock-right";
+        modalEl.className = `px-inroom-modal ${dockSideClass}`;
+
+        modalEl.innerHTML = `
+          <div class="px-pop-head" style="background:${pal.shirt}24;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="px-pop-ava" style="border-color:${pal.hex};">
+                ${renderPixelCharacterSvg(target, 38)}
+              </div>
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="badge ${pal.badge}">${esc(d.slot.code)} · ${esc(pal.room)}</span>
+                  <span class="px-on-pill ${d.isOnline ? "on" : "off"}">${d.isOnline ? "● Đang ngồi bàn" : "○ Offline (Ghế trống)"}</span>
+                </div>
+                <strong class="px-pop-title">${esc(target.name)}</strong>
+              </div>
+            </div>
+            <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
+          </div>
+
+          <!-- DIRECT INLINE QUICK-ASSIGN BAR (Zero Extra Modal Hop!) -->
+          ${
+            me.role === "admin" || isMeDesk
+              ? `<form id="px-inline-assign-form" class="px-inline-assign">
+                   <input
+                     id="px-quick-title"
+                     type="text"
+                     required
+                     placeholder="${isMeDesk ? "+ Thêm đầu việc mới cho bạn..." : `+ Giao nhanh việc cho ${shortNameOf(target.name)}...`}"
+                   />
+                   <input id="px-quick-due" type="date" min="${new Date().toISOString().slice(0, 10)}" title="Hạn hoàn thành" />
+                   <button type="submit" class="btn btn-primary btn-sm">Giao ngay</button>
+                 </form>`
+              : ""
+          }
+
+          <div class="px-pop-tabs">
+            <button type="button" class="px-ptab ${tab === "personal" ? "is-active" : ""}" data-ptab="personal">
+              ${isMeDesk ? "Việc của tôi" : "Việc tại bàn"} (${personalTasks.length})
+            </button>
+            <button type="button" class="px-ptab ${tab === "shared" ? "is-active" : ""}" data-ptab="shared">
+              Việc chung ${target.role === "admin" ? "CLB" : target.team} (${sharedTasks.length})
+            </button>
+          </div>
+
+          <div class="px-pop-body">
+            ${
+              list.length === 0
+                ? `<div class="px-pop-empty">Chưa có đầu việc nào — gõ vào ô trên để giao ngay!</div>`
+                : list
+                    .map((t) => {
+                      const eff =
+                        t.audience === "team" && target.role === "member" && t.progress && t.progress[target.id]
+                          ? t.progress[target.id]
+                          : t.status;
+                      const done = eff === "Hoàn thành";
+                      return `
+                        <div class="px-pop-task ${done ? "is-done" : ""}">
+                          <input type="checkbox" class="tick-box js-pop-tick" data-tid="${esc(t.id)}" data-pid="${esc(target.id)}" ${done ? "checked" : ""} ${canEditTasks ? "" : "disabled"} />
+                          <div class="px-pop-tmain js-pop-edit-task" data-tid="${esc(t.id)}">
+                            <div class="px-pop-ttitle">${esc(t.title)}</div>
+                            <div class="px-pop-tmeta">
+                              <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                              <span>${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa chốt hạn"}</span>
+                            </div>
+                          </div>
+                          ${
+                            canEditTasks
+                              ? `<select class="px-mini-sel js-pop-status" data-tid="${esc(t.id)}" data-pid="${esc(target.id)}">
+                                  ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
+                                    .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
+                                    .join("")}
+                                </select>`
+                              : `<span class="badge ${badgeClass(eff)}">${esc(eff)}</span>`
+                          }
+                          ${
+                            me.role === "admin" && !done
+                              ? `<button type="button" class="px-mini-mail js-pop-nudge" data-tid="${esc(t.id)}" title="Nhắc việc Gmail">${ICONS.mail}</button>`
+                              : ""
+                          }
+                        </div>`;
+                    })
+                    .join("")
+            }
+          </div>
+        `;
+
+        document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+
+        const quickForm = document.getElementById("px-inline-assign-form");
+        if (quickForm) {
+          quickForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const titleVal = document.getElementById("px-quick-title").value.trim();
+            const dueVal = document.getElementById("px-quick-due").value;
+            if (!titleVal) return;
+            const assignedTeam =
+              target.role === "admin" ? "Event" : target.team || "Event";
+            pushUndo(`Đã giao "${titleVal}" cho ${shortNameOf(target.name)}`);
+            const newTask = {
+              id: `T-${Date.now().toString().slice(-5)}`,
+              title: titleVal,
+              team: assignedTeam,
+              audience: "person",
+              owner: target.id,
+              support: "",
+              due: dueVal || "",
+              priority: "Cao",
+              eventId: "",
+              status: "Chưa bắt đầu",
+              detail: "Giao trực tiếp tại bàn Văn phòng 3D",
+              progress: {},
+            };
+            state.tasks.unshift(newTask);
+            state.notifications.unshift({
+              id: `N-${Date.now()}`,
+              recipientId: target.id,
+              recipientEmail: target.email,
+              message: `Bạn vừa nhận việc mới tại bàn ${d.slot.code}: "${titleVal}"`,
+              emailSentVia: "Giao trực tiếp tại bàn 3D",
+              read: false,
+            });
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        }
+
+        modalEl.querySelectorAll(".px-ptab").forEach((b) => {
+          b.addEventListener("click", () => {
+            studio.activePopover.tab = b.dataset.ptab;
+            renderInRoomModal();
+          });
+        });
+
+        modalEl.querySelectorAll(".js-pop-tick").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const task = state.tasks.find((t) => t.id === cb.dataset.tid);
+            if (!task) return;
+            const nextSt = cb.checked ? "Hoàn thành" : "Đang làm";
+            pushUndo(`${cb.checked ? "Hoàn thành" : "Mở lại"}: "${task.title}"`);
+            const pid = cb.dataset.pid;
+            const pObj = state.people.find((p) => p.id === pid);
+            if (task.audience === "team" && pObj && pObj.role === "member") {
+              if (!task.progress) task.progress = {};
+              task.progress[pid] = nextSt;
+            } else {
+              task.status = nextSt;
+            }
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        });
+
+        modalEl.querySelectorAll(".js-pop-status").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const task = state.tasks.find((t) => t.id === sel.dataset.tid);
+            if (!task) return;
+            pushUndo(`Đổi trạng thái "${task.title}" → ${sel.value}`);
+            const pid = sel.dataset.pid;
+            const pObj = state.people.find((p) => p.id === pid);
+            if (task.audience === "team" && pObj && pObj.role === "member") {
+              if (!task.progress) task.progress = {};
+              task.progress[pid] = sel.value;
+            } else {
+              task.status = sel.value;
+            }
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        });
+
+        modalEl.querySelectorAll(".js-pop-edit-task").forEach((el) => {
+          el.addEventListener("click", () => {
+            if (openTaskEdit) openTaskEdit(el.dataset.tid);
+          });
+        });
+
+        modalEl.querySelectorAll(".js-pop-nudge").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (nudgeTaskById) nudgeTaskById(btn.dataset.tid);
+          });
+        });
+        return;
+      }
+
+      // ---------- B. INTERACTIVE WALL / ROOM FEATURE WINDOWS (Do Everything Inside the Office!) ----------
+      modalEl.className = "px-inroom-modal dock-center-wide";
+      const pid = studio.activePopover.id;
+
+      // 1) WHITEBOARD: Interactive Event Calendar, Add Event & Quick Checklist!
+      if (pid === "roadmap") {
+        modalEl.innerHTML = `
+          <div class="px-pop-head" style="background:#FFF6D6;">
+            <strong class="px-pop-title">Bảng Lịch & Hồ Sơ Sự Kiện Học Kỳ (${state.events.length})</strong>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <a href="#events" class="btn btn-subtle btn-sm">Mở toàn màn hình →</a>
+              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+            </div>
+          </div>
+
+          ${
+            me.role === "admin"
+              ? `<form id="px-inline-event-form" class="px-inline-assign">
+                   <input id="px-ev-name" type="text" required placeholder="+ Thêm nhanh sự kiện mới vào lịch CLB..." />
+                   <input id="px-ev-date" type="date" />
+                   <button type="submit" class="btn btn-yellow btn-sm">Thêm lịch</button>
+                 </form>`
+              : ""
+          }
+
+          <div class="px-pop-body px-grid-2col">
+            ${state.events
+              .map((ev) => {
+                const locked = !!ev.lockedForMembers;
+                const blocked = me.role !== "admin" && locked;
+                const wb = state.eventWorkbooks[ev.id];
+                const ckDone = wb ? wb.checklist.filter((c) => c.done).length : 0;
+                const ckAll = wb ? wb.checklist.length : 0;
+                return `
+                  <div class="px-ev-mini-folder ${blocked ? "is-locked" : ""}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span class="date-tag">${esc(ev.date ? formatShortDateVN(ev.date) : "Dự kiến")}</span>
+                      <div style="display:flex;align-items:center;gap:5px;">
+                        <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                        ${
+                          me.role === "admin"
+                            ? `<button type="button" class="px-mini-mail js-inline-ev-lock" data-evid="${esc(ev.id)}" title="${locked ? "Mở khóa TV" : "Khóa TV"}">${locked ? ICONS.lock : ICONS.unlock}</button>`
+                            : ""
+                        }
+                      </div>
+                    </div>
+                    <div style="font-weight:800;font-size:13.5px;margin-top:4px;">${esc(ev.name)}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11.5px;color:var(--ink-secondary);">
+                      <span>Checklist: ${ckDone}/${ckAll}</span>
+                      ${!blocked ? `<a href="#event/${esc(ev.id)}/timeline" style="font-weight:800;color:var(--g-blue-ink);">Mở Mini-Sheet →</a>` : `<span>Đã khóa TV</span>`}
+                    </div>
+                  </div>`;
+              })
+              .join("")}
+          </div>
+        `;
+
+        document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+        const evForm = document.getElementById("px-inline-event-form");
+        if (evForm) {
+          evForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const nm = document.getElementById("px-ev-name").value.trim();
+            const dt = document.getElementById("px-ev-date").value;
+            if (!nm) return;
+            pushUndo(`Đã thêm sự kiện "${nm}"`);
+            const newId = `ev-${Date.now().toString().slice(-5)}`;
+            const evObj = {
+              id: newId,
+              name: nm,
+              date: dt || "",
+              endDate: dt || "",
+              phase: "Bổ sung tại Văn phòng 3D",
+              type: "Sự kiện CLB",
+              status: dt ? "Theo kế hoạch" : "Chờ chốt ngày",
+              lockedForMembers: false,
+              note: "",
+            };
+            state.events.push(evObj);
+            state.eventWorkbooks[newId] = window.GDG_DATA.createDefaultEventWorkbook(evObj);
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        }
+        modalEl.querySelectorAll(".js-inline-ev-lock").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const ev = state.events.find((x) => x.id === btn.dataset.evid);
+            if (!ev) return;
+            pushUndo(ev.lockedForMembers ? `Đã mở khóa "${ev.name}"` : `Đã khóa "${ev.name}"`);
+            ev.lockedForMembers = !ev.lockedForMembers;
+            saveState();
+            renderInRoomModal();
+            renderHudOverlays();
+          });
+        });
+        return;
+      }
+
+      // 2) KANBAN BOARD: Interactive Quick Task Switchboard & Inline Dispatch!
+      if (pid === "kanban") {
+        modalEl.innerHTML = `
+          <div class="px-pop-head" style="background:#FFE8E6;">
+            <strong class="px-pop-title">Bảng Thông Báo & Điều Phối Công Việc (${openAll.length} đang mở)</strong>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <a href="#tasks" class="btn btn-subtle btn-sm">Tường Kanban lớn →</a>
+              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+            </div>
+          </div>
+
+          ${
+            me.role === "admin"
+              ? `<form id="px-kanban-quick-add" class="px-inline-assign">
+                   <input id="px-kb-title" type="text" required placeholder="+ Giao việc mới lên bảng thông báo..." />
+                   <select id="px-kb-owner" class="px-mini-sel" style="height:30px;">
+                     ${state.people
+                       .filter((p) => p.role === "member")
+                       .map((p) => `<option value="${esc(p.id)}">[${esc(p.team)}] ${esc(shortNameOf(p.name))}</option>`)
+                       .join("")}
+                   </select>
+                   <button type="submit" class="btn btn-red btn-sm">Đăng việc</button>
+                 </form>`
+              : ""
+          }
+
+          <div class="px-pop-body">
+            ${state.tasks
+              .slice(0, 10)
+              .map((t) => {
+                const owner = state.people.find((p) => p.id === t.owner);
+                return `
+                  <div class="px-pop-task">
+                    <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
+                    <div class="px-pop-tmain js-pop-edit-task" data-tid="${esc(t.id)}">
+                      <div class="px-pop-ttitle">${esc(t.title)}</div>
+                      <div class="px-pop-tmeta">${owner ? esc(shortNameOf(owner.name)) : "Cả mảng " + esc(t.team)} · ${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa chốt hạn"}</div>
+                    </div>
+                    <select class="px-mini-sel js-kb-inline-st" data-tid="${esc(t.id)}" ${me.role === "admin" || t.owner === me.id ? "" : "disabled"}>
+                      ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
+                        .map((s) => `<option value="${s}" ${t.status === s ? "selected" : ""}>${s}</option>`)
+                        .join("")}
+                    </select>
+                  </div>`;
+              })
+              .join("")}
+          </div>
+        `;
+
+        document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+        const kbForm = document.getElementById("px-kanban-quick-add");
+        if (kbForm) {
+          kbForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const title = document.getElementById("px-kb-title").value.trim();
+            const ownerId = document.getElementById("px-kb-owner").value;
+            const ownerObj = state.people.find((p) => p.id === ownerId);
+            if (!title || !ownerObj) return;
+            pushUndo(`Đã đăng việc "${title}"`);
+            state.tasks.unshift({
+              id: `T-${Date.now().toString().slice(-5)}`,
+              title,
+              team: ownerObj.team,
+              audience: "person",
+              owner: ownerObj.id,
+              support: "",
+              due: "",
+              priority: "Trung bình",
+              eventId: "",
+              status: "Chưa bắt đầu",
+              detail: "",
+              progress: {},
+            });
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        }
+        modalEl.querySelectorAll(".js-kb-inline-st").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const task = state.tasks.find((t) => t.id === sel.dataset.tid);
+            if (!task) return;
+            pushUndo(`Đổi "${task.title}" → ${sel.value}`);
+            task.status = sel.value;
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        });
+        modalEl.querySelectorAll(".js-pop-edit-task").forEach((el) => {
+          el.addEventListener("click", () => openTaskEdit && openTaskEdit(el.dataset.tid));
+        });
+        return;
+      }
+
+      // 3) HR CABINET: Interactive 117-Member KeepTrack Quick Tick Sheet!
+      if (pid === "keeptrack") {
+        const cols = state.hrTracker.columns || [];
+        const firstCol = cols[0];
+        const secondCol = cols[1];
+        const hrRo = me.role !== "admin" && me.team !== "HR";
+        modalEl.innerHTML = `
+          <div class="px-pop-head" style="background:#E3F7EA;">
+            <strong class="px-pop-title">Tủ Hồ Sơ KeepTrack (${state.clubRoster.length} Thành viên CLB)</strong>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <a href="#HR/keeptrack" class="btn btn-subtle btn-sm">Mở Bảng đầy đủ →</a>
+              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+            </div>
+          </div>
+          <div class="px-inline-assign">
+            <input id="px-hr-q" type="search" placeholder="Gõ nhanh tên / MSSV để tích điểm danh hoặc đóng phí..." />
+          </div>
+          <div id="px-hr-mini-list" class="px-pop-body"></div>
+        `;
+        document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+
+        const drawMiniRoster = (qStr) => {
+          const q = String(qStr || "").toLowerCase().trim();
+          const rows = state.clubRoster
+            .filter((m) => !q || `${m.name} ${m.mssv} ${m.ban}`.toLowerCase().includes(q))
+            .slice(0, 18);
+          const listEl = document.getElementById("px-hr-mini-list");
+          listEl.innerHTML = rows
+            .map((m) => {
+              const c1 = firstCol && state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][firstCol.id];
+              const c2 = secondCol && state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][secondCol.id];
+              return `
+                <div class="px-pop-task">
+                  <div class="px-pop-tmain">
+                    <div class="px-pop-ttitle">${esc(m.name)} <span style="font-weight:500;color:var(--ink-muted);">· ${esc(m.ban)}</span></div>
+                    <div class="px-pop-tmeta">MSSV: ${esc(m.mssv)}</div>
+                  </div>
+                  ${
+                    firstCol
+                      ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;">
+                           <input type="checkbox" class="tick-box js-mini-kt" data-mid="${esc(m.id)}" data-cid="${esc(firstCol.id)}" ${c1 ? "checked" : ""} ${hrRo ? "disabled" : ""} />
+                           <span>${esc(firstCol.label.slice(0, 12))}</span>
+                         </label>`
+                      : ""
+                  }
+                  ${
+                    secondCol
+                      ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;">
+                           <input type="checkbox" class="tick-box js-mini-kt" data-mid="${esc(m.id)}" data-cid="${esc(secondCol.id)}" ${c2 ? "checked" : ""} ${hrRo ? "disabled" : ""} />
+                           <span>${esc(secondCol.label.slice(0, 12))}</span>
+                         </label>`
+                      : ""
+                  }
+                </div>`;
+            })
+            .join("");
+
+          listEl.querySelectorAll(".js-mini-kt").forEach((cb) => {
+            cb.addEventListener("change", () => {
+              const mid = cb.dataset.mid;
+              const cid = cb.dataset.cid;
+              if (!state.hrTracker.checks[mid]) state.hrTracker.checks[mid] = {};
+              state.hrTracker.checks[mid][cid] = cb.checked;
+              saveState("Đã lưu KeepTrack");
+            });
+          });
+        };
+        drawMiniRoster("");
+        document.getElementById("px-hr-q").addEventListener("input", (e) => drawMiniRoster(e.target.value));
+        return;
+      }
+
+      // 4) PR LOUNGE: Interactive Partners Status + Quick Meeting Note!
+      if (pid === "pr_hub") {
+        const canPr = me.role === "admin" || me.team === "PR";
+        modalEl.innerHTML = `
+          <div class="px-pop-head" style="background:#FFEAE8;">
+            <strong class="px-pop-title">Góc Họp CLB & Kệ Hồ Sơ Đối Tác (${state.prPartners.length} đơn vị)</strong>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <a href="#PR/partners" class="btn btn-subtle btn-sm">Mở Trang PR →</a>
+              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+            </div>
+          </div>
+          ${
+            canPr
+              ? `<form id="px-quick-partner" class="px-inline-assign">
+                   <input id="px-prt-name" type="text" required placeholder="+ Thêm nhanh BGK / Diễn giả / Nhà tài trợ..." />
+                   <input id="px-prt-org" type="text" placeholder="Đơn vị / Công ty" style="max-width:140px;" />
+                   <button type="submit" class="btn btn-red btn-sm">Lưu</button>
+                 </form>`
+              : ""
+          }
+          <div class="px-pop-body">
+            ${state.prPartners
+              .map(
+                (p) => `
+                <div class="px-pop-task">
+                  <span class="badge badge-red">${esc(p.role)}</span>
+                  <div class="px-pop-tmain">
+                    <div class="px-pop-ttitle">${esc(p.name)}</div>
+                    <div class="px-pop-tmeta">${esc(p.org)} · Phụ trách: ${esc(p.prOwner || "PR")}</div>
+                  </div>
+                  <select class="px-mini-sel js-inline-pr-st" data-pid="${esc(p.id)}" ${canPr ? "" : "disabled"}>
+                    ${window.GDG_DATA.PR_STATUSES.map((s) => `<option value="${esc(s)}" ${p.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+                  </select>
+                </div>`
+              )
+              .join("")}
+          </div>
+        `;
+        document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+        const prForm = document.getElementById("px-quick-partner");
+        if (prForm) {
+          prForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const nm = document.getElementById("px-prt-name").value.trim();
+            const org = document.getElementById("px-prt-org").value.trim();
+            if (!nm) return;
+            pushUndo(`Đã thêm khách mời "${nm}"`);
+            state.prPartners.unshift({
+              id: `pr-${Date.now().toString().slice(-5)}`,
+              eventId: (upcomingEvs[0] && upcomingEvs[0].id) || "hk1-01",
+              name: nm,
+              role: "Diễn giả",
+              org: org || "Đối tác",
+              contact: "",
+              status: "Đang liên hệ",
+              prOwner: shortNameOf(me.name),
+              note: "",
+            });
+            saveState();
+            renderVirtualOfficeSection(ctx, mountEl);
+          });
+        }
+        modalEl.querySelectorAll(".js-inline-pr-st").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const p = state.prPartners.find((x) => x.id === sel.dataset.pid);
+            if (p) {
+              p.status = sel.value;
+              saveState(`Đã cập nhật "${p.name}"`);
+            }
+          });
+        });
+        return;
+      }
+
+      // 5) VAULT: Interactive Data Locks & Crew Switchboard!
+      const hrLocked = !!(state.accessControl && state.accessControl.hrKeepTrackReadOnly);
+      const prLocked = !!(state.accessControl && state.accessControl.prSheetReadOnly);
+      modalEl.innerHTML = `
+        <div class="px-pop-head" style="background:#E6F6EC;">
+          <strong class="px-pop-title">Két Phân Quyền & Trạng Thái 12 Bàn Làm Việc</strong>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${me.role === "admin" ? `<a href="#people" class="btn btn-subtle btn-sm">Quản lý Thẻ ID →</a>` : ""}
+            <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+          </div>
+        </div>
+        <div class="px-pop-body">
+          ${
+            me.role === "admin"
+              ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                   <button type="button" id="px-vault-hr" class="btn btn-sm ${hrLocked ? "btn-danger-soft" : "btn-subtle"}">
+                     ${hrLocked ? ICONS.lock : ICONS.unlock}<span>KeepTrack HR: ${hrLocked ? "Đang khóa TV" : "Đang mở sửa"}</span>
+                   </button>
+                   <button type="button" id="px-vault-pr" class="btn btn-sm ${prLocked ? "btn-danger-soft" : "btn-subtle"}">
+                     ${prLocked ? ICONS.lock : ICONS.unlock}<span>Sheet PR: ${prLocked ? "Đang khóa TV" : "Đang mở sửa"}</span>
+                   </button>
+                 </div>`
+              : ""
+          }
+          ${desks
+            .map(
+              (d) => `
+              <div class="px-pop-task js-vault-jump-desk" data-pid="${esc(d.person.id)}" style="cursor:pointer;">
+                <span class="badge ${getPaletteForPerson(d.person).badge}">${esc(d.slot.code)}</span>
+                <div class="px-pop-tmain">
+                  <div class="px-pop-ttitle">${esc(d.person.name)}</div>
+                  <div class="px-pop-tmeta">${esc(d.person.email)}</div>
+                </div>
+                <span class="badge ${d.isOnline ? "badge-green" : "badge-neutral"}">${d.isOnline ? "Online" : "Offline"}</span>
+              </div>`
+            )
+            .join("")}
+        </div>
+      `;
+      document.getElementById("px-pop-close").addEventListener("click", closeInRoomModal);
+      const vHr = document.getElementById("px-vault-hr");
+      if (vHr) {
+        vHr.addEventListener("click", () => {
+          state.accessControl.hrKeepTrackReadOnly = !state.accessControl.hrKeepTrackReadOnly;
+          saveState("Đã cập nhật khóa HR KeepTrack");
+          renderInRoomModal();
+        });
+      }
+      const vPr = document.getElementById("px-vault-pr");
+      if (vPr) {
+        vPr.addEventListener("click", () => {
+          state.accessControl.prSheetReadOnly = !state.accessControl.prSheetReadOnly;
+          saveState("Đã cập nhật khóa Sheet PR");
+          renderInRoomModal();
+        });
+      }
+      modalEl.querySelectorAll(".js-vault-jump-desk").forEach((el) => {
+        el.addEventListener("click", () => openDeskPopover(el.dataset.pid));
       });
+    }
+
+    // ---------- Smooth Pixel Walking & Hit-Testing on Canvas ----------
+    function walkMeTo(tx, ty) {
+      const aisleX = 8.45;
+      const pts = [];
+      if (Math.abs(studio.mePos.x - tx) > 3.8 || Math.abs(studio.mePos.y - ty) > 3.8) {
+        pts.push({ x: aisleX, y: Math.max(2.0, Math.min(14.8, studio.mePos.y)) });
+        pts.push({ x: aisleX, y: Math.max(2.0, Math.min(14.8, ty)) });
+      }
+      pts.push({ x: tx, y: ty });
+      studio.waypoints = pts;
+      studio.isWalking = true;
+    }
+
+    function hitTestCanvas(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const lx = ((clientX - rect.left) / rect.width) * PW;
+      const ly = ((clientY - rect.top) / rect.height) * PH;
+
+      // 1. Check wall/room interactive props first
+      for (let i = 0; i < INTERACTIVE_PROPS.length; i++) {
+        const pr = INTERACTIVE_PROPS[i];
+        const [px, py] = isoPx(pr.tx, pr.ty, pr.tz * 0.5);
+        if (Math.hypot(lx - px, ly - py) < 26) {
+          return { type: "prop", id: pr.id };
+        }
+      }
+
+      // 2. Check all 12 3D pixel desks
+      const tile = screenToTile(lx, ly);
+      for (let i = 0; i < desks.length; i++) {
+        const s = desks[i].slot;
+        if (tile.x >= s.x - 0.35 && tile.x <= s.x + 2.15 && tile.y >= s.y - 0.35 && tile.y <= s.y + 1.95) {
+          return { type: "desk", id: desks[i].person.id };
+        }
+      }
+      return { type: "floor", x: tile.x, y: tile.y };
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const hit = hitTestCanvas(e.clientX, e.clientY);
+      const prev = studio.hoveredItem;
+      const next = hit && hit.type !== "floor" ? hit : null;
+      canvas.style.cursor = next ? "pointer" : "crosshair";
+      if (JSON.stringify(prev) !== JSON.stringify(next)) {
+        studio.hoveredItem = next;
+        renderHudOverlays();
+      }
     });
 
-    mountEl.querySelectorAll(".js-iso-room, .js-pill-room").forEach((el) => {
-      el.addEventListener("click", (e) => {
+    canvas.addEventListener("mouseleave", () => {
+      if (studio.hoveredItem) {
+        studio.hoveredItem = null;
+        renderHudOverlays();
+      }
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const hit = hitTestCanvas(e.clientX, e.clientY);
+      if (!hit) return;
+      if (hit.type === "desk") {
+        openDeskPopover(hit.id);
+      } else if (hit.type === "prop") {
+        openPropStudioWindow(hit.id);
+      } else {
+        closeInRoomModal();
+        walkMeTo(hit.x, hit.y);
+      }
+    });
+
+    // Keyboard Arrow navigation + Esc to close in-room modal
+    stageBox.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && studio.activePopover) {
         e.stopPropagation();
-        focusRoom(el.dataset.room);
-      });
-    });
-
-    // Click anywhere on the 3D Studio Floor SVG to walk freely in 3D space!
-    svgEl.addEventListener("click", (e) => {
-      if (e.target.closest(".iso-desk-group, .iso-colleague-char, .js-iso-station")) return;
-      const pt = svgEl.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const ctm = svgEl.getScreenCTM();
-      if (!ctm) return;
-      const local = pt.matrixTransform(ctm.inverse());
-      const floorCoords = screenToIsoFloor(local.x, local.y);
-      startWalkingTo(floorCoords.x, floorCoords.y);
-    });
-
-    // Keyboard Arrow navigation in 3D isometric space
-    viewportEl.addEventListener("keydown", (e) => {
+        closeInRoomModal();
+        return;
+      }
       if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
       e.preventDefault();
-      let nx = studioState.mePos.x;
-      let ny = studioState.mePos.y;
+      let nx = studio.mePos.x;
+      let ny = studio.mePos.y;
       if (e.key === "ArrowUp") { nx -= 0.9; ny -= 0.9; }
       if (e.key === "ArrowDown") { nx += 0.9; ny += 0.9; }
       if (e.key === "ArrowLeft") { nx -= 0.9; ny += 0.9; }
       if (e.key === "ArrowRight") { nx += 0.9; ny -= 0.9; }
-      nx = Math.max(1.2, Math.min(18.5, nx));
-      ny = Math.max(1.2, Math.min(15.0, ny));
-      startWalkingTo(nx, ny);
+      walkMeTo(Math.max(1.4, Math.min(18.0, nx)), Math.max(1.4, Math.min(15.6, ny)));
     });
 
-    // Return to My 3D Desk
-    document.getElementById("btn-back-my-3d-desk").addEventListener("click", () => {
-      studioState.inspectorTab = "personal";
-      focusDeskById(me.id, true);
+    document.getElementById("btn-px-my-desk").addEventListener("click", () => {
+      openDeskPopover(me.id);
     });
 
-    // Mood Reaction Chips
-    mountEl.querySelectorAll(".js-mood-btn").forEach((btn) => {
+    mountEl.querySelectorAll(".js-px-mood").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.officeMoods[me.id] = btn.dataset.mood;
         saveState();
-        mountEl.querySelectorAll(".js-mood-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
-        renderFloatingOverlays();
+        mountEl.querySelectorAll(".js-px-mood").forEach((b) => b.classList.toggle("is-active", b === btn));
+        renderHudOverlays();
       });
     });
 
-    // Crew Dock Focus + Simulate Colleague Online/Offline
-    mountEl.querySelectorAll(".js-dock-focus").forEach((btn) => {
-      btn.addEventListener("click", () => focusDeskById(btn.dataset.personId, true));
+    mountEl.querySelectorAll(".js-crew-click").forEach((btn) => {
+      btn.addEventListener("click", () => openDeskPopover(btn.dataset.personId));
     });
 
-    mountEl.querySelectorAll(".js-toggle-sim-online").forEach((btn) => {
+    mountEl.querySelectorAll(".js-sim-online").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const pid = btn.dataset.personId;
         const pObj = state.people.find((p) => p.id === pid);
-        studioState.simulatedOnline[pid] = !studioState.simulatedOnline[pid];
+        studio.simulatedOnline[pid] = !studio.simulatedOnline[pid];
         showToast(
-          studioState.simulatedOnline[pid]
-            ? `${shortNameOf(pObj ? pObj.name : pid)} vừa Online tại bàn 3D`
-            : `${shortNameOf(pObj ? pObj.name : pid)} đã Offline (Bàn trống)`
+          studio.simulatedOnline[pid]
+            ? `${shortNameOf(pObj ? pObj.name : pid)} đã Online ngồi vào bàn`
+            : `${shortNameOf(pObj ? pObj.name : pid)} đã Offline rời bàn`
         );
         renderVirtualOfficeSection(ctx, mountEl);
       });
     });
 
-    if (presenceChannel) {
-      presenceChannel.onmessage = () => {
-        if (document.getElementById("iso-studio-svg")) {
+    if (presenceBus) {
+      presenceBus.onmessage = () => {
+        if (document.getElementById("px-office-canvas")) {
           renderVirtualOfficeSection(ctx, mountEl);
         }
       };
-      presenceChannel.postMessage({ type: "hello", personId: me.id });
+      presenceBus.postMessage({ type: "ping" });
     }
 
-    bindInspectorEvents();
-    renderDynamicSceneFrame();
+    // ---------- Live 30fps Pixel Animation Loop ----------
+    function drawSceneLoop() {
+      if (!document.getElementById("px-office-canvas")) {
+        studio.rafId = null;
+        return;
+      }
+      studio.tick++;
+
+      // Advance `me` walking waypoints
+      if (studio.waypoints.length > 0) {
+        const wp = studio.waypoints[0];
+        const dx = wp.x - studio.mePos.x;
+        const dy = wp.y - studio.mePos.y;
+        const dist = Math.hypot(dx, dy);
+        const spd = 0.18;
+        if (dist <= spd) {
+          studio.mePos.x = wp.x;
+          studio.mePos.y = wp.y;
+          studio.waypoints.shift();
+          if (studio.waypoints.length === 0) studio.isWalking = false;
+        } else {
+          const vx = (dx / dist) * spd;
+          const vy = (dy / dist) * spd;
+          studio.meFacingLeft = vx - vy < 0;
+          studio.mePos.x += vx;
+          studio.mePos.y += vy;
+        }
+        renderHudOverlays();
+      }
+
+      const hovProp =
+        studio.hoveredItem && studio.hoveredItem.type === "prop" ? studio.hoveredItem.id : null;
+      drawStudioArchitecture(c2d, studio.tick, hovProp);
+
+      // Depth-sort all 3D pixel props, 12 desks, chairs, and Online characters!
+      const drawQueue = [...drawRoomPropsList(hovProp, studio.tick)];
+
+      desks.forEach((d) => {
+        const isSel =
+          studio.activePopover && studio.activePopover.type === "desk" && studio.activePopover.id === d.person.id;
+        const isHov =
+          studio.hoveredItem && studio.hoveredItem.type === "desk" && studio.hoveredItem.id === d.person.id;
+
+        drawQueue.push({
+          depth: d.slot.x + d.slot.y + 1.0,
+          draw: (ctx) =>
+            drawWorkstation3DPixel(
+              ctx,
+              d.slot,
+              d.person,
+              d.isOnline,
+              isSel,
+              isHov,
+              d.openTasks.length,
+              studio.tick
+            ),
+        });
+
+        // Seated Online Colleagues
+        if (d.isOnline && d.person.id !== me.id) {
+          const cx = d.slot.x + 0.95;
+          const cy = d.slot.y + 1.05;
+          const [sx, sy] = isoPx(cx, cy, 4);
+          drawQueue.push({
+            depth: cx + cy + 0.15,
+            draw: (ctx) =>
+              drawPixelCharacterOnCanvas(ctx, d.person, sx, sy, true, false, studio.tick, true, d.hasUrgent),
+          });
+          drawQueue.push({
+            depth: d.slot.x + d.slot.y + 2.35,
+            draw: (ctx) => drawChair3DPixel(ctx, d.slot.x + 0.64, d.slot.y + 1.06),
+          });
+        }
+      });
+
+      // Logged-in User (`me`)
+      const atOwnDesk =
+        !studio.isWalking &&
+        Math.hypot(studio.mePos.x - myChairPos.x, studio.mePos.y - myChairPos.y) < 0.35;
+      const [msx, msy] = isoPx(studio.mePos.x, studio.mePos.y, atOwnDesk ? 4 : 0);
+
+      drawQueue.push({
+        depth: studio.mePos.x + studio.mePos.y + (atOwnDesk ? 0.1 : 0.3),
+        draw: (ctx) =>
+          drawPixelCharacterOnCanvas(
+            ctx,
+            me,
+            msx,
+            msy,
+            atOwnDesk,
+            studio.isWalking,
+            studio.tick,
+            atOwnDesk ? true : studio.meFacingLeft,
+            myDesk.hasUrgent
+          ),
+      });
+
+      drawQueue.push({
+        depth: myDesk.slot.x + myDesk.slot.y + 2.35,
+        draw: (ctx) => drawChair3DPixel(ctx, myDesk.slot.x + 0.64, myDesk.slot.y + 1.06),
+      });
+
+      drawQueue.sort((a, b) => a.depth - b.depth);
+      drawQueue.forEach((item) => item.draw(c2d));
+
+      studio.rafId = requestAnimationFrame(drawSceneLoop);
+    }
+
+    renderHudOverlays();
+    if (studio.activePopover) renderInRoomModal();
+    drawSceneLoop();
   }
 
   function resetOfficeEntrance() {
-    clearMyPresence();
-    studioState.hasWalkedEntrance = false;
-    studioState.selectedType = "desk";
-    studioState.selectedId = "";
-    studioState.inspectorTab = "personal";
+    clearTabPresence();
+    studio.hasEntered = false;
+    studio.activePopover = null;
+    studio.waypoints = [];
   }
 
   function isPersonOnlineNow(personId, currentMeId) {
-    const set = readRealOnlineMap(currentMeId);
-    return set.has(personId);
+    return getOnlineSet(currentMeId).has(personId);
   }
 
   function getDeskCodeForPerson(state, personId) {
@@ -1575,14 +1852,14 @@
     const hr = state.people.filter((p) => p.role !== "admin" && p.team === "HR");
     const ev = state.people.filter((p) => p.role !== "admin" && p.team === "Event");
     const pr = state.people.filter((p) => p.role !== "admin" && p.team === "PR");
-    let idx = admins.findIndex((p) => p.id === personId);
-    if (idx >= 0 && DESK_SLOTS_BY_ROOM.admin[idx]) return DESK_SLOTS_BY_ROOM.admin[idx].code;
-    idx = hr.findIndex((p) => p.id === personId);
-    if (idx >= 0 && DESK_SLOTS_BY_ROOM.HR[idx]) return DESK_SLOTS_BY_ROOM.HR[idx].code;
-    idx = ev.findIndex((p) => p.id === personId);
-    if (idx >= 0 && DESK_SLOTS_BY_ROOM.Event[idx]) return DESK_SLOTS_BY_ROOM.Event[idx].code;
-    idx = pr.findIndex((p) => p.id === personId);
-    if (idx >= 0 && DESK_SLOTS_BY_ROOM.PR[idx]) return DESK_SLOTS_BY_ROOM.PR[idx].code;
+    let i = admins.findIndex((p) => p.id === personId);
+    if (i >= 0 && DESK_SLOTS.admin[i]) return DESK_SLOTS.admin[i].code;
+    i = hr.findIndex((p) => p.id === personId);
+    if (i >= 0 && DESK_SLOTS.HR[i]) return DESK_SLOTS.HR[i].code;
+    i = ev.findIndex((p) => p.id === personId);
+    if (i >= 0 && DESK_SLOTS.Event[i]) return DESK_SLOTS.Event[i].code;
+    i = pr.findIndex((p) => p.id === personId);
+    if (i >= 0 && DESK_SLOTS.PR[i]) return DESK_SLOTS.PR[i].code;
     return "STUDIO";
   }
 
