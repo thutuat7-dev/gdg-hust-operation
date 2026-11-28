@@ -1,0 +1,211 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — GDG-HUST Operation Workspace
+// ===============================================================
+//
+// Authentication:
+//   - All clients sign in via Firebase Anonymous Authentication
+//     (request.auth != null) paired with the club workspace's
+//     salted SHA-256 member login.
+//   - Unauthenticated access (request.auth == null) is strictly
+//     denied across the entire database.
+//
+// Collection 1: /op_slices/{sliceId}
+//   Shared club workspace state slices. Deletions are forbidden.
+//   Document ID: sliceId in ['people', 'tasks', 'events',
+//     'eventWorkbooks', 'hrTracker', 'prPartners', 'meetings',
+//     'notifications', 'meta']
+//   Fields (all 5 required, no extraneous fields):
+//     - sliceId:   string (required, immutable, must equal {sliceId})
+//     - json:      string (required, length 2..750000) - serialized slice state
+//     - updatedAt: number (required, > 0, <= 9999999999999) - epoch ms
+//     - updatedBy: string (required, length 1..40) - club member ID / actor
+//     - clientId:  string (required, length 1..64) - originating tab/client ID
+//
+// Collection 2: /op_presence/{personId}
+//   Real-time online presence, 3D pixel-office coordinates, and
+//   ephemeral speech-bubble signals per club member ID (e.g., NS-01, CLB-01).
+//   Multi-device note: A member may sign into their personId across multiple
+//   devices/browsers (different anonymous UIDs), so updates allow taking over
+//   presence for personId provided request.resource.data.uid == request.auth.uid.
+//   Deletions require resource.data.uid == request.auth.uid.
+//   Document ID: personId (string, length 1..40)
+//   Fields (all 12 required, no extraneous fields):
+//     - personId:     string (required, immutable, must equal {personId})
+//     - uid:          string (required, must equal request.auth.uid)
+//     - tabId:        string (required, length 1..64)
+//     - online:       bool   (required)
+//     - atOwnDesk:    bool   (required)
+//     - gx:           number (required, range -5..30)
+//     - gy:           number (required, range -5..30)
+//     - pose:         string (required, in ['stand', 'walkA', 'walkB', 'hello', 'hooray'])
+//     - chatId:       string (required, length 0..64)
+//     - chatText:     string (required, length 0..240)
+//     - chatFromName: string (required, length 0..60)
+//     - lastSeen:     number (required, > 0, <= 9999999999999) - epoch ms
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource.data.uid is string &&
+             request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function fieldUnchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasExactFields(fields) {
+      return hasRequiredFields(fields) && hasOnlyAllowedFields(fields);
+    }
+
+    function isValidEpochMs(val) {
+      return val is number && val > 0 && val <= 9999999999999;
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidSliceId(sliceId) {
+      return sliceId in [
+        'people',
+        'tasks',
+        'events',
+        'eventWorkbooks',
+        'hrTracker',
+        'prPartners',
+        'meetings',
+        'notifications',
+        'meta'
+      ];
+    }
+
+    function isValidOpSlice(data, sliceId) {
+      return isValidSliceId(sliceId) &&
+             hasExactFields(['sliceId', 'json', 'updatedAt', 'updatedBy', 'clientId']) &&
+             data.sliceId is string &&
+             data.sliceId == sliceId &&
+             data.json is string &&
+             data.json.size() >= 2 &&
+             data.json.size() <= 750000 &&
+             isValidEpochMs(data.updatedAt) &&
+             data.updatedBy is string &&
+             data.updatedBy.size() >= 1 &&
+             data.updatedBy.size() <= 40 &&
+             data.clientId is string &&
+             data.clientId.size() >= 1 &&
+             data.clientId.size() <= 64;
+    }
+
+    function isValidPersonId(personId) {
+      return personId is string &&
+             personId.size() >= 1 &&
+             personId.size() <= 40;
+    }
+
+    function isValidOpPresence(data, personId) {
+      return isValidPersonId(personId) &&
+             hasExactFields([
+               'personId',
+               'uid',
+               'tabId',
+               'online',
+               'atOwnDesk',
+               'gx',
+               'gy',
+               'pose',
+               'chatId',
+               'chatText',
+               'chatFromName',
+               'lastSeen'
+             ]) &&
+             data.personId is string &&
+             data.personId == personId &&
+             data.uid is string &&
+             isOwner(data.uid) &&
+             uidUnchanged() &&
+             data.tabId is string &&
+             data.tabId.size() >= 1 &&
+             data.tabId.size() <= 64 &&
+             data.online is bool &&
+             data.atOwnDesk is bool &&
+             isNumberInRange(data.gx, -5, 30) &&
+             isNumberInRange(data.gy, -5, 30) &&
+             data.pose is string &&
+             data.pose in ['stand', 'walkA', 'walkB', 'hello', 'hooray'] &&
+             data.chatId is string &&
+             data.chatId.size() <= 64 &&
+             data.chatText is string &&
+             data.chatText.size() <= 240 &&
+             data.chatFromName is string &&
+             data.chatFromName.size() <= 60 &&
+             isValidEpochMs(data.lastSeen);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Shared club workspace state slices
+    match /op_slices/{sliceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidOpSlice(request.resource.data, sliceId);
+      allow update: if isAuthenticated() &&
+                       isValidOpSlice(request.resource.data, sliceId) &&
+                       fieldUnchanged('sliceId');
+      allow delete: if false;
+    }
+
+    // Real-time member office presence & speech-bubble state
+    match /op_presence/{personId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       isValidOpPresence(request.resource.data, personId);
+      allow update: if isAuthenticated() &&
+                       isValidOpPresence(request.resource.data, personId) &&
+                       fieldUnchanged('personId');
+      allow delete: if isDocOwner();
+    }
+
+    // Default deny for all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

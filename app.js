@@ -351,7 +351,11 @@
     } catch (_err) {
       // ignore storage quota
     }
-    flashSyncStatus("Đã lưu");
+    if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+      const cur = getCurrentUser();
+      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", false);
+    }
+    flashSyncStatus(window.GDG_CLOUD && window.GDG_CLOUD.isConnected() ? "Đồng bộ Live" : "Đã lưu");
     if (toastMessage) {
       showToast(toastMessage);
     }
@@ -378,6 +382,10 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_err) {
       // ignore
+    }
+    if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
+      const cur = getCurrentUser();
+      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", true);
     }
     flashSyncStatus("Đã hoàn tác");
     showToast(`Đã hoàn tác: ${last.label}`, false);
@@ -1227,9 +1235,12 @@
     }
 
     document.getElementById("menu-logout").addEventListener("click", () => {
+      const prevId = me && me.id ? me.id : null;
       sessionStorage.removeItem(STORAGE_KEY);
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
-        window.GDG_OFFICE.resetOfficeEntrance();
+        window.GDG_OFFICE.resetOfficeEntrance(prevId);
+      } else if (prevId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(prevId);
       }
       profileOpen = false;
       notifOpen = false;
@@ -3624,6 +3635,87 @@
   });
 
   document.getElementById("reset-demo-btn").addEventListener("click", confirmResetDemoData);
+
+  // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore) ----------
+  let knownUnreadCount = -1;
+  if (window.GDG_CLOUD && window.GDG_CLOUD.registerAppHooks) {
+    window.GDG_CLOUD.registerAppHooks({
+      getState: () => state,
+      getCurrentUserId: () => {
+        const u = getCurrentUser();
+        return u ? u.id : "seed";
+      },
+      onRemoteSlice: (sliceId, parsed) => {
+        if (!parsed) return;
+        if (sliceId === "meta") {
+          if (parsed.accessControl) state.accessControl = parsed.accessControl;
+          if (parsed.personalNotes) state.personalNotes = parsed.personalNotes;
+          if (parsed.officeMoods) state.officeMoods = parsed.officeMoods;
+          if (parsed.userPrefs) state.userPrefs = parsed.userPrefs;
+          if (parsed.gameLeaderboard) state.gameLeaderboard = parsed.gameLeaderboard;
+        } else if (sliceId === "people" && Array.isArray(parsed)) {
+          state.people = parsed;
+          SEED_PROFILES.forEach((sp) => {
+            const exists = state.people.some(
+              (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
+            );
+            if (!exists) state.people.splice(2, 0, deepClone(sp));
+          });
+        } else {
+          state[sliceId] = parsed;
+        }
+      },
+      onAfterRemoteBatch: (changedSlices) => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_e) {}
+        flashSyncStatus("Đồng bộ Live");
+
+        const me = getCurrentUser();
+        if (!me) return;
+
+        const parsedRoute = parseRoute(me);
+        renderHeader(me, parsedRoute.route);
+
+        if (changedSlices.includes("notifications")) {
+          const unreadNow = getMyNotifications(me).filter((n) => !n.read).length;
+          if (knownUnreadCount >= 0 && unreadNow > knownUnreadCount) {
+            showToast("Bạn vừa nhận được thông báo mới trong Hòm thư!");
+          }
+          knownUnreadCount = unreadNow;
+        }
+
+        const activeEl = document.activeElement;
+        const activeTag = (activeEl && activeEl.tagName) || "";
+        const isTyping =
+          activeTag === "INPUT" ||
+          activeTag === "TEXTAREA" ||
+          activeTag === "SELECT" ||
+          Boolean(activeEl && activeEl.isContentEditable) ||
+          Boolean(modal && modal.open);
+
+        if (parsedRoute.route === "home" && document.getElementById("px-office-canvas")) {
+          if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
+            window.GDG_OFFICE.notifyCloudLiveUpdate([]);
+          }
+        } else if (!isTyping) {
+          renderApp();
+        }
+      },
+      onPresenceSnapshot: (_peers, freshChats) => {
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
+          window.GDG_OFFICE.notifyCloudLiveUpdate(freshChats || []);
+        }
+      },
+      onCloudConnected: () => {
+        const me = getCurrentUser();
+        if (me) {
+          knownUnreadCount = getMyNotifications(me).filter((n) => !n.read).length;
+          flashSyncStatus("Đồng bộ Live");
+        }
+      },
+    });
+  }
 
   window.addEventListener("hashchange", renderApp);
   renderApp();

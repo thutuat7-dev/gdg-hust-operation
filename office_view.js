@@ -177,8 +177,10 @@
   const runtime = {
     activeCleanup: null,
     gameCleanup: null,
+    liveSyncCallback: null,
     lastUserId: null,
     simulatedOnline: {},
+    remoteAnim: {}, // { personId: { gx, gy } }
     wateredPlants: {}, // { plantId: boolean }
     waterSpray: null, // { gx, gy, expiresAt }
     coolerBubbleUntil: 0,
@@ -196,6 +198,32 @@
     speechBubbles: [],
     clickRipple: null,
   };
+
+  function pushMyCloudPresence(me, extra, immediate) {
+    if (!me || !me.id || !window.GDG_CLOUD || !window.GDG_CLOUD.publishPresence) return;
+    window.GDG_CLOUD.publishPresence(
+      Object.assign(
+        {
+          personId: me.id,
+          tabId: TAB_ID,
+          online: true,
+          atOwnDesk: runtime.meAtOwnDesk,
+          gx: runtime.meGx,
+          gy: runtime.meGy,
+          pose: runtime.mePose,
+        },
+        extra || {}
+      ),
+      Boolean(immediate)
+    );
+  }
+
+  function isRemotePeerAtDesk(personId) {
+    if (!window.GDG_CLOUD || !window.GDG_CLOUD.getRemotePeer) return true;
+    const rem = window.GDG_CLOUD.getRemotePeer(personId);
+    if (!rem) return true;
+    return rem.atOwnDesk !== false;
+  }
 
   function getOnlineSet(currentMeId) {
     const now = Date.now();
@@ -221,6 +249,9 @@
 
     const set = new Set();
     Object.values(cleaned).forEach((v) => set.add(v.personId));
+    if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getLiveOnlineIds === "function") {
+      window.GDG_CLOUD.getLiveOnlineIds().forEach((pid) => set.add(pid));
+    }
     if (currentMeId) set.add(currentMeId);
     Object.keys(runtime.simulatedOnline).forEach((pid) => {
       if (runtime.simulatedOnline[pid] === true) set.add(pid);
@@ -231,6 +262,9 @@
 
   function clearTabPresence() {
     try {
+      if (runtime.lastUserId && window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(runtime.lastUserId);
+      }
       const raw = localStorage.getItem(PRESENCE_KEY);
       if (!raw) return;
       const map = JSON.parse(raw) || {};
@@ -493,6 +527,14 @@
       runtime.dockTarget = null;
       runtime.assignOpenForCode = null;
     }
+
+    // Broadcast immediate presence on entry to both same-browser tabs and Cloud Firestore!
+    if (presenceBus) {
+      try {
+        presenceBus.postMessage({ type: "sync", fromId: me.id });
+      } catch (_e) {}
+    }
+    pushMyCloudPresence(me, {}, true);
 
     const helloName = shortNameOf(me);
 
@@ -914,7 +956,9 @@
         btnWave.onclick = () => {
           runtime.mePose = "hello";
           const waveTxt = `Chào ${shortNameOf(rec.person)} nha!`;
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), waveTxt);
+          pushMyCloudPresence(me, { chatId: cid, chatText: waveTxt, chatFromName: shortNameOf(me) }, true);
           // Broadcast real wave signal — NEVER fake an auto-reply if the other side hasn't sent anything!
           if (presenceBus) {
             presenceBus.postMessage({
@@ -927,6 +971,7 @@
           }
           setTimeout(() => {
             runtime.mePose = "stand";
+            pushMyCloudPresence(me, {}, true);
           }, 1150);
         };
       }
@@ -936,7 +981,9 @@
         btnYay.onclick = () => {
           runtime.mePose = "hooray";
           const yayTxt = `Cố lên nha ${shortNameOf(rec.person)}!`;
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), yayTxt);
+          pushMyCloudPresence(me, { chatId: cid, chatText: yayTxt, chatFromName: shortNameOf(me) }, true);
           if (presenceBus) {
             presenceBus.postMessage({
               type: "chat_signal",
@@ -948,6 +995,7 @@
           }
           setTimeout(() => {
             runtime.mePose = "stand";
+            pushMyCloudPresence(me, {}, true);
           }, 1150);
         };
       }
@@ -960,7 +1008,9 @@
           const msg = inp.value.trim();
           if (!msg) return;
           inp.value = "";
+          const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
           pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), msg);
+          pushMyCloudPresence(me, { chatId: cid, chatText: msg, chatFromName: shortNameOf(me) }, true);
           state.notifications.unshift({
             id: "nt-chat-" + Date.now(),
             recipientId: rec.person.id,
@@ -1850,12 +1900,14 @@
         runtime.meGx = clampedGx;
         runtime.meGy = clampedGy;
         runtime.mePose = "stand";
+        pushMyCloudPresence(me, {}, true);
         if (onArrive) onArrive();
         return;
       }
 
       const dur = Math.min(1.2, Math.max(0.24, dist * 0.1));
       let stepTick = 0;
+      pushMyCloudPresence(me, {}, true);
 
       walkTween = gsap.to(runtime, {
         meGx: clampedGx,
@@ -1865,9 +1917,11 @@
         onUpdate: () => {
           stepTick++;
           runtime.mePose = Math.floor(stepTick / 6) % 2 === 0 ? "walk1" : "walk2";
+          pushMyCloudPresence(me, {}, false);
         },
         onComplete: () => {
           runtime.mePose = "stand";
+          pushMyCloudPresence(me, {}, true);
           if (onArrive) onArrive();
         },
       });
@@ -1886,6 +1940,7 @@
         walkCharacterTo(rec.gx, rec.gy + 0.62, () => {
           runtime.meAtOwnDesk = true;
           runtime.mePose = "stand";
+          pushMyCloudPresence(me, {}, true);
           openOverlay("note");
         });
         return;
@@ -2077,7 +2132,7 @@
       const { gx, gy, zBase, person, zoneKey, isOnline, isFacingOut, deskTheme } = rec;
       const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person.id === me.id;
-      const isOccupiedNow = isOnline && (!isSelf || runtime.meAtOwnDesk);
+      const isOccupiedNow = isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id));
 
       // Identical tabletop color themes:
       // - `gray`   -> Official Club Desk (`CLB-01`, highest tier `z=20`)
@@ -2185,7 +2240,7 @@
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
-        const isOcc = rec.isOnline && (!isSelf || runtime.meAtOwnDesk);
+        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
         drawIsoBox(s.gx - 0.22, s.gy - 0.28, 0.44, 0.36, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
@@ -2204,7 +2259,9 @@
         const slot = GEN6_BASE_SEATS[i];
         const rec = seatMap[slot.code] || null;
         const isSelf = rec && rec.person.id === me.id;
-        const isOcc = Boolean(rec && rec.isOnline && (!isSelf || runtime.meAtOwnDesk));
+        const isOcc = Boolean(
+          rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id))
+        );
 
         if (isOcc) {
           const pcPt = isoProject(slot.gx + 0.08, 11.45, 24);
@@ -2520,6 +2577,47 @@
         });
       }
 
+      // Render Remote Online Colleagues who are walking/roaming across the office floor!
+      if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getRemotePeer === "function") {
+        deskRecords.forEach((rec) => {
+          if (rec.person.id === me.id || !rec.isOnline) return;
+          const rem = window.GDG_CLOUD.getRemotePeer(rec.person.id);
+          if (!rem || rem.atOwnDesk !== false) return;
+
+          if (!runtime.remoteAnim[rec.person.id]) {
+            runtime.remoteAnim[rec.person.id] = { gx: rem.gx, gy: rem.gy };
+          }
+          const anim = runtime.remoteAnim[rec.person.id];
+          anim.gx += (rem.gx - anim.gx) * 0.2;
+          anim.gy += (rem.gy - anim.gy) * 0.2;
+          const moving = Math.hypot(rem.gx - anim.gx, rem.gy - anim.gy) > 0.07;
+
+          renderables.push({
+            depth: anim.gx + anim.gy + 0.14,
+            draw: () => {
+              const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.Event;
+              const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+              const footPt = isoProject(anim.gx, anim.gy, 0);
+              g.fillStyle = "rgba(35, 38, 45, 0.2)";
+              g.beginPath();
+              g.ellipse(footPt.x, footPt.y + 2, 15, 7.5, 0, 0, Math.PI * 2);
+              g.fill();
+
+              let poseKey = rem.pose || "stand";
+              if (moving && poseKey !== "hello" && poseKey !== "hooray") {
+                poseKey = Math.floor(tick / 6) % 2 === 0 ? "walk1" : "walk2";
+              }
+              const hop = poseKey === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
+              if (frames) {
+                const sp = frames[poseKey] || frames.stand;
+                g.drawImage(sp, footPt.x - 31, footPt.y - 80 + hop, 62, 88);
+              }
+              drawOnlineHeadNameTag(footPt.x, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false);
+            },
+          });
+        });
+      }
+
       renderables.sort((a, b) => a.depth - b.depth);
       renderables.forEach((item) => item.draw());
 
@@ -2574,6 +2672,38 @@
       });
     }
 
+    const onStorageSync = (ev) => {
+      if (!ev || ev.key === PRESENCE_KEY) {
+        syncAdminDock();
+      }
+    };
+    window.addEventListener("storage", onStorageSync);
+
+    runtime.liveSyncCallback = (freshChats) => {
+      syncAdminDock();
+      if (Array.isArray(freshChats) && freshChats.length > 0) {
+        freshChats.forEach((peer) => {
+          if (!peer || !peer.personId || peer.personId === me.id || !peer.chatText) return;
+          const senderRec = deskRecords.find((r) => r.person.id === peer.personId);
+          if (!senderRec) return;
+          runtime.colleagueWaveCode = senderRec.code;
+          const bubbleGx = peer.atOwnDesk === false ? peer.gx : senderRec.gx;
+          const bubbleGy = peer.atOwnDesk === false ? peer.gy : senderRec.gy;
+          const bubbleZ = peer.atOwnDesk === false ? 92 : (senderRec.zBase || 0) + 92;
+          pushSpeechBubble(
+            bubbleGx,
+            bubbleGy,
+            bubbleZ,
+            peer.chatFromName || shortNameOf(senderRec.person),
+            peer.chatText
+          );
+          setTimeout(() => {
+            if (runtime.colleagueWaveCode === senderRec.code) runtime.colleagueWaveCode = null;
+          }, 1350);
+        });
+      }
+    };
+
     syncAdminDock();
     if (runtime.activeOverlay) {
       openOverlay(runtime.activeOverlay);
@@ -2583,24 +2713,40 @@
     runtime.activeCleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
       if (walkTween) walkTween.kill();
+      runtime.liveSyncCallback = null;
       if (runtime.gameCleanup) {
         runtime.gameCleanup();
         runtime.gameCleanup = null;
       }
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("storage", onStorageSync);
     };
   }
 
-  function resetOfficeEntrance() {
+  function resetOfficeEntrance(prevUserId) {
+    const outgoing = prevUserId || runtime.lastUserId;
+    if (outgoing) {
+      delete runtime.simulatedOnline[outgoing];
+      if (window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        window.GDG_CLOUD.markOffline(outgoing);
+      }
+    }
     runtime.lastUserId = null;
     runtime.meAtOwnDesk = true;
     runtime.dockTarget = null;
     runtime.activeOverlay = null;
   }
 
+  function notifyCloudLiveUpdate(freshChats) {
+    if (typeof runtime.liveSyncCallback === "function") {
+      runtime.liveSyncCallback(freshChats || []);
+    }
+  }
+
   window.GDG_OFFICE = {
     renderVirtualOfficeSection,
     resetOfficeEntrance,
+    notifyCloudLiveUpdate,
     renderPixelCharacterSvg,
     getOnlineSet,
   };
