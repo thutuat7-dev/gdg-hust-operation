@@ -3151,8 +3151,8 @@
       drawPixelBookshelfOnLeftWall(12.45, 62);
 
       // 3B. RIGHT / BACK WALL DETAILS:
-      // (i) `KÉT ADMIN` Brushed-Steel Safe + Official HUST Crest Plaque (`gx = 0.85..2.55`)
-      drawOnRightWall(1.45, 72, () => {
+      // (i) `KÉT ADMIN` Brushed-Steel Safe (`gx = 0.88..2.06`) — clean breathing room before Sconce!
+      drawOnRightWall(1.46, 66, () => {
         g.fillStyle = "#5C3D00";
         g.font = "900 9.2px 'Google Sans', sans-serif";
         g.textAlign = "center";
@@ -3160,13 +3160,6 @@
       });
       drawIsoBox(0.88, 0.55, 1.18, 1.06, 0, 46, "#D6E6DE", "#BBD2C7", "#A5C0B3", DARK_EDGE);
       drawIsoBox(1.26, 1.58, 0.36, 0.10, 16, 15, "#FFBB00", "#E5A500", "#CC9200", DARK_EDGE);
-      drawRightWallQuad(2.25, 3.15, 64, 102, "#FFFDF9", DARK_EDGE, 1.2);
-      drawOnRightWall(2.70, 83, () => {
-        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.hust, -26, -11, 52, 22);
-        }
-      });
 
       // (ii) Framed `GDG on Campus · HUST` Feature Sign + 2 Warm Wall Sconces (Reference Image 2!)
       drawRightWallSconce(3.48);
@@ -3237,24 +3230,24 @@
       drawIsoBox(4.35, 1.55, 2.30, 2.05, 10, 10, "#ECEFF4", "#C8D0DC", "#B0BAC8", DARK_EDGE); // Tier 2 (`z=20`)
 
       // 4B. Department Zone Rugs (Framed neatly around each Conjoined Cubicle Pod!)
-      drawIsoTilePoly(2.25, 6.55, 3.65, 2.15, "#E6F8EC", "#3EBC5C", 0, 1.25); // HR 2-Desk Pod Rug
-      drawIsoTilePoly(9.15, 2.85, 5.85, 3.55, "#E8F2FF", "#428EFF", 0, 1.25); // Event 6-Desk Island + Cart Rug
-      drawIsoTilePoly(9.65, 9.85, 3.65, 2.15, "#FFE9E6", "#FF5145", 0, 1.25); // PR 2-Desk Pod Rug
-      drawIsoTilePoly(2.05, 10.45, 6.35, 2.65, "#F5EFE2", "#8C7A5B", 0, 1.25); // Gen 6 Conference Rug
+      drawIsoTilePoly(2.25, 6.55, 3.65, 2.35, "#E6F8EC", "#3EBC5C", 0, 1.25); // HR 2-Desk Pod Rug
+      drawIsoTilePoly(9.15, 2.85, 5.85, 3.70, "#E8F2FF", "#428EFF", 0, 1.25); // Event 6-Desk Island + Cart Rug
+      drawIsoTilePoly(9.65, 9.85, 3.65, 2.35, "#FFE9E6", "#FF5145", 0, 1.25); // PR 2-Desk Pod Rug
+      drawIsoTilePoly(2.05, 10.45, 6.35, 2.80, "#F5EFE2", "#8C7A5B", 0, 1.25); // Gen 6 Conference Rug
       drawIsoTilePoly(6.85, 6.75, 2.15, 1.85, "#F6EFE2", "#C9AE82", 0, 1.1); // Central Copier/Drive Island Mat
 
-      // Clean Zone Micro-Labels on Floor Rugs
+      // Clean Unobstructed Zone Labels along the front edge of each Department Rug
       const zoneLabels = [
-        { gx: 2.45, gy: 6.78, txt: "POD MẢNG HR", col: "#15803D" },
-        { gx: 9.40, gy: 3.10, txt: "KHU BÀN GHÉP EVENT", col: "#1D4ED8" },
-        { gx: 9.85, gy: 10.08, txt: "POD MẢNG PR", col: "#B91C1C" },
-        { gx: 2.35, gy: 10.68, txt: "BÀN HỌP GEN 6", col: "#5B4D36" },
+        { gx: 3.15, gy: 8.68, txt: "MẢNG HR", col: "#15803D" },
+        { gx: 11.15, gy: 6.32, txt: "MẢNG EVENT (6 BÀN GHÉP)", col: "#1D4ED8" },
+        { gx: 10.55, gy: 11.98, txt: "MẢNG PR", col: "#B91C1C" },
+        { gx: 4.15, gy: 13.02, txt: "BÀN HỌP GEN 6", col: "#5B4D36" },
       ];
       zoneLabels.forEach((zl) => {
         const pt = isoProject(zl.gx, zl.gy, 1);
         g.fillStyle = zl.col;
         g.font = "800 8.8px 'Google Sans', sans-serif";
-        g.textAlign = "left";
+        g.textAlign = "center";
         g.fillText(zl.txt, pt.x, pt.y);
       });
 
