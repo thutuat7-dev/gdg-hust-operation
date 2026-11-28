@@ -699,60 +699,37 @@
     if (onMount) onMount(modalForm, modal);
   }
 
-  // Heuristic #10: Contextual Help & Keyboard Shortcuts Guide
-  function showHelpGuideModal(me) {
-    const roleSteps = !me
-      ? [
-          { bg: "#FFE078", text: "Đăng nhập bằng đúng <strong>Gmail CLB đã đăng ký</strong> trong danh sách Operation Gen 6 và mật khẩu cá nhân." },
-          { bg: "#E6F7EB", text: "Quên mật khẩu? Điền Gmail CLB bên dưới và bấm <strong>Gửi link đặt lại qua Gmail</strong> hoặc nhắn Trưởng ban Operation." },
-        ]
-      : me.role === "admin"
-      ? [
-          { bg: "#FFE078", text: "<strong>Giao việc & Nhắc mail:</strong> Bấm <code>+ Giao việc</code> (hoặc phím <code>N</code>), chọn đúng mảng HR/PR/Event và gửi nhắc việc qua chuông + Gmail." },
-          { bg: "#E8F2FF", text: "<strong>Quản lý Sự kiện:</strong> Bấm thẳng vào dòng sự kiện bất kỳ để mở Mini-Sheet (Timeline, Thu chi, Rủi ro, Checklist, Khách mời)." },
-          { bg: "#E6F7EB", text: "<strong>Khóa dữ liệu & Phân quyền:</strong> Vào <code>Thành viên</code> để khóa nhanh sự kiện đã xong, khóa sửa bảng HR/PR hoặc cấp lại mật khẩu." },
-        ]
-      : me.team === "HR"
-      ? [
-          { bg: "#E6F7EB", text: "<strong>Bảng KeepTrack 117 TV:</strong> Tick trực tiếp vào ô vuông để cập nhật tương tác bài đăng, điểm danh họp hoặc tiền áo; lọc chưa tick và bấm <code>Copy chưa tick</code>." },
-          { bg: "#FFE078", text: "<strong>Việc của tôi:</strong> Bấm vào thẻ công việc để cập nhật trạng thái và ghi chú riêng vào Sổ tay nháp bên dưới." },
-        ]
-      : me.team === "PR"
-      ? [
-          { bg: "#FFECEA", text: "<strong>BGK & Mentor:</strong> Theo dõi tiến độ gửi thư mời và xác nhận khách mời gắn với từng sự kiện." },
-          { bg: "#FFE078", text: "<strong>Biên bản họp CLB:</strong> Ghi lại quyết định sau họp và bấm <code>Copy báo cáo</code> để gửi nhóm CLB." },
-        ]
-      : [
-          { bg: "#E8F2FF", text: "<strong>Mini-Sheet Sự kiện:</strong> Bấm vào sự kiện đang mở để cập nhật trực tiếp Kịch bản Timeline, Thu chi, Rủi ro và Checklist hậu cần." },
-          { bg: "#FFE078", text: "<strong>Việc của tôi:</strong> Bấm vào thẻ việc được giao để đổi trạng thái sang Đang làm / Hoàn thành." },
-        ];
+  // Heuristic #10: Step-by-Step Onboarding Guide, First-Login Welcome & Visual Glossary (`?`)
+  function showHelpGuideModal(me, opts) {
+    const options = opts || {};
+    const isFirstVisit = !!options.isFirstVisit;
 
-    openModal(
-      "Hướng dẫn nhanh & Phím tắt",
-      `
-        <div class="form-stack">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:48px;width:auto;" />
-            <div style="font-size:13px;color:var(--ink-secondary);">
-              Mọi thay đổi đều được <strong>lưu tự động</strong>. Nếu bấm nhầm, bạn luôn có thể bấm <strong>Hoàn tác</strong> ngay trên thông báo góc dưới.
+    // Logged-out view (Login help + Gmail Password Reset)
+    if (!me) {
+      openModal(
+        "Hướng dẫn đăng nhập & Lấy lại mật khẩu",
+        `
+          <div class="form-stack">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:48px;width:auto;" />
+              <div style="font-size:13px;color:var(--ink-secondary);">
+                Chào mừng bạn đến với không gian vận hành số của <strong>GDG on Campus · HUST (Operation Gen 6)</strong>.
+              </div>
             </div>
-          </div>
-
-          <div class="help-grid">
-            ${roleSteps
-              .map(
-                (st, idx) => `
-                <div class="help-step">
-                  <span class="help-num" style="background:${st.bg};">${idx + 1}</span>
-                  <div>${st.text}</div>
-                </div>`
-              )
-              .join("")}
-          </div>
-
-          ${
-            !me
-              ? `
+            <div class="help-grid">
+              <div class="help-step">
+                <span class="help-num" style="background:#FFE078;">1</span>
+                <div>Đăng nhập bằng đúng <strong>Gmail CLB đã đăng ký</strong> trong danh sách Operation Gen 6 và mật khẩu cá nhân.</div>
+              </div>
+              <div class="help-step">
+                <span class="help-num" style="background:#E6F7EB;">2</span>
+                <div>Tài khoản trải nghiệm góp ý nhanh: nhập <code>tester</code> và mật khẩu <code>123456</code>.</div>
+              </div>
+              <div class="help-step">
+                <span class="help-num" style="background:#E8F2FF;">3</span>
+                <div>Quên mật khẩu? Điền Gmail CLB bên dưới và bấm <strong>Gửi link Gmail</strong> hoặc nhắn Trưởng ban Operation.</div>
+              </div>
+            </div>
             <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#FFFDF9;padding:12px;">
               <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">QUÊN MẬT KHẨU? ĐẶT LẠI QUA GMAIL</div>
               <div style="display:flex;gap:8px;">
@@ -760,45 +737,255 @@
                 <button type="button" id="btn-send-pw-reset" class="btn btn-primary btn-sm">Gửi link Gmail</button>
               </div>
               <div id="reset-pw-msg" style="font-size:12px;margin-top:6px;color:var(--ink-secondary);"></div>
-            </div>`
+            </div>
+          </div>
+        `,
+        null,
+        () => {
+          const sendBtn = document.getElementById("btn-send-pw-reset");
+          if (sendBtn) {
+            sendBtn.onclick = async () => {
+              const em = (document.getElementById("reset-pw-email").value || "").trim();
+              const msgEl = document.getElementById("reset-pw-msg");
+              if (!em || !em.includes("@")) {
+                msgEl.textContent = "Vui lòng nhập đúng địa chỉ Gmail đã đăng ký.";
+                return;
+              }
+              sendBtn.disabled = true;
+              msgEl.textContent = "Đang gửi email đặt lại mật khẩu...";
+              const r =
+                window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
+                  ? await window.GDG_CLOUD.sendPasswordResetGmail(em)
+                  : { ok: false };
+              sendBtn.disabled = false;
+              msgEl.textContent = r.ok
+                ? "Đã gửi! Hãy kiểm tra hộp thư đến (hoặc mục Quảng cáo/Spam) trong Gmail của bạn."
+                : "Không gửi được lúc này, hãy kiểm tra lại Gmail hoặc nhắn Trưởng ban Operation.";
+            };
+          }
+        },
+        `<button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
+      );
+      return;
+    }
+
+    const shortName = getShortName(me.name);
+    const isAdmin = me.role === "admin";
+    const memberSteps = [
+      {
+        num: "Bước 1",
+        tone: "blue",
+        icon: "assets/club/mail.png",
+        title: "Nhận việc & Kiểm tra danh sách cần làm",
+        desc: "Bấm vào mục <strong>Việc của tôi</strong> ngay trên thanh menu trên cùng (cạnh <em>Tổng quan</em>), hoặc xem nhanh trên <strong>Bảng Ghim gỗ</strong> / <strong>Phong bì thư</strong> để biết đầu việc mới và hạn chót.",
+      },
+      {
+        num: "Bước 2",
+        tone: "yellow",
+        icon: "assets/club/doc.png",
+        title: "Bấm mở File đính kèm để bắt đầu làm",
+        desc: "Ngay trên thẻ việc trong <strong>Việc của tôi</strong>, bấm nút <strong>1. Mở Google Docs / Sheets để làm ↗</strong>. Hệ thống sẽ mở file mẫu của Admin và tự chuyển việc sang trạng thái <em>Đang làm</em>.",
+      },
+      {
+        num: "Bước 3",
+        tone: "red",
+        icon: "assets/club/files.png",
+        title: "Dán link sản phẩm bàn giao (nếu làm ra file mới)",
+        desc: "Khi viết nội dung, thiết kế Canva hoặc tạo trang tính xong, dán link kết quả vào ô <strong>2. Link kết quả bàn giao</strong> ngay trên thẻ việc rồi bấm <strong>Lưu link</strong> (không cần mở hộp thoại phức tạp).",
+      },
+      {
+        num: "Bước 4",
+        tone: "green",
+        icon: "assets/club/hooray.png",
+        title: "Bấm 1 chạm ✓ Hoàn thành (hoặc Báo vướng)",
+        desc: "Làm xong chỉ cần bấm nút xanh <strong>✓ Hoàn thành</strong> ngay trên thẻ (hoặc bấm <strong>⚠ Báo vướng</strong> nếu cần Lead hỗ trợ). Mọi thao tác đều <strong>tự động lưu</strong>; lỡ bấm nhầm ấn <code>Ctrl + Z</code> để hoàn tác!",
+      },
+    ];
+
+    const adminSteps = [
+      {
+        num: "Bước 1",
+        tone: "yellow",
+        icon: "assets/club/c7-yellow.png",
+        title: "Cất link tài liệu gốc vào Sổ GDG-HUST folder",
+        desc: "Vào <strong>Sự kiện → Kho Tài Liệu Drive</strong>, bấm các mác bên phải quyển sổ (<em>Drive Folder, Google Sheet, Google Docs, Slide &amp; Form</em>) để lưu tập trung các file mẫu của năm nay.",
+      },
+      {
+        num: "Bước 2",
+        tone: "blue",
+        icon: "assets/club/computer.png",
+        title: "Giao việc nhanh như điền Sheet tại tab Công việc",
+        desc: "Vào <strong>Công việc</strong>, gõ tên việc ở dòng cuối bảng Sheet, chọn Mảng (<code>Event / HR / PR / Inno</code>), chọn người nhận, đính kèm link File làm việc &amp; Hạn rồi bấm <strong>+ Giao</strong>.",
+      },
+      {
+        num: "Bước 3",
+        tone: "green",
+        icon: "assets/club/doc2.png",
+        title: "Theo dõi tiến độ & Xem ngay File thành viên nộp",
+        desc: "Khi các em vào <strong>Việc của tôi</strong> dán link sản phẩm và bấm Hoàn thành, cột <em>Tài liệu</em> trên bảng Sheet của Admin sẽ tự hiện nút xanh <strong>KQ nộp ↗</strong> để mở duyệt ngay.",
+      },
+      {
+        num: "Bước 4",
+        tone: "red",
+        icon: "assets/club/mail.png",
+        title: "Nhắc việc qua Thư + Gmail & Phân quyền",
+        desc: "Bấm biểu tượng <strong>Lá thư</strong> trên dòng việc để bắn thông báo kèm mẫu Gmail nhắc việc; vào <strong>Thành viên</strong> để khóa sự kiện cũ hoặc cấp lại mật khẩu.",
+      },
+    ];
+
+    const glossaryItems = [
+      {
+        badge: "Quan trọng nhất",
+        badgeTone: "blue",
+        term: "1. Việc của tôi (Menu trên cùng)",
+        explain: "Là <strong>bàn làm việc chính của mỗi thành viên</strong>. Gom toàn bộ việc cá nhân và việc chung mảng của bạn thành các thẻ 3 bước: <em>Mở file làm → Dán link nộp → Bấm ✓ Hoàn thành</em>. Khi bối rối chưa biết làm gì trước, cứ vào thẳng mục này!",
+      },
+      {
+        badge: "Phòng Tổng quan",
+        badgeTone: "yellow",
+        term: "2. Bảng Ghim gỗ & Phòng 3D",
+        explain: "Phòng sinh hoạt chung trực quan của Ban Operation. Trên tường bên phải có <strong>Bảng Ghim gỗ</strong> dán giấy nhớ các việc đang mở — bấm vào tờ giấy nhớ bất kỳ sẽ dẫn bạn tới thẳng trang làm việc của đầu việc đó.",
+      },
+      {
+        badge: "Thông báo",
+        badgeTone: "red",
+        term: "3. Phong bì thư (Góc phải trên cùng)",
+        explain: "Hộp thư nhận thông báo khi Admin giao việc mới hoặc nhắc hạn. Khi có số đỏ trên phong bì, bạn bấm vào để đọc thư và nhảy thẳng tới công việc được giao.",
+      },
+      {
+        badge: "Lưu trữ link",
+        badgeTone: "green",
+        term: "4. Sổ GDG-HUST folder (Kho Tài Liệu Drive)",
+        explain: "Nằm trong mục <strong>Sự kiện → Kho Tài Liệu Drive</strong>. Đây là quyển sổ cái cất toàn bộ link Google Drive của CLB, tách sẵn 4 mác màu (<em>Drive Folder, Google Sheet, Google Docs, Slide &amp; Form</em>) để không còn phải lục tin nhắn cũ tìm link.",
+      },
+      {
+        badge: "Theo sự kiện",
+        badgeTone: "blue",
+        term: "5. Hộp Hồ Sơ Sự Kiện & Mini-Sheet",
+        explain: "Mỗi sự kiện (như <em>Secret Santa, Workshop, TechTalk...</em>) có một hồ sơ riêng gồm: <strong>Timeline kịch bản, Dự trù thu chi, Quản trị rủi ro, Checklist hậu cần</strong> và ngăn tài liệu Drive riêng của sự kiện đó.",
+      },
+      {
+        badge: "Bảng chuyên môn",
+        badgeTone: "green",
+        term: "6. KeepTrack (HR) · BGK & Mentor / Biên bản họp (PR)",
+        explain: "Các bảng làm việc trực tiếp trên web theo đặc thù mảng: <strong>HR KeepTrack</strong> dùng để tick điểm danh/tương tác 117 thành viên CLB; <strong>BGK &amp; Mentor</strong> dùng cho PR theo dõi tiến độ mời diễn giả, đối tác và ghi biên bản họp.",
+      },
+      {
+        badge: "An toàn dữ liệu",
+        badgeTone: "yellow",
+        term: "7. Tự động lưu đám mây & Hoàn tác (Ctrl + Z)",
+        explain: "Web tự động lưu ngay tức thì mỗi khi bạn gõ hoặc bấm nút (không sợ mất bài khi tắt tab). Nếu lỡ tay bấm nhầm, chỉ cần bấm nút <strong>Hoàn tác</strong> ở góc dưới màn hình hoặc nhấn <code>Ctrl + Z</code>.",
+      },
+    ];
+
+    const stepsToShow = isAdmin ? adminSteps : memberSteps;
+
+    openModal(
+      isFirstVisit
+        ? `Chào mừng ${shortName}! Hướng dẫn bắt đầu làm việc`
+        : "Hướng dẫn từng bước & Giải thích thuật ngữ",
+      `
+        <div class="guide-modal-wrap">
+          ${
+            isFirstVisit
+              ? `<div class="guide-welcome-banner">
+                   <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:42px;width:auto;" />
+                   <div>
+                     <strong>Xin chào ${esc(me.name)} (${esc(me.role === "admin" ? `Core Team · ${me.team}` : me.canViewAllTeams ? "Tài khoản Tester" : `Thành viên mảng ${me.team}`)})!</strong>
+                     <span>Chỉ cần xem qua 4 bước ngắn bên dưới là bạn nắm trọn cách nhận việc và nộp bài trên Web. Bạn luôn mở lại bảng này bất cứ lúc nào bằng nút <strong>? Hướng dẫn</strong> ở góc trên cùng.</span>
+                   </div>
+                 </div>`
               : ""
           }
 
-          <div style="border:1.5px solid var(--ink);border-radius:var(--radius-px);background:#ffffff;padding:6px 10px;">
-            <div style="font-size:12px;font-weight:800;padding:4px 10px;color:var(--ink-secondary);">PHÍM TẮT NHANH</div>
-            <div class="kbd-row"><span>Tìm kiếm nhanh trên trang hiện tại</span><span class="kbd-key">/</span></div>
-            <div class="kbd-row"><span>Tạo mới (Giao việc / Sự kiện / Dòng sheet)</span><span class="kbd-key">N</span></div>
-            <div class="kbd-row"><span>Hoàn tác thao tác vừa thực hiện</span><span class="kbd-key">Ctrl + Z</span></div>
-            <div class="kbd-row"><span>Mở bảng hướng dẫn này</span><span class="kbd-key">?</span></div>
-            <div class="kbd-row"><span>Đóng hộp thoại / Menu</span><span class="kbd-key">Esc</span></div>
+          <div class="guide-tabs-bar" role="tablist">
+            <button type="button" class="guide-tab-btn is-active" data-gtab="steps">
+              <span>1. Luồng làm việc từng bước</span>
+            </button>
+            <button type="button" class="guide-tab-btn" data-gtab="glossary">
+              <span>2. Giải thích các mục dễ nhầm (${glossaryItems.length})</span>
+            </button>
+          </div>
+
+          <!-- TAB 1: STEP-BY-STEP WORKFLOW -->
+          <div class="guide-tab-panel" data-gpanel="steps">
+            <div class="guide-steps-list">
+              ${stepsToShow
+                .map(
+                  (st) => `
+                  <div class="guide-step-card tone-${st.tone}">
+                    <div class="guide-step-badge-col">
+                      <span class="guide-step-num">${st.num}</span>
+                      <img src="${st.icon}" alt="" class="px-art guide-step-ico" />
+                    </div>
+                    <div class="guide-step-body">
+                      <h4>${st.title}</h4>
+                      <p>${st.desc}</p>
+                    </div>
+                  </div>`
+                )
+                .join("")}
+            </div>
+
+            <div class="guide-shortcuts-box">
+              <div class="guide-shortcuts-title">PHÍM TẮT TIỆN LỢI</div>
+              <div class="guide-shortcuts-grid">
+                <div class="kbd-row"><span>Hoàn tác thao tác nhầm</span><span class="kbd-key">Ctrl + Z</span></div>
+                <div class="kbd-row"><span>Mở lại hướng dẫn này</span><span class="kbd-key">?</span></div>
+                <div class="kbd-row"><span>Tìm kiếm nhanh</span><span class="kbd-key">/</span></div>
+                <div class="kbd-row"><span>Đóng hộp thoại</span><span class="kbd-key">Esc</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: VISUAL GLOSSARY OF CONFUSING ITEMS -->
+          <div class="guide-tab-panel hidden" data-gpanel="glossary">
+            <div class="guide-glossary-list">
+              ${glossaryItems
+                .map(
+                  (g) => `
+                  <div class="guide-glossary-card">
+                    <div class="guide-glossary-head">
+                      <strong>${g.term}</strong>
+                      <span class="guide-mini-tag tone-${g.badgeTone}">${g.badge}</span>
+                    </div>
+                    <p>${g.explain}</p>
+                  </div>`
+                )
+                .join("")}
+            </div>
           </div>
         </div>
       `,
       null,
-      () => {
-        const sendBtn = document.getElementById("btn-send-pw-reset");
-        if (sendBtn) {
-          sendBtn.onclick = async () => {
-            const em = (document.getElementById("reset-pw-email").value || "").trim();
-            const msgEl = document.getElementById("reset-pw-msg");
-            if (!em || !em.includes("@")) {
-              msgEl.textContent = "Vui lòng nhập đúng địa chỉ Gmail đã đăng ký.";
-              return;
-            }
-            sendBtn.disabled = true;
-            msgEl.textContent = "Đang gửi email đặt lại mật khẩu...";
-            const r =
-              window.GDG_CLOUD && window.GDG_CLOUD.sendPasswordResetGmail
-                ? await window.GDG_CLOUD.sendPasswordResetGmail(em)
-                : { ok: false };
-            sendBtn.disabled = false;
-            msgEl.textContent = r.ok
-              ? "Đã gửi! Hãy kiểm tra hộp thư đến (hoặc mục Quảng cáo/Spam) trong Gmail của bạn."
-              : "Không gửi được lúc này, hãy kiểm tra lại Gmail hoặc nhắn Trưởng ban Operation.";
-          };
+      (mForm, mDialog) => {
+        const initialTab = options.initialTab === "glossary" ? "glossary" : "steps";
+        const switchTab = (tabKey) => {
+          mForm.querySelectorAll("[data-gtab]").forEach((b) => {
+            b.classList.toggle("is-active", b.dataset.gtab === tabKey);
+          });
+          mForm.querySelectorAll("[data-gpanel]").forEach((p) => {
+            p.classList.toggle("hidden", p.dataset.gpanel !== tabKey);
+          });
+        };
+        mForm.querySelectorAll("[data-gtab]").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.gtab));
+        });
+        switchTab(initialTab);
+
+        const goWorkBtn = document.getElementById("guide-go-work-btn");
+        if (goWorkBtn) {
+          goWorkBtn.addEventListener("click", () => {
+            mDialog.close();
+            window.location.hash = isAdmin ? "#tasks" : "#mine";
+          });
         }
       },
-      `<button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
+      isAdmin
+        ? `<button type="button" id="guide-go-work-btn" class="btn">Mở Bảng Sheet Giao Việc →</button>
+           <button type="button" class="btn btn-primary js-close-modal">Đã hiểu</button>`
+        : `<button type="button" class="btn js-close-modal">Đóng</button>
+           <button type="button" id="guide-go-work-btn" class="btn btn-primary">Bắt đầu vào Việc của tôi ngay →</button>`
     );
   }
 
@@ -853,6 +1040,8 @@
     taskTeam: "all",
     taskScope: "all",
     taskViewMode: "kanban",
+    mineFilter: "todo",
+    mineTeamFilter: "all",
     eventQuery: "",
     eventMonth: "all",
     eventStatus: "all",
@@ -917,12 +1106,22 @@
   }
 
   // ---------- Header, Notifications & Frameless Avatar Dropdown ----------
+  function getMyOpenWorkflowCount(me) {
+    if (!me || me.role === "admin") return 0;
+    if (me.canViewAllTeams) {
+      return (state.tasks || []).filter((t) => isOpenTask(t)).length;
+    }
+    return getVisibleTasks(me).filter(
+      (t) => t.status !== "Hủy" && getMemberEffectiveStatus(t, me) !== "Hoàn thành"
+    ).length;
+  }
+
   function getNavItems(me, issueCount) {
     if (me.role === "admin") {
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
         { route: "tasks", href: "#tasks", label: "Công việc", badge: issueCount, colorKey: "tasks" },
+        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
@@ -930,41 +1129,43 @@
       ];
     }
 
+    const myOpenCount = getMyOpenWorkflowCount(me);
+
     if (me.canViewAllTeams) {
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
+        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
         { route: "Event", href: "#Event/workspaces", label: "Event", dot: "dot-blue", colorKey: "Event" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
-        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
       ];
     }
 
     if (me.team === "HR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
-        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
       ];
     }
 
     if (me.team === "PR") {
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+        { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
         { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
-        { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
       ];
     }
 
     return [
       { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
+      { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
       { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", colorKey: "Event" },
-      { route: "mine", href: "#mine", label: "Việc của tôi", colorKey: "tasks" },
-      { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+      { route: "events", href: "#events", label: "Sự kiện & Drive", colorKey: "events" },
     ];
   }
 
@@ -1705,10 +1906,53 @@
     );
   }
 
-  // ---------- Home View (#home) — Pure SAMS 3D Spatial Studio (Zero Clutter!) ----------
+  // ---------- Home View (#home) — Quick-Start Workflow Bridge + 3D Spatial Studio ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
-    appEl.innerHTML = `<div id="virtual-office-mount"></div>`;
+    const isAdmin = me.role === "admin";
+    const myOpenCount = getMyOpenWorkflowCount(me);
+
+    const quickBridgeHtml = isAdmin
+      ? `
+        <section class="wf-home-strip" aria-label="Luồng điều phối nhanh Admin">
+          <div class="wf-home-flow">
+            <span class="wf-flow-kicker">LUỒNG ĐIỀU PHỐI:</span>
+            <span class="wf-flow-pill"><b>1</b> Cất file Kho Drive</span>
+            <span class="wf-flow-arrow">→</span>
+            <span class="wf-flow-pill"><b>2</b> Giao việc trên Bảng Sheet</span>
+            <span class="wf-flow-arrow">→</span>
+            <span class="wf-flow-pill"><b>3</b> Xem link KQ nộp</span>
+          </div>
+          <div class="wf-home-actions">
+            <a href="#tasks" class="wf-cta-primary">Mở Bảng Sheet Giao Việc →</a>
+            <a href="#events/docs" class="wf-cta-secondary">Sổ Kho Drive</a>
+            <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn</button>
+          </div>
+        </section>
+      `
+      : `
+        <section class="wf-home-strip" aria-label="Luồng bắt đầu làm việc của bạn">
+          <div class="wf-home-flow">
+            <span class="wf-flow-kicker">BẮT ĐẦU LÀM VIỆC:</span>
+            <span class="wf-flow-pill"><b>1</b> Vào Việc của tôi</span>
+            <span class="wf-flow-arrow">→</span>
+            <span class="wf-flow-pill"><b>2</b> Bấm mở File Docs/Sheets</span>
+            <span class="wf-flow-arrow">→</span>
+            <span class="wf-flow-pill"><b>3</b> Dán link &amp; Tick xong</span>
+          </div>
+          <div class="wf-home-actions">
+            <a href="#mine" class="wf-cta-primary">
+              <span>Vào Việc của tôi (${myOpenCount} việc cần làm) →</span>
+            </a>
+            <button type="button" class="wf-cta-guide js-open-guide">? Xem hướng dẫn từng bước</button>
+          </div>
+        </section>
+      `;
+
+    appEl.innerHTML = `
+      ${quickBridgeHtml}
+      <div id="virtual-office-mount"></div>
+    `;
 
     const mount = document.getElementById("virtual-office-mount");
     if (mount && window.GDG_OFFICE) {
@@ -3344,36 +3588,421 @@
       return;
     }
 
-    // 4. #tasks or #mine
-    const isMine = route === "mine";
-    const personalScratchpad = isMine
-      ? `
-        <aside class="scratchpad">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:14px;">Ghi chú cá nhân của ${esc(getShortName(me.name))}</strong>
-            <span style="font-size:12px;color:var(--ink-secondary);">Tự động lưu trên trình duyệt</span>
-          </div>
-          <textarea id="personal-note-input" placeholder="Ghi nhanh ý tưởng hoặc lưu ý cá nhân...">${esc(
-            (state.personalNotes && state.personalNotes[me.id]) || ""
-          )}</textarea>
-        </aside>
-      `
-      : "";
+    // 4. #mine — Dedicated Streamlined 3-Step Member Workflow Page (`Nhận việc → Mở File làm → Dán link & Tick xong`)
+    if (route === "mine") {
+      renderStreamlinedMyWorkflowPage(me, appEl);
+      bindActionButtons(me);
+      return;
+    }
 
+    // 5. #tasks (Admin Coordination Sheet)
     appEl.innerHTML = `
       <div class="page-bar px-page-banner">
         <div class="px-banner-title-row">
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
-          <h1 class="page-title">${isMine ? "Sổ việc của tôi" : "Bảng Điều Phối Công Việc"}</h1>
+          <h1 class="page-title">Bảng Điều Phối Công Việc</h1>
           <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:26px;width:auto;" />
           <img src="assets/club/doc2.png" alt="" class="px-art" style="height:22px;width:auto;" />
         </div>
         ${me.role === "admin" ? `<button type="button" class="btn btn-primary js-add-task">${ICONS.plus}<span>Giao việc & Nhắc mail</span></button>` : ""}
       </div>
       <div id="task-page-body"></div>
-      ${personalScratchpad}
     `;
 
+    renderTaskSectionInto(me, route, document.getElementById("task-page-body"));
+    bindActionButtons(me);
+  }
+
+  // ---------- Streamlined Member Task Execution Hub (`#mine`) ----------
+  function renderStreamlinedMyWorkflowPage(me, appEl) {
+    const isTester = !!me.canViewAllTeams;
+    const baseTasks = isTester
+      ? (state.tasks || []).filter((t) => t.status !== "Hủy")
+      : getVisibleTasks(me).filter((t) => t.status !== "Hủy");
+
+    const teamFiltered =
+      isTester && filters.mineTeamFilter && filters.mineTeamFilter !== "all"
+        ? baseTasks.filter((t) => t.team === filters.mineTeamFilter)
+        : baseTasks;
+
+    // Sort open tasks chronologically by due date (urgent/overdue first), done tasks after
+    const sortedAll = [...teamFiltered].sort((a, b) => {
+      const aDone = getMemberEffectiveStatus(a, me) === "Hoàn thành" ? 1 : 0;
+      const bDone = getMemberEffectiveStatus(b, me) === "Hoàn thành" ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      if (!a.due && !b.due) return 0;
+      if (!a.due) return 1;
+      if (!b.due) return -1;
+      return a.due.localeCompare(b.due);
+    });
+
+    const todoTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
+    const doneTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành");
+
+    const curFilter = filters.mineFilter || "todo";
+    const shownTasks =
+      curFilter === "done"
+        ? doneTasks
+        : curFilter === "all"
+        ? sortedAll
+        : todoTasks;
+
+    function applyMemberStatusUpdate(task, nextStatus, optionalOutputUrl) {
+      if (!task) return;
+      pushUndo(`Đã cập nhật "${task.title}" → ${nextStatus}`);
+      if (typeof optionalOutputUrl === "string" && optionalOutputUrl.trim() !== (task.outputUrl || "")) {
+        task.outputUrl = optionalOutputUrl.trim();
+      }
+      if (task.audience === "team" || getTaskAssigneeIds(task).length > 1) {
+        if (!task.progress) task.progress = {};
+        task.progress[me.id] = nextStatus;
+      } else {
+        task.status = nextStatus;
+      }
+    }
+
+    function getWorkspaceShortcutForTask(task) {
+      if (task.eventId) {
+        const ev = state.events.find((e) => e.id === task.eventId);
+        if (ev) return { href: `#event/${ev.id}/overview`, label: `Mở Hồ sơ Sự kiện: ${ev.name} →` };
+      }
+      if (task.team === "HR") return { href: "#HR/keeptrack", label: "Mở Bảng HR KeepTrack →" };
+      if (task.team === "PR") return { href: "#PR/partners", label: "Mở Bảng PR (BGK & Biên bản) →" };
+      return { href: "#events/docs", label: "Mở Sổ Kho Tài Liệu Drive CLB →" };
+    }
+
+    appEl.innerHTML = `
+      <div class="page-bar px-page-banner">
+        <div class="px-banner-title-row">
+          <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
+          <h1 class="page-title">Việc Của Tôi · Nhận Việc &amp; Nộp Kết Quả</h1>
+          <img src="assets/club/doc2.png" alt="" class="px-art" style="height:24px;width:auto;" />
+        </div>
+        <button type="button" class="btn btn-yellow btn-sm js-open-guide">
+          ${ICONS.help}<span>Xem hướng dẫn từng bước</span>
+        </button>
+      </div>
+
+      <!-- Visual 3-Step Workflow Guide Strip -->
+      <section class="wf-steps-strip" aria-label="Quy trình 3 bước làm việc">
+        <div class="wf-step-pill tone-blue">
+          <span class="wf-step-circle">1</span>
+          <div>
+            <strong>Xem yêu cầu &amp; Hạn chót</strong>
+            <span>Kiểm tra đầu ra cần nộp ngay trên thẻ việc bên dưới</span>
+          </div>
+        </div>
+        <div class="wf-step-pill tone-yellow">
+          <span class="wf-step-circle">2</span>
+          <div>
+            <strong>Bấm mở File để bắt đầu làm</strong>
+            <span>Mở trực tiếp Google Docs / Sheets mẫu do Admin đính kèm</span>
+          </div>
+        </div>
+        <div class="wf-step-pill tone-green">
+          <span class="wf-step-circle">3</span>
+          <div>
+            <strong>Dán link kết quả &amp; Tick Hoàn thành</strong>
+            <span>Dán link sản phẩm (nếu có) rồi bấm <strong>✓ Hoàn thành</strong> là xong!</span>
+          </div>
+        </div>
+      </section>
+
+      ${
+        isTester
+          ? `<div class="wf-tester-banner">
+               <div>
+                 <strong>Chế độ trải nghiệm Tester:</strong> Bạn đang xem giao diện làm việc 3 bước của thành viên trên toàn CLB. Hãy lọc thử theo từng mảng bên dưới để xem thẻ giao việc thực tế:
+               </div>
+               <div class="wf-tester-team-pills">
+                 ${[
+                   { k: "all", lbl: "Tất cả mảng" },
+                   { k: "Event", lbl: "Mảng Event" },
+                   { k: "HR", lbl: "Mảng HR" },
+                   { k: "PR", lbl: "Mảng PR" },
+                   { k: "Inno", lbl: "Mảng Inno" },
+                 ]
+                   .map(
+                     (tm) => `<button type="button" class="wf-team-chip ${
+                       (filters.mineTeamFilter || "all") === tm.k ? "is-active" : ""
+                     }" data-wf-team="${tm.k}">${tm.lbl}</button>`
+                   )
+                   .join("")}
+               </div>
+             </div>`
+          : ""
+      }
+
+      <!-- Filter Tabs: Todo vs Completed vs All -->
+      <div class="wf-filter-bar">
+        <div class="segmented" role="tablist">
+          <button type="button" class="seg-btn ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">
+            <span>Việc cần làm (${todoTasks.length})</span>
+          </button>
+          <button type="button" class="seg-btn ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">
+            <span>Đã hoàn thành (${doneTasks.length})</span>
+          </button>
+          <button type="button" class="seg-btn ${curFilter === "all" ? "is-active" : ""}" data-wf-filter="all">
+            <span>Tất cả (${sortedAll.length})</span>
+          </button>
+        </div>
+        <span class="wf-autosave-hint">Tự động lưu 100% · Bấm nhầm nhấn <code>Ctrl + Z</code> để hoàn tác</span>
+      </div>
+
+      <!-- Streamlined Task Cards -->
+      <div class="wf-cards-list">
+        ${
+          shownTasks.length === 0
+            ? `<div class="wf-empty-card">
+                 <img src="assets/club/hooray.png" alt="" class="px-art" style="height:44px;width:auto;" />
+                 <strong>${
+                   curFilter === "done"
+                     ? "Chưa có công việc nào được đánh dấu Hoàn thành."
+                     : "Tuyệt vời! Hiện bạn không còn đầu việc nào tồn đọng."
+                 }</strong>
+                 <span>Khi Admin giao việc mới, thẻ việc sẽ xuất hiện ngay tại đây và báo trên Phong bì thư.</span>
+               </div>`
+            : shownTasks
+                .map((t) => {
+                  const effSt = getMemberEffectiveStatus(t, me);
+                  const isDone = effSt === "Hoàn thành";
+                  const isDoing = effSt === "Đang làm";
+                  const isBlocked = effSt === "Bị chặn";
+                  const evObj = t.eventId ? state.events.find((e) => e.id === t.eventId) : null;
+                  const docMeta =
+                    t.docUrl && window.GDG_DATA.detectGoogleDocKind
+                      ? window.GDG_DATA.detectGoogleDocKind(t.docUrl)
+                      : null;
+                  const wsLink = getWorkspaceShortcutForTask(t);
+
+                  const left = daysLeft(t.due);
+                  let dueBadgeCls = "wf-due-normal";
+                  let dueLabel = t.due ? `Hạn: ${formatDateVN(t.due)}` : "Chưa chốt hạn";
+                  if (t.due && !isDone) {
+                    if (left !== null && left < 0) {
+                      dueBadgeCls = "wf-due-overdue";
+                      dueLabel = `Quá hạn ${Math.abs(left)} ngày (${formatShortDateVN(t.due)})`;
+                    } else if (left === 0) {
+                      dueBadgeCls = "wf-due-soon";
+                      dueLabel = `Hạn HÔM NAY (${formatShortDateVN(t.due)})`;
+                    } else if (left !== null && left <= 3) {
+                      dueBadgeCls = "wf-due-soon";
+                      dueLabel = `Còn ${left} ngày · ${formatShortDateVN(t.due)}`;
+                    }
+                  }
+
+                  const assigneeLabel =
+                    t.audience === "team"
+                      ? `Giao chung cả mảng ${t.team}`
+                      : getTaskAssigneeIds(t)
+                          .map((pid) => getPersonById(pid))
+                          .filter(Boolean)
+                          .map((p) => getShortName(p.name))
+                          .join(", ");
+
+                  return `
+                    <article class="wf-my-card dept-${esc(t.team)} ${isDone ? "is-done" : ""}" data-wf-card="${esc(t.id)}">
+                      <div class="wf-card-top">
+                        <div class="wf-card-badges">
+                          <span class="badge ${teamBadgeClass(t.team)}">Mảng ${esc(t.team)}</span>
+                          ${
+                            evObj
+                              ? `<a href="#event/${esc(evObj.id)}/overview" class="wf-ev-pill">Sự kiện: ${esc(evObj.name)} ↗</a>`
+                              : ""
+                          }
+                          ${
+                            t.priority === "Cao"
+                              ? `<span class="badge badge-red">Ưu tiên Cao</span>`
+                              : ""
+                          }
+                          ${assigneeLabel ? `<span class="wf-who-pill">Phụ trách: ${esc(assigneeLabel)}</span>` : ""}
+                        </div>
+                        <div class="wf-card-right-meta">
+                          <span class="wf-due-pill ${dueBadgeCls}">${esc(dueLabel)}</span>
+                          <span class="badge ${badgeClass(effSt)}">${esc(effSt)}</span>
+                        </div>
+                      </div>
+
+                      <h2 class="wf-card-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h2>
+                      ${
+                        t.detail
+                          ? `<div class="wf-card-detail"><strong>Yêu cầu / Đầu ra:</strong> ${esc(t.detail)}</div>`
+                          : ""
+                      }
+
+                      <!-- 3-ROW INLINE EXECUTION WORKBENCH -->
+                      <div class="wf-workbench">
+                        <!-- Row 1: Open Working File -->
+                        <div class="wf-bench-row">
+                          <span class="wf-bench-step">1. Nơi làm việc:</span>
+                          <div class="wf-bench-content">
+                            ${
+                              t.docUrl && docMeta
+                                ? `<a
+                                     href="${esc(t.docUrl)}"
+                                     target="_blank"
+                                     rel="noopener noreferrer"
+                                     class="btn btn-blue btn-sm wf-open-doc-btn js-wf-open-doc"
+                                     data-tid="${esc(t.id)}"
+                                   >
+                                     <span>Mở ${esc(docMeta.label)} để bắt đầu làm ↗</span>
+                                   </a>`
+                                : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>
+                                   <span class="wf-bench-muted">Hoặc tự tạo file Docs/Sheets/Canva mới và dán link vào mục 2 bên dưới</span>`
+                            }
+                          </div>
+                        </div>
+
+                        <!-- Row 2: Paste Output Deliverable Link Inline -->
+                        <div class="wf-bench-row">
+                          <label class="wf-bench-step" for="wf-out-${esc(t.id)}">2. Link kết quả:</label>
+                          <div class="wf-bench-content wf-out-form-row">
+                            <input
+                              id="wf-out-${esc(t.id)}"
+                              type="url"
+                              class="wf-out-inp js-wf-out-inp"
+                              data-tid="${esc(t.id)}"
+                              value="${esc(t.outputUrl || "")}"
+                              placeholder="Dán link Google Docs / Sheets / Slide / Canva kết quả bàn giao (nếu có)..."
+                            />
+                            <button type="button" class="btn btn-sm js-wf-save-out" data-tid="${esc(t.id)}">Lưu link</button>
+                            ${
+                              t.outputUrl
+                                ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="wf-submitted-chip">✓ Đã nộp file · Mở xem ↗</a>`
+                                : ""
+                            }
+                          </div>
+                        </div>
+
+                        <!-- Row 3: 1-Click Status Completion -->
+                        <div class="wf-bench-row wf-bench-actions-row">
+                          <span class="wf-bench-step">3. Chốt tiến độ:</span>
+                          <div class="wf-status-btns">
+                            ${
+                              isDone
+                                ? `<span class="wf-done-stamp">✓ Bạn đã hoàn thành đầu việc này!</span>
+                                   <button type="button" class="btn btn-sm js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">↺ Mở lại thành Đang làm</button>`
+                                : `<button
+                                     type="button"
+                                     class="wf-st-btn ${isDoing ? "is-active-doing" : ""} js-wf-set-status"
+                                     data-tid="${esc(t.id)}"
+                                     data-st="Đang làm"
+                                   >▶ Đang làm</button>
+                                   <button
+                                     type="button"
+                                     class="wf-st-btn ${isBlocked ? "is-active-blocked" : ""} js-wf-set-status"
+                                     data-tid="${esc(t.id)}"
+                                     data-st="Bị chặn"
+                                   >⚠ Báo vướng / Cần hỗ trợ</button>
+                                   <button
+                                     type="button"
+                                     class="wf-complete-cta js-wf-set-status"
+                                     data-tid="${esc(t.id)}"
+                                     data-st="Hoàn thành"
+                                   >✓ Đánh dấu Hoàn thành</button>`
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join("")
+        }
+      </div>
+
+      <!-- Personal Scratchpad -->
+      <aside class="scratchpad" style="margin-top:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+          <strong style="font-size:14px;">Sổ nháp cá nhân của ${esc(getShortName(me.name))}</strong>
+          <span style="font-size:12px;color:var(--ink-secondary);">Chỉ mình bạn thấy · Tự động lưu</span>
+        </div>
+        <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú cá nhân, checklist nhỏ hoặc nháp ý tưởng...">${esc(
+          (state.personalNotes && state.personalNotes[me.id]) || ""
+        )}</textarea>
+      </aside>
+    `;
+
+    // Wire filter buttons
+    appEl.querySelectorAll("[data-wf-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filters.mineFilter = btn.dataset.wfFilter;
+        renderStreamlinedMyWorkflowPage(me, appEl);
+        bindActionButtons(me);
+      });
+    });
+
+    appEl.querySelectorAll("[data-wf-team]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filters.mineTeamFilter = btn.dataset.wfTeam;
+        renderStreamlinedMyWorkflowPage(me, appEl);
+        bindActionButtons(me);
+      });
+    });
+
+    // Clicking "Mở file để bắt đầu làm" auto-marks "Chưa bắt đầu" -> "Đang làm"
+    appEl.querySelectorAll(".js-wf-open-doc").forEach((linkEl) => {
+      linkEl.addEventListener("click", () => {
+        const tid = linkEl.dataset.tid;
+        const task = state.tasks.find((item) => item.id === tid);
+        if (!task) return;
+        const curSt = getMemberEffectiveStatus(task, me);
+        if (curSt === "Chưa bắt đầu") {
+          applyMemberStatusUpdate(task, "Đang làm");
+          saveState(`Đã mở file làm việc & chuyển "${task.title}" sang Đang làm`);
+          setTimeout(() => renderApp(), 120);
+        }
+      });
+    });
+
+    // Inline save output URL
+    const saveOutputFromInput = (tid) => {
+      const task = state.tasks.find((item) => item.id === tid);
+      const inp = appEl.querySelector(`.js-wf-out-inp[data-tid="${tid}"]`);
+      if (!task || !inp) return;
+      const val = (inp.value || "").trim();
+      pushUndo(`Đã lưu link kết quả "${task.title}"`);
+      task.outputUrl = val;
+      if (val && getMemberEffectiveStatus(task, me) === "Chưa bắt đầu") {
+        applyMemberStatusUpdate(task, "Đang làm", val);
+      }
+      saveState(val ? "Đã lưu link kết quả bàn giao!" : "Đã xóa link kết quả");
+      renderApp();
+    };
+
+    appEl.querySelectorAll(".js-wf-save-out").forEach((btn) => {
+      btn.addEventListener("click", () => saveOutputFromInput(btn.dataset.tid));
+    });
+
+    appEl.querySelectorAll(".js-wf-out-inp").forEach((inp) => {
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          saveOutputFromInput(inp.dataset.tid);
+        }
+      });
+    });
+
+    // 1-Click Status Update (also captures any unsaved URL typed into Row 2!)
+    appEl.querySelectorAll(".js-wf-set-status").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.tid;
+        const nextSt = btn.dataset.st;
+        const task = state.tasks.find((item) => item.id === tid);
+        if (!task || !nextSt) return;
+        const inp = appEl.querySelector(`.js-wf-out-inp[data-tid="${tid}"]`);
+        const typedUrl = inp ? (inp.value || "").trim() : undefined;
+        applyMemberStatusUpdate(task, nextSt, typedUrl);
+        saveState(
+          nextSt === "Hoàn thành"
+            ? `Tuyệt vời! Đã hoàn thành "${task.title}"`
+            : `Đã đổi tiến độ sang "${nextSt}"`
+        );
+        renderApp();
+      });
+    });
+
+    // Personal scratchpad auto-save
     const noteInp = document.getElementById("personal-note-input");
     if (noteInp) {
       noteInp.addEventListener("input", () => {
@@ -3382,9 +4011,6 @@
         saveState();
       });
     }
-
-    renderTaskSectionInto(me, route, document.getElementById("task-page-body"));
-    bindActionButtons(me);
   }
 
   // ---------- Events Page (#events & #events/docs) — Pixel Filing Box + Central Google Drive Vault ----------
@@ -4733,6 +5359,10 @@
 
   // ---------- Delegated Interactive Bindings ----------
   function bindActionButtons(me) {
+    document.querySelectorAll(".js-open-guide").forEach((btn) => {
+      btn.onclick = () => showHelpGuideModal(me);
+    });
+
     document.querySelectorAll(".js-add-task").forEach((btn) => {
       btn.onclick = () => showAdminTaskModal(me, null, btn.dataset.defaultTeam || "HR");
     });
@@ -4856,10 +5486,31 @@
     else if (parsed.route === "events") renderEventsPage(me);
     else if (parsed.route === "people") renderPeoplePage(me);
     else renderTaskOrDeptPage(me, parsed.route);
+
+    // Auto-open Step-by-Step Onboarding Guide on the very first login of each account!
+    const guideSeenKey = `gdg_guide_seen_v34_${me.id}`;
+    let hasSeenGuide = false;
+    try {
+      hasSeenGuide = !!localStorage.getItem(guideSeenKey);
+    } catch (_err) {
+      hasSeenGuide = true;
+    }
+    if (!hasSeenGuide) {
+      try {
+        localStorage.setItem(guideSeenKey, "1");
+      } catch (_err) {
+        // ignore storage quota errors
+      }
+      setTimeout(() => {
+        if (getCurrentUser() && modal && !modal.open) {
+          showHelpGuideModal(me, { isFirstVisit: true });
+        }
+      }, 220);
+    }
   }
 
   // Static Header Icons & Global Listeners
-  document.getElementById("help-btn").innerHTML = ICONS.help;
+  document.getElementById("help-btn").innerHTML = `${ICONS.help}<span class="help-btn-lbl">Hướng dẫn</span>`;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
 
   document.getElementById("help-btn").addEventListener("click", () => showHelpGuideModal(getCurrentUser()));

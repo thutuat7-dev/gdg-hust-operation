@@ -1527,7 +1527,7 @@
       });
     }
 
-    // 2. WOOD-FRAMED CORKBOARD TASK PINBOARD (`BẢNG GHIM THÔNG BÁO & ĐẦU VIỆC` — Images 1 & 2!)
+    // 2. REALISTIC NATURAL OAK & CORK TASK PINBOARD (`BẢNG GHIM THÔNG BÁO & CÔNG VIỆC`)
     function renderClubPixelNote() {
       const myTasks = getTasksForPerson(state, me);
       const visibleTasks =
@@ -1536,86 +1536,76 @@
           : myTasks.slice(0, 9);
 
       const noteThemes = [
-        { cls: "ck-note-yellow", pinCls: "ck-pin-red", tilt: "-2.1deg", fastType: "pin" },
-        { cls: "ck-note-gingham", pinCls: "ck-tape-cream", tilt: "1.6deg", fastType: "tape" },
-        { cls: "ck-note-mint", pinCls: "ck-pin-blue", tilt: "-1.3deg", fastType: "pin" },
-        { cls: "ck-note-lined", pinCls: "ck-clip-brass", tilt: "1.8deg", fastType: "clip" },
-        { cls: "ck-note-pink", pinCls: "ck-pin-green", tilt: "-1.7deg", fastType: "pin" },
-        { cls: "ck-note-cream", pinCls: "ck-pin-yellow", tilt: "1.4deg", fastType: "pin" },
+        { cls: "ck-note-yellow", pinCls: "ck-pin-red", tilt: "-1.1deg", fastType: "pin" },
+        { cls: "ck-note-lined", pinCls: "ck-tape-cream", tilt: "0.8deg", fastType: "tape" },
+        { cls: "ck-note-mint", pinCls: "ck-pin-blue", tilt: "-0.7deg", fastType: "pin" },
+        { cls: "ck-note-pink", pinCls: "ck-pin-green", tilt: "1.0deg", fastType: "pin" },
+        { cls: "ck-note-sky", pinCls: "ck-tape-cream", tilt: "-0.9deg", fastType: "tape" },
+        { cls: "ck-note-cream", pinCls: "ck-pin-yellow", tilt: "0.7deg", fastType: "pin" },
       ];
 
-      const cornerStickers = [
-        "assets/club/c7-yellow.png",
-        "assets/club/disk.png",
-        "assets/club/b1-blue.png",
-        "assets/club/sandglass.png",
-        "assets/club/cat.png",
-        "assets/club/library-green.png",
-      ];
-
-      function computeTaskWorkHref(t) {
+      function computeTaskWorkHref(_t) {
         if (me.role === "admin") return "#tasks";
-        if (me.canViewAllTeams) return `#${t.team || "Event"}/tasks`;
         return "#mine";
       }
 
       boardOverlay.innerHTML = `
         <div class="px-board-backdrop" id="px-ov-bg"></div>
-        <div class="ck-corkboard-frame" role="region" aria-label="Bảng ghim thông báo và công việc">
+        <div class="ck-corkboard-frame is-realistic-cork" role="region" aria-label="Bảng ghim thông báo và công việc">
+          <div class="ck-wood-miter-tl" aria-hidden="true"></div>
+          <div class="ck-wood-miter-tr" aria-hidden="true"></div>
+          <div class="ck-wood-miter-bl" aria-hidden="true"></div>
+          <div class="ck-wood-miter-br" aria-hidden="true"></div>
+
           <div class="ck-cork-surface">
-            <!-- Decorative Die-Cut Club Pixel Stickers Pinned Around Edges -->
+            <!-- Subtle Pinned Polaroid/Vinyl Club Stickers on Board Margin -->
             <div class="ck-deco-sticker ck-deco-tl" aria-hidden="true">
+              <span class="ck-mini-pin" style="background:#EF4444;"></span>
               <img src="assets/club/b1-blue.png" alt="" class="px-art" />
             </div>
             <div class="ck-deco-sticker ck-deco-tr" aria-hidden="true">
+              <span class="ck-mini-pin" style="background:#3B82F6;"></span>
               <img src="assets/club/cat.png" alt="" class="px-art" />
             </div>
-            <div class="ck-deco-sticker ck-deco-bl" aria-hidden="true">
-              <img src="assets/club/disk.png" alt="" class="px-art" />
-            </div>
-            <div class="ck-deco-sticker ck-deco-br" aria-hidden="true">
-              <img src="assets/club/c7-yellow.png" alt="" class="px-art" />
-            </div>
 
-            <!-- Close Pin Button -->
-            <button type="button" class="ck-close-btn" id="px-ov-close" aria-label="Đóng bảng ghim">×</button>
+            <!-- Close Button -->
+            <button type="button" class="ck-close-btn" id="px-ov-close" aria-label="Đóng bảng ghim">✕</button>
 
-            <!-- Top Brass Bulldog-Clipped Header Poster + Quick Pin Form -->
+            <!-- Top Clipped Paper Header + Quick-Pin Slip -->
             <div class="ck-top-row">
               <div class="ck-clipped-banner">
-                <span class="ck-brass-bulldog" aria-hidden="true"></span>
+                <span class="ck-metal-clip" aria-hidden="true"></span>
                 <div class="ck-banner-kicker">
-                  <i style="background:#428EFF"></i><i style="background:#FF5145"></i><i style="background:#FFBB00"></i><i style="background:#3EBC5C"></i>
-                  <span>GDG-HUST PINBOARD</span>
+                  <i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i>
+                  <span>GDG ON CAMPUS · HUST</span>
                 </div>
-                <h2 class="ck-banner-title">BẢNG GHIM VIỆC &amp; THÔNG BÁO</h2>
-                <div class="ck-banner-sub">Bấm vào từng tờ giấy note để nhảy thẳng tới chỗ làm việc (${visibleTasks.length} đầu việc đang mở)</div>
+                <h2 class="ck-banner-title">Bảng Ghim Công Việc (${visibleTasks.length})</h2>
+                <div class="ck-banner-sub">Bấm vào bất kỳ tờ giấy note nào để vào thẳng trang làm việc &amp; nộp kết quả</div>
               </div>
 
               <form id="px-note-add-form" class="ck-quick-pin-card">
                 <span class="ck-tape-strip" aria-hidden="true"></span>
-                <label for="px-note-inp" class="ck-quick-lbl">GHIM NHANH VIỆC MỚI</label>
+                <label for="px-note-inp" class="ck-quick-lbl">GHIM NHANH VIỆC MỚI LÊN BẢNG</label>
                 <div class="ck-quick-row">
-                  <input id="px-note-inp" type="text" required placeholder="Nhập tên đầu việc cần ghim..." />
+                  <input id="px-note-inp" type="text" required placeholder="Gõ tên việc cần ghim..." />
                   <button type="submit" class="ck-pin-submit">+ Ghim</button>
                 </div>
               </form>
             </div>
 
-            <!-- Pinned Sticky Notes Grid (Each Task = 1 Tactile Sticky Note!) -->
+            <!-- Realistic Pinned Sticky Notes Grid -->
             <div class="ck-notes-grid">
               ${
                 visibleTasks.length === 0
                   ? `<div class="ck-empty-sheet">
-                       <span class="ck-brass-bulldog" aria-hidden="true"></span>
-                       <img src="assets/club/hooray.png" alt="" class="px-art" style="height:36px;width:auto;" />
-                       <strong>Bảng ghim đang sạch việc!</strong>
-                       <span>Bạn đã hoàn thành toàn bộ đầu việc được giao.</span>
+                       <span class="ck-metal-clip" aria-hidden="true"></span>
+                       <img src="assets/club/hooray.png" alt="" class="px-art" style="height:34px;width:auto;" />
+                       <strong>Bảng ghim hiện không còn việc tồn!</strong>
+                       <span>Tất cả đầu việc của bạn đã được hoàn thành.</span>
                      </div>`
                   : visibleTasks
                       .map((t, idx) => {
                         const th = noteThemes[idx % noteThemes.length];
-                        const miniSticker = cornerStickers[idx % cornerStickers.length];
                         const st =
                           me.role === "member" && t.progress && t.progress[me.id]
                             ? t.progress[me.id]
@@ -1635,8 +1625,6 @@
                         const fastenerHtml =
                           th.fastType === "tape"
                             ? `<span class="ck-washi-top" aria-hidden="true"></span>`
-                            : th.fastType === "clip"
-                            ? `<span class="ck-binder-top" aria-hidden="true"></span>`
                             : `<span class="ck-thumbtack ${th.pinCls}" aria-hidden="true"></span>`;
 
                         return `
@@ -1657,15 +1645,18 @@
                             }
 
                             <div class="ck-note-meta-top">
-                              <span class="ck-dept-pill" style="background:${tPal.chipBg};color:#18191C;border-color:${tPal.accentHex};">${esc(t.team)}</span>
+                              <span class="ck-dept-tag">
+                                <i style="background:${tPal.accentHex};"></i>
+                                <span>${esc(t.team)}</span>
+                              </span>
                               ${t.due ? `<span class="ck-due-tag">Hạn ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
                             </div>
 
                             <h3 class="ck-note-title">${esc(t.title)}</h3>
 
                             <div class="ck-note-who">
-                              ${assigneeText ? `<span>Phụ trách: <strong>${esc(assigneeText)}</strong></span>` : ""}
-                              ${evObj ? `<span class="ck-ev-line">Sự kiện: ${esc(evObj.name)}</span>` : ""}
+                              ${assigneeText ? `<span>Phụ trách: <strong>${esc(assigneeText)}</strong></span>` : `<span style="color:#92400E;">Chưa phân người</span>`}
+                              ${evObj ? `<span class="ck-ev-line">${esc(evObj.name)}</span>` : ""}
                             </div>
 
                             <div class="ck-note-footer">
@@ -1673,20 +1664,18 @@
                                 type="button"
                                 class="ck-st-chip ${st === "Đang làm" ? "is-doing" : ""}"
                                 data-cycle-tid="${esc(t.id)}"
-                                title="Đổi nhanh tiến độ"
+                                title="Bấm để đổi nhanh tiến độ"
                               >${esc(st)}</button>
 
                               <div class="ck-note-links">
                                 ${
                                   t.docUrl
-                                    ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="ck-doc-chip" data-stop-jump="1">File ↗</a>`
+                                    ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="ck-doc-chip" data-stop-jump="1">Mở file ↗</a>`
                                     : ""
                                 }
-                                <span class="ck-go-work">Vào làm →</span>
+                                <span class="ck-go-work">Bắt đầu →</span>
                               </div>
                             </div>
-
-                            <img src="${miniSticker}" alt="" class="px-art ck-note-mini-sticker" aria-hidden="true" />
                           </article>
                         `;
                       })
@@ -3186,28 +3175,29 @@
         g.stroke();
       });
 
-      // (iv) Wood-Framed Corkboard Pinboard `BẢNG GHIM VIỆC` (`gx = 11.0..15.35`, Matching Images 1 & 2!)
-      drawRightWallQuad(10.95, 15.40, 32, 112, "#E3BC84", DARK_EDGE, 1.5);
-      drawRightWallQuad(11.12, 15.23, 37, 107, "#C89B68", "#8B5E34", 1.1);
-      // Center Clipped White Sheet ("STUDY WEEK / BOARD" style from Image 1!)
-      drawRightWallQuad(12.62, 13.78, 43, 100, "#FFFDF7", DARK_EDGE, 1.0);
-      drawRightWallQuad(12.62, 13.78, 86, 100, "#FFE078", DARK_EDGE, 0.8);
-      drawRightWallQuad(13.06, 13.34, 99, 104, "#D4AF37", DARK_EDGE, 0.8);
-      drawOnRightWall(13.20, 92, () => {
-        g.fillStyle = "#18191C";
-        g.font = "900 7.5px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("BẢNG GHIM", 0, 2.5);
+      // (iv) Realistic Oak-Framed Cork Pinboard on Right Wall (`gx = 10.95..15.40`)
+      drawIsoBox(10.95, 0.28, 4.45, 0.12, 32, 80, "#DFB67C", "#CE9F62", "#B7884B", "#6B4423");
+      drawRightWallQuad(11.12, 15.23, 37, 107, "#BE8E5A", "#8B5E34", 1.0);
+      // Soft shadows + borderless paper notes pinned on wall corkboard
+      const wallNotes = [
+        { gx1: 11.32, gx2: 12.16, z1: 73, z2: 96, col: "#FFF49C", pin: "#EF4444" },
+        { gx1: 11.38, gx2: 12.22, z1: 44, z2: 67, col: "#D7F8E3", pin: "#3B82F6" },
+        { gx1: 12.56, gx2: 13.78, z1: 45, z2: 98, col: "#FFFDF8", pin: "#D97706" },
+        { gx1: 14.08, gx2: 14.94, z1: 72, z2: 95, col: "#FFE4E8", pin: "#16A34A" },
+        { gx1: 14.02, gx2: 14.90, z1: 43, z2: 66, col: "#E0EEFF", pin: "#F59E0B" },
+      ];
+      wallNotes.forEach((wn) => {
+        drawRightWallQuad(wn.gx1 + 0.04, wn.gx2 + 0.04, wn.z1 - 2, wn.z2 - 2, "rgba(58, 32, 10, 0.24)", null);
+        drawRightWallQuad(wn.gx1, wn.gx2, wn.z1, wn.z2, wn.col, "rgba(92, 61, 30, 0.22)", 0.6);
+        const midGx = (wn.gx1 + wn.gx2) / 2;
+        drawRightWallQuad(midGx - 0.05, midGx + 0.05, wn.z2 - 3.5, wn.z2 - 0.5, wn.pin, null);
       });
-      // Pinned Sticky Notes around the Corkboard (Yellow, Mint, Pink, Sky-Blue + Red/Blue Pushpins!)
-      drawRightWallQuad(11.30, 12.18, 74, 96, "#FFF394", DARK_EDGE, 0.85);
-      drawRightWallQuad(11.68, 11.80, 94, 98, "#EF4444", null);
-      drawRightWallQuad(11.36, 12.24, 45, 67, "#C6F6D5", DARK_EDGE, 0.85);
-      drawRightWallQuad(11.74, 11.86, 65, 69, "#3B82F6", null);
-      drawRightWallQuad(14.08, 14.98, 73, 95, "#FFD6E0", DARK_EDGE, 0.85);
-      drawRightWallQuad(14.48, 14.60, 93, 97, "#16A34A", null);
-      drawRightWallQuad(14.02, 14.94, 44, 66, "#DBEAFE", DARK_EDGE, 0.85);
-      drawRightWallQuad(14.42, 14.54, 64, 68, "#F59E0B", null);
+      drawOnRightWall(13.17, 88, () => {
+        g.fillStyle = "#334155";
+        g.font = "800 7px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("BẢNG GHIM", 0, 0);
+      });
 
       drawPixelBookshelfOnRightWall(15.85, 82);
 
