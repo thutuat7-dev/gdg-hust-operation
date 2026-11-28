@@ -897,14 +897,15 @@
         const isMeAwayFromOwnSeat =
           isSelf && Math.hypot(studio.mePos.x - myChairPos.x, studio.mePos.y - myChairPos.y) > 0.65;
 
-        // When `me` walks over to visit a colleague's desk, show a sleek compact `BẠN` tag so it never overlaps their bubble!
+        // When `me` walks over to visit a colleague's desk, place a compact `BẠN` tag right beneath `me`'s feet so it never touches their overhead bubble!
         if (isMeAwayFromOwnSeat && chosenMoodIsAuto(state.officeMoods[me.id])) {
+          const footPos = pctPos(cx, cy, -10);
           html += `
             <button
               type="button"
               class="px-char-bubble b-yellow js-hud-desk"
               data-person-id="${esc(d.person.id)}"
-              style="left:${pos.left};top:${pos.top};"
+              style="left:${footPos.left};top:${footPos.top};transform:translate(-50%, 0);"
               title="Bấm để mở bàn của bạn"
             >
               <span class="px-you-tag">BẠN</span>
