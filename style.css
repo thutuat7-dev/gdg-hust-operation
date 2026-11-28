@@ -2322,8 +2322,8 @@ a {
 .px-inroom-modal {
   position: absolute;
   top: 12px;
-  bottom: 12px;
-  width: min(410px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  width: min(395px, calc(100% - 24px));
   background: #FFFDF9;
   border: 2px solid var(--ink);
   border-radius: 12px;

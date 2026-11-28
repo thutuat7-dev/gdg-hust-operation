@@ -826,6 +826,10 @@
       };
     }
 
+    function chosenMoodIsAuto(val) {
+      return !val || val === "auto";
+    }
+
     // Build Overhead Task Notification Bubbles + Clickable Studio Prop Pills!
     function renderHudOverlays() {
       if (!hudEl) return;
@@ -890,6 +894,24 @@
         const cx = isSelf ? studio.mePos.x : d.slot.x + 0.95;
         const cy = isSelf ? studio.mePos.y : d.slot.y + 1.15;
         const pos = pctPos(cx, cy, 31);
+        const isMeAwayFromOwnSeat =
+          isSelf && Math.hypot(studio.mePos.x - myChairPos.x, studio.mePos.y - myChairPos.y) > 0.65;
+
+        // When `me` walks over to visit a colleague's desk, show a sleek compact `BẠN` tag so it never overlaps their bubble!
+        if (isMeAwayFromOwnSeat && chosenMoodIsAuto(state.officeMoods[me.id])) {
+          html += `
+            <button
+              type="button"
+              class="px-char-bubble b-yellow js-hud-desk"
+              data-person-id="${esc(d.person.id)}"
+              style="left:${pos.left};top:${pos.top};"
+              title="Bấm để mở bàn của bạn"
+            >
+              <span class="px-you-tag">BẠN</span>
+            </button>
+          `;
+          return;
+        }
 
         // Compute overhead task alert text!
         const chosenMood = state.officeMoods[d.person.id] || "auto";
@@ -1038,7 +1060,7 @@
                      id="px-quick-title"
                      type="text"
                      required
-                     placeholder="${isMeDesk ? "+ Thêm đầu việc mới cho bạn..." : `+ Giao nhanh việc cho ${shortNameOf(target.name)}...`}"
+                     placeholder="${isMeDesk ? "+ Thêm việc cho bạn..." : `+ Giao việc cho ${shortNameOf(target.name)}...`}"
                    />
                    <input id="px-quick-due" type="date" min="${new Date().toISOString().slice(0, 10)}" title="Hạn hoàn thành" />
                    <button type="submit" class="btn btn-primary btn-sm">Giao ngay</button>
@@ -1207,7 +1229,7 @@
             <strong class="px-pop-title">Bảng Lịch & Hồ Sơ Sự Kiện Học Kỳ (${state.events.length})</strong>
             <div style="display:flex;align-items:center;gap:8px;">
               <a href="#events" class="btn btn-subtle btn-sm">Mở toàn màn hình →</a>
-              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+              <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
             </div>
           </div>
 
@@ -1301,7 +1323,7 @@
             <strong class="px-pop-title">Bảng Thông Báo & Điều Phối Công Việc (${openAll.length} đang mở)</strong>
             <div style="display:flex;align-items:center;gap:8px;">
               <a href="#tasks" class="btn btn-subtle btn-sm">Tường Kanban lớn →</a>
-              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+              <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
             </div>
           </div>
 
@@ -1398,7 +1420,7 @@
             <strong class="px-pop-title">Tủ Hồ Sơ KeepTrack (${state.clubRoster.length} Thành viên CLB)</strong>
             <div style="display:flex;align-items:center;gap:8px;">
               <a href="#HR/keeptrack" class="btn btn-subtle btn-sm">Mở Bảng đầy đủ →</a>
-              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+              <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
             </div>
           </div>
           <div class="px-inline-assign">
@@ -1467,7 +1489,7 @@
             <strong class="px-pop-title">Góc Họp CLB & Kệ Hồ Sơ Đối Tác (${state.prPartners.length} đơn vị)</strong>
             <div style="display:flex;align-items:center;gap:8px;">
               <a href="#PR/partners" class="btn btn-subtle btn-sm">Mở Trang PR →</a>
-              <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+              <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
             </div>
           </div>
           ${
@@ -1541,7 +1563,7 @@
           <strong class="px-pop-title">Két Phân Quyền & Trạng Thái 12 Bàn Làm Việc</strong>
           <div style="display:flex;align-items:center;gap:8px;">
             ${me.role === "admin" ? `<a href="#people" class="btn btn-subtle btn-sm">Quản lý Thẻ ID →</a>` : ""}
-            <button type="button" class="px-close-x" id="px-pop-close">${ICONS.close}</button>
+            <button type="button" class="px-close-x" id="px-pop-close" aria-label="Đóng">${ICONS.close}</button>
           </div>
         </div>
         <div class="px-pop-body">

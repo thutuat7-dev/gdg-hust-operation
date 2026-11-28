@@ -1459,7 +1459,7 @@
               id="task-search-input"
               type="search"
               value="${esc(filters.taskQuery)}"
-              placeholder="Tìm công việc, người phụ trách (phím /)..."
+              placeholder="Tìm công việc (/)"
             />
             <button id="task-clear-btn" type="button" class="search-clear ${filters.taskQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
@@ -2102,7 +2102,7 @@
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
           <div class="search-field">
             <span class="search-field-icon">${ICONS.search}</span>
-            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm hồ sơ sự kiện theo tên, giai đoạn (phím /)..." />
+            <input id="event-search-input" type="search" value="${esc(filters.eventQuery)}" placeholder="Tìm sự kiện (/)" />
             <button id="event-clear-btn" type="button" class="search-clear ${filters.eventQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
           </div>
 
@@ -2402,7 +2402,7 @@
           <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
             <div class="search-field">
               <span class="search-field-icon">${ICONS.search}</span>
-              <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm tên, Gmail, MSSV (phím /)..." />
+              <input id="people-search-input" type="search" value="${esc(filters.peopleQuery)}" placeholder="Tìm thành viên (/)" />
               <button id="people-clear-btn" type="button" class="search-clear ${filters.peopleQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
             </div>
 
