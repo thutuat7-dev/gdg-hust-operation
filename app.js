@@ -295,6 +295,15 @@
       if (!parsed.officeMoods) parsed.officeMoods = {};
       if (!parsed.userPrefs) parsed.userPrefs = {};
       if (!parsed.settings) parsed.settings = { googleClientId: "", emailWebhookUrl: "" };
+      // Auto-merge newly added seed accounts (e.g. CLB-01 gdgoc.hust@gmail.com) into existing localStorage
+      SEED_PROFILES.forEach((sp) => {
+        const exists = parsed.people.some(
+          (p) => p.id === sp.id || (sp.email && (p.email || "").toLowerCase() === sp.email.toLowerCase())
+        );
+        if (!exists) {
+          parsed.people.splice(2, 0, deepClone(sp));
+        }
+      });
       return parsed;
     } catch (_err) {
       return createSeedState();
@@ -862,48 +871,280 @@
     return `<a href="${esc(item.href)}" class="nav-tab ${activeCls}">${dotHtml}<span>${esc(item.label)}</span>${badgeHtml}</a>`;
   }
 
+  // ---------- Kraft Envelope Jumping-Paper-Slips Overlay (New Task Mail!) ----------
+  let activeSlipIndex = 0;
+
+  function closeEnvelopeMailOverlay() {
+    const root = document.getElementById("envelope-overlay-root");
+    if (!root) return;
+    root.classList.add("hidden");
+    root.innerHTML = "";
+    notifOpen = false;
+    const bell = document.getElementById("notif-bell-btn");
+    if (bell) bell.setAttribute("aria-expanded", "false");
+  }
+
+  function openEnvelopeMailOverlay(me) {
+    if (!me) return;
+    const root = document.getElementById("envelope-overlay-root");
+    if (!root) return;
+
+    const notifs = getMyNotifications(me);
+    const myOpenTasks = getVisibleTasks(me).filter(isOpenTask);
+
+    // Combine unread/recent notifications + open assigned tasks into rich paper slips!
+    const slips = [];
+    const seenTaskIds = new Set();
+
+    notifs.forEach((n) => {
+      const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
+      if (linkedTask) seenTaskIds.add(linkedTask.id);
+      slips.push({
+        id: n.id,
+        notif: n,
+        task: linkedTask,
+        title: n.taskTitle || (linkedTask ? linkedTask.title : "Thông báo công việc"),
+        body: n.message,
+        sender: n.senderName || "Ban Điều Hành Operation",
+        team: linkedTask ? linkedTask.team : me.team || "Chung",
+        due: linkedTask && linkedTask.due ? formatShortDateVN(linkedTask.due) : "",
+        unread: !n.read,
+      });
+    });
+
+    myOpenTasks.forEach((t) => {
+      if (seenTaskIds.has(t.id)) return;
+      slips.push({
+        id: `slip-${t.id}`,
+        notif: null,
+        task: t,
+        title: t.title,
+        body: t.detail || "Đầu việc đang mở trong danh sách phụ trách của bạn.",
+        sender: "Bảng Việc Operation",
+        team: t.team || "Chung",
+        due: t.due ? formatShortDateVN(t.due) : "Chưa chốt hạn",
+        unread: false,
+      });
+    });
+
+    if (activeSlipIndex >= slips.length) activeSlipIndex = 0;
+
+    const slipThemes = [
+      { bg: "#FFF8D8", head: "#FFBB00", ink: "#473200", tilt: "-6deg", dx: "-118px", dy: "-18px" },
+      { bg: "#FFE9EC", head: "#FF5145", ink: "#6E130D", tilt: "-1.5deg", dx: "-34px", dy: "-42px" },
+      { bg: "#E7F2FF", head: "#428EFF", ink: "#0E3C8A", tilt: "3.5deg", dx: "48px", dy: "-34px" },
+      { bg: "#E5F8EC", head: "#3EBC5C", ink: "#0D5920", tilt: "7.5deg", dx: "124px", dy: "-12px" },
+    ];
+
+    const visibleSlips = slips.slice(0, 6);
+    const unreadTotal = notifs.filter((n) => !n.read).length;
+
+    root.classList.remove("hidden");
+    notifOpen = true;
+    const bell = document.getElementById("notif-bell-btn");
+    if (bell) bell.setAttribute("aria-expanded", "true");
+
+    function renderEnvelopeInside() {
+      const focused = visibleSlips[activeSlipIndex] || null;
+      const fTask = focused && focused.task ? focused.task : null;
+      const curSt = fTask ? (me.role === "member" ? getMemberEffectiveStatus(fTask, me) : fTask.status) : "";
+
+      root.innerHTML = `
+        <div class="env-backdrop" id="env-backdrop-close"></div>
+        <div class="env-stage" role="document">
+          <button type="button" class="env-close-btn" id="env-btn-close" aria-label="Đóng hộp thư">✕</button>
+
+          <div class="env-craft-assembly">
+            <!-- Kraft Open Top Flap -->
+            <div class="env-back-flap"></div>
+            <div class="env-back-body"></div>
+
+            <!-- Paper Task Notification Cards Jumping Out of the Envelope! -->
+            <div class="env-slips-fan">
+              ${
+                visibleSlips.length === 0
+                  ? `<div class="env-empty-slip">
+                       <span class="env-stamp">TRỐNG</span>
+                       <strong>Hộp thư hiện đã sạch việc mới!</strong>
+                       <p>Khi Trưởng ban giao việc mới, giấy báo việc sẽ bật ra ngay từ phong bì này.</p>
+                     </div>`
+                  : visibleSlips
+                      .map((sl, idx) => {
+                        const th = slipThemes[idx % slipThemes.length];
+                        const isFocus = idx === activeSlipIndex;
+                        return `
+                          <button
+                            type="button"
+                            class="env-paper-slip ${isFocus ? "is-focused" : ""} ${sl.unread ? "is-unread" : ""}"
+                            data-slip-idx="${idx}"
+                            style="--slip-bg:${th.bg};--slip-head:${th.head};--slip-ink:${th.ink};--slip-tilt:${th.tilt};--slip-dx:${th.dx};--slip-dy:${th.dy};--slip-delay:${idx * 0.07}s;"
+                          >
+                            <span class="env-slip-band">
+                              <span>${esc(sl.team)}</span>
+                              <span>${sl.unread ? "★ MỚI" : sl.due || "PHIẾU VIỆC"}</span>
+                            </span>
+                            <strong class="env-slip-title">${esc(sl.title)}</strong>
+                            <span class="env-slip-from">Từ: ${esc(sl.sender)}</span>
+                          </button>
+                        `;
+                      })
+                      .join("")
+              }
+            </div>
+
+            <!-- Selected Paper Slip Reading & Quick Action Sheet -->
+            ${
+              focused
+                ? `<div class="env-reading-sheet">
+                     <div class="env-reading-top">
+                       <span class="badge ${teamBadgeClass(focused.team)}">${esc(focused.team)}</span>
+                       ${focused.due ? `<span class="env-due-tag">Hạn: ${esc(focused.due)}</span>` : ""}
+                       ${focused.unread ? `<span class="env-unread-stamp">THƯ MỚI</span>` : ""}
+                     </div>
+                     <h3 class="env-reading-title">${esc(focused.title)}</h3>
+                     <p class="env-reading-body">${esc(focused.body)}</p>
+                     <div class="env-reading-actions">
+                       ${
+                         fTask
+                           ? `
+                             <button type="button" class="btn btn-sm ${curSt === "Đang làm" ? "btn-blue" : ""}" id="env-act-doing">
+                               ${curSt === "Đang làm" ? "✓ Đang thực hiện" : "Nhận việc · Đang làm"}
+                             </button>
+                             <button type="button" class="btn btn-sm ${curSt === "Hoàn thành" ? "btn-green" : ""}" id="env-act-done">
+                               ${curSt === "Hoàn thành" ? "✓ Đã hoàn thành" : "Báo Hoàn thành"}
+                             </button>
+                           `
+                           : ""
+                       }
+                       ${
+                         focused.notif && !focused.notif.read
+                           ? `<button type="button" class="btn btn-sm btn-subtle" id="env-act-read">Đã xem thư</button>`
+                           : ""
+                       }
+                     </div>
+                   </div>`
+                : ""
+            }
+
+            <!-- Front Folded Kraft Pocket (Matches Reference Image 1!) -->
+            <div class="env-front-pocket">
+              <div class="env-pocket-star">✦ gdgoc.hust ✦</div>
+              <div class="env-pocket-heading">Hộp Thư Công Việc</div>
+              <div class="env-pocket-sub">
+                ${
+                  unreadTotal > 0
+                    ? `Bạn có ${unreadTotal} giấy báo công việc mới vừa nhảy ra — bấm vào từng tờ giấy để nhận việc!`
+                    : `Đang lưu ${visibleSlips.length} phiếu việc của ${esc(getShortName(me.name))}`
+                }
+              </div>
+              <div class="env-pocket-btns">
+                ${
+                  unreadTotal > 0
+                    ? `<button type="button" class="env-mini-btn" id="env-mark-all">Đánh dấu đã đọc hết (${unreadTotal})</button>`
+                    : ""
+                }
+                ${
+                  me.role === "admin"
+                    ? `<button type="button" class="env-mini-btn env-mini-primary" id="env-admin-new-task">+ Gửi phiếu giao việc mới</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("env-backdrop-close").onclick = closeEnvelopeMailOverlay;
+      document.getElementById("env-btn-close").onclick = closeEnvelopeMailOverlay;
+
+      root.querySelectorAll("[data-slip-idx]").forEach((el) => {
+        el.onclick = () => {
+          activeSlipIndex = Number(el.dataset.slipIdx) || 0;
+          const sl = visibleSlips[activeSlipIndex];
+          if (sl && sl.notif && !sl.notif.read) {
+            sl.notif.read = true;
+            saveState();
+            renderNotificationsPopover(me);
+          }
+          renderEnvelopeInside();
+        };
+      });
+
+      const btnDoing = document.getElementById("env-act-doing");
+      if (btnDoing && fTask) {
+        btnDoing.onclick = () => {
+          if (fTask.audience === "team" || getTaskAssigneeIds(fTask).length > 1) {
+            if (!fTask.progress) fTask.progress = {};
+            fTask.progress[me.id] = "Đang làm";
+          } else {
+            fTask.status = "Đang làm";
+          }
+          if (focused.notif) focused.notif.read = true;
+          saveState("Đã nhận việc & chuyển sang Đang làm!");
+          renderNotificationsPopover(me);
+          renderApp();
+          renderEnvelopeInside();
+        };
+      }
+
+      const btnDone = document.getElementById("env-act-done");
+      if (btnDone && fTask) {
+        btnDone.onclick = () => {
+          if (fTask.audience === "team" || getTaskAssigneeIds(fTask).length > 1) {
+            if (!fTask.progress) fTask.progress = {};
+            fTask.progress[me.id] = "Hoàn thành";
+          } else {
+            fTask.status = "Hoàn thành";
+          }
+          if (focused.notif) focused.notif.read = true;
+          saveState("Tuyệt vời! Đã báo Hoàn thành công việc!");
+          renderNotificationsPopover(me);
+          renderApp();
+          renderEnvelopeInside();
+        };
+      }
+
+      const btnRead = document.getElementById("env-act-read");
+      if (btnRead && focused && focused.notif) {
+        btnRead.onclick = () => {
+          focused.notif.read = true;
+          saveState("Đã đánh dấu xem thư");
+          renderNotificationsPopover(me);
+          renderEnvelopeInside();
+        };
+      }
+
+      const btnAll = document.getElementById("env-mark-all");
+      if (btnAll) {
+        btnAll.onclick = () => {
+          notifs.forEach((n) => {
+            n.read = true;
+          });
+          saveState("Đã đọc tất cả giấy báo việc");
+          renderNotificationsPopover(me);
+          renderEnvelopeInside();
+        };
+      }
+
+      const btnNew = document.getElementById("env-admin-new-task");
+      if (btnNew) {
+        btnNew.onclick = () => {
+          closeEnvelopeMailOverlay();
+          showAdminTaskModal(me, null, "Event");
+        };
+      }
+    }
+
+    renderEnvelopeInside();
+  }
+
   function renderNotificationsPopover(me) {
     const badgeEl = document.getElementById("notif-badge");
-    const popEl = document.getElementById("notif-popover");
     const list = getMyNotifications(me);
     const unread = list.filter((n) => !n.read).length;
 
     badgeEl.textContent = String(unread);
     badgeEl.classList.toggle("hidden", unread === 0);
-
-    popEl.innerHTML = `
-      <div class="popover-head">
-        <span>${me.role === "admin" ? "Nhật ký nhắc việc" : "Thông báo của bạn"}</span>
-        ${unread > 0 ? `<button type="button" id="mark-all-read" class="text-link-btn">Đã đọc hết</button>` : ""}
-      </div>
-      <div class="notif-list">
-        ${
-          list.length === 0
-            ? `<div class="notif-item" style="color:var(--ink-muted);text-align:center;padding:22px 14px;">Chưa có thông báo mới</div>`
-            : list
-                .slice(0, 12)
-                .map(
-                  (n) => `
-                  <div class="notif-item ${n.read ? "" : "is-unread"}">
-                    <div>${esc(n.message)}</div>
-                    <div class="notif-meta">${n.recipientEmail ? `${esc(n.recipientEmail)} · ` : ""}${esc(n.emailSentVia || "")}</div>
-                  </div>`
-                )
-                .join("")
-        }
-      </div>
-    `;
-
-    const markBtn = document.getElementById("mark-all-read");
-    if (markBtn) {
-      markBtn.addEventListener("click", () => {
-        list.forEach((n) => {
-          n.read = true;
-        });
-        saveState("Đã đánh dấu đọc tất cả thông báo");
-        renderNotificationsPopover(me);
-      });
-    }
   }
 
   function renderProfilePopover(me) {
@@ -1339,6 +1580,7 @@
           pushUndo,
           showToast,
           renderApp,
+          openEnvelopeMail: () => openEnvelopeMailOverlay(me),
           openTaskForPerson: (teamCode, ownerId) => showAdminTaskModal(me, null, teamCode, null, ownerId),
           openTaskEdit: (tid) => {
             if (me.role === "admin") showAdminTaskModal(me, tid);
@@ -3306,12 +3548,15 @@
 
   document.getElementById("notif-bell-btn").addEventListener("click", (e) => {
     e.stopPropagation();
-    notifOpen = !notifOpen;
     profileOpen = false;
     document.getElementById("profile-popover").classList.add("hidden");
     document.getElementById("profile-menu-btn").setAttribute("aria-expanded", "false");
-    document.getElementById("notif-popover").classList.toggle("hidden", !notifOpen);
-    document.getElementById("notif-bell-btn").setAttribute("aria-expanded", notifOpen ? "true" : "false");
+    const envRoot = document.getElementById("envelope-overlay-root");
+    if (envRoot && !envRoot.classList.contains("hidden")) {
+      closeEnvelopeMailOverlay();
+    } else {
+      openEnvelopeMailOverlay(getCurrentUser());
+    }
   });
 
   document.getElementById("profile-menu-btn").addEventListener("click", (e) => {
@@ -3343,6 +3588,7 @@
     const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
 
     if (e.key === "Escape") {
+      closeEnvelopeMailOverlay();
       if (notifOpen || profileOpen || mobileMenuOpen) {
         notifOpen = false;
         profileOpen = false;

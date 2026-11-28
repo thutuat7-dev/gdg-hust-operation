@@ -1,54 +1,55 @@
+// ============================================================================
+// GDG-HUST · Operation (v18) — Cozy Pixel-Art Roleplay Office (`#home`)
+// - Exact Official HUST Wordmark (`assets/club/hust_official.png`) + 1 GDG Logo
+// - Crisp Subtle Dark Pixel Outlines (`#24272D`, 1.2–2px)
+// - Raised Head Dais (`Thùy Dương` L-01 & `Tâm Thư` L-02) elevated & facing members
+// - Dedicated Official Club Account Desk (`CLB-01` · `gdgoc.hust@gmail.com`)
+// - Long 4-Seat Gen 6 Co-Working Table (`G6-01..G6-04+`) auto-seating newly added accounts!
+// - Small Overhead Name Pills ONLY on Online Characters (Zero floor text clutter!)
+// - Zero Camera Pan/Zoom + Lightweight Overhead Greeting Pill (`#px-overhead-pop`)
+// - Collision-Free Vertically Stacked Speech Bubbles (Never overlap on replies!)
+// - Spiral Wall Calendar Overlay (Image 2) & Torn-Notebook Pinned Note Overlay (Image 3)
+// ============================================================================
 (function () {
   "use strict";
 
-  const { ICONS } = window.GDG_ART;
-
-  // ============================================================================
-  // GDG-HUST ISOMETRIC PIXEL ROLEPLAY OFFICE ("NHẬP VAI VÀO CÔNG TY")
-  // - Cozy Borderless Isometric Pixel-Art Room (Zero harsh black 3D outlines!)
-  // - All 12 Characters wear Official `blackHat` Top Hat + Official Pixel Hands/Arms
-  //   (`char_nohand`, `char_stand`, `arms_down`, `arms_hello`, `arms_hooray`)
-  // - 1 Official `GDG on Campus · HUST` Wall Logo + 1 Official `HUST` Bách Khoa Emblem
-  // - Wall Titles Painted Directly on Wall Boards (Zero floating pill clutter!)
-  // - True Single-Body RPG Movement:
-  //     * Walking away IMMEDIATELY vacates your own desk (no duplicate clone!)
-  //     * Actions/Popups ONLY appear AFTER your character physically arrives!
-  //     * Deep Personal Workspace (`không gian sâu`) ONLY opens when clicking YOURSELF!
-  //     * Admin walking to a member -> Arrival opens Quick Assign / Nudge / Chat card
-  //     * Member walking to an online member -> Arrival opens Wave & Live Quick Chat!
-  //     * Bottom 12-member status bar hidden for regular members!
-  // ============================================================================
-
-  const PRESENCE_KEY = "gdg-hust-ope-px-presence-v17";
-  const PRESENCE_TTL = 45000;
-  const TAB_ID = "tabpx_" + Math.random().toString(36).slice(2, 10);
+  const PRESENCE_KEY = "gdg_hust_op_presence_v18";
+  const PRESENCE_TTL = 1000 * 60 * 30;
+  const TAB_ID = "tab_" + Math.random().toString(36).slice(2, 9);
 
   let presenceBus = null;
   try {
     if (typeof BroadcastChannel !== "undefined") {
-      presenceBus = new BroadcastChannel("gdg_hust_px_office_v17");
+      presenceBus = new BroadcastChannel("gdg_hust_office_v18_bus");
     }
   } catch (_e) {
     presenceBus = null;
   }
 
-  // 4 Department Palettes (Soft Pixel Rugs + Vibrant Department Shorts/Hatband on `blackHat`)
+  // ---------- Department Color Palettes ----------
   const ZONE_PALETTES = {
     admin: {
-      title: "Trưởng Ban",
-      rugFill: "#FFF3C4",
-      rugEdge: "#F2D479",
-      rugDot: "#F7E297",
+      title: "Trưởng ban",
+      rugFill: "#FFF6D6",
+      rugEdge: "#E5BE42",
       accentHex: "#FFBB00",
       rgb: [255, 187, 0],
       chipBg: "#FFF5CC",
       badgeCls: "badge-yellow",
     },
+    club: {
+      title: "Tài khoản CLB",
+      rugFill: "#EEF4FF",
+      rugEdge: "#428EFF",
+      accentHex: "#428EFF",
+      rgb: [66, 142, 255],
+      chipBg: "#E8F1FF",
+      badgeCls: "badge-blue",
+    },
     HR: {
       title: "Mảng HR",
-      rugFill: "#E1F6E8",
-      rugEdge: "#9CE0B2",
-      rugDot: "#C5EDD2",
+      rugFill: "#E6F8EC",
+      rugEdge: "#56C271",
       accentHex: "#3EBC5C",
       rgb: [62, 188, 92],
       chipBg: "#E6F7EB",
@@ -56,9 +57,8 @@
     },
     Event: {
       title: "Mảng Event",
-      rugFill: "#E2EEFF",
-      rugEdge: "#99C2FF",
-      rugDot: "#C8DFFF",
+      rugFill: "#E8F2FF",
+      rugEdge: "#6BA5FF",
       accentHex: "#428EFF",
       rgb: [66, 142, 255],
       chipBg: "#E8F2FF",
@@ -66,76 +66,110 @@
     },
     PR: {
       title: "Mảng PR",
-      rugFill: "#FFE8E5",
-      rugEdge: "#FFA8A0",
-      rugDot: "#FFD1CC",
+      rugFill: "#FFE9E6",
+      rugEdge: "#FF8B80",
       accentHex: "#FF5145",
       rgb: [255, 81, 69],
       chipBg: "#FFECEA",
       badgeCls: "badge-red",
     },
+    gen6: {
+      title: "Bàn dài Gen 6",
+      rugFill: "#F5EFE2",
+      rugEdge: "#C9B38C",
+      accentHex: "#3EBC5C",
+      rgb: [62, 188, 92],
+      chipBg: "#F3EFE6",
+      badgeCls: "badge-green",
+    },
   };
 
-  // Isometric Grid Coordinates (gx: 0..18 along right wall, gy: 0..14 along left wall)
-  const ZONE_RUGS = [
-    { key: "admin", gx: 2.2, gy: 2.3, gw: 5.2, gh: 3.4, label: "PHÒNG TRƯỞNG BAN" },
-    { key: "HR", gx: 2.2, gy: 7.4, gw: 5.2, gh: 3.4, label: "MẢNG HR" },
-    { key: "Event", gx: 8.8, gy: 2.1, gw: 8.2, gh: 6.4, label: "MẢNG EVENT" },
-    { key: "PR", gx: 9.0, gy: 9.8, gw: 5.2, gh: 3.2, label: "MẢNG PR" },
+  // Fixed Core Seat Assignments (13 Core Desks + Dynamic 4+ Seat Gen 6 Long Table!)
+  const FIXED_CORE_IDS = new Set([
+    "NS-01",
+    "NS-02",
+    "CLB-01",
+    "NS-19",
+    "NS-20",
+    "NS-10",
+    "NS-11",
+    "NS-12",
+    "NS-13",
+    "NS-14",
+    "NS-15",
+    "NS-23",
+    "NS-24",
+  ]);
+
+  const HEAD_SLOTS = [
+    { code: "L-01", personId: "NS-01", gx: 3.3, gy: 3.1, zBase: 16, isHeadFacingOut: true },
+    { code: "L-02", personId: "NS-02", gx: 5.6, gy: 3.1, zBase: 16, isHeadFacingOut: true },
   ];
 
-  const DESK_SLOTS = {
-    admin: [
-      { code: "L-01", gx: 3.5, gy: 3.9 },
-      { code: "L-02", gx: 6.0, gy: 3.9 },
-    ],
+  const CLUB_SLOT = {
+    code: "CLB-01",
+    personId: "CLB-01",
+    gx: 8.1,
+    gy: 2.8,
+    zBase: 6,
+    isClubHub: true,
+  };
+
+  const DEPT_SLOTS = {
     HR: [
-      { code: "HR-01", gx: 3.5, gy: 9.0 },
-      { code: "HR-02", gx: 6.0, gy: 9.0 },
+      { code: "HR-01", personId: "NS-19", gx: 3.3, gy: 7.4, zBase: 0 },
+      { code: "HR-02", personId: "NS-20", gx: 5.6, gy: 7.4, zBase: 0 },
     ],
     Event: [
-      { code: "E-01", gx: 10.0, gy: 3.4 },
-      { code: "E-02", gx: 12.8, gy: 3.4 },
-      { code: "E-03", gx: 15.6, gy: 3.4 },
-      { code: "E-04", gx: 10.0, gy: 6.9 },
-      { code: "E-05", gx: 12.8, gy: 6.9 },
-      { code: "E-06", gx: 15.6, gy: 6.9 },
+      { code: "E-01", personId: "NS-10", gx: 10.6, gy: 3.5, zBase: 0 },
+      { code: "E-02", personId: "NS-11", gx: 13.3, gy: 3.5, zBase: 0 },
+      { code: "E-03", personId: "NS-12", gx: 16.0, gy: 3.5, zBase: 0 },
+      { code: "E-04", personId: "NS-13", gx: 10.6, gy: 6.8, zBase: 0 },
+      { code: "E-05", personId: "NS-14", gx: 13.3, gy: 6.8, zBase: 0 },
+      { code: "E-06", personId: "NS-15", gx: 16.0, gy: 6.8, zBase: 0 },
     ],
     PR: [
-      { code: "PR-01", gx: 10.3, gy: 11.2 },
-      { code: "PR-02", gx: 12.8, gy: 11.2 },
+      { code: "PR-01", personId: "NS-23", gx: 10.8, gy: 11.2, zBase: 0 },
+      { code: "PR-02", personId: "NS-24", gx: 13.4, gy: 11.2, zBase: 0 },
     ],
   };
 
-  // Wall & Corner Interactive Stations (Labels painted directly onto the walls — zero floating pills!)
+  // Base 4 Seats on the Gen 6 Long Co-Working Table (`gx: 2.4..8.3, gy: 11.2..12.5`)
+  const GEN6_BASE_SEATS = [
+    { code: "G6-01", gx: 3.1, gy: 11.85, side: "front" },
+    { code: "G6-02", gx: 4.5, gy: 11.85, side: "front" },
+    { code: "G6-03", gx: 5.9, gy: 11.85, side: "front" },
+    { code: "G6-04", gx: 7.3, gy: 11.85, side: "front" },
+    // Extra overflow seats on the opposite side of the long table if >4 new members are added!
+    { code: "G6-05", gx: 3.1, gy: 11.15, side: "back" },
+    { code: "G6-06", gx: 4.5, gy: 11.15, side: "back" },
+    { code: "G6-07", gx: 5.9, gy: 11.15, side: "back" },
+    { code: "G6-08", gx: 7.3, gy: 11.15, side: "back" },
+  ];
+
   const WALL_STATIONS = [
-    { id: "vault", title: "KÉT QUYỀN", gx: 1.5, gy: 1.3, standGx: 2.5, standGy: 2.1 },
-    { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.3, standGx: 1.6, standGy: 4.5 },
-    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 7.0, standGx: 1.8, standGy: 7.2 },
-    { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 12.8, gy: 0.4, standGx: 12.6, standGy: 1.7 },
-    { id: "pr_hub", title: "GÓC HỌP & MÈO CLB", gx: 15.8, gy: 10.8, standGx: 14.8, standGy: 10.9 },
+    { id: "vault", title: "KÉT ADMIN", gx: 1.5, gy: 1.2, standGx: 2.2, standGy: 1.8 },
+    { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.2, standGx: 1.5, standGy: 4.4 },
+    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 6.9, standGx: 1.7, standGy: 7.0 },
+    { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
+    { id: "pr_hub", title: "GÓC MÈO CLB", gx: 16.2, gy: 11.2, standGx: 15.1, standGy: 11.3 },
   ];
 
-  const QUICK_CHAT_PRESETS = [
-    "Chào cậu nhé! Hôm nay chạy việc mượt nha!",
-    "Đang làm đầu việc gì thế cậu ơi?",
-    "Rảnh ghé góc sofa họp nhanh 5 phút nhé!",
-    "Cố lên nha, xong sớm đi trà chanh Bách Khoa!",
-  ];
-
+  // ---------- Persistent Runtime State ----------
   const runtime = {
     activeCleanup: null,
-    simulatedOnline: {},
+    lastUserId: null,
+    simulatedOnline: {}, // { personId: boolean }
     meAtOwnDesk: true,
-    meGx: null,
-    meGy: null,
+    meGx: 3.3,
+    meGy: 3.8,
     mePose: "stand", // 'stand' | 'walk1' | 'walk2' | 'hello' | 'hooray'
     colleagueWaveCode: null,
-    inDeepWorkspace: false, // TRUE ONLY when at own desk & zoomed into personal workspace!
-    arrivedTarget: null, // { type: 'desk', code } | { type: 'station', id } | null
-    panelTab: "personal",
-    speechBubbles: [], // [{ gx, gy, author, text, expiresAt }]
-    clickRipple: null, // { gx, gy, expiresAt }
+    overheadTarget: null, // { type: 'self' | 'colleague', code } | null
+    boardModal: null, // { mode: 'calendar' | 'note', calYear: 2026, calMonth: 11 } | null
+    inlineAssignForCode: null,
+    speechBubbles: [], // [{ id, gx, gy, z, author, text, expiresAt, createdAt }]
+    clickRipple: null,
   };
 
   // ---------- Online Presence ----------
@@ -185,65 +219,60 @@
   }
   window.addEventListener("beforeunload", clearTabPresence);
 
-  function shortNameOf(name) {
-    const parts = String(name || "").trim().split(/\s+/);
+  function shortNameOf(personOrName) {
+    if (personOrName && typeof personOrName === "object") {
+      if (personOrName.id === "CLB-01" || personOrName.isClubAccount) return "GDG-HUST";
+      personOrName = personOrName.name;
+    }
+    const parts = String(personOrName || "").trim().split(/\s+/);
     return parts.length <= 2 ? parts.join(" ") : parts.slice(-2).join(" ");
   }
 
   function getZoneKey(person) {
-    if (!person || person.role === "admin") return "admin";
+    if (!person) return "Event";
+    if (person.id === "CLB-01" || person.isClubAccount) return "club";
+    if (person.role === "admin") return "admin";
     if (person.team === "HR") return "HR";
     if (person.team === "PR") return "PR";
     return "Event";
   }
 
-  function isTaskAssignedToPerson(task, person) {
-    if (!task || !person) return false;
-    if (Array.isArray(task.assignees) && task.assignees.includes(person.id)) return true;
-    return task.owner === person.id || task.support === person.id;
+  function isOpenTask(t) {
+    return t && t.status !== "Hoàn thành" && t.status !== "Hủy";
   }
 
-  function canAccessPropData(me, propId) {
-    if (!me) return false;
-    if (me.role === "admin") return true;
-    if (propId === "vault") return false;
-    if (propId === "keeptrack") return me.team === "HR";
-    if (propId === "pr_hub") return me.team === "PR";
-    return true;
+  function getAssignees(task) {
+    if (!task || task.audience === "team") return [];
+    if (Array.isArray(task.assignees) && task.assignees.length) return task.assignees;
+    return [task.owner, task.support].filter(Boolean);
   }
 
-  function getOpenTasksForPerson(state, person) {
-    return state.tasks.filter((t) => {
-      if (t.status === "Hoàn thành" || t.status === "Hủy") return false;
-      if (person.role === "admin") return isTaskAssignedToPerson(t, person);
-      if (t.audience === "team" && t.team === person.team) {
-        const st = t.progress && t.progress[person.id];
-        return st !== "Hoàn thành";
+  function getTasksForPerson(state, person) {
+    if (!person) return [];
+    return (state.tasks || []).filter((t) => {
+      if (!isOpenTask(t)) return false;
+      if (person.role === "admin") {
+        return getAssignees(t).includes(person.id) || t.owner === person.id;
       }
-      if (Array.isArray(t.assignees) && t.assignees.length > 1 && t.assignees.includes(person.id)) {
-        const st = t.progress && t.progress[person.id];
-        return st ? st !== "Hoàn thành" : true;
-      }
-      return isTaskAssignedToPerson(t, person);
+      if (t.audience === "team") return t.team === person.team;
+      return getAssignees(t).includes(person.id);
     });
   }
 
-  // ---------- Exported SVG Avatar (`blackHat` Top Hat + Pixel Hands for ALL 12 Members!) ----------
+  // ---------- Exported SVG Avatar (Top Hat + Pixel Hands for ALL Members!) ----------
   function renderPixelCharacterSvg(person, size) {
     const sz = size || 48;
     const zk = getZoneKey(person);
-    const pal = ZONE_PALETTES[zk];
+    const pal = ZONE_PALETTES[zk] || ZONE_PALETTES.Event;
     return `
       <svg viewBox="0 0 36 40" width="${sz}" height="${sz}" aria-hidden="true" style="display:block;shape-rendering:crispEdges;">
-        <rect x="1" y="1" width="34" height="38" rx="5" fill="${pal.chipBg}" />
-        <!-- Iconic Pixel Top Hat (All Members!) -->
+        <rect x="1" y="1" width="34" height="38" rx="5" fill="${pal.chipBg}" stroke="#23262B" stroke-width="1.2" />
         <rect x="12" y="3" width="12" height="8" fill="#18191C" />
         <rect x="19" y="4" width="3" height="1" fill="#FFFFFF" />
         <rect x="21" y="4" width="1" height="4" fill="#FFFFFF" />
         <rect x="13" y="9" width="6" height="1.2" fill="${pal.accentHex}" />
         <rect x="20" y="9" width="2" height="1.2" fill="#FFFFFF" />
         <rect x="8" y="11" width="20" height="2" fill="#18191C" />
-        <!-- Pixel White Face + | | Eyes -->
         <rect x="11" y="13" width="14" height="8" fill="#18191C" />
         <rect x="12" y="14" width="12" height="6" fill="#FFFFFF" />
         <rect x="15" y="15.5" width="2" height="3" fill="#18191C" />
@@ -253,7 +282,6 @@
         <rect x="7" y="30" width="3" height="2" fill="#FFFFFF" />
         <rect x="26" y="23" width="4" height="8" fill="#18191C" />
         <rect x="26" y="30" width="3" height="2" fill="#FFFFFF" />
-        <!-- GDG Pixel Hoodie -->
         <rect x="10" y="21" width="16" height="10" fill="#18191C" />
         <rect x="13" y="23" width="2" height="2" fill="#FFFFFF" />
         <rect x="17" y="23" width="2" height="2" fill="#FFFFFF" />
@@ -262,7 +290,6 @@
         <rect x="14" y="28.5" width="2" height="1.5" fill="#428EFF" />
         <rect x="19" y="27" width="2" height="1.5" fill="#3EBC5C" />
         <rect x="20" y="28.5" width="2" height="1.5" fill="#FFBB00" />
-        <!-- Department-Colored Shorts + Pixel Boots -->
         <rect x="12" y="31" width="12" height="4" fill="${pal.accentHex}" />
         <rect x="17" y="32.5" width="2" height="2.5" fill="#18191C" />
         <rect x="12" y="35.5" width="4.5" height="2.5" fill="#18191C" />
@@ -275,6 +302,7 @@
   const tintedFrameCache = {};
 
   function buildDepartmentFrames(zk, imgBank) {
+    const pal = ZONE_PALETTES[zk] || ZONE_PALETTES.Event;
     const cacheKey = zk;
     if (tintedFrameCache[cacheKey]) return tintedFrameCache[cacheKey];
 
@@ -288,10 +316,7 @@
       return null;
     }
 
-    const pal = ZONE_PALETTES[zk];
     const [tr, tg, tb] = pal.rgb;
-
-    // Crop window on 600x600 artboard tightly framing hat + wide arms + boots: x=170..430 (260), y=118..498 (380)
     const CX = 170;
     const CY = 118;
     const CW = 260;
@@ -305,7 +330,6 @@
       g.imageSmoothingEnabled = false;
 
       if (legShift) {
-        // Upper body steady, shift left/right boots oppositely for crisp pixel walk animation!
         g.drawImage(baseImg, CX, CY, CW, 305, 0, 0, CW, 305);
         g.drawImage(baseImg, CX + CW / 2, CY + 305, CW / 2, 75, CW / 2 - legShift, 305, CW / 2, 75);
         g.drawImage(baseImg, CX, CY + 305, CW / 2, 75, legShift, 305, CW / 2, 75);
@@ -317,7 +341,6 @@
         g.drawImage(armOverlayImg, CX, CY, CW, cropH || CH, 0, 0, CW, cropH || CH);
       }
 
-      // Recolor red shorts (`R > 165, G < 105, B < 105`) + hatband (`y: 74..92` white pixels) to department color!
       const imgData = g.getImageData(0, 0, c.width, c.height);
       const d = imgData.data;
       for (let py = 0; py < c.height; py++) {
@@ -327,14 +350,11 @@
           const r = d[i];
           const gr = d[i + 1];
           const b = d[i + 2];
-          // Shorts region
           if (r > 165 && gr < 105 && b < 105 && py > 210) {
             d[i] = tr;
             d[i + 1] = tg;
             d[i + 2] = tb;
-          }
-          // Hatband stripe on Top Hat (around py 74..88, px 95..148)
-          if (py >= 72 && py <= 90 && px >= 95 && px <= 145 && r > 235 && gr > 235 && b > 235) {
+          } else if (py >= 72 && py <= 90 && px >= 88 && px <= 145 && r > 215 && gr > 215 && b > 215) {
             d[i] = tr;
             d[i + 1] = tg;
             d[i + 2] = tb;
@@ -345,13 +365,14 @@
       return c;
     }
 
+    const standBase = standImg && standImg.complete && standImg.naturalWidth ? standImg : nohandImg;
     const frames = {
-      stand: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, standImg ? null : downImg, CH, 0),
-      walk1: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, null, CH, -5),
-      walk2: makeComposite(standImg && standImg.naturalWidth ? standImg : nohandImg, null, CH, 5),
-      typing: makeComposite(nohandImg, downImg, 292, 0), // Upper body + `hug_sth_below` typing hands on desk!
+      stand: makeComposite(standBase, standBase === nohandImg ? downImg : null, CH, 0),
+      walk1: makeComposite(standBase, standBase === nohandImg ? downImg : null, CH, 6),
+      walk2: makeComposite(standBase, standBase === nohandImg ? downImg : null, CH, -6),
       hello: makeComposite(nohandImg, helloImg, CH, 0),
       hooray: makeComposite(nohandImg, hoorayImg, CH, 0),
+      typing: makeComposite(nohandImg, downImg, 292, 0),
       seatedHello: makeComposite(nohandImg, helloImg, 292, 0),
     };
 
@@ -359,82 +380,117 @@
     return frames;
   }
 
-  // ============================================================================
-  // MAIN RENDER ENTRY: COZY ISOMETRIC PIXEL ROLEPLAY OFFICE (#home)
-  // ============================================================================
+  // ---------- Build All Desk & Long-Table Records Dynamically ----------
+  function buildDeskRecords(state, me) {
+    const people = (state.people || []).filter((p) => p.active);
+    const byId = {};
+    people.forEach((p) => {
+      byId[p.id] = p;
+    });
+
+    const onlineSet = getOnlineSet(me.id);
+    const records = [];
+
+    function pushSlot(slot, person, zoneKeyOverride) {
+      if (!person) return;
+      const openTasks = getTasksForPerson(state, person);
+      const urgentTasks = openTasks.filter((t) => t.status === "Bị chặn" || t.priority === "Cao");
+      const zk = zoneKeyOverride || getZoneKey(person);
+      records.push({
+        code: slot.code,
+        gx: slot.gx,
+        gy: slot.gy,
+        zBase: slot.zBase || 0,
+        isHeadFacingOut: Boolean(slot.isHeadFacingOut),
+        isClubHub: Boolean(slot.isClubHub),
+        isGen6Table: Boolean(slot.isGen6Table),
+        gen6Side: slot.side || "front",
+        zoneKey: zk,
+        person,
+        isOnline: onlineSet.has(person.id),
+        openCount: openTasks.length,
+        urgentCount: urgentTasks.length,
+        openTasks,
+      });
+    }
+
+    // 1. 2 Elevated Head Desks (Thùy Dương L-01 & Tâm Thư L-02)
+    HEAD_SLOTS.forEach((s) => pushSlot(s, byId[s.personId], "admin"));
+
+    // 2. Dedicated Official Club Desk (CLB-01 · gdgoc.hust@gmail.com)
+    if (byId[CLUB_SLOT.personId]) {
+      pushSlot(CLUB_SLOT, byId[CLUB_SLOT.personId], "club");
+    }
+
+    // 3. Department Desks (HR 2, Event 6, PR 2)
+    ["HR", "Event", "PR"].forEach((tm) => {
+      DEPT_SLOTS[tm].forEach((s) => pushSlot(s, byId[s.personId], tm));
+    });
+
+    // 4. Dynamic Gen 6 Long Co-Working Table!
+    // ANY active person added beyond the 13 fixed core IDs automatically gets seated at the Gen 6 Long Table!
+    const extraPeople = people.filter((p) => !FIXED_CORE_IDS.has(p.id));
+    extraPeople.forEach((p, idx) => {
+      const baseSeat = GEN6_BASE_SEATS[idx] || {
+        code: `G6-0${idx + 1}`,
+        gx: 3.1 + ((idx % 4) * 1.4),
+        gy: idx % 2 === 0 ? 11.85 : 11.15,
+        side: idx % 2 === 0 ? "front" : "back",
+      };
+      pushSlot(
+        {
+          code: baseSeat.code,
+          gx: baseSeat.gx,
+          gy: baseSeat.gy,
+          zBase: 0,
+          isGen6Table: true,
+          side: baseSeat.side,
+        },
+        p,
+        getZoneKey(p)
+      );
+    });
+
+    return records;
+  }
+
+  // ==========================================================================
+  // MAIN OFFICE RENDERER (`#home`)
+  // ==========================================================================
   function renderVirtualOfficeSection(ctx, mountEl) {
     if (!mountEl) return;
-
     if (runtime.activeCleanup) {
       runtime.activeCleanup();
       runtime.activeCleanup = null;
     }
 
-    const {
-      state,
-      me,
-      esc,
-      formatShortDateVN,
-      badgeClass,
-      saveState,
-      pushUndo,
-      showToast,
-      openTaskEdit,
-      nudgeTaskById,
-    } = ctx;
-
-    const gsap = window.gsap;
-
-    function buildDeskRecords() {
-      const onlineSet = getOnlineSet(me.id);
-      const admins = state.people.filter((p) => p.role === "admin");
-      const hr = state.people.filter((p) => p.role !== "admin" && p.team === "HR");
-      const ev = state.people.filter((p) => p.role !== "admin" && p.team === "Event");
-      const pr = state.people.filter((p) => p.role !== "admin" && p.team === "PR");
-
-      const list = [];
-      function pushGroup(arr, slots, zoneKey) {
-        slots.forEach((slot, idx) => {
-          const person = arr[idx];
-          if (!person) return;
-          const openTasks = getOpenTasksForPerson(state, person);
-          const hasUrgent = openTasks.some(
-            (t) => t.priority === "Cao" || t.status === "Bị chặn" || !t.due
-          );
-          list.push({
-            code: slot.code,
-            gx: slot.gx,
-            gy: slot.gy,
-            zoneKey,
-            pal: ZONE_PALETTES[zoneKey],
-            person,
-            isOnline: onlineSet.has(person.id),
-            openTasks,
-            hasUrgent,
-          });
-        });
-      }
-      pushGroup(admins, DESK_SLOTS.admin, "admin");
-      pushGroup(hr, DESK_SLOTS.HR, "HR");
-      pushGroup(ev, DESK_SLOTS.Event, "Event");
-      pushGroup(pr, DESK_SLOTS.PR, "PR");
-      return list;
-    }
-
-    let deskRecords = buildDeskRecords();
+    const { state, me, esc } = ctx;
+    let deskRecords = buildDeskRecords(state, me);
     const myRecord = deskRecords.find((r) => r.person.id === me.id) || deskRecords[0];
 
-    if (runtime.meGx == null || runtime.meGy == null) {
-      runtime.meGx = myRecord.gx;
-      runtime.meGy = myRecord.gy + 0.85;
+    if (runtime.lastUserId !== me.id) {
+      runtime.lastUserId = me.id;
       runtime.meAtOwnDesk = true;
+      runtime.meGx = myRecord.gx;
+      runtime.meGy = myRecord.isHeadFacingOut ? myRecord.gy + 0.65 : myRecord.gy + 0.65;
+      runtime.mePose = "stand";
+      runtime.overheadTarget = null;
+      runtime.inlineAssignForCode = null;
     }
 
-    const isMeOnlineInit = myRecord.isOnline;
+    const onlineCount = deskRecords.filter((r) => r.isOnline).length;
+    const unreadMailCount = (state.notifications || []).filter(
+      (n) =>
+        !n.read &&
+        (me.role === "admin" ||
+          n.recipientId === me.id ||
+          (n.recipientEmail && me.email && n.recipientEmail.toLowerCase() === me.email.toLowerCase()) ||
+          (n.recipientTeam && n.recipientTeam === me.team))
+    ).length;
 
     mountEl.innerHTML = `
-      <section class="px-office-shell" aria-label="Văn phòng Pixel GDG-HUST Operation">
-        <!-- Preloaded Official Club Sprites from @[Design] -->
+      <section class="px-office-shell" aria-label="Văn phòng GDG-HUST">
+        <!-- Preloaded Club Pixel Sprites & Official HUST Wordmark (Auto-inlined by bundler!) -->
         <div class="hidden" aria-hidden="true">
           <img id="sp-nohand" src="assets/club/char_nohand.png" alt="" />
           <img id="sp-stand" src="assets/club/char_stand.png" alt="" />
@@ -443,57 +499,58 @@
           <img id="sp-hooray" src="assets/club/arms_hooray.png" alt="" />
           <img id="sp-cat" src="assets/club/cat.png" alt="" />
           <img id="sp-pc" src="assets/club/computer.png" alt="" />
-          <img id="sp-files" src="assets/club/files.png" alt="" />
-          <img id="sp-doc" src="assets/club/doc.png" alt="" />
+          <img id="sp-mail" src="assets/club/mail.png" alt="" />
           <img id="sp-hand" src="assets/club/hand_cursor.png" alt="" />
           <img id="sp-brand" src="assets/brand.svg" alt="" />
           <img id="sp-hust" src="assets/club/hust_official.png" alt="" />
         </div>
 
-        <!-- Soft Minimalist Pixel Header -->
+        <!-- Compact Cozy Header Bar -->
         <div class="px-office-topbar">
-          <div class="px-office-title-wrap">
-            <img src="assets/club/blackHat.png" alt="" class="px-art" style="height:36px;width:auto;" />
+          <div class="px-office-welcome">
+            <div class="px-mini-avatar">${renderPixelCharacterSvg(me, 36)}</div>
             <div>
-              <h1 class="px-office-heading">Phòng Làm Việc GDG-HUST · Chào ${esc(shortNameOf(me.name))}</h1>
-              <p id="px-office-sub" class="px-office-sub"></p>
+              <h1 class="px-office-h1">Phòng Làm Việc GDG-HUST · ${esc(shortNameOf(me))}</h1>
+              <p id="px-office-sub" class="px-office-sub">
+                Đang có <strong>${onlineCount}</strong> thành viên Online · Bấm đồng đội để chào nhanh trên đầu, bấm bảng tường để mở Lịch lò xo / Giấy Note.
+              </p>
             </div>
           </div>
 
           <div class="px-office-actions">
-            <button type="button" id="px-btn-toggle-me" class="px-soft-btn ${isMeOnlineInit ? "is-online" : ""}">
-              <i style="background:${isMeOnlineInit ? "#3EBC5C" : "#94A3B8"};"></i>
-              <span id="px-toggle-me-txt">${isMeOnlineInit ? "Đang Online tại phòng" : "Đang Rời phòng (+Vào lại)"}</span>
+            <button type="button" id="px-btn-open-mail" class="px-soft-btn px-mail-trigger">
+              <img src="assets/club/mail.png" alt="" style="width:16px;height:14px;image-rendering:pixelated;" />
+              <span>Hộp thư việc mới</span>
+              ${unreadMailCount > 0 ? `<span class="px-mail-pill">${unreadMailCount}</span>` : ""}
+            </button>
+            <button type="button" id="px-btn-toggle-me" class="px-soft-btn">
+              <span class="px-live-dot ${myRecord.isOnline ? "is-on" : ""}"></span>
+              <span id="px-toggle-me-txt">${myRecord.isOnline ? "Đang Online" : "Vào ca"}</span>
             </button>
             <button type="button" id="px-btn-wave-room" class="px-soft-btn">
-              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:13px;width:auto;" />
               <span>Chào cả phòng</span>
             </button>
             <button type="button" id="px-btn-go-mine" class="px-soft-btn px-soft-accent">
-              <span>Về bàn của tôi (${esc(myRecord.code)})</span>
+              <span>Về ghế (${esc(myRecord.code)})</span>
             </button>
           </div>
         </div>
 
-        <!-- Borderless Cozy Isometric Pixel Viewport -->
+        <!-- Isometric Pixel Viewport (Crisp subtle dark border, ZERO camera pan/zoom!) -->
         <div id="px-stage-wrap" class="px-stage-wrap">
-          <div id="px-zoom-layer" class="px-zoom-layer">
-            <canvas id="px-office-canvas" width="1180" height="572" class="px-office-canvas"></canvas>
-          </div>
+          <canvas id="px-office-canvas" width="1180" height="580" class="px-office-canvas"></canvas>
 
-          <!-- Subtle Hover Label (Only appears on hover, ZERO permanent floating pills!) -->
+          <!-- Subtle Hover Tooltip -->
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
-          <!-- Arrival-Triggered Contextual Drawer / Card (Opens ONLY after walking to target!) -->
-          <aside id="px-context-panel" class="px-context-panel hidden" aria-live="polite"></aside>
+          <!-- Lightweight Overhead Micro-Bar right above a Character's Head (Non-intrusive!) -->
+          <div id="px-overhead-pop" class="px-overhead-pop hidden" aria-live="polite"></div>
 
-          <!-- Subtle Roleplay Guide Hint -->
-          <div id="px-rpg-hint" class="px-rpg-hint">
-            Bấm bất kỳ đâu để đi bộ tới đó · Bấm vào bàn của chính bạn (${esc(myRecord.code)}) để mở Không gian làm việc sâu
-          </div>
+          <!-- Centered Board Overlay: Spiral Calendar (Image 2) & Torn-Notebook Pinned Note (Image 3) -->
+          <div id="px-board-overlay" class="px-board-overlay hidden" role="dialog" aria-modal="true"></div>
         </div>
 
-        <!-- Admin-Only Compact Presence Switcher (Hidden 100% for regular members!) -->
+        <!-- Admin-Only Compact Presence Switcher (Completely hidden for regular members!) -->
         ${
           me.role === "admin"
             ? `<div id="px-admin-dock" class="px-admin-dock" aria-label="Điều phối trạng thái bàn (Chỉ Admin thấy)"></div>`
@@ -503,13 +560,13 @@
     `;
 
     const stageWrap = document.getElementById("px-stage-wrap");
-    const zoomLayer = document.getElementById("px-zoom-layer");
     const canvas = document.getElementById("px-office-canvas");
     const g = canvas.getContext("2d");
     const hoverTag = document.getElementById("px-hover-tag");
-    const contextPanel = document.getElementById("px-context-panel");
-    const rpgHint = document.getElementById("px-rpg-hint");
+    const overheadPop = document.getElementById("px-overhead-pop");
+    const boardOverlay = document.getElementById("px-board-overlay");
     const subEl = document.getElementById("px-office-sub");
+    const btnOpenMail = document.getElementById("px-btn-open-mail");
     const btnToggleMe = document.getElementById("px-btn-toggle-me");
     const txtToggleMe = document.getElementById("px-toggle-me-txt");
     const btnWaveRoom = document.getElementById("px-btn-wave-room");
@@ -524,19 +581,17 @@
       hooray: document.getElementById("sp-hooray"),
       cat: document.getElementById("sp-cat"),
       pc: document.getElementById("sp-pc"),
-      files: document.getElementById("sp-files"),
-      doc: document.getElementById("sp-doc"),
+      mail: document.getElementById("sp-mail"),
       hand: document.getElementById("sp-hand"),
       brand: document.getElementById("sp-brand"),
       hust: document.getElementById("sp-hust"),
     };
 
     // ---------- Isometric Projection Math ----------
-    // Origin (gx=0, gy=0, gz=0) is the back-top corner where Left Wall & Right Wall meet!
-    const ORIGIN_X = 548;
+    const ORIGIN_X = 540;
     const ORIGIN_Y = 136;
-    const TILE_W = 34; // half-tile X step
-    const TILE_H = 16.4; // half-tile Y step
+    const TILE_W = 33.5;
+    const TILE_H = 16.2;
 
     function isoProject(gx, gy, gz) {
       return {
@@ -549,17 +604,27 @@
       const dx = (sx - ORIGIN_X) / TILE_W;
       const dy = (sy - ORIGIN_Y) / TILE_H;
       return {
-        gx: (dy + dx) * 0.5,
-        gy: (dy - dx) * 0.5,
+        gx: (dy + dx) / 2,
+        gy: (dy - dx) / 2,
       };
     }
 
-    // ---------- Pixel Drawing Primitives (Soft Pastel Edges, Zero Harsh Black Outlines!) ----------
-    function drawIsoTilePoly(gx, gy, gw, gh, fillStyle, strokeStyle) {
-      const p0 = isoProject(gx, gy, 0);
-      const p1 = isoProject(gx + gw, gy, 0);
-      const p2 = isoProject(gx + gw, gy + gh, 0);
-      const p3 = isoProject(gx, gy + gh, 0);
+    function canvasPtToPercent(cx, cy) {
+      return {
+        leftPct: (cx / canvas.width) * 100,
+        topPct: (cy / canvas.height) * 100,
+      };
+    }
+
+    // ---------- Isometric Primitives with Subtle Dark Pixel Edges (`#252830`) ----------
+    const DARK_EDGE = "#262930";
+
+    function drawIsoTilePoly(gx, gy, gw, gh, fillStyle, strokeStyle, zOff, lineW) {
+      const z = zOff || 0;
+      const p0 = isoProject(gx, gy, z);
+      const p1 = isoProject(gx + gw, gy, z);
+      const p2 = isoProject(gx + gw, gy + gh, z);
+      const p3 = isoProject(gx, gy + gh, z);
       g.beginPath();
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
@@ -570,12 +635,12 @@
       g.fill();
       if (strokeStyle) {
         g.strokeStyle = strokeStyle;
-        g.lineWidth = 1.5;
+        g.lineWidth = lineW || 1.3;
         g.stroke();
       }
     }
 
-    function drawIsoBox(gx, gy, gw, gh, zBottom, heightPx, topCol, leftCol, rightCol) {
+    function drawIsoBox(gx, gy, gw, gh, zBottom, heightPx, topCol, leftCol, rightCol, outlineCol) {
       const t0 = isoProject(gx, gy, zBottom + heightPx);
       const t1 = isoProject(gx + gw, gy, zBottom + heightPx);
       const t2 = isoProject(gx + gw, gy + gh, zBottom + heightPx);
@@ -585,7 +650,7 @@
       const b2 = isoProject(gx + gw, gy + gh, zBottom);
       const b3 = isoProject(gx, gy + gh, zBottom);
 
-      // Left-front face (t3 -> t2 -> b2 -> b3)
+      // Left-front face
       g.beginPath();
       g.moveTo(t3.x, t3.y);
       g.lineTo(t2.x, t2.y);
@@ -595,7 +660,7 @@
       g.fillStyle = leftCol;
       g.fill();
 
-      // Right-front face (t2 -> t1 -> b1 -> b2)
+      // Right-front face
       g.beginPath();
       g.moveTo(t2.x, t2.y);
       g.lineTo(t1.x, t1.y);
@@ -614,14 +679,37 @@
       g.closePath();
       g.fillStyle = topCol;
       g.fill();
+
+      if (outlineCol) {
+        g.strokeStyle = outlineCol;
+        g.lineWidth = 1.15;
+        g.lineJoin = "round";
+        // Outer silhouette + crisp top rim
+        g.beginPath();
+        g.moveTo(t0.x, t0.y);
+        g.lineTo(t1.x, t1.y);
+        g.lineTo(b1.x, b1.y);
+        g.lineTo(b2.x, b2.y);
+        g.lineTo(b3.x, b3.y);
+        g.lineTo(t3.x, t3.y);
+        g.closePath();
+        g.stroke();
+
+        g.beginPath();
+        g.moveTo(t3.x, t3.y);
+        g.lineTo(t2.x, t2.y);
+        g.lineTo(t1.x, t1.y);
+        g.moveTo(t2.x, t2.y);
+        g.lineTo(b2.x, b2.y);
+        g.stroke();
+      }
     }
 
-    // Draw skewed wall quad on Left Wall (gx = 0, spanning gy1..gy2, z1..z2)
-    function drawLeftWallQuad(gy1, gy2, z1, z2, fillCol, borderCol) {
-      const p0 = isoProject(0.18, gy1, z2);
-      const p1 = isoProject(0.18, gy2, z2);
-      const p2 = isoProject(0.18, gy2, z1);
-      const p3 = isoProject(0.18, gy1, z1);
+    function drawLeftWallQuad(gy1, gy2, z1, z2, fillCol, borderCol, lineW) {
+      const p0 = isoProject(0.22, gy1, z2);
+      const p1 = isoProject(0.22, gy2, z2);
+      const p2 = isoProject(0.22, gy2, z1);
+      const p3 = isoProject(0.22, gy1, z1);
       g.beginPath();
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
@@ -632,17 +720,16 @@
       g.fill();
       if (borderCol) {
         g.strokeStyle = borderCol;
-        g.lineWidth = 2;
+        g.lineWidth = lineW || 1.4;
         g.stroke();
       }
     }
 
-    // Draw skewed wall quad on Right Wall (gy = 0, spanning gx1..gx2, z1..z2)
-    function drawRightWallQuad(gx1, gx2, z1, z2, fillCol, borderCol) {
-      const p0 = isoProject(gx1, 0.18, z2);
-      const p1 = isoProject(gx2, 0.18, z2);
-      const p2 = isoProject(gx2, 0.18, z1);
-      const p3 = isoProject(gx1, 0.18, z1);
+    function drawRightWallQuad(gx1, gx2, z1, z2, fillCol, borderCol, lineW) {
+      const p0 = isoProject(gx1, 0.22, z2);
+      const p1 = isoProject(gx2, 0.22, z2);
+      const p2 = isoProject(gx2, 0.22, z1);
+      const p3 = isoProject(gx1, 0.22, z1);
       g.beginPath();
       g.moveTo(p0.x, p0.y);
       g.lineTo(p1.x, p1.y);
@@ -653,117 +740,696 @@
       g.fill();
       if (borderCol) {
         g.strokeStyle = borderCol;
-        g.lineWidth = 2;
+        g.lineWidth = lineW || 1.4;
         g.stroke();
       }
     }
 
-    // Skewed Text / Image onto Isometric Left or Right Wall!
     function drawOnLeftWall(gyCenter, zCenter, drawFn) {
-      const anchor = isoProject(0.22, gyCenter, zCenter);
+      const anchor = isoProject(0.24, gyCenter, zCenter);
       g.save();
       g.translate(anchor.x, anchor.y);
-      // Along +gy, screen vector is (-TILE_W, +TILE_H); going left-to-right from gy2 to gy1 is (+TILE_W, -TILE_H)
-      const slope = -TILE_H / TILE_W; // -0.5147
+      const slope = -TILE_H / TILE_W;
       g.transform(1, slope, 0, 1, 0, 0);
       drawFn();
       g.restore();
     }
 
     function drawOnRightWall(gxCenter, zCenter, drawFn) {
-      const anchor = isoProject(gxCenter, 0.22, zCenter);
+      const anchor = isoProject(gxCenter, 0.24, zCenter);
       g.save();
       g.translate(anchor.x, anchor.y);
-      const slope = TILE_H / TILE_W; // +0.5147
+      const slope = TILE_H / TILE_W;
       g.transform(1, slope, 0, 1, 0, 0);
       drawFn();
       g.restore();
     }
 
-    // ---------- Speech Bubble Helper ----------
-    function pushSpeechBubble(gx, gy, author, text, durationMs) {
-      runtime.speechBubbles = runtime.speechBubbles.filter((b) => b.author !== author);
+    // ---------- Overhead Small Name Pill ONLY on Online Characters! ----------
+    function drawOnlineHeadNameTag(cx, topHatY, labelText, accentHex, isMe) {
+      g.save();
+      g.font = "800 9.5px 'Google Sans', sans-serif";
+      const textW = Math.ceil(g.measureText(labelText).width);
+      const pw = textW + 18;
+      const ph = 15;
+      const px = Math.round(cx - pw / 2);
+      const py = Math.round(topHatY - ph - 4);
+
+      g.fillStyle = isMe ? "#FFF8DB" : "rgba(255, 253, 249, 0.94)";
+      g.strokeStyle = DARK_EDGE;
+      g.lineWidth = 1.15;
+      g.beginPath();
+      g.roundRect(px, py, pw, ph, 5);
+      g.fill();
+      g.stroke();
+
+      // Tiny colored online indicator dot
+      g.fillStyle = accentHex || "#3EBC5C";
+      g.beginPath();
+      g.arc(px + 6.5, py + ph / 2, 2.6, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = "#18191C";
+      g.textAlign = "left";
+      g.fillText(labelText, px + 12, py + 10.8);
+      g.restore();
+    }
+
+    // ---------- Hit Testing ----------
+    function getDeskScreenCenter(rec) {
+      return isoProject(rec.gx, rec.gy, (rec.zBase || 0) + 22);
+    }
+
+    function hitTestCanvas(sx, sy) {
+      // 1. Check all desks (including Head, Club, Dept & Gen 6 seats)
+      let bestDesk = null;
+      let bestDist = 42;
+      deskRecords.forEach((rec) => {
+        const pt = getDeskScreenCenter(rec);
+        const d = Math.hypot(sx - pt.x, sy - pt.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestDesk = rec;
+        }
+      });
+      if (bestDesk) return { type: "desk", rec: bestDesk };
+
+      // 2. Check empty Gen 6 Long Table area
+      const gen6Center = isoProject(5.2, 11.7, 16);
+      if (Math.abs(sx - gen6Center.x) < 110 && Math.abs(sy - gen6Center.y) < 34) {
+        return { type: "gen6_table" };
+      }
+
+      // 3. Check Wall Interactive Boards & Cabinets
+      for (const st of WALL_STATIONS) {
+        let zCheck = 52;
+        if (st.id === "roadmap" || st.id === "kanban") zCheck = 72;
+        if (st.id === "pr_hub") zCheck = 18;
+        const pt = isoProject(st.gx, st.gy, zCheck);
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 54) {
+          return { type: "station", station: st };
+        }
+      }
+
+      const gr = screenToGrid(sx, sy);
+      if (gr.gx >= 0.9 && gr.gx <= 17.6 && gr.gy >= 0.9 && gr.gy <= 14.0) {
+        return { type: "floor", gx: gr.gx, gy: gr.gy };
+      }
+      return null;
+    }
+
+    // ---------- Non-Overlapping Speech Bubbles ----------
+    function pushSpeechBubble(gx, gy, z, author, text) {
       runtime.speechBubbles.push({
+        id: "sb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         gx,
         gy,
+        z: z || 96,
         author,
         text,
-        expiresAt: Date.now() + (durationMs || 4800),
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 5600,
       });
-    }
-
-    // ---------- Deep Personal Workspace Zoom (`không gian sâu` — ONLY for SELF!) ----------
-    function enterDeepPersonalWorkspace() {
-      runtime.inDeepWorkspace = true;
-      runtime.meAtOwnDesk = true;
-      runtime.meGx = myRecord.gx;
-      runtime.meGy = myRecord.gy + 0.85;
-      runtime.arrivedTarget = { type: "self", code: myRecord.code };
-
-      const deskScreen = isoProject(myRecord.gx, myRecord.gy, 22);
-      const pctX = ((deskScreen.x / canvas.width) * 100).toFixed(1);
-      const pctY = ((deskScreen.y / canvas.height) * 100).toFixed(1);
-      zoomLayer.style.transformOrigin = `${pctX}% ${pctY}%`;
-      gsap.to(zoomLayer, {
-        scale: 1.95,
-        x: -110,
-        duration: 0.65,
-        ease: "power3.out",
-      });
-      rpgHint.textContent = "Đang ở Không gian làm việc riêng của bạn · Nhấn Esc hoặc '← Ra văn phòng chung' để đi dạo";
-      renderContextPanel(true);
-    }
-
-    function exitDeepWorkspace() {
-      if (runtime.inDeepWorkspace) {
-        runtime.inDeepWorkspace = false;
-        gsap.to(zoomLayer, {
-          scale: 1,
-          x: 0,
-          y: 0,
-          duration: 0.55,
-          ease: "power3.out",
-        });
+      if (runtime.speechBubbles.length > 8) {
+        runtime.speechBubbles.shift();
       }
-      runtime.arrivedTarget = null;
-      contextPanel.classList.add("hidden");
-      rpgHint.textContent = `Bấm bất kỳ đâu để đi bộ tới đó · Bấm vào bàn của chính bạn (${myRecord.code}) để mở Không gian làm việc sâu`;
     }
 
-    // ---------- True Single-Body RPG Walk Engine ----------
+    // ---------- Position & Render Overhead Micro-Bar (`#px-overhead-pop`) ----------
+    function updateOverheadPopPosition() {
+      if (!runtime.overheadTarget || overheadPop.classList.contains("hidden")) return;
+      const rec = deskRecords.find((r) => r.code === runtime.overheadTarget.code);
+      if (!rec) {
+        overheadPop.classList.add("hidden");
+        return;
+      }
+      const headPt = isoProject(rec.gx, rec.gy, (rec.zBase || 0) + 88);
+      const pct = canvasPtToPercent(headPt.x, headPt.y);
+      const clampedLeft = Math.max(16, Math.min(84, pct.leftPct));
+      const clampedTop = Math.max(8, Math.min(78, pct.topPct));
+      overheadPop.style.left = `${clampedLeft}%`;
+      overheadPop.style.top = `${clampedTop}%`;
+    }
+
+    function closeOverheadPop() {
+      runtime.overheadTarget = null;
+      runtime.inlineAssignForCode = null;
+      overheadPop.classList.add("hidden");
+      overheadPop.innerHTML = "";
+    }
+
+    function openOverheadPop(type, code) {
+      const rec = deskRecords.find((r) => r.code === code);
+      if (!rec) return;
+      runtime.overheadTarget = { type, code };
+      overheadPop.classList.remove("hidden");
+
+      if (type === "self") {
+        overheadPop.innerHTML = `
+          <div class="px-oh-bar">
+            <button type="button" class="px-oh-pill px-oh-primary" id="oh-self-notes">
+              📌 Việc của tôi (${rec.openCount})
+            </button>
+            <button type="button" class="px-oh-pill" id="oh-self-mail">
+              ✉️ Hộp thư
+            </button>
+            <button type="button" class="px-oh-pill" id="oh-self-hooray" title="Tung Hooray">
+              🎉
+            </button>
+            <button type="button" class="px-oh-close" id="oh-btn-x" aria-label="Đóng">✕</button>
+          </div>
+        `;
+        updateOverheadPopPosition();
+
+        document.getElementById("oh-btn-x").onclick = (e) => {
+          e.stopPropagation();
+          closeOverheadPop();
+        };
+        document.getElementById("oh-self-notes").onclick = (e) => {
+          e.stopPropagation();
+          closeOverheadPop();
+          openBoardModal("note");
+        };
+        document.getElementById("oh-self-mail").onclick = (e) => {
+          e.stopPropagation();
+          closeOverheadPop();
+          if (ctx.openEnvelopeMail) ctx.openEnvelopeMail();
+        };
+        document.getElementById("oh-self-hooray").onclick = (e) => {
+          e.stopPropagation();
+          pushSpeechBubble(rec.gx, rec.gy, (rec.zBase || 0) + 92, shortNameOf(me), "Cố lên nào cả nhà GDG-HUST! 🎉");
+        };
+        return;
+      }
+
+      // Colleague Overhead Non-Intrusive Bar!
+      const isOnline = rec.isOnline;
+      const showAssignForm = me.role === "admin" && runtime.inlineAssignForCode === code;
+
+      overheadPop.innerHTML = `
+        <div class="px-oh-bar">
+          <span class="px-oh-who">${esc(shortNameOf(rec.person))}</span>
+          ${
+            isOnline
+              ? `
+                <button type="button" class="px-oh-pill" id="oh-col-wave">👋 Chào</button>
+                <button type="button" class="px-oh-pill" id="oh-col-yay">🎉</button>
+              `
+              : `<span class="px-oh-off">Vắng mặt</span>`
+          }
+          ${
+            me.role === "admin"
+              ? `<button type="button" class="px-oh-pill px-oh-primary" id="oh-adm-assign">+ Giao việc</button>`
+              : ""
+          }
+          <button type="button" class="px-oh-close" id="oh-btn-x" aria-label="Đóng">✕</button>
+        </div>
+        ${
+          isOnline
+            ? `<form id="oh-quick-chat-form" class="px-oh-chat-row">
+                 <input id="oh-chat-inp" type="text" placeholder="Nhắn nhanh ${esc(shortNameOf(rec.person))}..." autocomplete="off" />
+                 <button type="submit" class="px-oh-send">Gửi</button>
+               </form>`
+            : ""
+        }
+        ${
+          showAssignForm
+            ? `<form id="oh-assign-form" class="px-oh-assign-card">
+                 <input id="oh-task-title" type="text" required placeholder="Tên việc giao cho ${esc(shortNameOf(rec.person))}..." />
+                 <div style="display:flex;gap:5px;align-items:center;">
+                   <input id="oh-task-due" type="date" style="flex:1;height:26px;font-size:11px;border:1px solid #C8BFA8;border-radius:5px;padding:0 5px;" />
+                   <button type="submit" class="px-oh-send" style="height:26px;padding:0 10px;">Giao ngay</button>
+                 </div>
+               </form>`
+            : ""
+        }
+      `;
+      updateOverheadPopPosition();
+
+      document.getElementById("oh-btn-x").onclick = (e) => {
+        e.stopPropagation();
+        closeOverheadPop();
+      };
+
+      const btnWave = document.getElementById("oh-col-wave");
+      if (btnWave) {
+        btnWave.onclick = (e) => {
+          e.stopPropagation();
+          runtime.mePose = "hello";
+          runtime.colleagueWaveCode = code;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Chào ${shortNameOf(rec.person)} nhé! 👋`);
+          setTimeout(() => {
+            pushSpeechBubble(rec.gx, rec.gy, (rec.zBase || 0) + 92, shortNameOf(rec.person), `Chào ${shortNameOf(me)} nha! ✨`);
+          }, 420);
+          setTimeout(() => {
+            runtime.mePose = "stand";
+            runtime.colleagueWaveCode = null;
+          }, 1300);
+        };
+      }
+
+      const btnYay = document.getElementById("oh-col-yay");
+      if (btnYay) {
+        btnYay.onclick = (e) => {
+          e.stopPropagation();
+          runtime.mePose = "hooray";
+          runtime.colleagueWaveCode = code;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Tung hoa cho ${shortNameOf(rec.person)}! 🎉`);
+          setTimeout(() => {
+            runtime.mePose = "stand";
+            runtime.colleagueWaveCode = null;
+          }, 1200);
+        };
+      }
+
+      const chatForm = document.getElementById("oh-quick-chat-form");
+      if (chatForm) {
+        chatForm.onsubmit = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const inp = document.getElementById("oh-chat-inp");
+          const msg = inp.value.trim();
+          if (!msg) return;
+          inp.value = "";
+          // My speech bubble + optional friendly reply bubble stacked cleanly without overlap!
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), msg);
+          state.notifications.unshift({
+            id: "nt-chat-" + Date.now(),
+            recipientId: rec.person.id,
+            recipientEmail: rec.person.email || "",
+            senderName: me.name,
+            senderTitle: me.title || "Thành viên Operation",
+            taskId: "",
+            taskTitle: "Lời nhắn tại phòng làm việc",
+            message: `${shortNameOf(me)} nhắn tại bàn: "${msg}"`,
+            createdAt: new Date().toISOString(),
+            read: false,
+            emailSentVia: "Chat trực tiếp tại Văn phòng GDG-HUST",
+          });
+          ctx.saveState();
+          setTimeout(() => {
+            pushSpeechBubble(
+              rec.gx,
+              rec.gy,
+              (rec.zBase || 0) + 92,
+              shortNameOf(rec.person),
+              "Okela mình nhận được rồi nhé! 👍"
+            );
+          }, 650);
+        };
+      }
+
+      const btnAssign = document.getElementById("oh-adm-assign");
+      if (btnAssign) {
+        btnAssign.onclick = (e) => {
+          e.stopPropagation();
+          runtime.inlineAssignForCode = runtime.inlineAssignForCode === code ? null : code;
+          openOverheadPop("colleague", code);
+        };
+      }
+
+      const assignForm = document.getElementById("oh-assign-form");
+      if (assignForm) {
+        assignForm.onsubmit = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const title = document.getElementById("oh-task-title").value.trim();
+          const due = document.getElementById("oh-task-due").value;
+          if (!title) return;
+          const teamCode = ["HR", "PR", "Event"].includes(rec.person.team) ? rec.person.team : "Event";
+          const nextNum =
+            state.tasks.reduce((mx, item) => {
+              const m = /^t(\d+)$/.exec(item.id);
+              return m ? Math.max(mx, Number(m[1])) : mx;
+            }, 0) + 1;
+          const newTask = {
+            id: `t${nextNum}`,
+            title,
+            team: teamCode,
+            priority: "Cao",
+            status: "Chưa bắt đầu",
+            eventId: "",
+            audience: "individual",
+            due,
+            assignees: [rec.person.id],
+            owner: rec.person.id,
+            support: "",
+            detail: "",
+            progress: {},
+            lastNudgedAt: new Date().toISOString(),
+          };
+          ctx.pushUndo(`Đã giao việc "${title}" cho ${shortNameOf(rec.person)}`);
+          state.tasks.unshift(newTask);
+          state.notifications.unshift({
+            id: "nt-assign-" + Date.now(),
+            recipientId: rec.person.id,
+            recipientEmail: rec.person.email || "",
+            senderName: me.name,
+            senderTitle: me.title || "Trưởng ban Operation",
+            taskId: newTask.id,
+            taskTitle: title,
+            message: `${shortNameOf(me)} vừa giao bạn công việc mới: "${title}"${due ? ` (Hạn ${ctx.formatShortDateVN(due)})` : ""} — Mở Hộp thư kiểm tra nhé!`,
+            createdAt: new Date().toISOString(),
+            read: false,
+            emailSentVia: "Giao trực tiếp tại bàn + Hộp thư CLB",
+          });
+          ctx.saveState();
+          deskRecords = buildDeskRecords(state, me);
+          runtime.inlineAssignForCode = null;
+          pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), `Mình vừa gửi phiếu việc "${title}" nhé!`);
+          openOverheadPop("colleague", code);
+        };
+      }
+    }
+
+    // ========================================================================
+    // CENTERED OVERLAYS: SPIRAL WALL CALENDAR (Image 2) & TORN NOTE (Image 3)
+    // ========================================================================
+    function closeBoardModal() {
+      runtime.boardModal = null;
+      boardOverlay.classList.add("hidden");
+      boardOverlay.innerHTML = "";
+    }
+
+    function openBoardModal(mode) {
+      if (!runtime.boardModal) {
+        runtime.boardModal = { mode: mode || "calendar", calYear: 2026, calMonth: 11 }; // Dec 2026 (0-indexed 11)
+      } else {
+        runtime.boardModal.mode = mode || runtime.boardModal.mode;
+      }
+      boardOverlay.classList.remove("hidden");
+      renderBoardModal();
+    }
+
+    function renderBoardModal() {
+      if (!runtime.boardModal) return;
+      const { mode, calYear, calMonth } = runtime.boardModal;
+
+      const switcherHtml = `
+        <div class="px-board-tabs">
+          <button type="button" class="px-btab ${mode === "calendar" ? "is-active" : ""}" data-bmode="calendar">
+            📅 Lịch Lò Xo Sự Kiện
+          </button>
+          <button type="button" class="px-btab ${mode === "note" ? "is-active" : ""}" data-bmode="note">
+            📌 Giấy Note Việc & Thông Báo
+          </button>
+          <button type="button" class="px-btab-close" id="px-board-close" aria-label="Đóng">✕</button>
+        </div>
+      `;
+
+      if (mode === "calendar") {
+        // Build Spiral-Bound Monthly Calendar (Matching Reference Image 2 `MAR workshop program`!)
+        const monthShortNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+        const firstDay = new Date(calYear, calMonth, 1);
+        const startDow = (firstDay.getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+        const ymPrefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
+        const eventsByDay = {};
+        (state.events || []).forEach((ev) => {
+          if (!ev.date || !ev.date.startsWith(ymPrefix)) return;
+          const dNum = Number(ev.date.slice(8, 10));
+          if (!eventsByDay[dNum]) eventsByDay[dNum] = [];
+          eventsByDay[dNum].push(ev);
+        });
+
+        const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+        let cellsHtml = "";
+        for (let c = 0; c < totalCells; c++) {
+          const dayNum = c - startDow + 1;
+          if (dayNum < 1 || dayNum > daysInMonth) {
+            cellsHtml += `<div class="sp-cal-cell is-empty"></div>`;
+          } else {
+            const dayEvs = eventsByDay[dayNum] || [];
+            const hasEv = dayEvs.length > 0;
+            const firstEv = dayEvs[0];
+            const isDone = firstEv && firstEv.status === "Hoàn thành";
+            cellsHtml += `
+              <div class="sp-cal-cell ${hasEv ? "has-event" : ""}" ${hasEv ? `data-open-ev="${esc(firstEv.id)}"` : ""}>
+                <span class="sp-day-num ${hasEv ? (isDone ? "hl-green" : "hl-red") : ""}">${dayNum}</span>
+                ${dayEvs
+                  .map(
+                    (ev) => `
+                    <div class="sp-ev-title">${esc(ev.name)}</div>
+                    ${
+                      ev.status === "Hoàn thành"
+                        ? `<span class="sp-rubber-stamp">ĐÃ XONG</span>`
+                        : `<span class="sp-rubber-stamp is-upcoming">SẮP TỚI</span>`
+                    }
+                  `
+                  )
+                  .join("")}
+              </div>
+            `;
+          }
+        }
+
+        // 16 Twin Spiral Wire Rings along the top!
+        const ringsHtml = Array.from({ length: 16 })
+          .map(() => `<span class="sp-wire-ring"></span>`)
+          .join("");
+
+        boardOverlay.innerHTML = `
+          <div class="px-board-backdrop" id="px-board-bg"></div>
+          <div class="px-board-stage">
+            ${switcherHtml}
+            <div class="sp-calendar-sheet">
+              <div class="sp-spiral-bar" aria-hidden="true">${ringsHtml}</div>
+
+              <div class="sp-cal-header">
+                <div class="sp-cal-title-group">
+                  <span class="sp-cal-big-month">${monthShortNames[calMonth]}</span>
+                  <div class="sp-cal-subtitle">
+                    <strong>gdg-hust</strong>
+                    <span>lịch sự kiện ${calYear}</span>
+                  </div>
+                </div>
+                <div class="sp-cal-nav">
+                  <button type="button" class="sp-month-btn" id="cal-prev-m">‹ Tháng trước</button>
+                  <button type="button" class="sp-month-btn" id="cal-next-m">Tháng sau ›</button>
+                </div>
+              </div>
+
+              <div class="sp-cal-weekdays">
+                <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+              </div>
+              <div class="sp-cal-grid">
+                ${cellsHtml}
+              </div>
+              <div class="sp-cal-foot">
+                <span>Bấm trực tiếp vào ô ngày có dấu đỏ để mở Hồ sơ Sự kiện chi tiết</span>
+                <a href="#events" class="sp-foot-link">Mở toàn bộ Hộp Hồ Sơ ↗</a>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // Torn-Notebook Pinned Paper Note Overlay (Matching Reference Image 3 `Things to Notice`!)
+        const myTasks = getTasksForPerson(state, me);
+        const visibleTasks =
+          me.role === "admin"
+            ? (state.tasks || []).filter(isOpenTask).slice(0, 8)
+            : myTasks.slice(0, 8);
+        const upcomingEvs = (state.events || [])
+          .filter((e) => e.status !== "Hoàn thành" && e.status !== "Hủy")
+          .slice(0, 3);
+
+        const holesHtml = Array.from({ length: 11 })
+          .map(() => `<span class="tn-tear-hole"></span>`)
+          .join("");
+
+        boardOverlay.innerHTML = `
+          <div class="px-board-backdrop" id="px-board-bg"></div>
+          <div class="px-board-stage">
+            ${switcherHtml}
+            <div class="tn-pinned-paper">
+              <div class="tn-pushpin" aria-hidden="true"></div>
+              <div class="tn-tear-strip" aria-hidden="true">${holesHtml}</div>
+
+              <h2 class="tn-heading">Bảng Việc & Thông Báo CLB</h2>
+              <p class="tn-sub">
+                ${
+                  me.role === "admin"
+                    ? "Tổng hợp đầu việc đang chạy toàn Ban Operation — bấm vào trạng thái để đổi nhanh"
+                    : `Đầu việc đang mở của ${esc(shortNameOf(me))} & Mảng ${esc(me.team)}`
+                }
+              </p>
+
+              <!-- Quick Notice Strip -->
+              <div class="tn-notice-banner">
+                <span>📣</span>
+                <div>
+                  <strong>Nhắc lịch tháng 12:</strong>
+                  ${
+                    upcomingEvs.length
+                      ? upcomingEvs.map((e) => `${esc(e.name)} (${e.date ? ctx.formatShortDateVN(e.date) : "Chờ chốt"})`).join(" · ")
+                      : "Tất cả sự kiện đang đúng tiến độ!"
+                  }
+                </div>
+              </div>
+
+              <!-- Quick Add Task on Torn Paper -->
+              <form id="tn-quick-add-form" class="tn-add-row">
+                <input id="tn-new-title" type="text" required placeholder="${
+                  me.role === "admin" ? "+ Ghim thêm đầu việc mới cho Ban..." : "+ Tự ghi thêm đầu việc cá nhân của bạn..."
+                }" />
+                <button type="submit" class="tn-pin-btn">Ghim việc</button>
+              </form>
+
+              <div class="tn-items-list">
+                ${
+                  visibleTasks.length === 0
+                    ? `<div class="tn-empty">Hiện chưa có đầu việc nào đang mở — quá tuyệt vời! ✨</div>`
+                    : visibleTasks
+                        .map((t) => {
+                          const st =
+                            me.role === "member" && t.progress && t.progress[me.id]
+                              ? t.progress[me.id]
+                              : t.status;
+                          const icon = st === "Đang làm" ? "⚡" : st === "Bị chặn" ? "🚨" : "📌";
+                          return `
+                            <div class="tn-item-row">
+                              <span class="tn-item-ico">${icon}</span>
+                              <div class="tn-item-main">
+                                <div class="tn-item-title">${esc(t.title)}</div>
+                                <div class="tn-item-meta">
+                                  <span class="badge ${ZONE_PALETTES[t.team] ? ZONE_PALETTES[t.team].badgeCls : "badge-yellow"}">${esc(t.team)}</span>
+                                  ${t.due ? `<span>Hạn: ${esc(ctx.formatShortDateVN(t.due))}</span>` : ""}
+                                </div>
+                              </div>
+                              <button type="button" class="tn-status-chip ${st === "Đang làm" ? "is-doing" : ""}" data-cycle-task="${esc(t.id)}">
+                                ${esc(st)} ↻
+                              </button>
+                            </div>
+                          `;
+                        })
+                        .join("")
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById("px-board-bg").onclick = closeBoardModal;
+      document.getElementById("px-board-close").onclick = closeBoardModal;
+
+      boardOverlay.querySelectorAll("[data-bmode]").forEach((btn) => {
+        btn.onclick = () => openBoardModal(btn.dataset.bmode);
+      });
+
+      const prevBtn = document.getElementById("cal-prev-m");
+      if (prevBtn) {
+        prevBtn.onclick = () => {
+          runtime.boardModal.calMonth--;
+          if (runtime.boardModal.calMonth < 0) {
+            runtime.boardModal.calMonth = 11;
+            runtime.boardModal.calYear--;
+          }
+          renderBoardModal();
+        };
+      }
+      const nextBtn = document.getElementById("cal-next-m");
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          runtime.boardModal.calMonth++;
+          if (runtime.boardModal.calMonth > 11) {
+            runtime.boardModal.calMonth = 0;
+            runtime.boardModal.calYear++;
+          }
+          renderBoardModal();
+        };
+      }
+
+      boardOverlay.querySelectorAll("[data-open-ev]").forEach((cell) => {
+        cell.onclick = () => {
+          const eid = cell.dataset.openEv;
+          closeBoardModal();
+          window.location.hash = `#event/${eid}/overview`;
+        };
+      });
+
+      const addForm = document.getElementById("tn-quick-add-form");
+      if (addForm) {
+        addForm.onsubmit = (e) => {
+          e.preventDefault();
+          const title = document.getElementById("tn-new-title").value.trim();
+          if (!title) return;
+          const teamCode = ["HR", "PR", "Event"].includes(me.team) ? me.team : "Event";
+          const nextNum =
+            state.tasks.reduce((mx, item) => {
+              const m = /^t(\d+)$/.exec(item.id);
+              return m ? Math.max(mx, Number(m[1])) : mx;
+            }, 0) + 1;
+          ctx.pushUndo(`Đã ghim việc "${title}"`);
+          state.tasks.unshift({
+            id: `t${nextNum}`,
+            title,
+            team: teamCode,
+            priority: "Trung bình",
+            status: "Đang làm",
+            eventId: "",
+            audience: "individual",
+            due: "",
+            assignees: [me.id],
+            owner: me.id,
+            support: "",
+            detail: "",
+            progress: {},
+            lastNudgedAt: "",
+          });
+          ctx.saveState();
+          deskRecords = buildDeskRecords(state, me);
+          renderBoardModal();
+        };
+      }
+
+      boardOverlay.querySelectorAll("[data-cycle-task]").forEach((btn) => {
+        btn.onclick = () => {
+          const task = (state.tasks || []).find((t) => t.id === btn.dataset.cycleTask);
+          if (!task) return;
+          const cur =
+            me.role === "member" && task.progress && task.progress[me.id]
+              ? task.progress[me.id]
+              : task.status;
+          const next =
+            cur === "Chưa bắt đầu" ? "Đang làm" : cur === "Đang làm" ? "Hoàn thành" : "Chưa bắt đầu";
+          ctx.pushUndo(`Đã đổi "${task.title}" → ${next}`);
+          if (me.role === "member" && (task.audience === "team" || getAssignees(task).length > 1)) {
+            if (!task.progress) task.progress = {};
+            task.progress[me.id] = next;
+          } else {
+            task.status = next;
+          }
+          ctx.saveState();
+          deskRecords = buildDeskRecords(state, me);
+          renderBoardModal();
+        };
+      });
+    }
+
+    // ---------- Single-Body RPG Character Movement (ZERO Camera Zoom/Move!) ----------
     let walkTween = null;
 
     function walkCharacterTo(destGx, destGy, onArrive) {
-      const meNow = deskRecords.find((d) => d.person.id === me.id);
-      if (meNow && !meNow.isOnline) {
-        // Auto-join room when clicking to walk!
-        runtime.simulatedOnline[me.id] = true;
-        syncHeaderAndDock();
-      }
+      const gsap = window.gsap;
+      closeOverheadPop();
 
-      // Close any previous arrival panel or deep workspace BEFORE walking!
-      if (runtime.inDeepWorkspace) {
-        runtime.inDeepWorkspace = false;
-        gsap.to(zoomLayer, { scale: 1, x: 0, y: 0, duration: 0.45, ease: "power2.out" });
-      }
-      runtime.arrivedTarget = null;
-      contextPanel.classList.add("hidden");
-
-      // CRITICAL: Immediately vacate own desk when walking away -> ZERO duplicate character!
+      // Immediately vacate own desk when walking away -> ZERO duplicate character!
       if (runtime.meAtOwnDesk) {
         runtime.meGx = myRecord.gx;
-        runtime.meGy = myRecord.gy + 0.72;
+        runtime.meGy = myRecord.gy + 0.65;
         runtime.meAtOwnDesk = false;
       }
 
-      const clampedGx = Math.max(1.2, Math.min(16.8, destGx));
-      const clampedGy = Math.max(1.2, Math.min(13.2, destGy));
-      runtime.clickRipple = { gx: clampedGx, gy: clampedGy, expiresAt: Date.now() + 700 };
+      const clampedGx = Math.max(1.2, Math.min(17.2, destGx));
+      const clampedGy = Math.max(1.2, Math.min(13.6, destGy));
+      runtime.clickRipple = { gx: clampedGx, gy: clampedGy, expiresAt: Date.now() + 650 };
 
       const dist = Math.hypot(clampedGx - runtime.meGx, clampedGy - runtime.meGy);
       if (walkTween) walkTween.kill();
 
-      if (dist < 0.22) {
+      if (!gsap || dist < 0.22) {
         runtime.meGx = clampedGx;
         runtime.meGy = clampedGy;
         runtime.mePose = "stand";
@@ -771,7 +1437,7 @@
         return;
       }
 
-      const dur = Math.min(1.45, Math.max(0.28, dist * 0.12));
+      const dur = Math.min(1.25, Math.max(0.24, dist * 0.1));
       let stepTick = 0;
 
       walkTween = gsap.to(runtime, {
@@ -790,922 +1456,421 @@
       });
     }
 
-    // ---------- Handle Clicking Desks, Stations & Floor ----------
     function triggerGoToDesk(code) {
       const rec = deskRecords.find((r) => r.code === code);
       if (!rec) return;
 
-      // CASE 1: Clicking YOUR OWN Desk -> Walk home, sit down, & enter Deep Personal Workspace!
+      // Clicking YOUR OWN Desk -> Walk back, sit down, & show lightweight overhead pill (NO camera zoom!)
       if (rec.person.id === me.id) {
-        if (runtime.meAtOwnDesk && runtime.inDeepWorkspace) return;
-        walkCharacterTo(rec.gx, rec.gy + 0.72, () => {
-          enterDeepPersonalWorkspace();
+        if (runtime.meAtOwnDesk) {
+          openOverheadPop("self", rec.code);
+          return;
+        }
+        walkCharacterTo(rec.gx, rec.gy + 0.62, () => {
+          runtime.meAtOwnDesk = true;
+          runtime.mePose = "stand";
+          openOverheadPop("self", rec.code);
         });
         return;
       }
 
-      // CASE 2: Clicking ANOTHER Teammate's Desk -> Walk over to stand beside them; DO NOT enter Deep Workspace!
-      const visitGx = rec.gx - 0.85;
-      const visitGy = rec.gy + 0.65;
+      // Clicking a Colleague's Desk -> Walk over beside them & show lightweight overhead greeting bar!
+      const visitGx = Math.max(1.3, rec.gx - 0.82);
+      const visitGy = Math.min(13.5, rec.gy + 0.58);
 
       walkCharacterTo(visitGx, visitGy, () => {
         const freshRec = deskRecords.find((r) => r.code === code);
         if (!freshRec) return;
-
-        if (me.role === "admin") {
-          // Admin arrives at member's desk -> Open Contextual Admin Action Card!
+        if (freshRec.isOnline) {
           runtime.mePose = "hello";
+          runtime.colleagueWaveCode = code;
           setTimeout(() => {
             if (runtime.mePose === "hello") runtime.mePose = "stand";
-          }, 1100);
-          if (freshRec.isOnline) {
-            runtime.colleagueWaveCode = code;
-            setTimeout(() => {
-              runtime.colleagueWaveCode = null;
-            }, 1200);
-          }
-          runtime.arrivedTarget = { type: "admin_visit_desk", code };
-          renderContextPanel(true);
-        } else {
-          // Regular Member arrives at colleague's desk!
-          if (freshRec.isOnline) {
-            // Both online -> Wave & open Live Quick Chat / Social Card!
-            runtime.mePose = "hello";
-            runtime.colleagueWaveCode = code;
-            setTimeout(() => {
-              if (runtime.mePose === "hello") runtime.mePose = "stand";
-              runtime.colleagueWaveCode = null;
-            }, 1300);
-            pushSpeechBubble(
-              runtime.meGx,
-              runtime.meGy,
-              shortNameOf(me.name),
-              `Chào ${shortNameOf(freshRec.person.name)} nhé!`
-            );
-            runtime.arrivedTarget = { type: "member_chat_desk", code };
-            renderContextPanel(true);
-          } else {
-            // Colleague is offline -> Just show natural RPG empty-desk speech bubble!
-            pushSpeechBubble(
-              runtime.meGx,
-              runtime.meGy,
-              shortNameOf(me.name),
-              `Bàn ${freshRec.code} của ${shortNameOf(freshRec.person.name)} đang trống (chưa online)!`
-            );
-          }
+            runtime.colleagueWaveCode = null;
+          }, 1050);
         }
+        openOverheadPop("colleague", code);
       });
     }
 
-    function triggerGoToStation(stationId) {
-      const st = WALL_STATIONS.find((s) => s.id === stationId);
-      if (!st) return;
-
+    function triggerGoToStation(st) {
       walkCharacterTo(st.standGx, st.standGy, () => {
-        if (stationId === "pr_hub") {
-          pushSpeechBubble(15.9, 10.8, "Mèo CLB", "Meow! Chúc Ban Operation Gen 6 chạy sự kiện rực rỡ!");
+        if (st.id === "roadmap") {
+          openBoardModal("calendar");
+        } else if (st.id === "kanban") {
+          openBoardModal("note");
+        } else if (st.id === "keeptrack") {
+          if (me.role === "admin" || me.team === "HR") {
+            window.location.hash = "#HR/keeptrack";
+          } else {
+            pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Tủ hồ sơ KeepTrack của mảng HR!");
+          }
+        } else if (st.id === "vault") {
+          if (me.role === "admin") {
+            window.location.hash = "#people";
+          } else {
+            pushSpeechBubble(runtime.meGx, runtime.meGy, 92, shortNameOf(me), "Két phân quyền dành riêng cho Admin CLB!");
+          }
+        } else if (st.id === "pr_hub") {
+          pushSpeechBubble(16.0, 11.1, 56, "Mèo GDG", "Meow~ Chúc bạn chạy deadline vui vẻ nha! 🐾");
         }
-        if (!canAccessPropData(me, stationId)) {
-          const msgMap = {
-            vault: "Két Phân Quyền chỉ dành cho Trưởng ban (Admin)!",
-            keeptrack: "Tủ KeepTrack 117 TV chỉ dành cho mảng HR và Admin!",
-            pr_hub: "Hồ sơ BGK & Biên bản họp chỉ dành cho mảng PR và Admin!",
-          };
-          pushSpeechBubble(runtime.meGx, runtime.meGy, "Hệ thống", msgMap[stationId] || "Mục này đang khóa quyền xem");
-          return;
-        }
-        runtime.arrivedTarget = { type: "station", id: stationId };
-        renderContextPanel(true);
       });
     }
 
-    function sendLiveChatToColleague(rec, textMsg, useHooray) {
-      const clean = String(textMsg || "").trim();
-      if (!clean || !rec) return;
+    // ---------- Canvas Pointer Listeners ----------
+    canvas.addEventListener("pointermove", (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+      const sy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+      const hit = hitTestCanvas(sx, sy);
 
-      runtime.mePose = useHooray ? "hooray" : "hello";
-      runtime.colleagueWaveCode = rec.code;
-      setTimeout(() => {
-        runtime.mePose = "stand";
-        runtime.colleagueWaveCode = null;
-      }, 1400);
+      if (!hit || hit.type === "floor") {
+        canvas.style.cursor = hit ? "pointer" : "default";
+        hoverTag.classList.add("hidden");
+        return;
+      }
 
-      pushSpeechBubble(runtime.meGx, runtime.meGy, shortNameOf(me.name), clean, 5500);
-      if (rec.isOnline) {
-        setTimeout(() => {
+      canvas.style.cursor = "pointer";
+      hoverTag.classList.remove("hidden");
+      hoverTag.style.left = `${ev.clientX - rect.left}px`;
+      hoverTag.style.top = `${ev.clientY - rect.top - 10}px`;
+
+      if (hit.type === "desk") {
+        const r = hit.rec;
+        hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)}) · ${
+          r.isOnline ? "<span style='color:#168039'>Đang ngồi làm việc</span>" : "<span style='color:#6B7280'>Đang vắng mặt</span>"
+        }`;
+      } else if (hit.type === "gen6_table") {
+        hoverTag.innerHTML = `<strong>Bàn dài Gen 6 (4+ ghế)</strong> · Thêm thành viên mới sẽ tự động xếp chỗ tại đây`;
+      } else if (hit.type === "station") {
+        hoverTag.innerHTML = `<strong>${esc(hit.station.title)}</strong> · Bấm để xem`;
+      }
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      hoverTag.classList.add("hidden");
+    });
+
+    canvas.addEventListener("click", (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+      const sy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+      const hit = hitTestCanvas(sx, sy);
+      if (!hit) {
+        closeOverheadPop();
+        return;
+      }
+
+      if (hit.type === "desk") {
+        triggerGoToDesk(hit.rec.code);
+      } else if (hit.type === "gen6_table") {
+        walkCharacterTo(5.2, 12.6, () => {
           pushSpeechBubble(
-            rec.gx,
-            rec.gy,
-            shortNameOf(rec.person.name),
-            "Okela cậu ơi! Đã nhận tín hiệu nha!",
-            4500
+            runtime.meGx,
+            runtime.meGy,
+            92,
+            shortNameOf(me),
+            "Bàn dài Gen 6 sẵn sàng đón các thành viên mới!"
           );
-        }, 650);
+        });
+      } else if (hit.type === "station") {
+        triggerGoToStation(hit.station);
+      } else if (hit.type === "floor") {
+        walkCharacterTo(hit.gx, hit.gy, null);
       }
+    });
 
-      if (!Array.isArray(state.notifications)) state.notifications = [];
-      state.notifications.unshift({
-        id: "chat-" + Date.now(),
-        recipientId: rec.person.id,
-        recipientEmail: "",
-        message: `[Chat tại bàn ${rec.code}] ${shortNameOf(me.name)}: "${clean}"`,
-        emailSentVia: "Phòng làm việc Pixel",
-        read: false,
-        createdAt: new Date().toISOString(),
-      });
-      saveState(`Đã nhắn nhanh cho ${shortNameOf(rec.person.name)}`);
-    }
-
-    function statusToneCls(st) {
-      if (st === "Hoàn thành" || st === "Đã xác nhận") return "tone-st-done";
-      if (st === "Đang làm" || st === "Đang chuẩn bị") return "tone-st-doing";
-      if (st === "Bị chặn" || st === "Hủy") return "tone-st-blocked";
-      if (st === "Chờ chốt ngày" || st === "Dự kiến") return "tone-st-wait";
-      return "tone-st-todo";
-    }
-
-    // ---------- Render Arrival-Triggered Contextual Panel ----------
-    function renderContextPanel(animateIn) {
-      const target = runtime.arrivedTarget;
-      if (!target) {
-        contextPanel.classList.add("hidden");
-        return;
-      }
-      contextPanel.classList.remove("hidden");
-      if (animateIn && gsap) {
-        gsap.fromTo(
-          contextPanel,
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" }
-        );
-      }
-
-      // 1. SELF DEEP WORKSPACE (`không gian sâu` — ONLY when clicking yourself!)
-      if (target.type === "self") {
-        const rec = deskRecords.find((r) => r.code === target.code) || myRecord;
-        const tab = runtime.panelTab || "personal";
-        const personalTasks =
-          me.role === "admin"
-            ? state.tasks.filter((t) => isTaskAssignedToPerson(t, me) || (t.status !== "Hoàn thành" && t.status !== "Hủy"))
-            : state.tasks.filter((t) => isTaskAssignedToPerson(t, me));
-        const sharedTasks =
-          me.role === "admin"
-            ? state.tasks.filter((t) => t.audience === "team" && t.status !== "Hoàn thành")
-            : state.tasks.filter((t) => t.team === me.team && t.audience === "team");
-        const activeList = tab === "personal" ? personalTasks : sharedTasks;
-
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <button type="button" class="px-back-btn" id="px-close-panel">← Ra văn phòng chung</button>
-            <span class="badge ${rec.pal.badgeCls}">Không gian riêng · ${esc(rec.code)}</span>
-          </div>
-
-          <div class="px-profile-strip">
-            ${renderPixelCharacterSvg(me, 46)}
-            <div style="min-width:0;flex:1;">
-              <strong style="font-size:15px;display:block;">${esc(me.name)}</strong>
-              <span style="font-size:12px;color:var(--ink-secondary);">Bàn làm việc cá nhân · ${esc(rec.pal.title)}</span>
-            </div>
-          </div>
-
-          <form id="px-self-add-form" class="px-inline-form">
-            <input id="px-self-title" type="text" required placeholder="+ Ghi thêm đầu việc mới tại bàn của bạn..." />
-            <div style="display:flex;gap:6px;">
-              <input id="px-self-due" type="date" class="date-pick-inp" title="Chọn hạn hoàn thành" />
-              <label class="fg-urgent-toggle"><input id="px-self-urg" type="checkbox" /><span>Gấp</span></label>
-              <button type="submit" class="btn btn-yellow btn-sm">Thêm</button>
-            </div>
-          </form>
-
-          <div class="fg-seg-bar" role="tablist">
-            <button type="button" class="fg-seg-tab ${tab === "personal" ? "is-active" : ""}" data-tab="personal">Việc của tôi (${personalTasks.length})</button>
-            <button type="button" class="fg-seg-tab ${tab === "shared" ? "is-active" : ""}" data-tab="shared">Việc chung (${sharedTasks.length})</button>
-          </div>
-
-          <div class="fg-task-scroll">
-            ${
-              activeList.length === 0
-                ? `<div class="fg-empty-note">Bàn làm việc đang thông thoáng, chưa có việc tồn đọng!</div>`
-                : activeList
-                    .map((t) => {
-                      const eff =
-                        (t.audience === "team" || (Array.isArray(t.assignees) && t.assignees.length > 1)) &&
-                        me.role === "member" &&
-                        t.progress &&
-                        t.progress[me.id]
-                          ? t.progress[me.id]
-                          : t.status;
-                      const done = eff === "Hoàn thành";
-                      return `
-                        <div class="fg-task-item ${done ? "is-done" : ""}">
-                          <div class="fg-task-row-top">
-                            <div style="display:flex;align-items:center;gap:6px;">
-                              <input type="checkbox" class="tick-box js-px-tick" data-tid="${esc(t.id)}" data-pid="${esc(me.id)}" ${done ? "checked" : ""} />
-                              <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                            </div>
-                            <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa chốt hạn"}</span>
-                          </div>
-                          <div class="fg-task-title js-px-open" data-tid="${esc(t.id)}">${esc(t.title)}</div>
-                          <div class="fg-task-row-foot">
-                            <select class="fg-status-select ${statusToneCls(eff)} js-px-status" data-tid="${esc(t.id)}" data-pid="${esc(me.id)}">
-                              ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
-                                .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
-                                .join("")}
-                            </select>
-                          </div>
-                        </div>`;
-                    })
-                    .join("")
-            }
-          </div>
-        `;
-
-        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
-        bindPanelTaskControls(me.id);
-        const selfForm = document.getElementById("px-self-add-form");
-        const dueInp = document.getElementById("px-self-due");
-        if (dueInp) dueInp.addEventListener("click", () => dueInp.showPicker && dueInp.showPicker());
-        selfForm.addEventListener("submit", (e) => {
-          e.preventDefault();
-          const titleVal = document.getElementById("px-self-title").value.trim();
-          if (!titleVal) return;
-          pushUndo(`Đã thêm "${titleVal}"`);
-          state.tasks.unshift({
-            id: `T-${Date.now().toString().slice(-5)}`,
-            title: titleVal,
-            team: me.role === "admin" ? "Event" : me.team || "Event",
-            audience: "person",
-            assignees: [me.id],
-            owner: me.id,
-            support: "",
-            due: dueInp.value || "",
-            priority: document.getElementById("px-self-urg").checked ? "Cao" : "Trung bình",
-            eventId: "",
-            status: "Chưa bắt đầu",
-            detail: "Tạo trong Không gian làm việc riêng",
-            progress: {},
-          });
-          saveState();
-          syncHeaderAndDock();
-          renderContextPanel(false);
-        });
-        return;
-      }
-
-      // 2. MEMBER ARRIVED AT ONLINE COLLEAGUE'S DESK -> WAVE & QUICK CHAT!
-      if (target.type === "member_chat_desk") {
-        const rec = deskRecords.find((r) => r.code === target.code);
-        if (!rec) return;
-        const person = rec.person;
-
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <span class="badge ${rec.pal.badgeCls}">Đang đứng cạnh bàn ${esc(rec.code)}</span>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-
-          <div class="px-profile-strip">
-            ${renderPixelCharacterSvg(person, 44)}
-            <div style="min-width:0;flex:1;">
-              <strong style="font-size:14.5px;display:block;">${esc(person.name)}</strong>
-              <span style="font-size:12px;color:#187935;font-weight:700;">● Đang cùng Online tại văn phòng</span>
-            </div>
-          </div>
-
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-yellow btn-sm" style="flex:1;" id="px-act-wave">
-              <img src="assets/club/hello.png" alt="" class="px-art" style="height:13px;width:auto;" />
-              <span>Vẫy tay chào</span>
-            </button>
-            <button type="button" class="btn btn-green btn-sm" style="flex:1;" id="px-act-hooray">
-              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:13px;width:auto;" />
-              <span>Tung Hooray!</span>
-            </button>
-          </div>
-
-          <form id="px-live-chat-form" class="px-inline-form">
-            <label style="font-size:11px;font-weight:800;color:var(--ink-secondary);">CHAT NHANH TẠI BÀN</label>
-            <div style="display:flex;gap:6px;">
-              <input id="px-chat-inp" type="text" required placeholder="Gõ lời nhắn cho ${esc(shortNameOf(person.name))}..." style="flex:1;" />
-              <button type="submit" class="btn btn-blue btn-sm">Gửi</button>
-            </div>
-          </form>
-
-          <div style="display:grid;gap:5px;">
-            <span style="font-size:10.5px;font-weight:800;color:var(--ink-muted);">CÂU NHẮN NHANH:</span>
-            ${QUICK_CHAT_PRESETS.map(
-              (msg) => `<button type="button" class="px-preset-chat js-preset-chat" data-msg="${esc(msg)}">“${esc(msg)}”</button>`
-            ).join("")}
-          </div>
-        `;
-
-        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
-        document.getElementById("px-act-wave").addEventListener("click", () => {
-          sendLiveChatToColleague(rec, `Hello ${shortNameOf(person.name)} nha!`, false);
-        });
-        document.getElementById("px-act-hooray").addEventListener("click", () => {
-          sendLiveChatToColleague(rec, `Hooray! Cùng chiến hết mình nhé ${shortNameOf(person.name)}!`, true);
-        });
-        document.getElementById("px-live-chat-form").addEventListener("submit", (e) => {
-          e.preventDefault();
-          const inp = document.getElementById("px-chat-inp");
-          sendLiveChatToColleague(rec, inp.value, false);
-          inp.value = "";
-        });
-        contextPanel.querySelectorAll(".js-preset-chat").forEach((btn) => {
-          btn.addEventListener("click", () => sendLiveChatToColleague(rec, btn.dataset.msg, false));
-        });
-        return;
-      }
-
-      // 3. ADMIN ARRIVED AT MEMBER'S DESK -> CONTEXTUAL DISPATCH, TASKS & CHAT (NO Deep Isolation!)
-      if (target.type === "admin_visit_desk") {
-        const rec = deskRecords.find((r) => r.code === target.code);
-        if (!rec) return;
-        const person = rec.person;
-        const memberTasks = state.tasks.filter((t) => isTaskAssignedToPerson(t, person));
-        const deptPeers = state.people.filter(
-          (p) => p.role === "member" && p.id !== person.id && p.team === person.team
-        );
-
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <span class="badge ${rec.pal.badgeCls}">Đứng cạnh bàn ${esc(rec.code)}</span>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-
-          <div class="px-profile-strip">
-            ${renderPixelCharacterSvg(person, 44)}
-            <div style="min-width:0;flex:1;">
-              <strong style="font-size:14.5px;display:block;">${esc(person.name)}</strong>
-              <span style="font-size:11.5px;color:var(--ink-secondary);">${esc(rec.pal.title)} · ${rec.isOnline ? "Đang ngồi bàn" : "Đang rời bàn"}</span>
-            </div>
-          </div>
-
-          ${
-            rec.isOnline
-              ? `<form id="px-admin-chat-form" style="display:flex;gap:6px;">
-                   <input id="px-admin-chat-inp" type="text" placeholder="Chat / vẫy chào ${esc(shortNameOf(person.name))}..." style="flex:1;height:31px;padding:0 9px;border:1.5px solid var(--border-strong);border-radius:6px;font-size:12px;" />
-                   <button type="submit" class="btn btn-sm">Chào</button>
-                 </form>`
-              : ""
-          }
-
-          <form id="px-admin-assign-form" class="px-inline-form">
-            <label style="font-size:10.5px;font-weight:900;color:var(--ink-secondary);">GIAO VIỆC TẠI CHỖ CHO ${esc(shortNameOf(person.name).toUpperCase())}</label>
-            <input id="px-adm-title" type="text" required placeholder="+ Nhập tên công việc cần giao..." />
-            ${
-              deptPeers.length > 0
-                ? `<div class="mp-inline-peers">
-                     <span style="font-size:10.5px;font-weight:800;color:var(--ink-muted);">Chọn làm cùng (${esc(person.team)}):</span>
-                     <div class="mp-chip-wrap">
-                       ${deptPeers
-                         .map(
-                           (p) =>
-                             `<label class="mp-mini-chip"><input type="checkbox" class="js-adm-co" value="${esc(p.id)}" /><span>${esc(shortNameOf(p.name))}</span></label>`
-                         )
-                         .join("")}
-                     </div>
-                   </div>`
-                : ""
-            }
-            <div style="display:flex;gap:6px;">
-              <input id="px-adm-due" type="date" class="date-pick-inp" style="flex:1;" title="Chọn hạn chót" />
-              <label class="fg-urgent-toggle"><input id="px-adm-urg" type="checkbox" /><span>Gấp</span></label>
-              <button type="submit" class="btn btn-blue btn-sm">Giao</button>
-            </div>
-          </form>
-
-          <div style="font-size:11px;font-weight:900;color:var(--ink-secondary);">VIỆC ĐANG PHỤ TRÁCH (${memberTasks.length})</div>
-          <div class="fg-task-scroll">
-            ${
-              memberTasks.length === 0
-                ? `<div class="fg-empty-note">Chưa có đầu việc riêng tại bàn này.</div>`
-                : memberTasks
-                    .map((t) => {
-                      const eff =
-                        (t.audience === "team" || (Array.isArray(t.assignees) && t.assignees.length > 1)) &&
-                        t.progress &&
-                        t.progress[person.id]
-                          ? t.progress[person.id]
-                          : t.status;
-                      const done = eff === "Hoàn thành";
-                      return `
-                        <div class="fg-task-item ${done ? "is-done" : ""}">
-                          <div class="fg-task-row-top">
-                            <span class="badge ${rec.pal.badgeCls}">${esc(t.team)}</span>
-                            <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
-                          </div>
-                          <div class="fg-task-title js-px-open" data-tid="${esc(t.id)}">${esc(t.title)}</div>
-                          <div class="fg-task-row-foot">
-                            <select class="fg-status-select ${statusToneCls(eff)} js-px-status" data-tid="${esc(t.id)}" data-pid="${esc(person.id)}">
-                              ${["Chưa bắt đầu", "Đang làm", "Bị chặn", "Hoàn thành"]
-                                .map((s) => `<option value="${s}" ${eff === s ? "selected" : ""}>${s}</option>`)
-                                .join("")}
-                            </select>
-                            ${
-                              !done
-                                ? `<button type="button" class="fg-mail-btn js-px-nudge" data-tid="${esc(t.id)}">${ICONS.mail}<span>Nhắc</span></button>`
-                                : ""
-                            }
-                          </div>
-                        </div>`;
-                    })
-                    .join("")
-            }
-          </div>
-        `;
-
-        document.getElementById("px-close-panel").addEventListener("click", exitDeepWorkspace);
-        bindPanelTaskControls(person.id);
-
-        const chatF = document.getElementById("px-admin-chat-form");
-        if (chatF) {
-          chatF.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const inp = document.getElementById("px-admin-chat-inp");
-            sendLiveChatToColleague(rec, inp.value || `Chào ${shortNameOf(person.name)} nhé!`, false);
-            inp.value = "";
-          });
-        }
-
-        const admForm = document.getElementById("px-admin-assign-form");
-        const dueInp = document.getElementById("px-adm-due");
-        if (dueInp) dueInp.addEventListener("click", () => dueInp.showPicker && dueInp.showPicker());
-        admForm.addEventListener("submit", (e) => {
-          e.preventDefault();
-          const titleVal = document.getElementById("px-adm-title").value.trim();
-          if (!titleVal) return;
-          const coIds = Array.from(admForm.querySelectorAll(".js-adm-co:checked")).map((c) => c.value);
-          const assignees = [person.id, ...coIds];
-          pushUndo(`Đã giao "${titleVal}" cho ${shortNameOf(person.name)}`);
-          state.tasks.unshift({
-            id: `T-${Date.now().toString().slice(-5)}`,
-            title: titleVal,
-            team: person.team || "Event",
-            audience: "person",
-            assignees,
-            owner: assignees[0],
-            support: assignees[1] || "",
-            due: dueInp.value || "",
-            priority: document.getElementById("px-adm-urg").checked ? "Cao" : "Trung bình",
-            eventId: "",
-            status: "Chưa bắt đầu",
-            detail: `Trưởng ban đi tới bàn ${rec.code} giao trực tiếp`,
-            progress: {},
-          });
-          saveState();
-          pushSpeechBubble(runtime.meGx, runtime.meGy, shortNameOf(me.name), `Mình vừa giao việc "${titleVal}" nhé!`);
-          syncHeaderAndDock();
-          renderContextPanel(false);
-        });
-        return;
-      }
-
-      // 4. ARRIVED AT A WALL STATION (`roadmap`, `kanban`, `keeptrack`, `pr_hub`, `vault`)
-      const sid = target.id;
-      if (sid === "roadmap") {
-        const evList = state.events.filter((e) => me.role === "admin" || (!e.lockedForMembers && me.canViewEvents !== false));
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <a href="#events" class="fg-link-pill">Mở Hộp Hồ Sơ →</a>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-          <strong style="font-size:15px;">Bảng Lịch Sự Kiện Trên Tường (${evList.length})</strong>
-          <div class="fg-task-scroll">
-            ${evList
-              .map(
-                (ev) => `
-                <a href="#event/${esc(ev.id)}/overview" class="fg-task-item" style="text-decoration:none;color:inherit;">
-                  <div class="fg-task-row-top">
-                    <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                    <span class="fg-due-txt">${esc(ev.date ? formatShortDateVN(ev.date) : "Dự kiến")}</span>
-                  </div>
-                  <div class="fg-task-title">${esc(ev.name)}</div>
-                </a>`
-              )
-              .join("")}
-          </div>
-        `;
-      } else if (sid === "kanban") {
-        const visibleTasks =
-          me.role === "admin"
-            ? state.tasks.filter((t) => t.status !== "Hoàn thành" && t.status !== "Hủy")
-            : state.tasks.filter(
-                (t) =>
-                  t.status !== "Hoàn thành" &&
-                  t.status !== "Hủy" &&
-                  (isTaskAssignedToPerson(t, me) || (t.audience === "team" && t.team === me.team))
-              );
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <a href="${me.role === "admin" ? "#tasks" : "#mine"}" class="fg-link-pill">Mở Bảng Lớn →</a>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-          <strong style="font-size:15px;">Bảng Việc & Thông Báo Tường (${visibleTasks.length})</strong>
-          <div class="fg-task-scroll">
-            ${visibleTasks
-              .map(
-                (t) => `
-                <div class="fg-task-item js-px-open" data-tid="${esc(t.id)}">
-                  <div class="fg-task-row-top">
-                    <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : "badge-blue"}">${esc(t.team)}</span>
-                    <span class="fg-due-txt">${t.due ? "Hạn " + esc(formatShortDateVN(t.due)) : "Chưa gán hạn"}</span>
-                  </div>
-                  <div class="fg-task-title">${esc(t.title)}</div>
-                </div>`
-              )
-              .join("")}
-          </div>
-        `;
-      } else if (sid === "keeptrack") {
-        const c1 = (state.hrTracker.columns || [])[0];
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <a href="#HR/keeptrack" class="fg-link-pill">Mở Sheet 117 TV →</a>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-          <strong style="font-size:15px;">Tủ KeepTrack Nhân Sự (${state.clubRoster.length} TV)</strong>
-          <div class="fg-task-scroll">
-            ${state.clubRoster
-              .slice(0, 14)
-              .map((m) => {
-                const checked = c1 && state.hrTracker.checks[m.id] && state.hrTracker.checks[m.id][c1.id];
-                return `
-                  <label class="fg-task-item" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
-                    <div>
-                      <div class="fg-task-title">${esc(m.name)}</div>
-                      <div class="fg-due-txt">${esc(m.ban)} · ${esc(m.mssv)}</div>
-                    </div>
-                    ${c1 ? `<input type="checkbox" class="tick-box js-px-kt" data-mid="${esc(m.id)}" data-cid="${esc(c1.id)}" ${checked ? "checked" : ""} />` : ""}
-                  </label>`;
-              })
-              .join("")}
-          </div>
-        `;
-        contextPanel.querySelectorAll(".js-px-kt").forEach((cb) => {
-          cb.addEventListener("change", () => {
-            if (!state.hrTracker.checks[cb.dataset.mid]) state.hrTracker.checks[cb.dataset.mid] = {};
-            state.hrTracker.checks[cb.dataset.mid][cb.dataset.cid] = cb.checked;
-            saveState("Đã lưu KeepTrack");
-          });
-        });
-      } else if (sid === "pr_hub") {
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <a href="#PR/partners" class="fg-link-pill">Mở Đối Tác & Họp →</a>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-          <strong style="font-size:15px;">Góc Họp & BGK (${state.prPartners.length} đối tác)</strong>
-          <div class="fg-task-scroll">
-            ${state.prPartners
-              .map(
-                (p) => `
-                <div class="fg-task-item">
-                  <div class="fg-task-row-top">
-                    <span class="badge badge-red">${esc(p.role)}</span>
-                    <span class="badge ${badgeClass(p.status)}">${esc(p.status)}</span>
-                  </div>
-                  <div class="fg-task-title">${esc(p.name)}</div>
-                  <div class="fg-due-txt">${esc(p.org)}</div>
-                </div>`
-              )
-              .join("")}
-          </div>
-        `;
-      } else {
-        const lockedEvs = state.events.filter((e) => e.lockedForMembers).length;
-        contextPanel.innerHTML = `
-          <div class="px-panel-head">
-            <a href="#people" class="fg-link-pill">Quản Lý Thẻ TV →</a>
-            <button type="button" class="px-back-btn" id="px-close-panel">Đóng ✕</button>
-          </div>
-          <strong style="font-size:15px;">Két Phân Quyền Admin</strong>
-          <div class="fg-task-scroll">
-            <div class="fg-task-item"><div class="fg-task-title">Sự kiện đang khóa TV: ${lockedEvs}/${state.events.length}</div></div>
-          </div>
-        `;
-      }
-
-      const closeBtn = document.getElementById("px-close-panel");
-      if (closeBtn) closeBtn.addEventListener("click", exitDeepWorkspace);
-      bindPanelTaskControls(me.id);
-    }
-
-    function bindPanelTaskControls(defaultPid) {
-      contextPanel.querySelectorAll(".fg-seg-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          runtime.panelTab = btn.dataset.tab;
-          renderContextPanel(false);
-        });
-      });
-
-      contextPanel.querySelectorAll(".js-px-tick").forEach((cb) => {
-        cb.addEventListener("change", () => {
-          const task = state.tasks.find((t) => t.id === cb.dataset.tid);
-          if (!task) return;
-          const nextSt = cb.checked ? "Hoàn thành" : "Đang làm";
-          pushUndo(`${cb.checked ? "Hoàn thành" : "Mở lại"}: "${task.title}"`);
-          const pid = cb.dataset.pid || defaultPid;
-          const pObj = state.people.find((p) => p.id === pid);
-          if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
-            if (!task.progress) task.progress = {};
-            task.progress[pid] = nextSt;
-          } else {
-            task.status = nextSt;
-          }
-          saveState();
-          syncHeaderAndDock();
-          renderContextPanel(false);
-        });
-      });
-
-      contextPanel.querySelectorAll(".js-px-status").forEach((sel) => {
-        sel.addEventListener("change", () => {
-          const task = state.tasks.find((t) => t.id === sel.dataset.tid);
-          if (!task) return;
-          pushUndo(`Đổi "${task.title}" → ${sel.value}`);
-          const pid = sel.dataset.pid || defaultPid;
-          const pObj = state.people.find((p) => p.id === pid);
-          if ((task.audience === "team" || (Array.isArray(task.assignees) && task.assignees.length > 1)) && pObj && pObj.role === "member") {
-            if (!task.progress) task.progress = {};
-            task.progress[pid] = sel.value;
-          } else {
-            task.status = sel.value;
-          }
-          saveState();
-          syncHeaderAndDock();
-          renderContextPanel(false);
-        });
-      });
-
-      contextPanel.querySelectorAll(".js-px-open").forEach((el) => {
-        el.addEventListener("click", () => openTaskEdit && openTaskEdit(el.dataset.tid));
-      });
-
-      contextPanel.querySelectorAll(".js-px-nudge").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (nudgeTaskById) nudgeTaskById(btn.dataset.tid);
-        });
-      });
-    }
-
+    // ---------- Header & Admin Dock Controls ----------
     function syncHeaderAndDock() {
-      deskRecords = buildDeskRecords();
-      const onlineCount = deskRecords.filter((d) => d.isOnline).length;
-      const myNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
+      deskRecords = buildDeskRecords(state, me);
+      const onTotal = deskRecords.filter((d) => d.isOnline).length;
+      const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
 
       if (subEl) {
-        subEl.innerHTML =
-          me.role === "admin"
-            ? `Đang có <strong>${onlineCount}</strong> thành viên trong phòng · Bấm đến bàn đồng đội để giao việc/chào hỏi, bấm bàn mình (${esc(myRecord.code)}) để mở góc làm việc sâu.`
-            : `Đang có <strong>${onlineCount}</strong> bạn cùng online · Bấm đi bộ sang bàn bạn đang online để vẫy chào & chat nhanh, bấm bàn của bạn (${esc(myRecord.code)}) để làm việc riêng.`;
+        subEl.innerHTML = `Đang có <strong>${onTotal}</strong> thành viên Online · Bấm đồng đội để chào nhanh trên đầu, bấm bảng tường để mở Lịch lò xo / Giấy Note.`;
       }
-
       if (btnToggleMe && txtToggleMe) {
-        btnToggleMe.classList.toggle("is-online", myNow.isOnline);
-        btnToggleMe.querySelector("i").style.background = myNow.isOnline ? "#3EBC5C" : "#94A3B8";
-        txtToggleMe.textContent = myNow.isOnline ? "Đang Online tại phòng" : "Đang Rời phòng (+Vào lại)";
+        const dot = btnToggleMe.querySelector(".px-live-dot");
+        if (dot) dot.classList.toggle("is-on", meRecNow.isOnline);
+        txtToggleMe.textContent = meRecNow.isOnline ? "Đang Online" : "Vào ca";
       }
 
-      if (adminDockEl && me.role === "admin") {
-        adminDockEl.innerHTML =
-          `<span class="px-dock-title">Trạng thái 12 bàn (Admin):</span>` +
-          deskRecords
-            .map(
-              (rec) => `
-              <div class="px-admin-pill ${rec.isOnline ? "is-on" : ""}">
-                <button type="button" class="px-adm-walk js-adm-walk" data-code="${esc(rec.code)}" title="Đi bộ tới bàn ${esc(rec.code)}">
-                  <i style="background:${rec.isOnline ? rec.pal.accentHex : "#CBD5E1"};"></i>
-                  <span>${esc(shortNameOf(rec.person.name))} (${esc(rec.code)})</span>
-                </button>
-                <button type="button" class="px-adm-seat js-adm-seat" data-pid="${esc(rec.person.id)}">${rec.isOnline ? "Rời" : "+Vào"}</button>
-              </div>`
-            )
-            .join("");
+      if (me.role === "admin" && adminDockEl) {
+        adminDockEl.innerHTML = `
+          <span class="px-dock-title">Trạng thái bàn (Admin):</span>
+          ${deskRecords
+            .map((r) => {
+              const pal = ZONE_PALETTES[r.zoneKey] || ZONE_PALETTES.Event;
+              return `
+                <div class="px-admin-pill ${r.isOnline ? "is-on" : ""}">
+                  <button type="button" class="px-adm-walk" data-dock-visit="${esc(r.code)}">
+                    <i style="background:${r.isOnline ? pal.accentHex : "#C5C9D0"};"></i>
+                    <span>${esc(shortNameOf(r.person))} (${esc(r.code)})</span>
+                  </button>
+                  <button type="button" class="px-adm-seat" data-dock-toggle="${esc(r.code)}">
+                    ${r.isOnline ? "Rời" : "+Vào"}
+                  </button>
+                </div>
+              `;
+            })
+            .join("")}
+        `;
 
-        adminDockEl.querySelectorAll(".js-adm-walk").forEach((b) => {
-          b.addEventListener("click", () => triggerGoToDesk(b.dataset.code));
+        adminDockEl.querySelectorAll("[data-dock-visit]").forEach((btn) => {
+          btn.onclick = () => triggerGoToDesk(btn.dataset.dockVisit);
         });
-        adminDockEl.querySelectorAll(".js-adm-seat").forEach((b) => {
-          b.addEventListener("click", () => {
-            const pid = b.dataset.pid;
-            const cur = getOnlineSet(me.id).has(pid);
-            runtime.simulatedOnline[pid] = !cur;
-            if (pid === me.id && !runtime.simulatedOnline[pid]) exitDeepWorkspace();
+        adminDockEl.querySelectorAll("[data-dock-toggle]").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const rec = deskRecords.find((d) => d.code === btn.dataset.dockToggle);
+            if (!rec) return;
+            const nextState = !rec.isOnline;
+            runtime.simulatedOnline[rec.person.id] = nextState;
+            if (rec.person.id === me.id && nextState) {
+              runtime.meAtOwnDesk = true;
+            }
             if (presenceBus) presenceBus.postMessage({ type: "sync" });
             syncHeaderAndDock();
-          });
+          };
         });
       }
     }
 
-    // ---------- Canvas Hit-Testing ----------
-    function hitTestCanvas(sx, sy) {
-      // 1. Check desks
-      for (let i = deskRecords.length - 1; i >= 0; i--) {
-        const rec = deskRecords[i];
-        const center = isoProject(rec.gx, rec.gy, 22);
-        if (Math.abs(sx - center.x) < 48 && Math.abs(sy - center.y) < 42) {
-          return { type: "desk", code: rec.code, label: `${shortNameOf(rec.person.name)} (${rec.code})` };
-        }
-      }
-      // 2. Check wall & corner stations
-      const stationScreenBoxes = [
-        { id: "roadmap", gx: 0.3, gy: 4.3, gz: 68, hw: 62, hh: 48, label: "Bảng Lịch Sự Kiện" },
-        { id: "keeptrack", gx: 0.7, gy: 7.1, gz: 36, hw: 44, hh: 42, label: "Tủ Sách KeepTrack" },
-        { id: "vault", gx: 1.5, gy: 1.3, gz: 38, hw: 42, hh: 40, label: "Két Phân Quyền Admin" },
-        { id: "kanban", gx: 12.8, gy: 0.3, gz: 68, hw: 86, hh: 48, label: "Bảng Việc & Thông Báo" },
-        { id: "pr_hub", gx: 15.8, gy: 10.8, gz: 26, hw: 56, hh: 42, label: "Góc Họp & Mèo CLB" },
-      ];
-      for (let i = 0; i < stationScreenBoxes.length; i++) {
-        const sb = stationScreenBoxes[i];
-        const pt = isoProject(sb.gx, sb.gy, sb.gz);
-        if (Math.abs(sx - pt.x) < sb.hw && Math.abs(sy - pt.y) < sb.hh) {
-          return { type: "station", id: sb.id, label: sb.label };
-        }
-      }
-      // 3. Check walkable isometric floor
-      const grid = screenToGrid(sx, sy);
-      if (grid.gx >= 0.8 && grid.gx <= 17.4 && grid.gy >= 0.8 && grid.gy <= 13.5) {
-        return { type: "floor", gx: grid.gx, gy: grid.gy };
-      }
-      return null;
-    }
-
-    function eventToCanvasCoords(e) {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        sx: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
-        sy: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height,
-        relX: ((e.clientX - stageWrap.getBoundingClientRect().left) / Math.max(1, stageWrap.clientWidth)) * 100,
-        relY: ((e.clientY - stageWrap.getBoundingClientRect().top) / Math.max(1, stageWrap.clientHeight)) * 100,
+    if (btnOpenMail) {
+      btnOpenMail.onclick = () => {
+        if (ctx.openEnvelopeMail) ctx.openEnvelopeMail();
       };
     }
 
-    canvas.addEventListener("pointermove", (e) => {
-      if (runtime.inDeepWorkspace) {
-        hoverTag.classList.add("hidden");
-        return;
-      }
-      const { sx, sy, relX, relY } = eventToCanvasCoords(e);
-      const hit = hitTestCanvas(sx, sy);
-      if (hit && (hit.type === "desk" || hit.type === "station")) {
-        canvas.style.cursor = "pointer";
-        hoverTag.textContent = hit.label;
-        hoverTag.style.left = `${Math.min(90, Math.max(10, relX)).toFixed(1)}%`;
-        hoverTag.style.top = `${Math.max(8, relY - 3).toFixed(1)}%`;
-        hoverTag.classList.remove("hidden");
-      } else if (hit && hit.type === "floor") {
-        canvas.style.cursor = "pointer";
-        hoverTag.classList.add("hidden");
-      } else {
-        canvas.style.cursor = "default";
-        hoverTag.classList.add("hidden");
-      }
-    });
-
-    canvas.addEventListener("pointerleave", () => hoverTag.classList.add("hidden"));
-
-    canvas.addEventListener("click", (e) => {
-      const { sx, sy } = eventToCanvasCoords(e);
-      const hit = hitTestCanvas(sx, sy);
-      if (!hit) return;
-      if (hit.type === "desk") triggerGoToDesk(hit.code);
-      else if (hit.type === "station") triggerGoToStation(hit.id);
-      else if (hit.type === "floor") walkCharacterTo(hit.gx, hit.gy);
-    });
-
-    // Header Controls
-    btnToggleMe.addEventListener("click", () => {
-      const cur = getOnlineSet(me.id).has(me.id);
-      runtime.simulatedOnline[me.id] = !cur;
-      if (cur) exitDeepWorkspace();
-      else {
+    btnToggleMe.onclick = () => {
+      const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
+      const next = !meRecNow.isOnline;
+      runtime.simulatedOnline[me.id] = next;
+      if (next) {
         runtime.meAtOwnDesk = true;
-        runtime.meGx = myRecord.gx;
-        runtime.meGy = myRecord.gy + 0.85;
+        pushSpeechBubble(myRecord.gx, myRecord.gy, (myRecord.zBase || 0) + 92, shortNameOf(me), "Mình vừa vào ca làm việc nhé! ✨");
+      } else {
+        closeOverheadPop();
       }
       if (presenceBus) presenceBus.postMessage({ type: "sync" });
       syncHeaderAndDock();
-    });
+    };
 
-    btnGoMine.addEventListener("click", () => triggerGoToDesk(myRecord.code));
+    btnWaveRoom.onclick = () => {
+      const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
+      if (!meRecNow.isOnline) {
+        runtime.simulatedOnline[me.id] = true;
+        syncHeaderAndDock();
+      }
+      runtime.mePose = "hooray";
+      const gx = runtime.meAtOwnDesk ? myRecord.gx : runtime.meGx;
+      const gy = runtime.meAtOwnDesk ? myRecord.gy : runtime.meGy;
+      pushSpeechBubble(gx, gy, (myRecord.zBase || 0) + 92, shortNameOf(me), "Hooray! Chào cả nhà GDG-HUST nhé! 🎉");
+      setTimeout(() => {
+        runtime.mePose = "stand";
+      }, 1300);
+    };
 
-    btnWaveRoom.addEventListener("click", () => {
-      walkCharacterTo(8.0, 6.8, () => {
-        runtime.mePose = "hooray";
-        setTimeout(() => {
-          runtime.mePose = "stand";
-        }, 1600);
-        pushSpeechBubble(
-          runtime.meGx,
-          runtime.meGy,
-          shortNameOf(me.name),
-          "Hooray! Chào cả nhà GDG-HUST Operation nha!"
-        );
-      });
-    });
+    btnGoMine.onclick = () => {
+      triggerGoToDesk(myRecord.code);
+    };
 
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && (runtime.inDeepWorkspace || runtime.arrivedTarget)) {
-        exitDeepWorkspace();
+      if (e.key === "Escape") {
+        closeOverheadPop();
+        closeBoardModal();
       }
     };
     window.addEventListener("keydown", onKeyDown);
 
     if (presenceBus) {
-      presenceBus.onmessage = () => {
-        if (document.body.contains(canvas)) syncHeaderAndDock();
-      };
-      presenceBus.postMessage({ type: "hello" });
+      presenceBus.onmessage = () => syncHeaderAndDock();
     }
 
-    // ---------- Cozy Isometric Pixel-Art Render Loop ----------
+    // ========================================================================
+    // ISOMETRIC PIXEL-ART SCENE RENDER LOOP
+    // ========================================================================
     let rafId = null;
 
-    function drawPixelBookshelfOnLeftWall(gyStart, zBase) {
-      drawIsoBox(0.18, gyStart, 0.55, 2.0, zBase, 6, "#E3C391", "#CFA972", "#BD965E");
-      const colors = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C", "#6366F1"];
-      for (let i = 0; i < 5; i++) {
-        drawIsoBox(0.22, gyStart + 0.2 + i * 0.32, 0.38, 0.24, zBase + 6, 15 + (i % 2) * 4, colors[i], colors[i], "#D9D9D9");
+    function drawPixelBookshelfOnLeftWall(gyStart, zBottom) {
+      drawIsoBox(0.24, gyStart, 0.45, 1.45, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
+      const bookColors = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
+      for (let i = 0; i < 4; i++) {
+        const col = bookColors[i % 4];
+        drawIsoBox(0.28, gyStart + 0.14 + i * 0.3, 0.34, 0.22, zBottom + 4, 12 + (i % 2) * 3, col, col, "#FFFDF7", DARK_EDGE);
       }
     }
 
-    function drawPixelBookshelfOnRightWall(gxStart, zBase) {
-      drawIsoBox(gxStart, 0.18, 2.1, 0.55, zBase, 6, "#E3C391", "#BD965E", "#CFA972");
-      const colors = ["#FF5145", "#428EFF", "#3EBC5C", "#FFBB00", "#EC4899"];
-      for (let i = 0; i < 5; i++) {
-        drawIsoBox(gxStart + 0.22 + i * 0.34, 0.22, 0.26, 0.38, zBase + 6, 15 + (i % 2) * 4, colors[i], "#D9D9D9", colors[i]);
+    function drawPixelBookshelfOnRightWall(gxStart, zBottom) {
+      drawIsoBox(gxStart, 0.24, 1.45, 0.45, zBottom, 4, "#F3DFBA", "#E0C493", "#CFAF78", DARK_EDGE);
+      const bookColors = ["#3EBC5C", "#428EFF", "#FFBB00", "#FF5145"];
+      for (let i = 0; i < 4; i++) {
+        const col = bookColors[i % 4];
+        drawIsoBox(gxStart + 0.14 + i * 0.3, 0.28, 0.22, 0.34, zBottom + 4, 12 + (i % 2) * 3, col, "#FFFDF7", col, DARK_EDGE);
       }
     }
 
+    // Render Individual Desk Pod (Supports Elevated Head Desks Facing Outward + Club Desk + Dept Desks!)
     function renderPixelDesk(rec, tick) {
-      const { gx, gy, pal, person } = rec;
+      const { gx, gy, zBase, person, zoneKey, isOnline, isHeadFacingOut, isClubHub } = rec;
+      const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person.id === me.id;
-      // CRITICAL: Your own desk is ONLY occupied when you are online AND actually sitting at your desk (`meAtOwnDesk`)!
-      const isOccupiedNow = isSelf ? rec.isOnline && runtime.meAtOwnDesk : rec.isOnline;
-      const showUrgent = rec.hasUrgent && (me.role === "admin" || isSelf);
+      const isOccupiedNow = isOnline && (!isSelf || runtime.meAtOwnDesk);
 
-      // 1. Soft Pixel Desk Pad Shadow
-      drawIsoTilePoly(gx - 0.85, gy - 0.75, 1.75, 1.65, "rgba(120, 105, 85, 0.10)", null);
+      // HEAD DESKS (`L-01` Thùy Dương & `L-02` Tâm Thư):
+      // Elevated at `zBase = 16` AND chair is BEHIND the desk (`gy - 0.38`) so character faces OUTWARD toward members!
+      if (isHeadFacingOut) {
+        const chairGx = gx;
+        const chairGy = gy - 0.36;
+        // Executive Chair Backrest + Seat behind desk
+        drawIsoBox(chairGx - 0.26, chairGy - 0.18, 0.52, 0.12, zBase + 10, 18, pal.accentHex, "#D99B00", "#B88200", DARK_EDGE);
+        drawIsoBox(chairGx - 0.26, chairGy - 0.10, 0.52, 0.44, zBase + 5, 5, "#FFFDF7", "#EAE2D0", "#D5C9B4", DARK_EDGE);
 
-      // 2. Isometric Honey-Wood Desk Legs & Tabletop (Warm Pixel Wood, NO black borders!)
-      const topCol = person.role === "admin" ? "#F7DFB2" : "#FFFDF8";
-      const sideL = person.role === "admin" ? "#DFBE86" : "#EAE2D3";
-      const sideR = person.role === "admin" ? "#CFA96E" : "#DCD1BE";
-      drawIsoBox(gx - 0.68, gy - 0.52, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
-      drawIsoBox(gx + 0.52, gy - 0.52, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
-      drawIsoBox(gx - 0.68, gy + 0.18, 0.14, 0.14, 0, 20, sideL, sideL, sideR);
-      drawIsoBox(gx + 0.32, gy - 0.45, 0.36, 0.72, 0, 20, "#FFFFFF", "#EDEFF2", "#DFE3E8"); // White drawer unit
+        if (isOccupiedNow) {
+          const frames = buildDepartmentFrames(zoneKey, imgBank);
+          const seatScreen = isoProject(chairGx, chairGy + 0.08, zBase + 14);
+          const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.1);
+          if (frames) {
+            const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
+            g.drawImage(sprite, seatScreen.x - 30, seatScreen.y - 56 + bob, 60, 68);
+          }
+          // Overhead Small Name Pill ONLY because Online!
+          drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 56 + bob, shortNameOf(person), pal.accentHex, isSelf);
+        }
 
-      // Soft Pastel Privacy Partition behind desk
-      drawIsoBox(gx - 0.72, gy - 0.58, 1.44, 0.10, 20, 18, pal.rugFill, pal.rugEdge, pal.rugDot);
+        // Executive Honey-Gold Desk IN FRONT of Head character (so Head looks over desk toward the club!)
+        drawIsoBox(gx - 0.68, gy + 0.08, 0.14, 0.64, zBase, 18, "#E8C68E", "#D4AE72", "#C0995C", DARK_EDGE);
+        drawIsoBox(gx + 0.54, gy + 0.08, 0.14, 0.64, zBase, 18, "#E8C68E", "#D4AE72", "#C0995C", DARK_EDGE);
+        drawIsoBox(gx - 0.74, gy + 0.04, 1.48, 0.76, zBase + 18, 5, "#FFF3D1", "#F2DC9C", "#E2C67B", DARK_EDGE);
 
-      // Desk Tabletop
-      drawIsoBox(gx - 0.72, gy - 0.54, 1.44, 0.84, 20, 5, topCol, sideL, sideR);
+        // Laptop / PC on front-right of Head Desk so Head's face is 100% clear!
+        if (isOccupiedNow) {
+          drawIsoBox(gx + 0.20, gy + 0.22, 0.42, 0.30, zBase + 23, 3, "#FFFFFF", "#CBD5E1", "#94A3B8", DARK_EDGE);
+          drawIsoBox(gx + 0.20, gy + 0.48, 0.42, 0.06, zBase + 26, 12, "#428EFF", "#1E293B", "#334155", DARK_EDGE);
+        } else {
+          drawIsoBox(gx - 0.22, gy + 0.24, 0.44, 0.32, zBase + 23, 3, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+        }
+        return;
+      }
 
-      // 3. Monitor (`computer.png` when occupied!) vs Folded Laptop (when empty!)
-      const deskTopPt = isoProject(gx + 0.18, gy - 0.34, 26);
+      // DEDICATED CLUB ACCOUNT DESK (`CLB-01` · `gdgoc.hust@gmail.com`) OR REGULAR MEMBER DESKS:
+      drawIsoBox(gx - 0.64, gy - 0.48, 0.12, 0.74, zBase, 18, "#E8DFD1", "#D8CEBE", "#C7BCAE", DARK_EDGE);
+      drawIsoBox(gx + 0.52, gy - 0.48, 0.12, 0.74, zBase, 18, "#E8DFD1", "#D8CEBE", "#C7BCAE", DARK_EDGE);
+      drawIsoBox(
+        gx - 0.70,
+        gy - 0.54,
+        1.40,
+        0.86,
+        zBase + 18,
+        5,
+        isClubHub ? "#EEF5FF" : "#FFFDF9",
+        isClubHub ? "#D4E5FF" : "#F2ECE1",
+        isClubHub ? "#B8D3FF" : "#E5DDD0",
+        DARK_EDGE
+      );
+
+      // Google 4-color stripe + Mail icon on Official Club Hub Desk (`CLB-01`)
+      if (isClubHub) {
+        ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"].forEach((c, idx) => {
+          drawIsoTilePoly(gx - 0.56 + idx * 0.28, gy + 0.20, 0.26, 0.10, c, null, zBase + 23.5);
+        });
+      }
+
+      const deskTopPt = isoProject(gx + 0.22, gy - 0.34, zBase + 25);
       if (isOccupiedNow) {
         if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
-          g.drawImage(imgBank.pc, deskTopPt.x - 16, deskTopPt.y - 26, 33, 29);
+          g.drawImage(imgBank.pc, deskTopPt.x - 15, deskTopPt.y - 25, 31, 27);
         } else {
-          drawIsoBox(gx - 0.10, gy - 0.44, 0.56, 0.10, 25, 18, pal.accentHex, "#334155", "#475569");
+          drawIsoBox(gx - 0.08, gy - 0.44, 0.52, 0.10, zBase + 23, 16, pal.accentHex, "#334155", "#475569", DARK_EDGE);
         }
       } else {
-        // Sleek Closed Silver Pixel Laptop
-        drawIsoBox(gx - 0.24, gy - 0.28, 0.46, 0.34, 25, 3, "#E2E8F0", "#CBD5E1", "#94A3B8");
+        drawIsoBox(gx - 0.22, gy - 0.28, 0.44, 0.32, zBase + 23, 3, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
       }
 
-      // Urgent Lamp / Red Sticky Note (RBAC protected!)
-      if (showUrgent) {
-        const pulse = 0.75 + Math.sin(tick * 0.09) * 0.25;
-        g.save();
-        g.globalAlpha = pulse;
-        drawIsoBox(gx - 0.58, gy - 0.36, 0.18, 0.18, 25, 12, "#FF5145", "#E03126", "#C81E14");
-        g.restore();
-      }
-
-      // 4. Pixel Swivel Chair + Seated Official `blackHat` Character (ONLY if `isOccupiedNow`!)
       const chairGx = gx - 0.06;
       const chairGy = gy + (isOccupiedNow ? 0.48 : 0.26);
-      drawIsoBox(chairGx - 0.26, chairGy - 0.22, 0.52, 0.46, 6, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB");
+      drawIsoBox(chairGx - 0.25, chairGy - 0.20, 0.50, 0.44, zBase + 5, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
 
       if (isOccupiedNow) {
-        const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
-        const seatScreen = isoProject(chairGx, chairGy, 12);
-        const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.2);
+        const frames = buildDepartmentFrames(zoneKey, imgBank);
+        const seatScreen = isoProject(chairGx, chairGy, zBase + 12);
+        const bob = Math.round(Math.sin(tick * 0.07 + gx) * 1.1);
         if (frames) {
           const sprite = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
-          g.drawImage(sprite, seatScreen.x - 30, seatScreen.y - 56 + bob, 60, 68);
+          g.drawImage(sprite, seatScreen.x - 29, seatScreen.y - 55 + bob, 58, 66);
         }
-        // Chair backrest softly cradling behind seated character
-        drawIsoBox(chairGx - 0.24, chairGy + 0.18, 0.48, 0.10, 11, 14, pal.rugEdge, pal.accentHex, pal.rugEdge);
+        drawIsoBox(chairGx - 0.23, chairGy + 0.18, 0.46, 0.10, zBase + 10, 14, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+        // Overhead Small Name Pill ONLY on Online Character!
+        drawOnlineHeadNameTag(seatScreen.x, seatScreen.y - 55 + bob, shortNameOf(person), pal.accentHex, isSelf);
       } else {
-        // Empty chair backrest
-        drawIsoBox(chairGx - 0.24, chairGy + 0.14, 0.48, 0.10, 11, 16, pal.rugEdge, pal.accentHex, pal.rugEdge);
+        drawIsoBox(chairGx - 0.23, chairGy + 0.14, 0.46, 0.10, zBase + 10, 15, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+      }
+    }
+
+    // Render Long 4-Seat Gen 6 Co-Working Table + Any Assigned Gen 6 Characters!
+    function renderGen6LongTable(tick) {
+      const gen6Recs = deskRecords.filter((r) => r.isGen6Table);
+      const seatMap = {};
+      gen6Recs.forEach((r) => {
+        seatMap[r.code] = r;
+      });
+
+      // Back-side overflow seats (if >4 new accounts were added!) rendered behind table
+      GEN6_BASE_SEATS.slice(4).forEach((s) => {
+        const rec = seatMap[s.code];
+        if (!rec) return;
+        const isSelf = rec.person.id === me.id;
+        const isOcc = rec.isOnline && (!isSelf || runtime.meAtOwnDesk);
+        drawIsoBox(s.gx - 0.22, s.gy - 0.28, 0.44, 0.36, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+        if (isOcc) {
+          const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+          const pt = isoProject(s.gx, s.gy - 0.12, 12);
+          const bob = Math.round(Math.sin(tick * 0.07 + s.gx) * 1.1);
+          if (frames) g.drawImage(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
+          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), "#3EBC5C", isSelf);
+        }
+      });
+
+      // Long Continuous Honey-Oak Co-Working Table (`gx: 2.35..8.05, gy: 11.15..12.05`)
+      drawIsoBox(2.5, 11.25, 0.18, 0.72, 0, 17, "#D9B882", "#C6A26B", "#B38E56", DARK_EDGE);
+      drawIsoBox(7.7, 11.25, 0.18, 0.72, 0, 17, "#D9B882", "#C6A26B", "#B38E56", DARK_EDGE);
+      drawIsoBox(2.35, 11.15, 5.7, 0.92, 17, 5, "#FBF2DF", "#DFC699", "#CEB181", DARK_EDGE);
+
+      // 4 Base Workstations & Swivel Chairs along the Long Gen 6 Table (`G6-01 .. G6-04`)
+      for (let i = 0; i < 4; i++) {
+        const slot = GEN6_BASE_SEATS[i];
+        const rec = seatMap[slot.code] || null;
+        const isSelf = rec && rec.person.id === me.id;
+        const isOcc = Boolean(rec && rec.isOnline && (!isSelf || runtime.meAtOwnDesk));
+
+        // Laptop on table
+        if (isOcc) {
+          const pcPt = isoProject(slot.gx + 0.08, 11.45, 24);
+          if (imgBank.pc && imgBank.pc.complete && imgBank.pc.naturalWidth) {
+            g.drawImage(imgBank.pc, pcPt.x - 13, pcPt.y - 22, 27, 24);
+          }
+        } else {
+          drawIsoBox(slot.gx - 0.18, 11.42, 0.36, 0.26, 22, 2.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+        }
+
+        // Chair in front of table
+        const cGy = isOcc ? 12.22 : 12.08;
+        drawIsoBox(slot.gx - 0.22, cGy - 0.18, 0.44, 0.38, 4, 5, "#FFFFFF", "#E5E7EB", "#D1D5DB", DARK_EDGE);
+
+        if (isOcc && rec) {
+          const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6;
+          const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+          const seatPt = isoProject(slot.gx, cGy, 11);
+          const bob = Math.round(Math.sin(tick * 0.07 + slot.gx) * 1.1);
+          if (frames) {
+            const sp = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
+            g.drawImage(sp, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
+          }
+          drawIsoBox(slot.gx - 0.20, cGy + 0.16, 0.40, 0.09, 9, 13, pal.rugEdge, pal.accentHex, pal.rugEdge, DARK_EDGE);
+          drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf);
+        } else {
+          drawIsoBox(slot.gx - 0.20, cGy + 0.14, 0.40, 0.09, 9, 14, "#A7D9B5", "#3EBC5C", "#2EA048", DARK_EDGE);
+        }
       }
     }
 
@@ -1713,29 +1878,22 @@
       const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
       if (!meRecNow.isOnline || runtime.meAtOwnDesk) return;
 
+      const pal = ZONE_PALETTES[meRecNow.zoneKey] || ZONE_PALETTES.Event;
       const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
       const footPt = isoProject(runtime.meGx, runtime.meGy, 0);
 
-      // Pixel ground shadow oval
-      g.fillStyle = "rgba(60, 50, 40, 0.18)";
+      g.fillStyle = "rgba(35, 38, 45, 0.2)";
       g.beginPath();
-      g.ellipse(footPt.x, footPt.y + 2, 16, 8, 0, 0, Math.PI * 2);
+      g.ellipse(footPt.x, footPt.y + 2, 15, 7.5, 0, 0, Math.PI * 2);
       g.fill();
 
+      const hop = runtime.mePose === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
       if (frames) {
         const sprite = frames[runtime.mePose] || frames.stand;
-        const hop = runtime.mePose === "hooray" ? Math.abs(Math.sin(tick * 0.25)) * -8 : 0;
-        g.drawImage(sprite, footPt.x - 33, footPt.y - 84 + hop, 66, 92);
+        g.drawImage(sprite, footPt.x - 31, footPt.y - 80 + hop, 62, 88);
       }
 
-      // Small Golden Pixel Crown Indicator (`BẠN`) above your roaming character
-      const bounce = Math.round(Math.sin(tick * 0.12) * 2);
-      g.fillStyle = "#FFBB00";
-      g.fillRect(footPt.x - 15, footPt.y - 102 + bounce, 30, 13);
-      g.fillStyle = "#1E1F22";
-      g.font = "900 9px 'Google Sans', sans-serif";
-      g.textAlign = "center";
-      g.fillText("BẠN", footPt.x, footPt.y - 92 + bounce);
+      drawOnlineHeadNameTag(footPt.x, footPt.y - 80 + hop, shortNameOf(me), pal.accentHex, true);
     }
 
     function renderFrame(ts) {
@@ -1746,150 +1904,166 @@
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, canvas.width, canvas.height);
 
-      // 1. Warm Cream Pixel Studio Plinth & Subtle Pixel Tile Checkerboard (NO black outlines!)
-      drawIsoBox(0, 0, 18, 14, -8, 8, "#F7F1E5", "#E5D8C3", "#D9C9B0");
+      // 1. Isometric Floor Plinth with Crisp Subtle Dark Edge (`DARK_EDGE`)
+      drawIsoBox(0, 0, 18.2, 14.2, -8, 8, "#F7F1E4", "#E3D5BE", "#D3C2A6", DARK_EDGE);
       for (let ix = 0; ix < 18; ix++) {
         for (let iy = 0; iy < 14; iy++) {
           if ((ix + iy) % 2 === 0) {
-            drawIsoTilePoly(ix, iy, 1, 1, "#F2E9D9", null);
+            drawIsoTilePoly(ix, iy, 1, 1, "#F1E8D7", null);
           }
         }
       }
 
-      // 2. 2 Cutaway Isometric Pixel Walls (Warm Ivory + Honey Wood Wainscoting, NO black beams!)
-      drawIsoBox(0, 0, 0.22, 14, 0, 128, "#F2E7D5", "#EFE5D4", "#FFFDF9"); // Left Wall
-      drawIsoBox(0, 0, 18, 0.22, 0, 128, "#F2E7D5", "#FFFDF9", "#F7F2E7"); // Right Wall
-      // Warm Honey-Wood Baseboard Trim along both walls
-      drawLeftWallQuad(0.2, 13.9, 0, 10, "#E3C391", null);
-      drawRightWallQuad(0.2, 17.9, 0, 10, "#D8B57E", null);
+      // 2. Two Cutaway Isometric Pixel Walls with Subtle Dark Trim
+      drawIsoBox(0, 0, 0.22, 14.2, 0, 126, "#EFE3CE", "#EAE0CE", "#FFFDF9", DARK_EDGE); // Left Wall
+      drawIsoBox(0, 0, 18.2, 0.22, 0, 126, "#EFE3CE", "#FFFDF9", "#F7F1E5", DARK_EDGE); // Right Wall
+      drawLeftWallQuad(0.22, 14.1, 0, 9, "#DFBE89", null);
+      drawRightWallQuad(0.22, 18.1, 0, 9, "#D4B179", null);
 
-      // 3A. LEFT WALL: Official HUST Bách Khoa Logo + Wall Event Calendar (`LỊCH SỰ KIỆN` on wall!) + Shelves
-      drawPixelBookshelfOnLeftWall(1.0, 74);
-      drawPixelBookshelfOnLeftWall(11.4, 66);
+      // 3A. LEFT WALL: Bookshelf + `LỊCH SỰ KIỆN` + `TỦ KEEPTRACK` + EXACT UPLOADED HUST WORDMARK LOGO!
+      drawPixelBookshelfOnLeftWall(0.8, 72);
 
-      // Wall Event Schedule Board (`LỊCH SỰ KIỆN` painted directly on top of the wall board!)
-      drawLeftWallQuad(2.9, 5.9, 34, 108, "#FFFDF9", "#D4C5AE");
-      drawLeftWallQuad(2.9, 5.9, 90, 108, "#FFE484", null);
-      drawOnLeftWall(4.4, 98, () => {
-        g.fillStyle = "#1E1F22";
-        g.font = "900 11px 'Google Sans', sans-serif";
+      // `LỊCH SỰ KIỆN` Wall Calendar Board
+      drawLeftWallQuad(2.6, 5.6, 34, 108, "#FFFDF9", DARK_EDGE, 1.4);
+      drawLeftWallQuad(2.6, 5.6, 90, 108, "#FFE078", DARK_EDGE, 1.1);
+      drawOnLeftWall(4.1, 98, () => {
+        g.fillStyle = "#18191C";
+        g.font = "900 10.5px 'Google Sans', sans-serif";
         g.textAlign = "center";
         g.fillText("LỊCH SỰ KIỆN", 0, 4);
       });
-      drawLeftWallQuad(3.3, 5.4, 72, 81, "#428EFF", null);
-      drawLeftWallQuad(3.1, 4.9, 57, 66, "#FF5145", null);
-      drawLeftWallQuad(3.5, 5.6, 42, 51, "#3EBC5C", null);
+      drawLeftWallQuad(3.0, 5.2, 72, 81, "#FF5145", null);
+      drawLeftWallQuad(2.9, 4.8, 57, 66, "#428EFF", null);
+      drawLeftWallQuad(3.3, 5.3, 42, 51, "#3EBC5C", null);
 
-      // OFFICIAL HUST BÁCH KHOA LOGO (`assets/club/hust_official.png`) ON LEFT WALL!
-      drawLeftWallQuad(8.4, 10.7, 36, 114, "#FFFDF9", "#E3C391");
-      drawOnLeftWall(9.55, 75, () => {
-        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.hust, -28, -36, 56, 74);
-          g.imageSmoothingEnabled = false;
-        }
-      });
-
-      // Mint KeepTrack Cabinet against Left Wall (`KEEPTRACK` painted on wall above it!)
-      drawOnLeftWall(7.1, 74, () => {
-        g.fillStyle = "#0D6625";
-        g.font = "900 10px 'Google Sans', sans-serif";
+      // `TỦ KEEPTRACK`
+      drawOnLeftWall(6.9, 72, () => {
+        g.fillStyle = "#0D5E22";
+        g.font = "900 9.5px 'Google Sans', sans-serif";
         g.textAlign = "center";
         g.fillText("TỦ KEEPTRACK", 0, 0);
       });
-      drawIsoBox(0.28, 6.3, 1.05, 1.65, 0, 48, "#BCEBD0", "#95DBAE", "#7ECFA0");
-      // Potted Pixel Plant next to KeepTrack
-      drawIsoBox(0.45, 8.1, 0.55, 0.55, 0, 16, "#FFFDF8", "#EAE2D3", "#DCD1BE");
-      drawIsoBox(0.38, 8.03, 0.68, 0.68, 16, 18, "#52CC70", "#3EBC5C", "#2EA048");
+      drawIsoBox(0.28, 6.1, 0.95, 1.55, 0, 46, "#BCEBD0", "#95DBAE", "#7ECFA0", DARK_EDGE);
 
-      // 3B. RIGHT WALL: 1 Single `GDG on Campus · HUST` Logo + Tall Bookcase + Wall Kanban (`BẢNG VIỆC & THÔNG BÁO` on wall!)
-      drawRightWallQuad(3.4, 8.2, 52, 108, "#FFFFFF", "#E2D6C3");
-      drawOnRightWall(5.8, 80, () => {
-        if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
+      // OFFICIAL UPLOADED HUST WORDMARK (`HUST ĐẠI HỌC BÁCH KHOA HÀ NỘI`) ON LEFT WALL!
+      drawLeftWallQuad(8.3, 12.1, 44, 106, "#FFFFFF", DARK_EDGE, 1.5);
+      drawOnLeftWall(10.2, 75, () => {
+        if (imgBank.hust && imgBank.hust.complete && imgBank.hust.naturalWidth) {
           g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.brand, -74, -18, 148, 34);
+          // Exact 2.56 : 1 landscape proportion (`112 x 44`)
+          g.drawImage(imgBank.hust, -56, -22, 112, 44);
           g.imageSmoothingEnabled = false;
         }
       });
 
-      // Tall Honey-Oak Bookcase between GDG Logo & Kanban
-      drawIsoBox(8.7, 0.24, 1.85, 0.65, 0, 78, "#E3C391", "#CFA972", "#BD965E");
-      [18, 42, 62].forEach((bz, tierIdx) => {
-        const bCols = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
-        for (let b = 0; b < 4; b++) {
-          const col = bCols[(b + tierIdx) % 4];
-          drawIsoBox(8.92 + b * 0.36, 0.34, 0.26, 0.42, bz, 14, col, col, "#FFFFFF");
+      drawPixelBookshelfOnLeftWall(12.4, 62);
+
+      // 3B. RIGHT WALL: `KÉT ADMIN` + Single `GDG on Campus · HUST` Logo + Tall Bookcase + `BẢNG VIỆC & THÔNG BÁO`
+      drawOnRightWall(1.55, 72, () => {
+        g.fillStyle = "#5C3D00";
+        g.font = "900 9.5px 'Google Sans', sans-serif";
+        g.textAlign = "center";
+        g.fillText("KÉT ADMIN", 0, 0);
+      });
+      drawIsoBox(0.85, 0.55, 1.25, 1.15, 0, 48, "#D6E6DE", "#BBD2C7", "#A5C0B3", DARK_EDGE);
+      drawIsoBox(1.28, 1.68, 0.38, 0.10, 17, 16, "#FFBB00", "#E5A500", "#CC9200", DARK_EDGE);
+
+      // Single Official `GDG on Campus · HUST` Signboard
+      drawRightWallQuad(3.3, 8.2, 52, 108, "#FFFFFF", DARK_EDGE, 1.5);
+      drawOnRightWall(5.75, 80, () => {
+        if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
+          g.imageSmoothingEnabled = true;
+          g.drawImage(imgBank.brand, -74, -17, 148, 34);
+          g.imageSmoothingEnabled = false;
         }
       });
 
-      // Wall Kanban & Notification Board (`BẢNG VIỆC & THÔNG BÁO` painted directly on top of board!)
-      drawRightWallQuad(10.9, 15.1, 34, 110, "#FFFDF9", "#D4C5AE");
-      drawRightWallQuad(10.9, 15.1, 92, 110, "#DCEBFF", null);
-      drawOnRightWall(13.0, 100, () => {
-        g.fillStyle = "#124AB0";
-        g.font = "900 11px 'Google Sans', sans-serif";
+      // Tall Honey-Oak Bookcase
+      drawIsoBox(8.7, 0.24, 1.8, 0.62, 0, 76, "#E3C391", "#CFA972", "#BD965E", DARK_EDGE);
+      [18, 41, 60].forEach((bz, tierIdx) => {
+        const bCols = ["#428EFF", "#FF5145", "#FFBB00", "#3EBC5C"];
+        for (let b = 0; b < 4; b++) {
+          const col = bCols[(b + tierIdx) % 4];
+          drawIsoBox(8.9 + b * 0.35, 0.32, 0.25, 0.40, bz, 13, col, col, "#FFFFFF", DARK_EDGE);
+        }
+      });
+
+      // `BẢNG VIỆC & THÔNG BÁO` Wall Board
+      drawRightWallQuad(11.0, 15.4, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
+      drawRightWallQuad(11.0, 15.4, 92, 110, "#DCEBFF", DARK_EDGE, 1.1);
+      drawOnRightWall(13.2, 100, () => {
+        g.fillStyle = "#103F96";
+        g.font = "900 10.5px 'Google Sans', sans-serif";
         g.textAlign = "center";
         g.fillText("BẢNG VIỆC & THÔNG BÁO", 0, 4);
       });
       ["#FFBB00", "#428EFF", "#FF5145", "#3EBC5C"].forEach((col, cIdx) => {
-        const gx0 = 11.2 + cIdx * 0.92;
-        drawRightWallQuad(gx0, gx0 + 0.72, 68, 84, col, null);
-        drawRightWallQuad(gx0, gx0 + 0.72, 46, 62, col, null);
+        const gx0 = 11.35 + cIdx * 0.94;
+        drawRightWallQuad(gx0, gx0 + 0.72, 68, 84, col, DARK_EDGE, 0.9);
+        drawRightWallQuad(gx0, gx0 + 0.72, 46, 62, col, DARK_EDGE, 0.9);
       });
 
-      drawPixelBookshelfOnRightWall(15.4, 70);
+      drawPixelBookshelfOnRightWall(15.8, 68);
 
-      // 3C. Back Corner Safe Vault (`KÉT ADMIN` painted above)
-      drawOnRightWall(1.7, 74, () => {
-        g.fillStyle = "#704B00";
-        g.font = "900 10px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("KÉT ADMIN", 0, 0);
-      });
-      drawIsoBox(0.9, 0.6, 1.35, 1.25, 0, 50, "#D6E6DE", "#BBD2C7", "#A5C0B3");
-      drawIsoBox(1.35, 1.82, 0.42, 0.10, 18, 18, "#FFBB00", "#E5A500", "#CC9200");
+      // 4A. RAISED EXECUTIVE PLATFORM / DAIS for the 2 Heads (`Thùy Dương` & `Tâm Thư`, z = +16px!)
+      drawIsoBox(2.0, 1.8, 4.9, 2.85, 0, 8, "#EAD3A8", "#D7B882", "#C4A36B", DARK_EDGE); // Lower step
+      drawIsoBox(2.0, 1.8, 4.7, 2.55, 8, 8, "#FFF5D9", "#E5C68E", "#D2B177", DARK_EDGE); // Upper dais z=16
 
-      // 4. 4 Soft Pastel Pixel Department Rugs
-      ZONE_RUGS.forEach((zr) => {
-        const pal = ZONE_PALETTES[zr.key];
-        drawIsoTilePoly(zr.gx, zr.gy, zr.gw, zr.gh, pal.rugFill, pal.rugEdge);
-      });
+      // 4B. Dedicated Club Account Platform (`CLB-01` · `gdgoc.hust@gmail.com`, z = +6px)
+      drawIsoBox(7.2, 2.0, 1.85, 1.85, 0, 6, "#EAF2FF", "#C4DAFF", "#A8C6FA", DARK_EDGE);
 
-      // Click Walk Target Ripple (`hand_cursor.png` or pixel ring!)
+      // 4C. Department & Gen 6 Pastel Rugs (Subtle crisp borders, ZERO coarse floor labels!)
+      drawIsoTilePoly(2.1, 6.2, 4.7, 2.8, "#E6F8EC", "#3EBC5C", 0, 1.3); // HR
+      drawIsoTilePoly(9.6, 2.2, 7.6, 6.1, "#E8F2FF", "#428EFF", 0, 1.3); // Event
+      drawIsoTilePoly(9.6, 9.8, 5.1, 3.1, "#FFE9E6", "#FF5145", 0, 1.3); // PR
+      drawIsoTilePoly(2.0, 10.4, 6.4, 2.7, "#F5EFE2", "#8C7A5B", 0, 1.3); // Gen 6 Long Table Rug
+
+      // Subtle Rug Corner Badge ONLY on Gen 6 Table so user immediately spots it!
+      const g6TagPt = isoProject(2.55, 10.65, 1);
+      g.fillStyle = "#5B4D36";
+      g.font = "800 9.5px 'Google Sans', sans-serif";
+      g.textAlign = "left";
+      g.fillText("BÀN DÀI GEN 6", g6TagPt.x, g6TagPt.y);
+
       if (runtime.clickRipple && Date.now() < runtime.clickRipple.expiresAt) {
         const rp = isoProject(runtime.clickRipple.gx, runtime.clickRipple.gy, 0);
         g.strokeStyle = "#428EFF";
         g.lineWidth = 2;
         g.beginPath();
-        g.ellipse(rp.x, rp.y, 14, 7, 0, 0, Math.PI * 2);
+        g.ellipse(rp.x, rp.y, 13, 6.5, 0, 0, Math.PI * 2);
         g.stroke();
       }
 
-      // 5. Depth-Sorted Render of all 12 Desks, PR Lounge + Club Cat, and Single Roaming Character!
+      // 5. Depth-Sorted Render of Desks, Gen 6 Long Table, PR Cat Lounge & Single Roamer!
       const renderables = [];
 
-      deskRecords.forEach((rec) => {
-        renderables.push({
-          depth: rec.gx + rec.gy,
-          draw: () => renderPixelDesk(rec, tick),
+      deskRecords
+        .filter((r) => !r.isGen6Table)
+        .forEach((rec) => {
+          renderables.push({
+            depth: rec.gx + rec.gy + (rec.isHeadFacingOut ? -0.5 : 0),
+            draw: () => renderPixelDesk(rec, tick),
+          });
         });
+
+      renderables.push({
+        depth: 5.2 + 11.8,
+        draw: () => renderGen6LongTable(tick),
       });
 
-      // PR Lounge Sofa + Round Table + Official `cat.png` Mascot
       renderables.push({
-        depth: 15.8 + 10.8,
+        depth: 16.0 + 11.1,
         draw: () => {
-          drawIsoBox(15.1, 9.9, 1.8, 0.95, 0, 16, "#FFB4AC", "#FF988E", "#F28277");
-          drawIsoBox(16.5, 9.9, 0.4, 0.95, 16, 16, "#FF988E", "#F28277", "#E06D62");
-          drawIsoBox(14.9, 11.2, 0.85, 0.85, 0, 14, "#F5DFB8", "#DFC292", "#CDAE7A");
-          const catPt = isoProject(15.7, 10.3, 20);
+          drawIsoBox(15.3, 10.2, 1.75, 0.92, 0, 15, "#FFB4AC", "#FF988E", "#F28277", DARK_EDGE);
+          drawIsoBox(16.65, 10.2, 0.4, 0.92, 15, 15, "#FF988E", "#F28277", "#E06D62", DARK_EDGE);
+          drawIsoBox(15.1, 11.45, 0.82, 0.82, 0, 13, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
+          const catPt = isoProject(15.9, 10.6, 19);
           if (imgBank.cat && imgBank.cat.complete && imgBank.cat.naturalWidth) {
             g.drawImage(imgBank.cat, catPt.x - 18, catPt.y - 30, 36, 33);
           }
         },
       });
 
-      // Roaming `me` Character (ONLY drawn here when `me` is NOT sitting at `myDesk`!)
       if (!runtime.meAtOwnDesk) {
         renderables.push({
           depth: runtime.meGx + runtime.meGy + 0.15,
@@ -1900,51 +2074,65 @@
       renderables.sort((a, b) => a.depth - b.depth);
       renderables.forEach((item) => item.draw());
 
-      // 5B. Crisp Unobstructed Desk Name Tags (Drawn after desks so front-row desks never clip labels!)
-      g.font = "800 10.5px 'Google Sans', sans-serif";
-      g.textAlign = "center";
-      g.lineJoin = "round";
-      deskRecords.forEach((rec) => {
-        const isSelf = rec.person.id === me.id;
-        const tagPt = isoProject(rec.gx + 0.06, rec.gy + 0.82, 0);
-        const labelTxt = `${rec.code} · ${shortNameOf(rec.person.name)}`;
-        g.strokeStyle = "rgba(247, 241, 229, 0.94)";
-        g.lineWidth = 3.2;
-        g.strokeText(labelTxt, tagPt.x, tagPt.y + 7);
-        g.fillStyle = isSelf ? "#18191C" : "#374151";
-        g.fillText(labelTxt, tagPt.x, tagPt.y + 7);
-      });
-
-      // 6. Live Overhead Pixel Speech Bubbles
+      // 6. Collision-Free Vertically Stacked Overhead Speech Bubbles!
       const now = Date.now();
       runtime.speechBubbles = runtime.speechBubbles.filter((b) => now < b.expiresAt);
+      const placedBoxes = [];
+      if (!overheadPop.classList.contains("hidden")) {
+        const cRect = canvas.getBoundingClientRect();
+        const oRect = overheadPop.getBoundingClientRect();
+        if (cRect.width > 0 && cRect.height > 0) {
+          const sx = canvas.width / cRect.width;
+          const sy = canvas.height / cRect.height;
+          placedBoxes.push({
+            bx: (oRect.left - cRect.left) * sx - 4,
+            by: (oRect.top - cRect.top) * sy - 4,
+            tw: oRect.width * sx + 8,
+            bh: oRect.height * sy + 8,
+          });
+        }
+      }
+
       runtime.speechBubbles.forEach((b) => {
-        const pt = isoProject(b.gx, b.gy, 98);
-        g.font = "700 12px 'Google Sans', sans-serif";
+        const pt = isoProject(b.gx, b.gy, b.z || 96);
+        g.font = "700 11.5px 'Google Sans', sans-serif";
         const fullTxt = `${b.author}: ${b.text}`;
-        const tw = Math.min(310, g.measureText(fullTxt).width + 22);
-        const bx = Math.max(12, Math.min(canvas.width - tw - 12, pt.x - tw / 2));
-        const by = Math.max(14, pt.y - 26);
+        const clipped = fullTxt.length > 44 ? fullTxt.slice(0, 43) + "…" : fullTxt;
+        const tw = Math.min(310, Math.ceil(g.measureText(clipped).width) + 22);
+        const bh = 27;
+        let bx = Math.max(12, Math.min(canvas.width - tw - 12, Math.round(pt.x - tw / 2)));
+        let by = Math.max(12, Math.round(pt.y - 26));
+
+        // Stack upward above any colliding bubble so replies NEVER overlap!
+        let guard = 0;
+        while (guard < 10) {
+          const hit = placedBoxes.find(
+            (o) => bx < o.bx + o.tw + 8 && bx + tw + 8 > o.bx && by < o.by + o.bh + 5 && by + bh + 5 > o.by
+          );
+          if (!hit) break;
+          by = Math.max(8, hit.by - bh - 6);
+          guard++;
+        }
+        placedBoxes.push({ bx, by, tw, bh });
 
         g.fillStyle = "#FFFDF9";
-        g.strokeStyle = "#494E56";
+        g.strokeStyle = DARK_EDGE;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.roundRect(bx, by, tw, 28, 7);
+        g.roundRect(bx, by, tw, bh, 7);
         g.fill();
         g.stroke();
 
-        g.fillStyle = "#1E1F22";
+        g.fillStyle = "#18191C";
         g.textAlign = "center";
-        g.fillText(fullTxt.length > 44 ? fullTxt.slice(0, 43) + "…" : fullTxt, bx + tw / 2, by + 18);
+        g.fillText(clipped, bx + tw / 2, by + 17.5);
       });
     }
 
     syncHeaderAndDock();
-    if (runtime.inDeepWorkspace) {
-      enterDeepPersonalWorkspace();
-    } else if (runtime.arrivedTarget) {
-      renderContextPanel(false);
+    if (runtime.boardModal) {
+      boardOverlay.classList.remove("hidden");
+      renderBoardModal();
     }
     rafId = requestAnimationFrame(renderFrame);
 
@@ -1956,41 +2144,16 @@
   }
 
   function resetOfficeEntrance() {
-    clearTabPresence();
+    runtime.lastUserId = null;
     runtime.meAtOwnDesk = true;
-    runtime.meGx = null;
-    runtime.meGy = null;
-    runtime.inDeepWorkspace = false;
-    runtime.arrivedTarget = null;
-    runtime.speechBubbles = [];
-    runtime.panelTab = "personal";
-  }
-
-  function isPersonOnlineNow(personId, currentMeId) {
-    return getOnlineSet(currentMeId).has(personId);
-  }
-
-  function getDeskCodeForPerson(state, personId) {
-    const admins = state.people.filter((p) => p.role === "admin");
-    const hr = state.people.filter((p) => p.role !== "admin" && p.team === "HR");
-    const ev = state.people.filter((p) => p.role !== "admin" && p.team === "Event");
-    const pr = state.people.filter((p) => p.role !== "admin" && p.team === "PR");
-    let i = admins.findIndex((p) => p.id === personId);
-    if (i >= 0 && DESK_SLOTS.admin[i]) return DESK_SLOTS.admin[i].code;
-    i = hr.findIndex((p) => p.id === personId);
-    if (i >= 0 && DESK_SLOTS.HR[i]) return DESK_SLOTS.HR[i].code;
-    i = ev.findIndex((p) => p.id === personId);
-    if (i >= 0 && DESK_SLOTS.Event[i]) return DESK_SLOTS.Event[i].code;
-    i = pr.findIndex((p) => p.id === personId);
-    if (i >= 0 && DESK_SLOTS.PR[i]) return DESK_SLOTS.PR[i].code;
-    return "STUDIO";
+    runtime.overheadTarget = null;
+    runtime.boardModal = null;
   }
 
   window.GDG_OFFICE = {
     renderVirtualOfficeSection,
-    renderPixelCharacterSvg,
     resetOfficeEntrance,
-    isPersonOnlineNow,
-    getDeskCodeForPerson,
+    renderPixelCharacterSvg,
+    getOnlineSet,
   };
 })();

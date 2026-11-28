@@ -2380,6 +2380,24 @@
     "active": true
   },
   {
+    "id": "CLB-01",
+    "name": "GDG on Campus HUST",
+    "email": "gdgoc.hust@gmail.com",
+    "emailPending": false,
+    "role": "admin",
+    "team": "Chung",
+    "isClubAccount": true,
+    "title": "Tài khoản CLB · GDG-HUST",
+    "gen": 6,
+    "khoa": "HUST",
+    "mssv": "",
+    "phone": "",
+    "major": "",
+    "fbUrl": "",
+    "passwordHash": "dad1733025be6539ab5fd63dd6c4fa4c92f43daac1c301ad273df4b05ddccb7c",
+    "active": true
+  },
+  {
     "id": "NS-10",
     "name": "Đào Nguyễn Tuấn Nghĩa",
     "email": "nghiatuandao@gmail.com",
