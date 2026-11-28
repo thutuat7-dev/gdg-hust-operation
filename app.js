@@ -2457,7 +2457,7 @@
             </div>
           </div>
 
-          <!-- Layered Chronological Folder Stack (Minimalist: ONLY Date + Event Name, Zero Redundancy!) -->
+          <!-- Layered Chronological Folder Stack: Ear Tab = Date + Event Name; Hover Sheet = Non-Redundant Essential Info ONLY on Hover! -->
           <div class="filing-folders-stack" id="filing-stack">
             ${list
               .map((ev, idx) => {
@@ -2466,7 +2466,31 @@
                 const colSlot = idx % 4;
                 const colorCls = getFolderColorClass(ev, idx);
                 const stInfo = getShortStatusBadge(ev);
-                const earDate = ev.date ? formatShortDateVN(ev.date) : "Chờ chốt";
+                const earDate = !ev.date
+                  ? "Chờ chốt"
+                  : ev.endDate && ev.endDate !== ev.date
+                  ? `${formatShortDateVN(ev.date)}–${formatShortDateVN(ev.endDate)}`
+                  : formatShortDateVN(ev.date);
+
+                // Essential basic metadata (strictly excluding Date & Event Name already shown on Ear Tab!)
+                const evTasks = (state.tasks || []).filter((t) => t.eventId === ev.id && t.status !== "Hủy");
+                const doneTasks = evTasks.filter((t) => t.status === "Hoàn thành").length;
+                const wb = (state.eventWorkbooks && state.eventWorkbooks[ev.id]) || null;
+                const tlCount = wb && Array.isArray(wb.timeline) ? wb.timeline.length : 0;
+                const ckList = wb && Array.isArray(wb.checklist) ? wb.checklist : [];
+                const ckDone = ckList.filter((c) => c.done || c.status === "Hoàn thành").length;
+                const prCount = (state.prPartners || []).filter((p) => p.eventId === ev.id).length;
+
+                const opsStats = [];
+                if (evTasks.length > 0) {
+                  opsStats.push(`Công việc: ${doneTasks}/${evTasks.length} hoàn thành`);
+                } else if (ckList.length > 0) {
+                  opsStats.push(`Hậu cần: ${ckDone}/${ckList.length} mục`);
+                } else {
+                  opsStats.push("Chưa phân công đầu việc");
+                }
+                if (tlCount > 0) opsStats.push(`Kịch bản: ${tlCount} mốc giờ`);
+                if (prCount > 0) opsStats.push(`Khách mời/BGK: ${prCount}`);
 
                 return `
                   <article
@@ -2475,7 +2499,7 @@
                     style="--layer-z:${idx + 2};"
                     ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}/overview" role="link" tabindex="0"`}
                   >
-                    <!-- Staggered Top Ear Tab: ONLY Status Dot + Date + Event Name! -->
+                    <!-- Staggered Top Ear Tab ("Cái lồi lên"): Status Dot + Date + Event Name -->
                     <div class="filing-ear-tab">
                       <span class="nav-dot ${stInfo.dotCls}" title="${esc(ev.status)}"></span>
                       <span class="filing-ear-date">${esc(earDate)}</span>
@@ -2483,13 +2507,22 @@
                       ${locked ? `<span class="ear-lock-ico" title="Đang khóa thành viên">${ICONS.lock}</span>` : ""}
                     </div>
 
-                    <!-- Clean Pulled-Up Folder Sheet: Date + Full Event Name + Open CTA Only! -->
+                    <!-- Hover-Only Folder Sheet: Essential Basic Info (Status, Type, Phase, Tasks/Timeline/Guests, Note — Zero Name/Date Repetition!) -->
                     <div class="filing-sheet-peek">
                       <div class="peek-left">
-                        <div class="peek-clean-row">
-                          <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <strong class="peek-clean-title">${esc(ev.name)}</strong>
+                        <div class="peek-meta-pills">
+                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status || "Sắp tới")}</span>
+                          ${ev.type ? `<span class="badge badge-neutral">${esc(ev.type)}</span>` : ""}
+                          ${ev.phase ? `<span class="peek-phase-chip">Giai đoạn: <strong>${esc(ev.phase)}</strong></span>` : ""}
                         </div>
+                        <div class="peek-ops-row">
+                          ${opsStats.map((s) => `<span class="peek-stat-item">${esc(s)}</span>`).join(`<span class="peek-stat-sep">·</span>`)}
+                        </div>
+                        ${
+                          ev.note
+                            ? `<div class="peek-note-line">Ghi chú: ${esc(ev.note)}</div>`
+                            : ""
+                        }
                       </div>
 
                       <div class="peek-right">

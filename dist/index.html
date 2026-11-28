@@ -3825,10 +3825,13 @@ a {
 
 /* Hover Pull-Up & Front Dip Physics */
 .filing-folder-layer.is-pulled-up {
+  transform: translateY(-76px);
+}
+.filing-folder-layer:last-child.is-pulled-up {
   transform: translateY(-58px);
 }
 .filing-folder-layer.is-pushed-down {
-  transform: translateY(15px);
+  transform: translateY(20px);
 }
 .filing-folder-layer.is-extracting {
   transform: translateY(-108px);
@@ -3917,15 +3920,18 @@ a {
 .filing-sheet-peek .peek-left,
 .filing-sheet-peek .peek-right {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.16s ease;
+  transform: translateY(4px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
 }
+/* Strictly reveal folder body details ONLY when hovered/focused (.is-pulled-up) — NEVER at rest! */
 .filing-folder-layer.is-pulled-up .filing-sheet-peek .peek-left,
-.filing-folder-layer.is-pulled-up .filing-sheet-peek .peek-right,
-.filing-folder-layer:last-child .filing-sheet-peek .peek-left,
-.filing-folder-layer:last-child .filing-sheet-peek .peek-right {
+.filing-folder-layer.is-pulled-up .filing-sheet-peek .peek-right {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transform: translateY(0);
 }
 .ear-col-0 .filing-sheet-peek { border-top-left-radius: 0; }
 .ear-col-1 .filing-sheet-peek,
@@ -4858,20 +4864,48 @@ textarea.cell-textarea:focus {
   line-height: 1.25;
 }
 .filing-sheet-peek {
-  min-height: 92px;
-  align-items: center;
+  min-height: 110px;
+  align-items: flex-start;
+  padding: 11px 18px 24px;
 }
-.peek-clean-row {
+.peek-meta-pills {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   flex-wrap: wrap;
 }
-.peek-clean-title {
-  font-size: 15.5px;
-  font-weight: 800;
+.peek-phase-chip {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px dashed rgba(30, 35, 45, 0.28);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.peek-phase-chip strong {
   color: var(--ink);
-  line-height: 1.3;
+  font-weight: 800;
+}
+.peek-ops-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.peek-stat-sep {
+  color: var(--ink-muted);
+  font-weight: 900;
+}
+.peek-note-line {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 680px;
 }
 
 @media (max-width: 720px) {
@@ -24425,7 +24459,7 @@ This typically indicates that your device does not have a healthy Internet conne
             </div>
           </div>
 
-          <!-- Layered Chronological Folder Stack (Minimalist: ONLY Date + Event Name, Zero Redundancy!) -->
+          <!-- Layered Chronological Folder Stack: Ear Tab = Date + Event Name; Hover Sheet = Non-Redundant Essential Info ONLY on Hover! -->
           <div class="filing-folders-stack" id="filing-stack">
             ${list
               .map((ev, idx) => {
@@ -24434,7 +24468,31 @@ This typically indicates that your device does not have a healthy Internet conne
                 const colSlot = idx % 4;
                 const colorCls = getFolderColorClass(ev, idx);
                 const stInfo = getShortStatusBadge(ev);
-                const earDate = ev.date ? formatShortDateVN(ev.date) : "Chờ chốt";
+                const earDate = !ev.date
+                  ? "Chờ chốt"
+                  : ev.endDate && ev.endDate !== ev.date
+                  ? `${formatShortDateVN(ev.date)}–${formatShortDateVN(ev.endDate)}`
+                  : formatShortDateVN(ev.date);
+
+                // Essential basic metadata (strictly excluding Date & Event Name already shown on Ear Tab!)
+                const evTasks = (state.tasks || []).filter((t) => t.eventId === ev.id && t.status !== "Hủy");
+                const doneTasks = evTasks.filter((t) => t.status === "Hoàn thành").length;
+                const wb = (state.eventWorkbooks && state.eventWorkbooks[ev.id]) || null;
+                const tlCount = wb && Array.isArray(wb.timeline) ? wb.timeline.length : 0;
+                const ckList = wb && Array.isArray(wb.checklist) ? wb.checklist : [];
+                const ckDone = ckList.filter((c) => c.done || c.status === "Hoàn thành").length;
+                const prCount = (state.prPartners || []).filter((p) => p.eventId === ev.id).length;
+
+                const opsStats = [];
+                if (evTasks.length > 0) {
+                  opsStats.push(`Công việc: ${doneTasks}/${evTasks.length} hoàn thành`);
+                } else if (ckList.length > 0) {
+                  opsStats.push(`Hậu cần: ${ckDone}/${ckList.length} mục`);
+                } else {
+                  opsStats.push("Chưa phân công đầu việc");
+                }
+                if (tlCount > 0) opsStats.push(`Kịch bản: ${tlCount} mốc giờ`);
+                if (prCount > 0) opsStats.push(`Khách mời/BGK: ${prCount}`);
 
                 return `
                   <article
@@ -24443,7 +24501,7 @@ This typically indicates that your device does not have a healthy Internet conne
                     style="--layer-z:${idx + 2};"
                     ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}/overview" role="link" tabindex="0"`}
                   >
-                    <!-- Staggered Top Ear Tab: ONLY Status Dot + Date + Event Name! -->
+                    <!-- Staggered Top Ear Tab ("Cái lồi lên"): Status Dot + Date + Event Name -->
                     <div class="filing-ear-tab">
                       <span class="nav-dot ${stInfo.dotCls}" title="${esc(ev.status)}"></span>
                       <span class="filing-ear-date">${esc(earDate)}</span>
@@ -24451,13 +24509,22 @@ This typically indicates that your device does not have a healthy Internet conne
                       ${locked ? `<span class="ear-lock-ico" title="Đang khóa thành viên">${ICONS.lock}</span>` : ""}
                     </div>
 
-                    <!-- Clean Pulled-Up Folder Sheet: Date + Full Event Name + Open CTA Only! -->
+                    <!-- Hover-Only Folder Sheet: Essential Basic Info (Status, Type, Phase, Tasks/Timeline/Guests, Note — Zero Name/Date Repetition!) -->
                     <div class="filing-sheet-peek">
                       <div class="peek-left">
-                        <div class="peek-clean-row">
-                          <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                          <strong class="peek-clean-title">${esc(ev.name)}</strong>
+                        <div class="peek-meta-pills">
+                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status || "Sắp tới")}</span>
+                          ${ev.type ? `<span class="badge badge-neutral">${esc(ev.type)}</span>` : ""}
+                          ${ev.phase ? `<span class="peek-phase-chip">Giai đoạn: <strong>${esc(ev.phase)}</strong></span>` : ""}
                         </div>
+                        <div class="peek-ops-row">
+                          ${opsStats.map((s) => `<span class="peek-stat-item">${esc(s)}</span>`).join(`<span class="peek-stat-sep">·</span>`)}
+                        </div>
+                        ${
+                          ev.note
+                            ? `<div class="peek-note-line">Ghi chú: ${esc(ev.note)}</div>`
+                            : ""
+                        }
                       </div>
 
                       <div class="peek-right">
