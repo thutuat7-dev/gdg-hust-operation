@@ -109,11 +109,11 @@
 
   // 5 Functional 3D Props Placed Around the Studio Perimeter
   const PERIMETER_PROPS = [
-    { id: "vault", meshName: "prop_vault", label: "Két & TV", x: -1.4, z: -6.5, dot: "#2E9E62" },
-    { id: "roadmap", meshName: "prop_roadmap", label: "Lịch Sự Kiện", x: -8.5, z: -3.1, dot: "#E5A800" },
-    { id: "keeptrack", meshName: "prop_keeptrack", label: "Tủ KeepTrack", x: -8.5, z: 3.1, dot: "#2E9E62" },
-    { id: "kanban", meshName: "prop_kanban", label: "Bảng Việc", x: 3.8, z: -6.5, dot: "#E25548" },
-    { id: "pr_hub", meshName: "prop_pr_hub", label: "Họp & BGK", x: 7.4, z: 4.3, dot: "#3B82F6" },
+    { id: "vault", meshName: "prop_vault", label: "Két & TV", x: -1.4, z: -6.1, dot: "#2E9E62" },
+    { id: "roadmap", meshName: "prop_roadmap", label: "Lịch Sự Kiện", x: -7.6, z: -2.9, dot: "#E5A800" },
+    { id: "keeptrack", meshName: "prop_keeptrack", label: "Tủ KeepTrack", x: -7.8, z: 3.1, dot: "#2E9E62" },
+    { id: "kanban", meshName: "prop_kanban", label: "Bảng Việc", x: 3.8, z: -6.1, dot: "#E25548" },
+    { id: "pr_hub", meshName: "prop_pr_hub", label: "Họp & BGK", x: 6.5, z: 4.2, dot: "#3B82F6" },
   ];
 
   // Runtime State
@@ -311,10 +311,15 @@
     const mats = [];
     rootObj.traverse((child) => {
       if (child.isMesh && child.material) {
-        child.castShadow = child.userData.noCastShadow ? false : true;
-        child.receiveShadow = true;
+        const isShadowDecal = Boolean(child.userData.noCastShadow);
+        child.castShadow = !isShadowDecal;
+        child.receiveShadow = !isShadowDecal;
         child.material = child.material.clone();
-        child.userData.origRoughness = child.material.roughness;
+        child.material.userData = {
+          origTransparent: Boolean(child.material.transparent),
+          origDepthWrite: child.material.depthWrite !== false,
+          origOpacity: child.material.opacity != null ? child.material.opacity : 1,
+        };
         mats.push(child.material);
       }
     });
@@ -878,9 +883,6 @@
           </div>
 
           <div class="fg-header-actions">
-            <button type="button" id="fg-btn-overview" class="fg-glass-btn hidden">
-              ← Về toàn cảnh Office
-            </button>
             <button type="button" id="fg-btn-my-desk" class="fg-glass-btn fg-btn-accent">
               Bàn của tôi (${esc(myRecord.code)})
             </button>
@@ -917,7 +919,6 @@
     const tooltipEl = document.getElementById("fg-hover-tooltip");
     const focusPanelEl = document.getElementById("fg-focus-panel");
     const bottomDockEl = document.getElementById("fg-bottom-dock");
-    const btnOverview = document.getElementById("fg-btn-overview");
     const btnMyDesk = document.getElementById("fg-btn-my-desk");
     const subStatsEl = document.getElementById("fg-sub-stats");
     const cameraHintEl = document.getElementById("fg-camera-hint");
@@ -969,10 +970,10 @@
     rimLight.position.set(-14, 11, -12);
     scene.add(rimLight);
 
-    // Orthographic Isometric Camera
-    const BASE_FRUSTUM = 12.6;
+    // Orthographic Isometric Camera (generous framing for all 4 islands + 5 perimeter props!)
+    const BASE_FRUSTUM = 15.2;
     const OVERVIEW_POS = new THREE.Vector3(17.5, 16.2, 17.5);
-    const OVERVIEW_TARGET = new THREE.Vector3(-0.3, 0.35, 0.2);
+    const OVERVIEW_TARGET = new THREE.Vector3(-0.4, 0.35, 0.1);
 
     const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, -30, 90);
     camera.position.copy(OVERVIEW_POS);
@@ -1173,8 +1174,9 @@
         if (!pod || !pod.userData) return;
         const ud = pod.userData;
 
-        // 1. +Vào (Online) vs Rời (Offline)
+        // 1. +Vào (Online: seated character + glowing monitor) vs Rời (Offline: empty chair + closed laptop!)
         if (ud.charGroup) ud.charGroup.visible = rec.isOnline;
+        if (ud.activeWorkGroup) ud.activeWorkGroup.visible = rec.isOnline;
         if (ud.closedLaptop) ud.closedLaptop.visible = !rec.isOnline;
         if (ud.chairGroup) {
           ud.chairGroup.rotation.y = rec.isOnline ? 0 : 0.32;
@@ -1217,14 +1219,15 @@
         obj3D.visible = true;
         gsap.to(obj3D.position, { y: baseY, duration: dur, ease: "power2.out" });
         mats.forEach((m) => {
+          const meta = m.userData || { origTransparent: false, origDepthWrite: true, origOpacity: 1 };
           m.transparent = true;
           gsap.to(m, {
-            opacity: 1,
+            opacity: meta.origOpacity,
             duration: dur,
             ease: "power2.out",
             onComplete: () => {
-              m.transparent = false;
-              m.depthWrite = true;
+              m.transparent = meta.origTransparent;
+              m.depthWrite = meta.origDepthWrite;
               m.needsUpdate = true;
             },
           });
@@ -1274,7 +1277,6 @@
 
       runtime.activePropId = null;
       runtime.focusedDeskCode = code;
-      btnOverview.classList.remove("hidden");
       propPillsEl.classList.add("is-faded");
       cameraHintEl.textContent = "Chế độ Cận cảnh Bàn 3D · Nhấn Esc hoặc '← Về toàn cảnh Office' để quay lại";
 
@@ -1346,7 +1348,6 @@
     function returnToOverview() {
       runtime.focusedDeskCode = null;
       runtime.activePropId = null;
-      btnOverview.classList.add("hidden");
       propPillsEl.classList.remove("is-faded");
       focusPanelEl.classList.add("hidden");
       cameraHintEl.textContent = "Kéo nhẹ để xoay góc nhìn · Bấm vào bàn để phóng cận cảnh 3D";
@@ -1408,7 +1409,6 @@
       }
 
       runtime.activePropId = propId;
-      btnOverview.classList.remove("hidden");
 
       const propMeta = PERIMETER_PROPS.find((p) => p.id === propId);
       if (propMeta) {
@@ -1957,9 +1957,11 @@
       pills.forEach((btn) => {
         const meta = PERIMETER_PROPS.find((p) => p.id === btn.dataset.propId);
         if (!meta) return;
-        const pos = projectToStage(meta.x, 2.15, meta.z);
-        btn.style.left = `${pos.xPct.toFixed(2)}%`;
-        btn.style.top = `${pos.yPct.toFixed(2)}%`;
+        const pos = projectToStage(meta.x, 2.05, meta.z);
+        const cx = Math.max(8, Math.min(92, pos.xPct));
+        const cy = Math.max(9, Math.min(89, pos.yPct));
+        btn.style.left = `${cx.toFixed(2)}%`;
+        btn.style.top = `${cy.toFixed(2)}%`;
       });
     }
 
@@ -2105,7 +2107,6 @@
     });
 
     // Header & Keyboard Shortcuts
-    btnOverview.addEventListener("click", returnToOverview);
     btnMyDesk.addEventListener("click", () => focusAndIsolateDesk(myRecord.code, false));
 
     const onKeyDown = (e) => {
