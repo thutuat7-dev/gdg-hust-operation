@@ -233,7 +233,7 @@
       wall: "right",
       gx: 16.50,
       gy: 0.31,
-      z: 66,
+      z: 48,
       accent: "#FF5145",
       shortTag: "PR",
       label: "Công tắc đèn Khu PR & Sofa",
@@ -3881,27 +3881,76 @@
           g.fillStyle = DARK_VEIL;
           g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
         } else {
-          // Shade each individual switched-off zone seamlessly (wall slice + floor polygon)
+          // Composite all switched-off wall + floor polygons onto an opaque offscreen mask first
+          // so touching wall/floor faces NEVER double-multiply alpha!
+          if (!runtime.shadeCanvas) {
+            runtime.shadeCanvas = document.createElement("canvas");
+            runtime.shadeCanvas.width = LOGICAL_W;
+            runtime.shadeCanvas.height = LOGICAL_H;
+          }
+          const sg = runtime.shadeCanvas.getContext("2d");
+          sg.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+          sg.fillStyle = "#0C1326";
+
+          const fillPolyOnMask = (pts) => {
+            sg.beginPath();
+            pts.forEach((p, idx) => {
+              if (idx === 0) sg.moveTo(p.x, p.y);
+              else sg.lineTo(p.x, p.y);
+            });
+            sg.closePath();
+            sg.fill();
+          };
+          const maskLeftWall = (gy1, gy2, z1, z2) => {
+            fillPolyOnMask([
+              isoProject(0, gy1, z2),
+              isoProject(0, gy2, z2),
+              isoProject(0.30, gy2, z1),
+              isoProject(0.30, gy1, z1),
+            ]);
+          };
+          const maskRightWall = (gx1, gx2, z1, z2) => {
+            fillPolyOnMask([
+              isoProject(gx1, 0, z2),
+              isoProject(gx2, 0, z2),
+              isoProject(gx2, 0.30, z1),
+              isoProject(gx1, 0.30, z1),
+            ]);
+          };
+          const maskFloor = (gx, gy, gw, gh) => {
+            fillPolyOnMask([
+              isoProject(gx, gy, 0),
+              isoProject(gx + gw, gy, 0),
+              isoProject(gx + gw, gy + gh, 0),
+              isoProject(gx, gy + gh, 0),
+            ]);
+          };
+
           if (lights.inno) {
-            drawLeftWallQuad(0, 5.15, 0, 128, DARK_VEIL, null);
-            drawRightWallQuad(0, 8.95, 0, 128, DARK_VEIL, null);
-            drawIsoTilePoly(0, 0, 8.95, 5.15, DARK_VEIL, null, 0);
+            maskLeftWall(0, 5.15, 0, 128);
+            maskRightWall(0, 8.95, 0, 128);
+            maskFloor(0, 0, 8.95, 5.15);
           }
           if (lights.hr) {
-            drawLeftWallQuad(5.15, 13.55, 0, 128, DARK_VEIL, null);
-            drawLeftWallQuad(13.55, 13.95, 0, 92, DARK_VEIL, null);
-            drawLeftWallQuad(13.95, 14.25, 0, 54, DARK_VEIL, null);
-            drawIsoTilePoly(0, 5.15, 8.95, 9.10, DARK_VEIL, null, 0);
+            maskLeftWall(5.15, 13.55, 0, 128);
+            maskLeftWall(13.55, 13.95, 0, 92);
+            maskLeftWall(13.95, 14.25, 0, 54);
+            maskFloor(0, 5.15, 8.95, 9.10);
           }
           if (lights.event) {
-            drawRightWallQuad(8.95, 17.45, 0, 128, DARK_VEIL, null);
-            drawRightWallQuad(17.45, 17.90, 0, 96, DARK_VEIL, null);
-            drawRightWallQuad(17.90, 18.25, 0, 58, DARK_VEIL, null);
-            drawIsoTilePoly(8.95, 0, 9.30, 7.65, DARK_VEIL, null, 0);
+            maskRightWall(8.95, 17.45, 0, 128);
+            maskRightWall(17.45, 17.90, 0, 96);
+            maskRightWall(17.90, 18.25, 0, 58);
+            maskFloor(8.95, 0, 9.30, 7.65);
           }
           if (lights.pr) {
-            drawIsoTilePoly(8.95, 7.65, 9.30, 6.60, DARK_VEIL, null, 0);
+            maskFloor(8.95, 7.65, 9.30, 6.60);
           }
+
+          g.save();
+          g.globalAlpha = 0.54;
+          g.drawImage(runtime.shadeCanvas, 0, 0, LOGICAL_W, LOGICAL_H);
+          g.restore();
         }
 
         // Warm golden desk lamp & soft monitor screen glow ONLY inside zones whose lights are OFF!
