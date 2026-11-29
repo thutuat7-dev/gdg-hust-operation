@@ -1490,6 +1490,7 @@
     // Back-Row Organic Trees + Tall Back-Right Coconut Palm (behind house for natural occlusion!)
     const treeBounce = extState.treeBounceUntil > Date.now();
     drawOrganicCanopyTree(g, isoProject, 2.15, 2.55, 1.08, "emerald", tick, treeBounce);
+    drawOrganicCanopyTree(g, isoProject, 1.85, 5.65, 0.98, "white_bloom", tick, treeBounce);
     drawOrganicCanopyTree(g, isoProject, 14.55, 2.15, 1.02, "golden", tick, treeBounce);
     drawTallCoconutPalm(g, isoProject, 16.25, 3.35, 1.04, 1, tick, treeBounce);
 
@@ -1818,14 +1819,10 @@
       });
     });
 
-    // 6C. Tall Front-Left Tropical Coconut Palm Tree + Blooming Corner Tree!
+    // 6C. Tall Front-Left Tropical Coconut Palm Tree!
     extItems.push({
       depth: 1.95 + 11.65,
       draw: () => drawTallCoconutPalm(g, isoProject, 1.95, 11.65, 1.12, -1, tick, treeBounce),
-    });
-    extItems.push({
-      depth: 1.85 + 6.85,
-      draw: () => drawOrganicCanopyTree(g, isoProject, 1.85, 6.85, 0.95, "white_bloom", tick, treeBounce),
     });
 
     // 6D. Cozy Wooden Doghouse + Tether Post + Red Food Bowl + Animated Club Puppy!
