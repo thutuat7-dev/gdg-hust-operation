@@ -168,22 +168,22 @@
   ];
 
   const WALL_STATIONS = [
-    { id: "vault", title: "KÉT ADMIN", gx: 1.4, gy: 1.1, standGx: 2.1, standGy: 1.7 },
-    { id: "roadmap", title: "LỊCH SỰ KIỆN", gx: 0.4, gy: 4.2, standGx: 1.5, standGy: 4.4 },
-    { id: "keeptrack", title: "TỦ KEEPTRACK", gx: 0.7, gy: 6.8, standGx: 1.75, standGy: 7.0 },
-    { id: "printer_hub", title: "TRẠM IN ẤN & KHO TÀI LIỆU DRIVE CLB · BẤM MỞ KHO FILE", gx: 7.85, gy: 7.55, standGx: 7.85, standGy: 8.55 },
-    { id: "kanban", title: "BẢNG VIỆC & THÔNG BÁO", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
-    { id: "water_cooler", title: "BÌNH UỐNG NƯỚC CLB · BẤM LẤY NƯỚC", gx: 15.85, gy: 0.65, standGx: 15.8, standGy: 1.65 },
-    { id: "tea_bar", title: "QUẦY TRÀ BÁNH CLB", gx: 17.25, gy: 1.25, standGx: 16.5, standGy: 2.0 },
-    { id: "cat_game", title: "SOFA GAME MÈO GDG · NGỒI CHƠI GAME", gx: 16.0, gy: 10.8, standGx: 15.58, standGy: 10.68 },
+    { id: "vault", title: "Két Admin", gx: 1.4, gy: 1.1, standGx: 2.1, standGy: 1.7 },
+    { id: "roadmap", title: "Lịch sự kiện", gx: 0.4, gy: 4.2, standGx: 1.5, standGy: 4.4 },
+    { id: "keeptrack", title: "Tủ KeepTrack", gx: 0.7, gy: 6.8, standGx: 1.75, standGy: 7.0 },
+    { id: "printer_hub", title: "Kho Drive", gx: 7.85, gy: 7.55, standGx: 7.85, standGy: 8.55 },
+    { id: "kanban", title: "Bảng ghim", gx: 13.3, gy: 0.4, standGx: 13.1, standGy: 1.6 },
+    { id: "water_cooler", title: "Bình nước", gx: 15.85, gy: 0.65, standGx: 15.8, standGy: 1.65 },
+    { id: "tea_bar", title: "Quầy trà bánh", gx: 17.25, gy: 1.25, standGx: 16.5, standGy: 2.0 },
+    { id: "cat_game", title: "Sofa Game Mèo", gx: 16.0, gy: 10.8, standGx: 15.58, standGy: 10.68 },
   ];
 
   const WALL_PLANTS = [
-    { id: "pl_l1", title: "CHẬU CÂY XANH · BẤM ĐỂ TƯỚI CÂY", gx: 0.62, gy: 2.05, standGx: 1.45, standGy: 2.25, flowerCol: "#FF5145" },
-    { id: "pl_l2", title: "CHẬU CÂY MONSTERA · BẤM ĐỂ TƯỚI CÂY", gx: 0.62, gy: 7.95, standGx: 1.5, standGy: 8.05, flowerCol: "#FFBB00" },
-    { id: "pl_l3", title: "CHẬU CÂY & BÌNH TƯỚI · BẤM ĐỂ TƯỚI CÂY", gx: 0.68, gy: 13.45, standGx: 1.6, standGy: 13.2, flowerCol: "#428EFF", hasCan: true },
-    { id: "pl_r1", title: "CHẬU CÂY BÁCH KHOA · BẤM ĐỂ TƯỚI CÂY", gx: 2.75, gy: 0.62, standGx: 2.85, standGy: 1.45, flowerCol: "#FFBB00" },
-    { id: "pl_r2", title: "CHẬU CÂY CỬA SỔ · BẤM ĐỂ TƯỚI CÂY", gx: 10.65, gy: 0.62, standGx: 10.65, standGy: 1.5, flowerCol: "#FF5145" },
+    { id: "pl_l1", title: "Tưới cây", gx: 0.62, gy: 2.05, standGx: 1.45, standGy: 2.25, flowerCol: "#FF5145" },
+    { id: "pl_l2", title: "Tưới cây", gx: 0.62, gy: 7.95, standGx: 1.5, standGy: 8.05, flowerCol: "#FFBB00" },
+    { id: "pl_l3", title: "Tưới cây", gx: 0.68, gy: 13.45, standGx: 1.6, standGy: 13.2, flowerCol: "#428EFF", hasCan: true },
+    { id: "pl_r1", title: "Tưới cây", gx: 2.75, gy: 0.62, standGx: 2.85, standGy: 1.45, flowerCol: "#FFBB00" },
+    { id: "pl_r2", title: "Tưới cây", gx: 10.65, gy: 0.62, standGx: 10.65, standGy: 1.5, flowerCol: "#FF5145" },
   ];
 
   // 5 Wall-Mounted Light Switches (Synced live across ALL machines via Firestore `meta` slice!)
@@ -253,6 +253,17 @@
     wateredPlants: {}, // { plantId: boolean }
     waterSpray: null, // { gx, gy, expiresAt }
     coolerBubbleUntil: 0,
+    exteriorMode: true,
+    selectedComicId: "comic-1",
+    extState: {
+      doorOpeningUntil: 0,
+      logoGlowUntil: 0,
+      umbrellaSpinUntil: 0,
+      treeBounceUntil: 0,
+      gardenLampManual: null,
+    },
+    trashTossUntil: 0,
+    coatBounceUntil: 0,
     meAtOwnDesk: true,
     meGx: 3.3,
     meGy: 4.6,
@@ -260,7 +271,7 @@
     colleagueWaveCode: null,
     dockTarget: null, // { code } | null (null = Room Mode "Cả phòng")
     assignOpenForCode: null,
-    activeOverlay: null, // 'calendar' | 'note' | 'cat_game' | null
+    activeOverlay: null, // 'calendar' | 'note' | 'cat_game' | 'bookshelf' | null
     calYear: 2026,
     calMonth: 11, // Dec 2026
     hiScore: 0,
@@ -688,12 +699,28 @@
 
     if (window.GDG_FEATURES) {
       window.GDG_FEATURES.ensureOfficeLights(state);
+      if (window.GDG_FEATURES.ensureOfficeEnv) {
+        window.GDG_FEATURES.ensureOfficeEnv(state);
+      }
       window.GDG_FEATURES.purgeExpiredDailyChat(state, () => ctx.saveState());
+    }
+
+    function syncDockVisibilityForMode() {
+      if (runtime.exteriorMode) {
+        if (miniDock) miniDock.classList.add("hidden");
+        if (chatBacklogEl) chatBacklogEl.classList.add("hidden");
+        if (adminDockEl) adminDockEl.classList.add("hidden");
+      } else {
+        if (miniDock) miniDock.classList.remove("hidden");
+        if (adminDockEl) adminDockEl.classList.remove("hidden");
+        renderChatBacklogPanel();
+        renderBottomDock({ force: true });
+      }
     }
 
     function renderChatBacklogPanel() {
       if (!chatBacklogEl) return;
-      if (!runtime.chatLogOpen) {
+      if (runtime.exteriorMode || !runtime.chatLogOpen) {
         chatBacklogEl.classList.add("hidden");
         return;
       }
@@ -1016,6 +1043,16 @@
     }
 
     function hitTestCanvas(sx, sy) {
+      if (runtime.exteriorMode && window.GDG_OFFICE_WORLD) {
+        return window.GDG_OFFICE_WORLD.hitTestExteriorClubhouse(sx, sy, isoProject);
+      }
+
+      // Exact wall-plane coordinates from screen `(sx, sy)`
+      const leftWallGy = 0.30 - (sx - ORIGIN_X) / TILE_W;
+      const leftWallZ = ORIGIN_Y + (0.30 + leftWallGy) * TILE_H - sy;
+      const rightWallGx = 0.30 + (sx - ORIGIN_X) / TILE_W;
+      const rightWallZ = ORIGIN_Y + (rightWallGx + 0.30) * TILE_H - sy;
+
       // 1. Hit-test ROAMING or SOFA-SEATED online colleagues first (anywhere on the floor/sofa + overhead name pill!)
       for (const rec of deskRecords) {
         if (rec.person.id === me.id || !rec.isOnline) continue;
@@ -1078,7 +1115,7 @@
         return { type: "gen6_table" };
       }
 
-      // 5B. Hit-test Wall-Mounted Light Switches BEFORE wall plants/stations so clicking a switch is effortless!
+      // 5B. Hit-test Wall-Mounted Light Switches BEFORE wall props/plants so clicking a switch is effortless!
       for (const sw of WALL_LIGHT_SWITCHES) {
         const pt = isoProject(sw.gx, sw.gy, sw.z);
         if (Math.hypot(sx - pt.x, sy - pt.y) <= 22) {
@@ -1086,11 +1123,52 @@
         }
       }
 
+      // 5C. Hit-test Interactive Wall Props (AC, Window & Curtains, Both Bookshelves, Clock, Sconces, Coat Rack, Exit Door, Trash Bin, Binder Cart)
+      if (leftWallGy >= 0.72 && leftWallGy <= 2.25 && leftWallZ >= 90 && leftWallZ <= 120) {
+        return { type: "aircon" };
+      }
+      if (leftWallGy >= 12.38 && leftWallGy <= 13.92 && leftWallZ >= 56 && leftWallZ <= 88) {
+        return { type: "bookshelf", standGx: 1.45, standGy: 12.85 };
+      }
+      if (rightWallGx >= 15.78 && rightWallGx <= 17.32 && rightWallZ >= 76 && rightWallZ <= 108) {
+        return { type: "bookshelf", standGx: 16.35, standGy: 1.55 };
+      }
+      if (rightWallGx >= 9.15 && rightWallGx <= 9.95 && rightWallZ >= 94 && rightWallZ <= 118) {
+        return { type: "wall_clock" };
+      }
+      if (
+        ((rightWallGx >= 3.20 && rightWallGx <= 3.76) || (rightWallGx >= 7.84 && rightWallGx <= 8.40)) &&
+        rightWallZ >= 98 &&
+        rightWallZ <= 118
+      ) {
+        return { type: "wall_sconce" };
+      }
+
+      const coatPt = isoProject(10.32, 0.65, 26);
+      if (Math.hypot(sx - coatPt.x, sy - coatPt.y) <= 20) {
+        return { type: "coat_rack" };
+      }
+      const trashPt = isoProject(17.55, 1.75, 12);
+      if (Math.hypot(sx - trashPt.x, sy - trashPt.y) <= 20) {
+        return { type: "trash_bin" };
+      }
+      const cartPt = isoProject(9.52, 4.65, 16);
+      if (Math.hypot(sx - cartPt.x, sy - cartPt.y) <= 26) {
+        return { type: "binder_cart" };
+      }
+
       for (const pl of WALL_PLANTS) {
         const pt = isoProject(pl.gx, pl.gy, 22);
         if (Math.hypot(sx - pt.x, sy - pt.y) < 32) {
           return { type: "plant", plant: pl };
         }
+      }
+
+      if (leftWallGy >= 8.08 && leftWallGy <= 12.35 && leftWallZ >= 14 && leftWallZ <= 115) {
+        return { type: "window_curtain" };
+      }
+      if (rightWallGx >= 8.82 && rightWallGx <= 10.24 && rightWallZ >= 0 && rightWallZ <= 90) {
+        return { type: "exit_door" };
       }
 
       for (const st of WALL_STATIONS) {
@@ -1548,6 +1626,18 @@
       if (mode === "calendar") renderClubReleaseCalendar();
       else if (mode === "note") renderClubPixelNote();
       else if (mode === "cat_game") renderCatChaseMiniGame();
+      else if (mode === "bookshelf" && window.GDG_OFFICE_WORLD) {
+        window.GDG_OFFICE_WORLD.renderClubBookshelfOverlay({
+          boardOverlay,
+          esc,
+          selectedId: runtime.selectedComicId,
+          onSelectBook: (bookId) => {
+            runtime.selectedComicId = bookId;
+            openOverlay("bookshelf");
+          },
+          onClose: closeOverlay,
+        });
+      }
     }
     if (window.GDG_OFFICE) {
       window.GDG_OFFICE.openCorkboard = () => openOverlay("note");
@@ -2579,15 +2669,43 @@
       hoverTag.style.left = `${ev.clientX - rect.left}px`;
       hoverTag.style.top = `${ev.clientY - rect.top - 10}px`;
 
-      if (hit.type === "person" || hit.type === "desk") {
+      if (hit.type === "ext_front_door") {
+        hoverTag.innerHTML = `<strong>Mở cửa vào nhà</strong>`;
+      } else if (hit.type === "ext_roof_logo") {
+        hoverTag.innerHTML = `<strong>Logo GDG-HUST</strong>`;
+      } else if (hit.type === "ext_umbrella") {
+        hoverTag.innerHTML = `<strong>Ô sân vườn</strong>`;
+      } else if (hit.type === "ext_lamp") {
+        hoverTag.innerHTML = `<strong>Đèn sân vườn</strong>`;
+      } else if (hit.type === "ext_tree") {
+        hoverTag.innerHTML = `<strong>Cây sân vườn</strong>`;
+      } else if (hit.type === "window_curtain") {
+        hoverTag.innerHTML = `<strong>Đóng / Mở rèm</strong>`;
+      } else if (hit.type === "aircon") {
+        hoverTag.innerHTML = `<strong>Điều hoà</strong>`;
+      } else if (hit.type === "bookshelf") {
+        hoverTag.innerHTML = `<strong>Kệ sách CLB</strong>`;
+      } else if (hit.type === "wall_clock") {
+        hoverTag.innerHTML = `<strong>Đổi buổi bầu trời</strong>`;
+      } else if (hit.type === "exit_door") {
+        hoverTag.innerHTML = `<strong>Ra sân vườn</strong>`;
+      } else if (hit.type === "wall_sconce") {
+        hoverTag.innerHTML = `<strong>Đèn tường</strong>`;
+      } else if (hit.type === "coat_rack") {
+        hoverTag.innerHTML = `<strong>Cây treo đồ</strong>`;
+      } else if (hit.type === "trash_bin") {
+        hoverTag.innerHTML = `<strong>Sọt rác</strong>`;
+      } else if (hit.type === "binder_cart") {
+        hoverTag.innerHTML = `<strong>Hồ sơ sự kiện</strong>`;
+      } else if (hit.type === "person" || hit.type === "desk") {
         const r = hit.rec;
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)})`;
       } else if (hit.type === "self_roamer") {
-        hoverTag.innerHTML = `<strong>${esc(shortNameOf(me))}</strong> (Ghi chú của tôi)`;
+        hoverTag.innerHTML = `<strong>${esc(shortNameOf(me))}</strong>`;
       } else if (hit.type === "plant") {
         hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
-        hoverTag.innerHTML = `<strong>Bàn họp dài Gen 6</strong>`;
+        hoverTag.innerHTML = `<strong>Bàn dài Gen 6</strong>`;
       } else if (hit.type === "station") {
         hoverTag.innerHTML = `<strong>${esc(hit.station.title)}</strong>`;
       }
@@ -2595,12 +2713,53 @@
 
     canvas.addEventListener("pointerleave", () => hoverTag.classList.add("hidden"));
 
+    function broadcastEnvSync() {
+      if (presenceBus) {
+        try {
+          presenceBus.postMessage({
+            type: "env_sync",
+            officeEnv: state.adminLinks && state.adminLinks.officeEnv,
+          });
+        } catch (_e) {}
+      }
+    }
+
     canvas.addEventListener("click", (ev) => {
       const rect = canvas.getBoundingClientRect();
       const sx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
       const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
       if (!hit) return;
+
+      // Exterior 3D Clubhouse & Garden Interactions
+      if (runtime.exteriorMode) {
+        if (hit.type === "ext_front_door") {
+          runtime.extState.doorOpeningUntil = Date.now() + 420;
+          hoverTag.classList.add("hidden");
+          setTimeout(() => {
+            runtime.exteriorMode = false;
+            syncDockVisibilityForMode();
+          }, 360);
+        } else if (hit.type === "ext_roof_logo") {
+          runtime.extState.logoGlowUntil = Date.now() + 1400;
+        } else if (hit.type === "ext_umbrella") {
+          runtime.extState.umbrellaSpinUntil = Date.now() + 1600;
+        } else if (hit.type === "ext_lamp") {
+          const skyNow =
+            window.GDG_FEATURES && window.GDG_FEATURES.getEffectiveSkyPhase
+              ? window.GDG_FEATURES.getEffectiveSkyPhase(state)
+              : "noon";
+          const curLit =
+            runtime.extState.gardenLampManual !== null
+              ? runtime.extState.gardenLampManual
+              : skyNow === "night" || skyNow === "afternoon";
+          runtime.extState.gardenLampManual = !curLit;
+        } else if (hit.type === "ext_tree") {
+          runtime.extState.treeBounceUntil = Date.now() + 1200;
+        }
+        return;
+      }
+
       if (hit.type === "light_switch") {
         if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeLightZone) {
           window.GDG_FEATURES.toggleOfficeLightZone(state, hit.sw.id, () => ctx.saveState());
@@ -2613,6 +2772,93 @@
             } catch (_e) {}
           }
         }
+        return;
+      }
+      if (hit.type === "window_curtain") {
+        if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeCurtains) {
+          const closed = window.GDG_FEATURES.toggleOfficeCurtains(state, () => ctx.saveState());
+          broadcastEnvSync();
+          const anc = getMySpeechAnchor();
+          pushSpeechBubble(
+            anc.gx,
+            anc.gy,
+            anc.z,
+            shortNameOf(me),
+            closed ? "Kéo rèm che nắng rồi nha!" : "Mở rèm đón gió trời!"
+          );
+        }
+        return;
+      }
+      if (hit.type === "aircon") {
+        if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeAc) {
+          const on = window.GDG_FEATURES.toggleOfficeAc(state, () => ctx.saveState());
+          broadcastEnvSync();
+          const anc = getMySpeechAnchor();
+          pushSpeechBubble(
+            anc.gx,
+            anc.gy,
+            anc.z,
+            shortNameOf(me),
+            on ? "Bật điều hoà mát lạnh 24°C!" : "Đã tắt điều hoà!"
+          );
+        }
+        return;
+      }
+      if (hit.type === "bookshelf") {
+        walkCharacterTo(hit.standGx || 1.45, hit.standGy || 12.85, null);
+        openOverlay("bookshelf");
+        return;
+      }
+      if (hit.type === "wall_clock") {
+        if (window.GDG_FEATURES && window.GDG_FEATURES.cycleOfficeSkyMode) {
+          const nextMode = window.GDG_FEATURES.cycleOfficeSkyMode(state, () => ctx.saveState());
+          broadcastEnvSync();
+          const modeLabels = {
+            auto: "Bầu trời: Theo giờ thực",
+            morning: "Bầu trời: Sáng nắng chói",
+            noon: "Bầu trời: Trưa mát mẻ",
+            afternoon: "Bầu trời: Chiều mưa rơi",
+            night: "Bầu trời: Tối đầy sao",
+          };
+          const anc = getMySpeechAnchor();
+          pushSpeechBubble(anc.gx, anc.gy, anc.z, shortNameOf(me), modeLabels[nextMode] || modeLabels.auto);
+        }
+        return;
+      }
+      if (hit.type === "exit_door") {
+        hoverTag.classList.add("hidden");
+        runtime.exteriorMode = true;
+        syncDockVisibilityForMode();
+        return;
+      }
+      if (hit.type === "wall_sconce") {
+        if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeLightZone) {
+          window.GDG_FEATURES.toggleOfficeLightZone(state, "inno", () => ctx.saveState());
+          if (presenceBus) {
+            try {
+              presenceBus.postMessage({
+                type: "lights_sync",
+                officeLights: state.adminLinks && state.adminLinks.officeLights,
+              });
+            } catch (_e) {}
+          }
+        }
+        return;
+      }
+      if (hit.type === "coat_rack") {
+        runtime.coatBounceUntil = Date.now() + 750;
+        const anc = getMySpeechAnchor();
+        pushSpeechBubble(anc.gx, anc.gy, anc.z, shortNameOf(me), "Cây treo đồ lắc lư vui ghê!");
+        return;
+      }
+      if (hit.type === "trash_bin") {
+        runtime.trashTossUntil = Date.now() + 720;
+        const anc = getMySpeechAnchor();
+        pushSpeechBubble(anc.gx, anc.gy, anc.z, shortNameOf(me), "Ném giấy nháp 3 điểm trúng sọt!");
+        return;
+      }
+      if (hit.type === "binder_cart") {
+        window.location.hash = "#events";
         return;
       }
       if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
@@ -2682,6 +2928,11 @@
         if (d && d.type === "lights_sync" && d.officeLights) {
           if (!state.adminLinks || typeof state.adminLinks !== "object") state.adminLinks = {};
           state.adminLinks.officeLights = d.officeLights;
+          return;
+        }
+        if (d && d.type === "env_sync" && d.officeEnv) {
+          if (!state.adminLinks || typeof state.adminLinks !== "object") state.adminLinks = {};
+          state.adminLinks.officeEnv = d.officeEnv;
           return;
         }
         if (d && d.type === "chat_signal" && d.fromId && d.fromId !== me.id) {
@@ -3278,6 +3529,39 @@
       g.imageSmoothingEnabled = true;
       g.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
+      const env =
+        window.GDG_FEATURES && window.GDG_FEATURES.ensureOfficeEnv
+          ? window.GDG_FEATURES.ensureOfficeEnv(state)
+          : { curtainsClosed: false, acOn: false, skyMode: "auto" };
+      const skyPhase =
+        window.GDG_FEATURES && window.GDG_FEATURES.getEffectiveSkyPhase
+          ? window.GDG_FEATURES.getEffectiveSkyPhase(state)
+          : "noon";
+      const lightsEarly =
+        window.GDG_FEATURES && window.GDG_FEATURES.ensureOfficeLights
+          ? window.GDG_FEATURES.ensureOfficeLights(state)
+          : { inno: false, event: false, hr: false, pr: false };
+      const allInteriorOff = Boolean(lightsEarly.inno && lightsEarly.event && lightsEarly.hr && lightsEarly.pr);
+
+      if (runtime.exteriorMode && window.GDG_OFFICE_WORLD) {
+        window.GDG_OFFICE_WORLD.renderExteriorClubhouseScene({
+          g,
+          tick,
+          skyPhase,
+          allInteriorOff,
+          extState: runtime.extState,
+          isoProject,
+          drawIsoBox,
+          drawIsoTilePoly,
+          LOGICAL_W,
+          LOGICAL_H,
+          TILE_W,
+          TILE_H,
+          DARK_EDGE,
+        });
+        return;
+      }
+
       // 1. Thick Architectural Floor Slab & Subtle Studio Parquet Tile Grid
       drawIsoBox(0, 0, 18.25, 14.25, -10, 10, "#F5EFE3", "#DDD0B8", "#C8B79B", DARK_EDGE);
       for (let ix = 0; ix < 18; ix++) {
@@ -3306,14 +3590,17 @@
       drawRightWallQuad(0.30, 17.45, 0, 8, "#CCA76D", DARK_EDGE, 0.9);
 
       // 3A. LEFT WALL DETAILS:
-      // (i) Wall-Mounted Split Air Conditioner Unit (`gy = 0.75..2.15`, Reference Image 1!)
-      drawIsoBox(0.30, 0.82, 0.36, 1.32, 98, 17, "#FFFFFF", "#F1F5F9", "#E2E8F0", DARK_EDGE);
-      drawIsoBox(0.34, 0.88, 0.30, 1.20, 99, 3, "#CBD5E1", "#94A3B8", "#64748B", null);
-      const acLed = isoProject(0.66, 1.96, 106);
-      g.fillStyle = "#22C55E";
-      g.beginPath();
-      g.arc(acLed.x, acLed.y, 1.8, 0, Math.PI * 2);
-      g.fill();
+      // (i) Interactive Wall-Mounted Split Air Conditioner Unit (`gy = 0.75..2.15`, cool airflow when ON!)
+      if (window.GDG_OFFICE_WORLD) {
+        window.GDG_OFFICE_WORLD.renderInteractiveAcUnit({
+          g,
+          tick,
+          acOn: Boolean(env.acOn),
+          isoProject,
+          drawIsoBox,
+          DARK_EDGE,
+        });
+      }
 
       // (ii) Framed `LỊCH SỰ KIỆN` Release Schedule Board (`gy = 2.65..5.55`)
       drawLeftWallQuad(2.65, 5.55, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
@@ -3361,41 +3648,22 @@
         g.stroke();
       });
 
-      // (iv) Panoramic Framed Window with Pleated Taupe Curtains & HUST Skyline (`gy = 8.25..12.30`, Reference Image 2!)
-      // Warm daylight sunbeam cast gently onto the floor in front of window
-      drawIsoTilePoly(0.34, 8.45, 2.55, 3.65, "rgba(255, 244, 206, 0.34)", null);
-      // Recessed Dark-Slate Aluminum Window Frame + Sky Daylight Glass
-      drawLeftWallQuad(8.35, 12.20, 28, 110, "#334155", DARK_EDGE, 1.5);
-      drawLeftWallQuad(8.50, 12.05, 33, 105, "#E0F2FE", "#475569", 1.0);
-      drawLeftWallQuad(8.50, 12.05, 33, 58, "#F0F9FF", null);
-      // HUST B1 & C7 Campus Buildings + Pixel Cloud visible outside the window!
-      drawOnLeftWall(10.28, 66, () => {
-        if (imgBank.cloud1 && imgBank.cloud1.complete && imgBank.cloud1.naturalWidth) {
-          g.imageSmoothingEnabled = false;
-          g.drawImage(imgBank.cloud1, -44, -30, 38, 15);
-        }
-        if (imgBank.b1 && imgBank.b1.complete && imgBank.b1.naturalWidth) {
-          g.imageSmoothingEnabled = false;
-          g.drawImage(imgBank.b1, -48, -4, 42, 28);
-        }
-        if (imgBank.c7 && imgBank.c7.complete && imgBank.c7.naturalWidth) {
-          g.imageSmoothingEnabled = false;
-          g.drawImage(imgBank.c7, 6, -8, 46, 32);
-        }
-        g.imageSmoothingEnabled = true;
-      });
-      // Architectural Window Mullions (Vertical + Transom Bars) & Stone Sill
-      drawLeftWallQuad(9.65, 9.73, 33, 105, "#334155", null);
-      drawLeftWallQuad(10.85, 10.93, 33, 105, "#334155", null);
-      drawLeftWallQuad(8.50, 12.05, 84, 87, "#334155", null);
-      drawIsoBox(0.30, 8.28, 0.18, 4.00, 25, 3.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
-      // Curtain Rod + Pleated Warm-Taupe Floor-Length Curtains on Left & Right Edges (Image 2!)
-      drawIsoBox(0.32, 8.08, 0.10, 4.40, 111, 2.5, "#64748B", "#475569", "#334155", DARK_EDGE);
-      [0, 0.18, 0.36].forEach((off, pIdx) => {
-        const cTop = pIdx % 2 === 0 ? "#A89F91" : "#968C7E";
-        drawIsoBox(0.32, 8.15 + off, 0.18, 0.17, 14, 97, cTop, "#8C8275", "#786E62", DARK_EDGE);
-        drawIsoBox(0.32, 11.82 + off, 0.18, 0.17, 14, 97, cTop, "#8C8275", "#786E62", DARK_EDGE);
-      });
+      // (iv) Dynamic Real-Time Panoramic Window (Sunbeams / Cool Breeze / Rain / Stars) + Interactive Open/Closed Curtains!
+      if (window.GDG_OFFICE_WORLD) {
+        window.GDG_OFFICE_WORLD.renderInteriorWindowAndSky({
+          g,
+          tick,
+          skyPhase,
+          curtainsClosed: Boolean(env.curtainsClosed),
+          imgBank,
+          isoProject,
+          drawIsoBox,
+          drawIsoTilePoly,
+          drawLeftWallQuad,
+          drawOnLeftWall,
+          DARK_EDGE,
+        });
+      }
 
       drawPixelBookshelfOnLeftWall(12.45, 62);
 
@@ -3502,14 +3770,15 @@
       // 5. Depth-Sorted Render of Architectural Furniture, Conjoined Cubicle Partitions, Desks & Characters!
       const renderables = [];
 
-      // 5A-0. Green Cactus / Coat Rack beside Office Doorway (`gx: 10.32, gy: 0.65`, Reference Image 1!)
+      // 5A-0. Green Cactus / Coat Rack beside Office Doorway (`gx: 10.32, gy: 0.65`, bounces when clicked!)
       renderables.push({
         depth: 10.32 + 0.65,
         draw: () => {
-          drawIsoBox(10.16, 0.50, 0.34, 0.34, 0, 3, "#65A30D", "#4D7C0F", "#3F6212", DARK_EDGE);
-          drawIsoBox(10.27, 0.61, 0.12, 0.12, 3, 46, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
-          drawIsoBox(10.12, 0.61, 0.16, 0.10, 26, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
-          drawIsoBox(10.38, 0.61, 0.16, 0.10, 34, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+          const hop = Date.now() < runtime.coatBounceUntil ? Math.abs(Math.sin(tick * 0.35)) * 6 : 0;
+          drawIsoBox(10.16, 0.50, 0.34, 0.34, hop, 3, "#65A30D", "#4D7C0F", "#3F6212", DARK_EDGE);
+          drawIsoBox(10.27, 0.61, 0.12, 0.12, 3 + hop, 46, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+          drawIsoBox(10.12, 0.61, 0.16, 0.10, 26 + hop, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
+          drawIsoBox(10.38, 0.61, 0.16, 0.10, 34 + hop, 8, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
         },
       });
 
@@ -3556,7 +3825,7 @@
         },
       });
 
-      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`gx: 17.1, gy: 1.0`)
+      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`gx: 17.1, gy: 1.0`, 3-point paper toss when clicked!)
       renderables.push({
         depth: 17.2 + 1.2,
         draw: () => {
@@ -3565,6 +3834,18 @@
           drawIsoBox(17.42, 0.76, 0.20, 0.20, 22, 7, "#86EFAC", "#3EBC5C", "#168039", DARK_EDGE);
           const trPt = isoProject(17.55, 1.75, 0);
           drawSpriteCrisp(imgBank.trash, trPt.x - 11, trPt.y - 24, 22, 26);
+          if (Date.now() < runtime.trashTossUntil) {
+            const p = 1 - (runtime.trashTossUntil - Date.now()) / 720;
+            const bx = trPt.x - 52 * (1 - p);
+            const by = trPt.y - 16 - Math.sin(p * Math.PI) * 44;
+            g.fillStyle = "#FFFFFF";
+            g.strokeStyle = DARK_EDGE;
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.arc(bx, by, 4.5, 0, Math.PI * 2);
+            g.fill();
+            g.stroke();
+          }
         },
       });
 
@@ -4068,6 +4349,7 @@
     syncAdminDock();
     renderChatBacklogPanel();
     renderBottomDock({ force: true });
+    syncDockVisibilityForMode();
     if (runtime.activeOverlay) {
       openOverlay(runtime.activeOverlay);
     }

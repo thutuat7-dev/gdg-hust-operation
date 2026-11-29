@@ -91,6 +91,70 @@
     return turnedOff;
   }
 
+  // ---------- 2B. Cloud-Synced Office Environment (Curtains, Air Conditioner & Real-Time Sky) ----------
+  const SKY_MODES = ["auto", "morning", "noon", "afternoon", "night"];
+
+  function ensureOfficeEnv(state) {
+    if (!state) return { curtainsClosed: false, acOn: false, skyMode: "auto" };
+    if (!state.adminLinks || typeof state.adminLinks !== "object") {
+      state.adminLinks = {};
+    }
+    if (!state.adminLinks.officeEnv || typeof state.adminLinks.officeEnv !== "object") {
+      state.adminLinks.officeEnv = { curtainsClosed: false, acOn: false, skyMode: "auto" };
+    }
+    const env = state.adminLinks.officeEnv;
+    env.curtainsClosed = Boolean(env.curtainsClosed);
+    env.acOn = Boolean(env.acOn);
+    if (!SKY_MODES.includes(env.skyMode)) env.skyMode = "auto";
+    return env;
+  }
+
+  function getVietnamHour() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        hour: "2-digit",
+        hour12: false,
+      }).format(new Date());
+      const h = parseInt(parts, 10);
+      return Number.isFinite(h) ? h : new Date().getHours();
+    } catch (_e) {
+      return new Date().getHours();
+    }
+  }
+
+  function getEffectiveSkyPhase(state) {
+    const env = ensureOfficeEnv(state);
+    if (env.skyMode && env.skyMode !== "auto") return env.skyMode;
+    const h = getVietnamHour();
+    if (h >= 6 && h < 11) return "morning"; // Sáng nắng chói chang chiếu vào phòng
+    if (h >= 11 && h < 15) return "noon";   // Trưa dịu mát mẻ
+    if (h >= 15 && h < 18) return "afternoon"; // Chiều trời mưa
+    return "night"; // Tối & đêm trời đầy sao
+  }
+
+  function toggleOfficeCurtains(state, saveFn) {
+    const env = ensureOfficeEnv(state);
+    env.curtainsClosed = !env.curtainsClosed;
+    if (typeof saveFn === "function") saveFn();
+    return env.curtainsClosed;
+  }
+
+  function toggleOfficeAc(state, saveFn) {
+    const env = ensureOfficeEnv(state);
+    env.acOn = !env.acOn;
+    if (typeof saveFn === "function") saveFn();
+    return env.acOn;
+  }
+
+  function cycleOfficeSkyMode(state, saveFn) {
+    const env = ensureOfficeEnv(state);
+    const idx = SKY_MODES.indexOf(env.skyMode || "auto");
+    env.skyMode = SKY_MODES[(idx + 1) % SKY_MODES.length];
+    if (typeof saveFn === "function") saveFn();
+    return env.skyMode;
+  }
+
   // ---------- 3. Today-Only Ephemeral Chat Backlog (Auto-Deletes Next Day) ----------
   function ensureChatBag(state) {
     if (!state) return [];
@@ -530,6 +594,11 @@
     isZoneLightOff,
     areAllOfficeLightsOff,
     toggleOfficeLightZone,
+    ensureOfficeEnv,
+    getEffectiveSkyPhase,
+    toggleOfficeCurtains,
+    toggleOfficeAc,
+    cycleOfficeSkyMode,
     purgeExpiredDailyChat,
     recordDailyChatMessage,
     getVisibleTodayChats,
