@@ -1724,6 +1724,12 @@
 /* ==========================================================================
    v41: Interactive Club Bookshelf & 4-Panel GDG-HUST Mini-Comic Reader
    ========================================================================== */
+#px-mini-dock.hidden,
+#px-admin-dock.hidden,
+#px-chat-backlog-panel.hidden {
+  display: none !important;
+}
+
 .cbs-modal-card {
   position: relative;
   z-index: 2;

@@ -48,7 +48,7 @@
           bg: "#F0FDF4",
           badge: "KẾT CỤC",
           artLeft: "assets/club/cat.png",
-          artRight: "assets/club/hooray.png",
+          artRight: "assets/club/blackHat.png",
           speaker: "Cả ban Operation",
           line: "Từ đó bảng Dự trù sự kiện nào cũng có thêm 1 dòng ngầm: 'Xúc xích hối lộ Hoàng Thượng Mèo CLB'!",
           caption: "Hoàng Thượng nằm phơi bụng ngủ ngon lành tới sáng.",
@@ -77,7 +77,7 @@
         {
           bg: "#EFF6FF",
           badge: "3 GIÂY SAU",
-          artLeft: "assets/club/arms_hello.png",
+          artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/b1-blue.png",
           speaker: "Thành viên mới vào web",
           line: "Ơ kìa sao góc trên tối thui thế này, hay Bách Khoa lại nhảy aptomat rồi?! Để em bấm bật lại hộ chị!",
@@ -86,8 +86,8 @@
         {
           bg: "#FEF2F2",
           badge: "10 GIÂY TIẾP",
-          artLeft: "assets/club/sandglass2.png",
-          artRight: "assets/club/arms_hooray.png",
+          artLeft: "assets/club/sandglass.png",
+          artRight: "assets/club/char_stand.png",
           speaker: "Cả phòng chat",
           line: "Tách... Tách... Tách... Ủa ai đang chơi nhạc DJ bằng công tắc tổng cạnh cửa ra vào đấy hả trời?!",
           caption: "5 công tắc đồng bộ thời gian thực biến thành sàn disco.",
@@ -95,7 +95,7 @@
         {
           bg: "#F0FDF4",
           badge: "HOÀ BÌNH",
-          artLeft: "assets/club/hooray.png",
+          artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/cat.png",
           speaker: "Tâm Thư",
           line: "Ai ngồi khu nào tự quản công tắc khu nấy nha! Ai bấm Điện Tổng lúc đang họp phạt trà sữa cả ban!",
@@ -143,7 +143,7 @@
         {
           bg: "#FEF2F2",
           badge: "00:00 TRÒN",
-          artLeft: "assets/club/hooray.png",
+          artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/disk.png",
           speaker: "Mảng HR",
           line: "117/117 — ĐẠT 100% LẦN ĐẦU TIÊN TRONG LỊCH SỬ HỌC KỲ! Xuất file CSV đóng khung treo tường thôi!!",
@@ -191,7 +191,7 @@
         {
           bg: "#FEF2F2",
           badge: "16:30 CHIỀU",
-          artLeft: "assets/club/hooray.png",
+          artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/c7-yellow.png",
           speaker: "Cả nhóm chạy việc",
           line: "Dán ngay link giấy duyệt vào Sổ GDG-HUST folder và kéo rèm ngắm mưa uống trà nóng ăn mừng thôi!",
@@ -231,7 +231,7 @@
           bg: "#EFF6FF",
           badge: "00:04 ĐÊM",
           artLeft: "assets/club/doc2.png",
-          artRight: "assets/club/sandglass2.png",
+          artRight: "assets/club/sandglass.png",
           speaker: "Hộp thư đến (Ting!)",
           line: "'Chào GDG-HUST, anh cũng đang code đêm ở công ty đây! Anh xác nhận tham gia làm BGK với các bạn nhé!'",
           caption: "Phản hồi thần tốc trong đúng 120 giây làm cả mảng đứng hình!",
@@ -239,7 +239,7 @@
         {
           bg: "#F0FDF4",
           badge: "00:05 ĐÊM",
-          artLeft: "assets/club/hooray.png",
+          artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/library-red.png",
           speaker: "Cả mảng PR",
           line: "Đổi ngay cột Trạng thái mời sang màu xanh 'Đã xác nhận' rồi nhảy điệu Hooray quanh phòng lúc nửa đêm!",
@@ -287,7 +287,7 @@
         {
           bg: "#FEF2F2",
           badge: "HAPPY ENDING",
-          artLeft: "assets/club/hooray.png",
+          artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/cat.png",
           speaker: "Toàn bộ Gen 6",
           line: "Chốt đơn hậu cần trong 1 nốt nhạc! Chiều nay sự kiện thành công rực rỡ, ví ai nấy vẫn ấm êm!",
@@ -1062,94 +1062,82 @@
     // Dark Slate Recessed Roof Deck Surface (`z = 119.2`, just like Nike Flagship Reference Image 2!)
     drawIsoTilePoly(3.82, 2.42, 9.16, 7.56, "#262C38", "#181C24", 119.2, 1.4);
 
-    // GIANT 3D EXTRUDED `< >` CLUB LOGO MARK ON ROOF (Exact 4 GDG Colors, ZERO Text on Roof!)
-    const logoHop = extState.logoGlowUntil > Date.now() ? Math.abs(Math.sin(tick * 0.28)) * 5 : 0;
-    const zLogo = 119.5 + logoHop;
-    const hLogo = 11.5;
+    // GIANT 3D EXTRUDED `< >` CLUB LOGO MARK ON ROOF (Exact `assets/mark.svg` 4-Color GDG Capsules, ZERO Text on Roof!)
+    const logoHop = extState.logoGlowUntil > Date.now() ? Math.abs(Math.sin(tick * 0.28)) * 6 : 0;
+    const roofCtr = isoProject(8.40, 6.20, 120);
+    const rCx = roofCtr.x;
+    const rCy = roofCtr.y - logoHop;
 
-    // Rooftop soft shadow under the 4 chevron arms
-    const shadowArms = [
-      [[7.85, 4.15], [8.35, 4.65], [6.25, 6.45], [5.55, 5.95]],
-      [[5.55, 5.95], [6.25, 5.95], [8.35, 7.75], [7.85, 8.25]],
-      [[8.95, 4.65], [9.45, 4.15], [11.25, 5.95], [10.55, 6.45]],
-      [[10.55, 5.95], [11.25, 6.45], [9.45, 8.25], [8.95, 7.75]],
-    ];
-    shadowArms.forEach((pts) => {
-      const sPts = pts.map(([gx, gy]) => isoProject(gx + 0.14, gy + 0.14, 119.4));
+    const drawExtrudedRoofCapsule = (x1, y1, x2, y2, topHex, sideHex, highlightHex) => {
+      const thick = 24;
+      const extrudeH = 11;
+      g.save();
+      g.lineCap = "round";
+
+      // 1. Soft cast shadow on dark slate roof deck
+      g.strokeStyle = "rgba(8, 10, 16, 0.56)";
+      g.lineWidth = thick + 4;
       g.beginPath();
-      sPts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
-      g.closePath();
-      g.fillStyle = "rgba(10, 12, 18, 0.38)";
-      g.fill();
-    });
+      g.moveTo(x1 + 4, y1 + 6);
+      g.lineTo(x2 + 4, y2 + 6);
+      g.stroke();
 
-    // Left `<` Upper Arm (Google Red `#EA4335`) & Lower Arm (Google Blue `#4285F4`)
-    drawExtrudedIsoPoly(
-      g,
-      isoProject,
-      [
-        [7.78, 4.12],
-        [8.36, 4.64],
-        [6.32, 6.32],
-        [5.64, 5.82],
-      ],
-      zLogo,
-      hLogo,
-      "#FF5A4E",
-      "#EA4335",
-      "#B91C1C",
-      DARK_EDGE
-    );
-    drawExtrudedIsoPoly(
-      g,
-      isoProject,
-      [
-        [5.64, 5.82],
-        [6.32, 5.82],
-        [8.36, 7.66],
-        [7.78, 8.22],
-      ],
-      zLogo,
-      hLogo,
-      "#60A5FA",
-      "#2563EB",
-      "#1D4ED8",
-      DARK_EDGE
-    );
+      // 2. Bottom dark rim outline on roof
+      g.strokeStyle = DARK_EDGE;
+      g.lineWidth = thick + 3;
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.stroke();
 
-    // Right `>` Upper Arm (Google Green `#34A853`) & Lower Arm (Google Yellow `#FBBC04`)
-    drawExtrudedIsoPoly(
-      g,
-      isoProject,
-      [
-        [8.94, 4.64],
-        [9.52, 4.12],
-        [11.22, 5.88],
-        [10.54, 6.38],
-      ],
-      zLogo,
-      hLogo,
-      "#4ADE80",
-      "#22C55E",
-      "#15803D",
-      DARK_EDGE
-    );
-    drawExtrudedIsoPoly(
-      g,
-      isoProject,
-      [
-        [10.54, 5.88],
-        [11.22, 6.38],
-        [9.52, 8.22],
-        [8.94, 7.66],
-      ],
-      zLogo,
-      hLogo,
-      "#FDE047",
-      "#FACC15",
-      "#CA8A04",
-      DARK_EDGE
-    );
+      // 3. Solid 3D vertical extruded side wall
+      for (let dz = 1; dz < extrudeH; dz++) {
+        g.strokeStyle = DARK_EDGE;
+        g.lineWidth = thick + 3;
+        g.beginPath();
+        g.moveTo(x1, y1 - dz);
+        g.lineTo(x2, y2 - dz);
+        g.stroke();
+
+        g.strokeStyle = sideHex;
+        g.lineWidth = thick;
+        g.beginPath();
+        g.moveTo(x1, y1 - dz);
+        g.lineTo(x2, y2 - dz);
+        g.stroke();
+      }
+
+      // 4. Sculpted glossy top face + crisp outline
+      g.strokeStyle = DARK_EDGE;
+      g.lineWidth = thick + 3;
+      g.beginPath();
+      g.moveTo(x1, y1 - extrudeH);
+      g.lineTo(x2, y2 - extrudeH);
+      g.stroke();
+
+      g.strokeStyle = topHex;
+      g.lineWidth = thick;
+      g.beginPath();
+      g.moveTo(x1, y1 - extrudeH);
+      g.lineTo(x2, y2 - extrudeH);
+      g.stroke();
+
+      g.strokeStyle = highlightHex;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(x1, y1 - extrudeH - 2);
+      g.lineTo(x2, y2 - extrudeH - 2);
+      g.stroke();
+      g.restore();
+    };
+
+    // Left `<` Bracket: Red Top Arm (`#EA4335`) + Blue Bottom Arm (`#4285F4`, overlapping left vertex cleanly!)
+    drawExtrudedRoofCapsule(rCx - 28, rCy - 36, rCx - 104, rCy, "#EA4335", "#B91C1C", "rgba(255,255,255,0.28)");
+    drawExtrudedRoofCapsule(rCx - 104, rCy, rCx - 28, rCy + 36, "#4285F4", "#1D4ED8", "rgba(255,255,255,0.28)");
+
+    // Right `>` Bracket: Green Top Arm (`#34A853`) + Yellow Bottom Arm (`#FBBC04`, overlapping right vertex cleanly!)
+    drawExtrudedRoofCapsule(rCx + 28, rCy - 36, rCx + 104, rCy, "#34A853", "#15803D", "rgba(255,255,255,0.28)");
+    drawExtrudedRoofCapsule(rCx + 104, rCy, rCx + 28, rCy + 36, "#FBBC04", "#B45309", "rgba(255,255,255,0.42)");
 
     // ========================================================================
     // 6. FOREGROUND GARDEN PROPS (Topiaries, Patio Umbrella, Bench, Lamp Post, Trees!)
@@ -1166,17 +1154,17 @@
     const shrubs = [
       { gx: 4.3, gy: 11.4, col: "#EA4335" },
       { gx: 5.5, gy: 11.4, col: "#FBBC04" },
-      { gx: 11.3, gy: 11.4, col: "#4285F4" },
-      { gx: 12.5, gy: 11.4, col: "#34A853" },
+      { gx: 11.3, gy: 11.2, col: "#4285F4" },
+      { gx: 12.5, gy: 11.2, col: "#34A853" },
     ];
     shrubs.forEach((sh) => {
       drawIsoBox(sh.gx - 0.38, sh.gy - 0.34, 0.76, 0.68, 0, 11, "#62C956", "#46AA3C", "#338A2A", DARK_EDGE);
       drawIsoBox(sh.gx - 0.12, sh.gy - 0.10, 0.20, 0.20, 11, 3.5, sh.col, sh.col, "#FFFFFF", DARK_EDGE);
     });
 
-    // Left Lawn Wooden Park Bench (`gx: 2.05, gy: 7.55`, Nike Image 2!)
-    drawIsoBox(1.75, 6.85, 0.62, 1.55, 0, 9, "#E6B87D", "#CE9B5E", "#B38247", DARK_EDGE);
-    drawIsoBox(1.72, 6.85, 0.12, 1.55, 9, 10, "#DFAD70", "#C59255", "#AA793E", DARK_EDGE);
+    // Front Lawn Wooden Park Bench (`gx: 4.55, gy: 12.45`, clean on front grass with zero wall overlap!)
+    drawIsoBox(4.25, 12.25, 1.55, 0.62, 0, 8.5, "#E6B87D", "#CE9B5E", "#B38247", DARK_EDGE);
+    drawIsoBox(4.25, 12.22, 1.55, 0.12, 8.5, 9.5, "#DFAD70", "#C59255", "#AA793E", DARK_EDGE);
 
     // Front-Left Foreground Tree (`gx: 2.25, gy: 11.55`)
     drawGardenTree(2.25, 11.55, 0.98, ["#4285F4", "#FBBC04"]);
