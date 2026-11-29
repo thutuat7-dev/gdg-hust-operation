@@ -1307,6 +1307,10 @@
 
     function renderBottomDock(opts) {
       if (!miniDock) return;
+      if (runtime.exteriorMode) {
+        miniDock.classList.add("hidden");
+        return;
+      }
       const options = opts || {};
 
       // Never clobber an active input while user is mid-typing unless forced by explicit mode switch!
