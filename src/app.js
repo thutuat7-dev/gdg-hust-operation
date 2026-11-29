@@ -23,6 +23,8 @@
   } = DATA;
 
   const STORAGE_KEY = "gdg-hust-ope-v22";
+  const ADMIN_MASTER_KEY = "gdg-admin-master-v40";
+  const ADMIN_SWITCH_ID_KEY = "gdg-admin-switch-id-v40";
   const AUTH_SALT = "gdg-hust-ope-2026:";
   try {
     localStorage.removeItem("gdg-hust-ope-v12");
@@ -1036,6 +1038,52 @@
     return person;
   }
 
+  function isAdminMasterSession(me) {
+    if (IS_LOCAL_DEV) return true;
+    if (me && me.role === "admin") return true;
+    if (window.GDG_CLOUD && typeof window.GDG_CLOUD.isRootOwnerSession === "function" && window.GDG_CLOUD.isRootOwnerSession()) {
+      return true;
+    }
+    try {
+      return sessionStorage.getItem(ADMIN_MASTER_KEY) === "1";
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function switchActiveAccount(targetPersonId, destHash) {
+    const target = getPersonById(targetPersonId);
+    if (!target || !target.active) return;
+    const cur = getCurrentUser();
+    const prevId = cur && cur.id ? cur.id : null;
+    if (prevId && prevId !== target.id) {
+      if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
+        window.GDG_OFFICE.resetOfficeEntrance(prevId);
+      }
+      if (window.GDG_CLOUD && window.GDG_CLOUD.markOffline) {
+        try {
+          window.GDG_CLOUD.markOffline(prevId);
+        } catch (_e) {}
+      }
+    }
+    try {
+      if ((cur && cur.role === "admin") || target.role === "admin") {
+        sessionStorage.setItem(ADMIN_MASTER_KEY, "1");
+      }
+      sessionStorage.setItem(STORAGE_KEY, target.id);
+      sessionStorage.setItem(ADMIN_SWITCH_ID_KEY, target.id);
+    } catch (_e) {}
+    profileOpen = false;
+    notifOpen = false;
+    mobileMenuOpen = false;
+    const nextHash = destHash || "#home";
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    showToast(`Đã đăng nhập tài khoản: ${target.name}`);
+    renderApp();
+  }
+
   // ---------- Domain Helpers ----------
   function isOpenTask(task) {
     return task.status !== "Hoàn thành" && task.status !== "Hủy";
@@ -1676,6 +1724,9 @@
       }
       return { route: "home", sub: "" };
     }
+    if (base === "switch" || base === "accounts") {
+      return isAdminMasterSession(me) ? { route: "switch", sub: "" } : { route: "home", sub: "" };
+    }
     if (base === "people") {
       return me.role === "admin" ? { route: "people", sub } : { route: "home", sub: "" };
     }
@@ -2114,6 +2165,13 @@
       </div>
       <div class="menu-list">
         ${
+          isAdminMasterSession(me)
+            ? `<button type="button" id="menu-switch-account" class="menu-item" role="menuitem">
+                 ${ICONS.users || ICONS.settings}<span>Chuyển nhanh tất cả tài khoản</span>
+               </button>`
+            : ""
+        }
+        ${
           undoStack.length > 0
             ? `<button type="button" id="menu-undo" class="menu-item" role="menuitem">
                  ${ICONS.undo}<span>Hoàn tác vừa xong</span>
@@ -2135,6 +2193,16 @@
         </button>
       </div>
     `;
+
+    const swAccBtn = document.getElementById("menu-switch-account");
+    if (swAccBtn) {
+      swAccBtn.addEventListener("click", () => {
+        profileOpen = false;
+        pop.classList.add("hidden");
+        window.location.hash = "#switch";
+        renderApp();
+      });
+    }
 
     const undoMenuBtn = document.getElementById("menu-undo");
     if (undoMenuBtn) {
@@ -2176,6 +2244,8 @@
     document.getElementById("menu-logout").addEventListener("click", async () => {
       const prevId = me && me.id ? me.id : null;
       sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(ADMIN_MASTER_KEY);
+      sessionStorage.removeItem(ADMIN_SWITCH_ID_KEY);
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch (_e) {}
@@ -2250,6 +2320,16 @@
 
     renderNotificationsPopover(me);
     renderProfilePopover(me);
+
+    const swHeaderBtn = document.getElementById("account-switch-btn");
+    if (swHeaderBtn) {
+      const canSwitch = isAdminMasterSession(me);
+      swHeaderBtn.classList.toggle("hidden", !canSwitch);
+      const isViewingAsMember = canSwitch && me.role !== "admin";
+      swHeaderBtn.classList.toggle("is-impersonating", isViewingAsMember);
+      swHeaderBtn.classList.toggle("is-active-route", activeRoute === "switch");
+      swHeaderBtn.textContent = isViewingAsMember ? `⇄ Đổi TK (Đang xem: ${getShortName(me.name)})` : "⇄ Đổi TK";
+    }
   }
 
   // ---------- Pixel-Framed Login View: Gmail/Tester Form + Direct Google Sign-In ----------
@@ -2312,6 +2392,13 @@
               ${ART.googleGIcon()}
               <span id="google-login-label">Đăng nhập bằng Google</span>
             </button>
+            ${
+              IS_LOCAL_DEV
+                ? `<button id="local-dev-all-accounts-btn" type="button" class="btn btn-yellow btn-sm" style="width:100%;justify-content:center;margin-top:4px;">
+                     ⇄ Vào nhanh giao diện tất cả tài khoản (Localhost)
+                   </button>`
+                : ""
+            }
           </form>
         </section>
       </div>
@@ -2333,15 +2420,34 @@
 
     function completeSignedInUser(found) {
       sessionStorage.setItem(STORAGE_KEY, found.id);
+      if (found.role === "admin") {
+        sessionStorage.setItem(ADMIN_MASTER_KEY, "1");
+      }
+      sessionStorage.removeItem(ADMIN_SWITCH_ID_KEY);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_e) {}
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
         window.GDG_OFFICE.resetOfficeEntrance();
       }
-      window.location.hash = "#home";
+      const curHash = window.location.hash || "";
+      if (curHash !== "#switch" && curHash !== "#accounts") {
+        window.location.hash = "#home";
+      }
       showToast(`Xin chào ${found.name}!`);
       renderApp();
+    }
+
+    const localDevBtn = document.getElementById("local-dev-all-accounts-btn");
+    if (localDevBtn) {
+      localDevBtn.addEventListener("click", () => {
+        const firstAdm = state.people.find((p) => p && p.active && p.role === "admin") || state.people[0];
+        if (!firstAdm) return;
+        sessionStorage.setItem(ADMIN_MASTER_KEY, "1");
+        sessionStorage.setItem(STORAGE_KEY, firstAdm.id);
+        window.location.hash = "#switch";
+        renderApp();
+      });
     }
 
     document.getElementById("secure-login-form").addEventListener("submit", async (e) => {
@@ -5203,6 +5309,7 @@
                       </span>
                       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                         <span class="badge ${openLoad > 0 ? "badge-yellow" : "badge-neutral"}">${openLoad} việc mở</span>
+                        <button type="button" class="id-mini-act-btn js-switch-into-person" data-person-id="${esc(p.id)}" title="Đăng nhập thẳng vào tài khoản của ${esc(p.name)}">↪ Vào TK</button>
                         ${
                           !p.isClubAccount && !p.isTester
                             ? `<button type="button" class="id-mini-act-btn js-quick-assign-person" data-person-id="${esc(p.id)}" data-team="${esc(p.team)}" title="Giao việc nhanh cho ${esc(p.name)}">+ Giao</button>
@@ -5238,6 +5345,13 @@
               renderHeader(me, "people");
               updatePeopleResults();
             }
+          });
+        });
+
+        resultsEl.querySelectorAll(".js-switch-into-person").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            switchActiveAccount(btn.dataset.personId, "#home");
           });
         });
 
@@ -6212,6 +6326,162 @@
     };
   }
 
+  // ---------- Multi-Account Instant Switcher Page (`#switch` — Admin Only) ----------
+  const switchFilterState = { team: "all", query: "" };
+
+  function renderAccountSwitcherPage(me) {
+    const appEl = document.getElementById("app");
+    const allActive = (state.people || []).filter((p) => p && p.active);
+
+    const groups = [
+      { id: "all", label: `Tất cả (${allActive.length})` },
+      { id: "Inno", label: "Inno · BĐH" },
+      { id: "Event", label: "Mảng Event" },
+      { id: "HR", label: "Mảng HR" },
+      { id: "PR", label: "Mảng PR" },
+      { id: "special", label: "Tester & TK CLB" },
+    ];
+
+    appEl.innerHTML = `
+      <div class="page-bar px-page-banner">
+        <div class="px-banner-title-row">
+          <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
+          <h1 class="page-title">Đăng Nhập &amp; Chuyển Nhanh Tất Cả Tài Khoản (${allActive.length})</h1>
+        </div>
+        <a href="#home" class="btn btn-subtle btn-sm">← Về Tổng quan</a>
+      </div>
+
+      <div class="filter-bar">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
+          <div class="search-field">
+            <span class="search-field-icon">${ICONS.search}</span>
+            <input id="sw-acc-search" type="search" value="${esc(switchFilterState.query)}" placeholder="Tìm tên hoặc Gmail..." />
+          </div>
+          <div class="segmented">
+            ${groups
+              .map(
+                (g) =>
+                  `<button type="button" class="seg-btn js-sw-grp ${switchFilterState.team === g.id ? "is-active" : ""}" data-grp="${g.id}">${esc(g.label)}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
+
+      <div id="sw-accounts-grid" class="sw-accounts-grid"></div>
+    `;
+
+    function drawSwitchCards() {
+      const q = normText(switchFilterState.query.trim());
+      const gridEl = document.getElementById("sw-accounts-grid");
+      if (!gridEl) return;
+
+      const filtered = allActive.filter((p) => {
+        if (switchFilterState.team === "special") {
+          if (!p.isTester && !p.isClubAccount) return false;
+        } else if (switchFilterState.team !== "all") {
+          if (p.isTester || p.isClubAccount || p.team !== switchFilterState.team) return false;
+        }
+        if (q) {
+          const hay = [p.name, p.email, p.team, p.title, p.id].map(normText).join(" ");
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      gridEl.innerHTML = filtered
+        .map((p) => {
+          const isCurrent = p.id === me.id;
+          const avatarBg =
+            p.role === "admin"
+              ? "var(--g-yellow-card)"
+              : p.team === "HR"
+              ? "var(--g-green-card)"
+              : p.team === "PR"
+              ? "var(--g-red-card)"
+              : "var(--g-blue-card)";
+          const roleBadge =
+            p.role === "admin"
+              ? "Admin · BĐH"
+              : p.isTester
+              ? "Tester · Xem 4 mảng"
+              : p.isClubAccount
+              ? "Tài khoản chung CLB"
+              : `Mảng ${p.team} · Gen ${p.gen}`;
+          const openCnt =
+            p.role === "admin" || p.isClubAccount
+              ? 0
+              : (state.tasks || []).filter((t) => isOpenTask(t) && isAssignedTo(t, p)).length;
+
+          return `
+            <article class="sw-acc-card ${isCurrent ? "is-current-acc" : ""}">
+              <div class="sw-acc-top">
+                <span class="avatar-px sw-acc-avatar" style="background:${avatarBg};">${esc(getInitials(p.name))}</span>
+                <div class="sw-acc-info">
+                  <div class="sw-acc-name-row">
+                    <strong>${esc(p.name)}</strong>
+                    ${isCurrent ? `<span class="badge badge-green">Đang dùng</span>` : ""}
+                  </div>
+                  <div class="sw-acc-mail">${esc(p.email || p.id)}</div>
+                  <div class="sw-acc-tags">
+                    <span class="badge ${p.role === "admin" ? "badge-yellow" : teamBadgeClass(p.team)}">${esc(roleBadge)}</span>
+                    ${p.role !== "admin" && !p.isClubAccount ? `<span class="badge badge-neutral">${openCnt} việc cần làm</span>` : ""}
+                  </div>
+                </div>
+              </div>
+
+              <div class="sw-acc-actions">
+                <button
+                  type="button"
+                  class="btn ${isCurrent ? "btn-subtle" : "btn-primary"} btn-sm js-do-switch-acc"
+                  data-pid="${esc(p.id)}"
+                  data-dest="#home"
+                >
+                  <span>${isCurrent ? "Vào Tổng quan →" : "Đăng nhập →"}</span>
+                </button>
+                ${
+                  p.role !== "admin"
+                    ? `<button
+                         type="button"
+                         class="btn btn-yellow btn-sm js-do-switch-acc"
+                         data-pid="${esc(p.id)}"
+                         data-dest="#mine"
+                       >
+                         <span>Xem Việc của tôi</span>
+                       </button>`
+                    : ""
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+
+      gridEl.querySelectorAll(".js-do-switch-acc").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          switchActiveAccount(btn.dataset.pid, btn.dataset.dest || "#home");
+        });
+      });
+    }
+
+    const sInp = document.getElementById("sw-acc-search");
+    if (sInp) {
+      sInp.addEventListener("input", () => {
+        switchFilterState.query = sInp.value;
+        drawSwitchCards();
+      });
+    }
+    appEl.querySelectorAll(".js-sw-grp").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchFilterState.team = btn.dataset.grp;
+        appEl.querySelectorAll(".js-sw-grp").forEach((b) => b.classList.toggle("is-active", b === btn));
+        drawSwitchCards();
+      });
+    });
+
+    drawSwitchCards();
+  }
+
   // ---------- Main Router & Bootstrap ----------
   function renderApp() {
     normalizeInnoProfiles(state);
@@ -6238,6 +6508,7 @@
     renderHeader(me, parsed.route);
 
     if (parsed.route === "home") renderHomeView(me);
+    else if (parsed.route === "switch") renderAccountSwitcherPage(me);
     else if (parsed.route === "event") SHEETS.renderEventWorkspace(buildSheetContext(me), parsed.eventId, parsed.eventTab);
     else if (parsed.route === "events") renderEventsPage(me);
     else if (parsed.route === "people") renderPeoplePage(me);
@@ -6297,6 +6568,15 @@
 
   document.getElementById("help-btn").innerHTML = `${ICONS.help}<span class="help-btn-lbl">Hướng dẫn</span>`;
   document.getElementById("mobile-menu-btn").innerHTML = ICONS.menu;
+
+  const accSwitchBtnEl = document.getElementById("account-switch-btn");
+  if (accSwitchBtnEl) {
+    accSwitchBtnEl.addEventListener("click", () => {
+      const curHash = (window.location.hash || "").replace(/^#/, "");
+      window.location.hash = curHash === "switch" || curHash === "accounts" ? "#home" : "#switch";
+      renderApp();
+    });
+  }
 
   document.getElementById("help-btn").addEventListener("click", () => showHelpGuideModal(getCurrentUser()));
   document.getElementById("footer-help-btn").addEventListener("click", () => showHelpGuideModal(getCurrentUser()));
@@ -6439,11 +6719,20 @@
       onSessionRestored: (restoredEmail) => {
         const found = findAccountByEmail(restoredEmail);
         if (found && found.active) {
-          sessionStorage.setItem(STORAGE_KEY, found.id);
+          const isRootOrAdmin =
+            found.role === "admin" ||
+            (window.GDG_CLOUD && typeof window.GDG_CLOUD.isRootOwnerSession === "function" && window.GDG_CLOUD.isRootOwnerSession());
+          if (isRootOrAdmin) {
+            sessionStorage.setItem(ADMIN_MASTER_KEY, "1");
+          }
+          const switchedId = isRootOrAdmin ? sessionStorage.getItem(ADMIN_SWITCH_ID_KEY) : "";
+          const switchedPerson = switchedId ? getPersonById(switchedId) : null;
+          const activeUser = switchedPerson && switchedPerson.active ? switchedPerson : found;
+          sessionStorage.setItem(STORAGE_KEY, activeUser.id);
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           } catch (_e) {}
-          knownUnreadCount = getMyNotifications(found).filter((n) => !n.read).length;
+          knownUnreadCount = getMyNotifications(activeUser).filter((n) => !n.read).length;
           flashSyncStatus("Đồng bộ Live");
           renderApp();
         }

@@ -1330,6 +1330,8 @@
     stopVoiceMic,
     getVoiceState,
     unlockBlockedAudio,
+    getAuthEmail: () => authEmail || "",
+    isRootOwnerSession: () => Boolean(authEmail && ROOT_OWNER_EMAILS.includes(authEmail)),
     isConnected: () => isReady,
   };
 
