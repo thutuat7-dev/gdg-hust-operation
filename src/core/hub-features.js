@@ -1,6 +1,6 @@
 // ============================================================================
-// GDG-HUST · Operation — Core Hub Features Module (v37)
-// 1. Lights On/Off Switch (Cozy Night Mode + Virtual Office Desk Lamp Glow)
+// GDG-HUST · Operation — Core Hub Features Module (v38)
+// 1. Cloud-Synced Multi-Zone Wall Light Switches (Inside 2D Office Room ONLY!)
 // 2. Today-Only Ephemeral Chat Backlog (Auto-purges strictly after midnight)
 // 3. Member "Báo vướng / Cần hỗ trợ" -> Instant In-Web Mail Alert to Admins
 // 4. Daily Per-Member Task Email Digest & Editable Pre-Send Mail Composer
@@ -8,13 +8,7 @@
 (function () {
   "use strict";
 
-  const LIGHTS_STORAGE_KEY = "gdg_hust_lights_off_v37";
-  let lightsOffState = false;
-  try {
-    lightsOffState = localStorage.getItem(LIGHTS_STORAGE_KEY) === "1";
-  } catch (_e) {
-    lightsOffState = false;
-  }
+  const OFFICE_ZONES = ["inno", "event", "hr", "pr"];
 
   // ---------- 1. Vietnam Local Date Helpers (Strict Same-Day Boundaries) ----------
   function getTodayKeyVN(dateObj) {
@@ -55,54 +49,46 @@
     return key;
   }
 
-  // ---------- 2. Lights On / Off Switch (Cozy Night Mode + Office Lamp Glow) ----------
-  function isLightsOff() {
-    return Boolean(lightsOffState);
-  }
-
-  function applyLightsTheme() {
-    if (typeof document === "undefined" || !document.body) return;
-    document.body.classList.toggle("theme-lights-off", lightsOffState);
-    renderHeaderLightBtn();
-    const roomBtn = document.getElementById("px-room-light-btn");
-    if (roomBtn) {
-      roomBtn.classList.toggle("is-night", lightsOffState);
-      roomBtn.innerHTML = lightsOffState
-        ? `<span class="lgt-bulb">💡</span><span>Bật điện</span>`
-        : `<span class="lgt-bulb">🌙</span><span>Tắt điện</span>`;
-      roomBtn.title = lightsOffState
-        ? "Đang tắt điện (Giao diện tối dịu mắt) — Bấm để bật sáng lại"
-        : "Tắt điện phòng làm việc & chuyển sang giao diện tối ấm áp";
+  // ---------- 2. Cloud-Synced Wall Light Switches (Per-Zone & Master inside 2D Office ONLY) ----------
+  function ensureOfficeLights(state) {
+    if (!state) return { inno: false, event: false, hr: false, pr: false };
+    if (!state.adminLinks || typeof state.adminLinks !== "object") {
+      state.adminLinks = {};
     }
-  }
-
-  function renderHeaderLightBtn() {
-    const btn = document.getElementById("light-toggle-btn");
-    if (!btn) return;
-    btn.classList.toggle("is-lights-off", lightsOffState);
-    btn.title = lightsOffState
-      ? "Đang tắt điện (Chế độ ban đêm) — Bấm để bật đèn sáng"
-      : "Công tắc điện: Bấm để tắt điện chuyển sang giao diện tối";
-    btn.setAttribute("aria-pressed", lightsOffState ? "true" : "false");
-    btn.innerHTML = lightsOffState
-      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
-      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
-  }
-
-  function toggleLightsOff(showToastFn) {
-    lightsOffState = !lightsOffState;
-    try {
-      localStorage.setItem(LIGHTS_STORAGE_KEY, lightsOffState ? "1" : "0");
-    } catch (_e) {}
-    applyLightsTheme();
-    if (typeof showToastFn === "function") {
-      showToastFn(
-        lightsOffState
-          ? "🌙 Đã tắt điện — Bật đèn bàn ấm áp & chế độ tối dịu mắt!"
-          : "💡 Đã bật điện sáng trở lại!"
-      );
+    if (!state.adminLinks.officeLights || typeof state.adminLinks.officeLights !== "object") {
+      state.adminLinks.officeLights = { inno: false, event: false, hr: false, pr: false };
     }
-    return lightsOffState;
+    OFFICE_ZONES.forEach((z) => {
+      state.adminLinks.officeLights[z] = Boolean(state.adminLinks.officeLights[z]);
+    });
+    return state.adminLinks.officeLights;
+  }
+
+  function isZoneLightOff(state, zoneId) {
+    const lights = ensureOfficeLights(state);
+    return Boolean(lights[zoneId]);
+  }
+
+  function areAllOfficeLightsOff(state) {
+    const lights = ensureOfficeLights(state);
+    return OFFICE_ZONES.every((z) => Boolean(lights[z]));
+  }
+
+  function toggleOfficeLightZone(state, zoneOrMaster, saveFn) {
+    const lights = ensureOfficeLights(state);
+    let turnedOff = false;
+    if (zoneOrMaster === "master") {
+      const nextOff = !areAllOfficeLightsOff(state);
+      OFFICE_ZONES.forEach((z) => {
+        lights[z] = nextOff;
+      });
+      turnedOff = nextOff;
+    } else if (OFFICE_ZONES.includes(zoneOrMaster)) {
+      lights[zoneOrMaster] = !lights[zoneOrMaster];
+      turnedOff = lights[zoneOrMaster];
+    }
+    if (typeof saveFn === "function") saveFn();
+    return turnedOff;
   }
 
   // ---------- 3. Today-Only Ephemeral Chat Backlog (Auto-Deletes Next Day) ----------
@@ -531,15 +517,19 @@
     });
   }
 
-  window.GDG_LIGHTS_OFF = isLightsOff;
+  // Clean up any legacy full-page dark class if present
+  if (typeof document !== "undefined" && document.body) {
+    document.body.classList.remove("theme-lights-off");
+  }
+
   window.GDG_FEATURES = {
     getTodayKeyVN,
     formatTimeHM,
     formatTodayDisplayVN,
-    isLightsOff,
-    applyLightsTheme,
-    renderHeaderLightBtn,
-    toggleLightsOff,
+    ensureOfficeLights,
+    isZoneLightOff,
+    areAllOfficeLightsOff,
+    toggleOfficeLightZone,
     purgeExpiredDailyChat,
     recordDailyChatMessage,
     getVisibleTodayChats,

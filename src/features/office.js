@@ -186,6 +186,60 @@
     { id: "pl_r2", title: "CHẬU CÂY CỬA SỔ · BẤM ĐỂ TƯỚI CÂY", gx: 10.65, gy: 0.62, standGx: 10.65, standGy: 1.5, flowerCol: "#FF5145" },
   ];
 
+  // 5 Wall-Mounted Light Switches (Synced live across ALL machines via Firestore `meta` slice!)
+  const WALL_LIGHT_SWITCHES = [
+    {
+      id: "master",
+      wall: "right",
+      gx: 8.48,
+      gy: 0.31,
+      z: 54,
+      accent: "#F59E0B",
+      shortTag: "ĐIỆN TỔNG",
+      label: "Công tắc Điện Tổng cả phòng",
+    },
+    {
+      id: "inno",
+      wall: "right",
+      gx: 3.22,
+      gy: 0.31,
+      z: 58,
+      accent: "#FFBB00",
+      shortTag: "INNO",
+      label: "Công tắc đèn Khu Inno · BĐH",
+    },
+    {
+      id: "event",
+      wall: "right",
+      gx: 10.62,
+      gy: 0.31,
+      z: 68,
+      accent: "#428EFF",
+      shortTag: "EVENT",
+      label: "Công tắc đèn Khu Event",
+    },
+    {
+      id: "hr",
+      wall: "left",
+      gx: 0.31,
+      gy: 7.96,
+      z: 70,
+      accent: "#3EBC5C",
+      shortTag: "HR",
+      label: "Công tắc đèn Khu HR & Bàn chung",
+    },
+    {
+      id: "pr",
+      wall: "right",
+      gx: 16.50,
+      gy: 0.31,
+      z: 66,
+      accent: "#FF5145",
+      shortTag: "PR",
+      label: "Công tắc đèn Khu PR & Sofa",
+    },
+  ];
+
   // ---------- Persistent Runtime State ----------
   const runtime = {
     activeCleanup: null,
@@ -582,7 +636,7 @@
           <img id="sp-hust" src="assets/club/hust_official.png" alt="" />
         </div>
 
-        <!-- Clean Greeting Strip + Room Light Switch (Bật / Tắt điện!) -->
+        <!-- Clean Greeting Strip ONLY + Playful Club Pixel Stickers (Zero Extra Light Buttons Outside!) -->
         <div class="px-hello-banner">
           <div class="px-hello-left">
             <div class="px-mini-avatar">${renderPixelCharacterSvg(me, 36)}</div>
@@ -590,16 +644,13 @@
               HELLO <span class="px-hello-accent">${esc(helloName)}</span>, chúc bạn ngày làm việc với GDG-HUST vui vẻ!
             </h1>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <button type="button" id="px-room-light-btn" class="px-room-light-btn"></button>
-            <div class="px-hello-stickers" aria-hidden="true">
-              <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;" />
-              <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:30px;" />
-              <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:30px;" />
-              <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;" />
-              <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:24px;" />
-              <img src="assets/club/doc.png" alt="" class="px-art" style="height:22px;" />
-            </div>
+          <div class="px-hello-stickers" aria-hidden="true">
+            <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;" />
+            <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:30px;" />
+            <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:30px;" />
+            <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;" />
+            <img src="assets/club/sandglass.png" alt="" class="px-art" style="height:24px;" />
+            <img src="assets/club/doc.png" alt="" class="px-art" style="height:22px;" />
           </div>
         </div>
 
@@ -635,15 +686,9 @@
     const boardOverlay = document.getElementById("px-board-overlay");
     const adminDockEl = document.getElementById("px-admin-dock");
 
-    const roomLightBtn = document.getElementById("px-room-light-btn");
     if (window.GDG_FEATURES) {
+      window.GDG_FEATURES.ensureOfficeLights(state);
       window.GDG_FEATURES.purgeExpiredDailyChat(state, () => ctx.saveState());
-      window.GDG_FEATURES.applyLightsTheme();
-      if (roomLightBtn) {
-        roomLightBtn.addEventListener("click", () => {
-          window.GDG_FEATURES.toggleLightsOff(ctx.showToast);
-        });
-      }
     }
 
     function renderChatBacklogPanel() {
@@ -1031,6 +1076,14 @@
       const gen6Center = isoProject(5.2, 11.7, 16);
       if (Math.abs(sx - gen6Center.x) < 108 && Math.abs(sy - gen6Center.y) < 32) {
         return { type: "gen6_table" };
+      }
+
+      // 5B. Hit-test Wall-Mounted Light Switches BEFORE wall plants/stations so clicking a switch is effortless!
+      for (const sw of WALL_LIGHT_SWITCHES) {
+        const pt = isoProject(sw.gx, sw.gy, sw.z);
+        if (Math.hypot(sx - pt.x, sy - pt.y) <= 22) {
+          return { type: "light_switch", sw };
+        }
       }
 
       for (const pl of WALL_PLANTS) {
@@ -2526,6 +2579,15 @@
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)})`;
       } else if (hit.type === "self_roamer") {
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(me))}</strong> (Ghi chú của tôi)`;
+      } else if (hit.type === "light_switch") {
+        const F = window.GDG_FEATURES;
+        const isOff =
+          hit.sw.id === "master"
+            ? F && F.areAllOfficeLightsOff(state)
+            : F && F.isZoneLightOff(state, hit.sw.id);
+        hoverTag.innerHTML = `<strong>💡 ${esc(hit.sw.label)}</strong> · ${
+          isOff ? "Đang TẮT (Bấm bật)" : "Đang BẬT (Bấm tắt)"
+        } · <em>Đồng bộ mọi máy</em>`;
       } else if (hit.type === "plant") {
         hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
@@ -2543,6 +2605,27 @@
       const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
       if (!hit) return;
+      if (hit.type === "light_switch") {
+        if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeLightZone) {
+          const turnedOff = window.GDG_FEATURES.toggleOfficeLightZone(state, hit.sw.id, () =>
+            ctx.saveState()
+          );
+          if (presenceBus) {
+            try {
+              presenceBus.postMessage({
+                type: "lights_sync",
+                officeLights: state.adminLinks && state.adminLinks.officeLights,
+              });
+            } catch (_e) {}
+          }
+          if (ctx.showToast) {
+            ctx.showToast(
+              `${turnedOff ? "🌙 Đã tắt" : "💡 Đã bật"} ${hit.sw.label} (đồng bộ trực tiếp sang mọi máy)!`
+            );
+          }
+        }
+        return;
+      }
       if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
       else if (hit.type === "self_roamer") openOverlay("note");
       else if (hit.type === "plant") triggerWaterPlant(hit.plant);
@@ -2607,6 +2690,11 @@
     if (presenceBus) {
       presenceBus.onmessage = (ev) => {
         const d = ev && ev.data;
+        if (d && d.type === "lights_sync" && d.officeLights) {
+          if (!state.adminLinks || typeof state.adminLinks !== "object") state.adminLinks = {};
+          state.adminLinks.officeLights = d.officeLights;
+          return;
+        }
         if (d && d.type === "chat_signal" && d.fromId && d.fromId !== me.id) {
           // If private DM (`d.toId`), ONLY show on the intended recipient's screen!
           if (!d.toId || d.toId === me.id) {
@@ -3098,25 +3186,112 @@
       drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(me), pal.accentHex, true, me.id, tick);
     }
 
-    // Architectural Cylindrical Wall Sconce + Warm Golden Light Cone (Reference Image 2!)
+    // Architectural Cylindrical Wall Sconce + Warm Golden Light Cone (Dims when Inno zone light is OFF!)
     function drawRightWallSconce(gxPos) {
-      const topPt = isoProject(gxPos, 0.31, 108);
-      const coneLeft = isoProject(gxPos - 0.65, 0.31, 56);
-      const coneRight = isoProject(gxPos + 0.65, 0.31, 56);
-      const grad = g.createLinearGradient(topPt.x, topPt.y, topPt.x, coneRight.y);
-      grad.addColorStop(0, "rgba(255, 210, 105, 0.42)");
-      grad.addColorStop(1, "rgba(255, 210, 105, 0)");
-      g.beginPath();
-      g.moveTo(topPt.x, topPt.y + 2);
-      g.lineTo(coneLeft.x, coneLeft.y);
-      g.lineTo(coneRight.x, coneRight.y);
-      g.closePath();
-      g.fillStyle = grad;
-      g.fill();
+      const innoOff =
+        window.GDG_FEATURES && window.GDG_FEATURES.isZoneLightOff
+          ? window.GDG_FEATURES.isZoneLightOff(state, "inno")
+          : false;
+      if (!innoOff) {
+        const topPt = isoProject(gxPos, 0.31, 108);
+        const coneLeft = isoProject(gxPos - 0.65, 0.31, 56);
+        const coneRight = isoProject(gxPos + 0.65, 0.31, 56);
+        const grad = g.createLinearGradient(topPt.x, topPt.y, topPt.x, coneRight.y);
+        grad.addColorStop(0, "rgba(255, 210, 105, 0.42)");
+        grad.addColorStop(1, "rgba(255, 210, 105, 0)");
+        g.beginPath();
+        g.moveTo(topPt.x, topPt.y + 2);
+        g.lineTo(coneLeft.x, coneLeft.y);
+        g.lineTo(coneRight.x, coneRight.y);
+        g.closePath();
+        g.fillStyle = grad;
+        g.fill();
+      }
 
       // White & Brushed-Brass Cylindrical Sconce Fixture
       drawIsoBox(gxPos - 0.11, 0.30, 0.22, 0.18, 105, 10, "#FFFFFF", "#F1ECE1", "#DFD6C5", DARK_EDGE);
-      drawIsoBox(gxPos - 0.08, 0.30, 0.16, 0.14, 103, 2.5, "#FFE082", "#FFCA28", "#FFB300", null);
+      if (!innoOff) {
+        drawIsoBox(gxPos - 0.08, 0.30, 0.16, 0.14, 103, 2.5, "#FFE082", "#FFCA28", "#FFB300", null);
+      }
+    }
+
+    // Tactile Architectural Wall Light Switch Plate (Mounted directly on Left or Right Wall!)
+    function drawWallSwitchFixture(sw, isOff) {
+      const isMaster = sw.id === "master";
+      const drawPlate = () => {
+        const pw = isMaster ? 18 : 14;
+        const ph = isMaster ? 22 : 19;
+        // Soft drop shadow on wall
+        g.fillStyle = "rgba(15, 23, 42, 0.28)";
+        g.beginPath();
+        g.roundRect(-pw / 2 + 1.5, -ph / 2 + 1.8, pw, ph, 3);
+        g.fill();
+
+        // Warm ivory wall faceplate
+        g.fillStyle = isOff ? "#E2E8F0" : "#FFFDF8";
+        g.strokeStyle = "#1E293B";
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.roundRect(-pw / 2, -ph / 2, pw, ph, 3);
+        g.fill();
+        g.stroke();
+
+        // Colored top zone stripe so user immediately knows which zone switch it is
+        g.fillStyle = sw.accent;
+        g.fillRect(-pw / 2 + 2, -ph / 2 + 2, pw - 4, 2.5);
+
+        // Rocker switch paddle(s) (1 rocker for zone, 2 rockers for master!)
+        if (isMaster) {
+          [-3.2, 3.2].forEach((rx) => {
+            g.fillStyle = isOff ? "#94A3B8" : "#FFFFFF";
+            g.strokeStyle = "#334155";
+            g.lineWidth = 0.9;
+            g.beginPath();
+            g.roundRect(rx - 2.3, -3.5, 4.6, 8.5, 1.2);
+            g.fill();
+            g.stroke();
+            // Rocker press shadow at bottom (ON) or top (OFF)
+            g.fillStyle = isOff ? "#475569" : "#CBD5E1";
+            g.fillRect(rx - 1.8, isOff ? -3 : 2.8, 3.6, 1.6);
+          });
+        } else {
+          g.fillStyle = isOff ? "#94A3B8" : "#FFFFFF";
+          g.strokeStyle = "#334155";
+          g.lineWidth = 0.95;
+          g.beginPath();
+          g.roundRect(-3.2, -3.5, 6.4, 8.5, 1.3);
+          g.fill();
+          g.stroke();
+          g.fillStyle = isOff ? "#475569" : "#CBD5E1";
+          g.fillRect(-2.6, isOff ? -3 : 2.8, 5.2, 1.6);
+        }
+
+        // Glowing Night-Locator Status LED (Green = ON, Warm Amber Glow = OFF so visible in dark!)
+        g.fillStyle = isOff ? "#FBBF24" : "#22C55E";
+        g.beginPath();
+        g.arc(0, ph / 2 - 2.8, 1.8, 0, Math.PI * 2);
+        g.fill();
+
+        // Subtle crisp micro-pill label right above the switch plate so everyone spots it on the wall!
+        g.font = "900 6.5px 'Google Sans', sans-serif";
+        const tagW = Math.ceil(g.measureText(sw.shortTag).width) + 7;
+        g.fillStyle = isOff ? "rgba(30, 41, 59, 0.92)" : "rgba(255, 253, 248, 0.94)";
+        g.strokeStyle = isOff ? "#FBBF24" : "#334155";
+        g.lineWidth = 0.85;
+        g.beginPath();
+        g.roundRect(-tagW / 2, -ph / 2 - 11.5, tagW, 9.5, 2.5);
+        g.fill();
+        g.stroke();
+        g.fillStyle = isOff ? "#FDE047" : "#1E293B";
+        g.textAlign = "center";
+        g.fillText(sw.shortTag, 0, -ph / 2 - 4.5);
+      };
+
+      if (sw.wall === "left") {
+        drawOnLeftWall(sw.gy, sw.z, drawPlate);
+      } else {
+        drawOnRightWall(sw.gx, sw.z, drawPlate);
+      }
     }
 
     function renderFrame(ts) {
@@ -3667,12 +3842,69 @@
         }
       }
 
-      // 5Z. COZY NIGHT MODE LIGHTING + WARM DESK LAMP HALOS when Lights Off!
-      if (window.GDG_LIGHTS_OFF && window.GDG_LIGHTS_OFF()) {
-        g.save();
-        g.fillStyle = "rgba(10, 15, 32, 0.56)";
-        g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 5Z. PER-ZONE WALL-SWITCH LIGHTING (Dims ONLY switched-off zones inside the 3D Room, NEVER the whole page!)
+      const lights =
+        window.GDG_FEATURES && window.GDG_FEATURES.ensureOfficeLights
+          ? window.GDG_FEATURES.ensureOfficeLights(state)
+          : { inno: false, event: false, hr: false, pr: false };
+      const anyZoneOff = Boolean(lights.inno || lights.event || lights.hr || lights.pr);
+      const allZonesOff = Boolean(lights.inno && lights.event && lights.hr && lights.pr);
 
+      const getPointZoneId = (gx, gy) => {
+        if (gx <= 8.95) return gy <= 5.15 ? "inno" : "hr";
+        return gy <= 7.65 ? "event" : "pr";
+      };
+
+      if (anyZoneOff) {
+        const DARK_VEIL = "rgba(12, 19, 38, 0.54)";
+        g.save();
+
+        // Clip strictly to the 3D Isometric Room silhouette so the outer canvas & page stay 100% bright!
+        const rTop = isoProject(0, 0, 128);
+        const rRightTop = isoProject(18.25, 0, 128);
+        const rRightBot = isoProject(18.25, 0, -10);
+        const rFrontBot = isoProject(18.25, 14.25, -10);
+        const rLeftBot = isoProject(0, 14.25, -10);
+        const rLeftTop = isoProject(0, 14.25, 128);
+        g.beginPath();
+        g.moveTo(rTop.x, rTop.y);
+        g.lineTo(rRightTop.x, rRightTop.y);
+        g.lineTo(rRightBot.x, rRightBot.y);
+        g.lineTo(rFrontBot.x, rFrontBot.y);
+        g.lineTo(rLeftBot.x, rLeftBot.y);
+        g.lineTo(rLeftTop.x, rLeftTop.y);
+        g.closePath();
+        g.clip();
+
+        if (allZonesOff) {
+          // Seamless full-room shade inside the clipped 3D office room only!
+          g.fillStyle = DARK_VEIL;
+          g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        } else {
+          // Shade each individual switched-off zone seamlessly (wall slice + floor polygon)
+          if (lights.inno) {
+            drawLeftWallQuad(0, 5.15, 0, 128, DARK_VEIL, null);
+            drawRightWallQuad(0, 8.95, 0, 128, DARK_VEIL, null);
+            drawIsoTilePoly(0, 0, 8.95, 5.15, DARK_VEIL, null, 0);
+          }
+          if (lights.hr) {
+            drawLeftWallQuad(5.15, 13.55, 0, 128, DARK_VEIL, null);
+            drawLeftWallQuad(13.55, 13.95, 0, 92, DARK_VEIL, null);
+            drawLeftWallQuad(13.95, 14.25, 0, 54, DARK_VEIL, null);
+            drawIsoTilePoly(0, 5.15, 8.95, 9.10, DARK_VEIL, null, 0);
+          }
+          if (lights.event) {
+            drawRightWallQuad(8.95, 17.45, 0, 128, DARK_VEIL, null);
+            drawRightWallQuad(17.45, 17.90, 0, 96, DARK_VEIL, null);
+            drawRightWallQuad(17.90, 18.25, 0, 58, DARK_VEIL, null);
+            drawIsoTilePoly(8.95, 0, 9.30, 7.65, DARK_VEIL, null, 0);
+          }
+          if (lights.pr) {
+            drawIsoTilePoly(8.95, 7.65, 9.30, 6.60, DARK_VEIL, null, 0);
+          }
+        }
+
+        // Warm golden desk lamp & soft monitor screen glow ONLY inside zones whose lights are OFF!
         g.globalCompositeOperation = "screen";
         const drawWarmLampPool = (lx, ly, radius, intensity) => {
           const grad = g.createRadialGradient(lx, ly, 4, lx, ly, radius);
@@ -3685,33 +3917,42 @@
           g.fill();
         };
 
-        // Warm ambient pool over Executive Dais & Cat Game Sofa Lounge
-        const daisGlow = isoProject(5.4, 2.5, 34);
-        drawWarmLampPool(daisGlow.x, daisGlow.y, 128, 0.34);
-        const sofaGlow = isoProject(16.05, 10.65, 28);
-        drawWarmLampPool(sofaGlow.x, sofaGlow.y, 118, 0.38);
+        if (lights.inno) {
+          const daisGlow = isoProject(5.4, 2.5, 34);
+          drawWarmLampPool(daisGlow.x, daisGlow.y, 118, 0.34);
+        }
+        if (lights.pr) {
+          const sofaGlow = isoProject(16.05, 10.65, 28);
+          drawWarmLampPool(sofaGlow.x, sofaGlow.y, 112, 0.38);
+        }
 
-        // Glowing warm desk lamp + soft blue monitor glow at every online colleague's desk!
         deskRecords.forEach((rec) => {
           if (!rec.isOnline) return;
+          const deskZone = getPointZoneId(rec.gx, rec.gy);
+          if (!lights[deskZone]) return;
           const dPt = isoProject(rec.gx, rec.gy, (rec.zBase || 0) + 32);
-          drawWarmLampPool(dPt.x, dPt.y - 6, 98, 0.52);
-          const monGrad = g.createRadialGradient(dPt.x, dPt.y - 12, 2, dPt.x, dPt.y - 12, 36);
+          drawWarmLampPool(dPt.x, dPt.y - 6, 94, 0.52);
+          const monGrad = g.createRadialGradient(dPt.x, dPt.y - 12, 2, dPt.x, dPt.y - 12, 34);
           monGrad.addColorStop(0, "rgba(147, 197, 253, 0.38)");
           monGrad.addColorStop(1, "rgba(59, 130, 246, 0)");
           g.fillStyle = monGrad;
           g.beginPath();
-          g.arc(dPt.x, dPt.y - 12, 36, 0, Math.PI * 2);
+          g.arc(dPt.x, dPt.y - 12, 34, 0, Math.PI * 2);
           g.fill();
         });
 
-        // Soft spotlight following your own roaming character if away from desk
-        if (!runtime.meAtOwnDesk) {
+        if (!runtime.meAtOwnDesk && lights[getPointZoneId(runtime.meGx, runtime.meGy)]) {
           const roamPt = isoProject(runtime.meGx, runtime.meGy, 38);
-          drawWarmLampPool(roamPt.x, roamPt.y, 92, 0.44);
+          drawWarmLampPool(roamPt.x, roamPt.y, 88, 0.44);
         }
         g.restore();
       }
+
+      // Always render the 5 Wall-Mounted Light Switches crisp on top of the walls (glowing LED in the dark!)
+      WALL_LIGHT_SWITCHES.forEach((sw) => {
+        const swOff = sw.id === "master" ? allZonesOff : Boolean(lights[sw.id]);
+        drawWallSwitchFixture(sw, swOff);
+      });
 
       // 6. Vertically Stacked Collision-Free Speech Bubbles (Message Text ONLY — Zero Sender Name Prefix!)
       const now = Date.now();

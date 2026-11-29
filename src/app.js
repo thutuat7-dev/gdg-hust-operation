@@ -6376,14 +6376,7 @@
   }
 
   if (window.GDG_FEATURES) {
-    window.GDG_FEATURES.applyLightsTheme();
     window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
-    const lightToggleBtnEl = document.getElementById("light-toggle-btn");
-    if (lightToggleBtnEl) {
-      lightToggleBtnEl.addEventListener("click", () => {
-        window.GDG_FEATURES.toggleLightsOff(showToast);
-      });
-    }
     // Check every 60s so as soon as a new day begins (00:00), yesterday's chat log auto-purges cleanly!
     setInterval(() => {
       if (window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
