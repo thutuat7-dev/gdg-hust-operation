@@ -31,7 +31,6 @@
     detectDocMeta,
   } = window.GDG_SHEETS_CORE;
 
-  let evDocsTableOpen = false;
   const evBinderTabs = {};
 
   function renderEventWorkspace(ctx, eventId, activeTab) {
@@ -112,162 +111,164 @@
 
     if (tab === "overview") {
       tabBody = `
-        <div class="dossier-spread-2page">
-          <div class="dossier-page dossier-page-left">
-            <div class="dossier-clip-tag">TRANG BÌA HỒ SƠ · ${esc(ev.type || "KEY EVENT")}</div>
+        <div class="sheet-card" style="padding:20px;">
+          <div class="dossier-spread-2page">
+            <div class="dossier-page dossier-page-left">
+              <div class="dossier-clip-tag">TRANG BÌA HỒ SƠ · ${esc(ev.type || "KEY EVENT")}</div>
 
-            <div class="dossier-fields-grid">
-              <div class="dossier-field-box">
-                <label for="dos-phase">Giai đoạn học kỳ</label>
-                <textarea id="dos-phase" class="cell-textarea js-dos-meta" data-field="phase" rows="1" placeholder="Nhập giai đoạn..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.phase || "")}</textarea>
-              </div>
-              <div class="dossier-field-row2">
+              <div class="dossier-fields-grid">
                 <div class="dossier-field-box">
-                  <label for="dos-date">Ngày bắt đầu (Chọn lịch)</label>
-                  <input id="dos-date" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="date" value="${esc(ev.date || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  <label for="dos-phase">Giai đoạn học kỳ</label>
+                  <textarea id="dos-phase" class="cell-textarea js-dos-meta" data-field="phase" rows="1" placeholder="Nhập giai đoạn..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.phase || "")}</textarea>
+                </div>
+                <div class="dossier-field-row2">
+                  <div class="dossier-field-box">
+                    <label for="dos-date">Ngày bắt đầu</label>
+                    <input id="dos-date" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="date" value="${esc(ev.date || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  </div>
+                  <div class="dossier-field-box">
+                    <label for="dos-end">Ngày kết thúc</label>
+                    <input id="dos-end" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="endDate" value="${esc(ev.endDate || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  </div>
                 </div>
                 <div class="dossier-field-box">
-                  <label for="dos-end">Ngày kết thúc (Chọn lịch)</label>
-                  <input id="dos-end" type="date" class="cell-input date-pick-inp js-dos-meta" data-field="endDate" value="${esc(ev.endDate || "")}" ${me.role === "admin" ? "" : "disabled"} />
+                  <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện</label>
+                  <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
                 </div>
               </div>
-              <div class="dossier-field-box">
-                <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện ${me.role !== "admin" ? "(Do Trưởng ban thiết lập)" : ""}</label>
-                <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
+
+              <div class="dossier-sub-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span>TÀI LIỆU DRIVE (${visibleDocs.length})</span>
+                <a href="#event/${esc(ev.id)}/docs" class="text-link-btn" style="font-size:11.5px;">Mở sổ Drive →</a>
+              </div>
+              <div class="dossier-docs-mini-list">
+                ${
+                  ev.driveFolderUrl
+                    ? `<a href="${esc(ev.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="gw-doc-mini-row is-folder">
+                         <span class="gw-badge gw-badge-folder">Drive Folder</span>
+                         <strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Thư mục Google Drive gốc của sự kiện</strong>
+                         <span class="gw-open-cta">Mở Folder ↗</span>
+                       </a>`
+                    : ""
+                }
+                ${
+                  visibleDocs.length === 0 && !ev.driveFolderUrl
+                    ? `<div class="dossier-muted-empty">Chưa có tài liệu đính kèm.</div>`
+                    : visibleDocs
+                        .slice(0, 6)
+                        .map(({ doc }) => {
+                          const meta = detectDocMeta(doc.url);
+                          return `
+                            <a href="${esc(doc.url || `#event/${ev.id}/docs`)}" ${doc.url ? 'target="_blank" rel="noopener noreferrer"' : ""} class="gw-doc-mini-row">
+                              <span class="gw-badge ${meta.cls}">${esc(meta.short)}</span>
+                              <span class="gw-doc-mini-title">${esc(doc.title || "Tài liệu chưa đặt tên")}</span>
+                              ${doc.visibility === "admin" ? `<span class="badge badge-yellow" style="font-size:10px;">Chỉ Admin</span>` : ""}
+                              <span class="gw-open-cta">${doc.url ? "Mở ↗" : "Chưa có link"}</span>
+                            </a>
+                          `;
+                        })
+                        .join("")
+                }
+              </div>
+
+              <div class="dossier-sub-head">
+                <span>ĐẦU VIỆC ĐÃ PHÂN CÔNG (${linkedTasks.length})</span>
+              </div>
+              <div class="dossier-linked-list">
+                ${
+                  linkedTasks.length === 0
+                    ? `<div class="dossier-muted-empty">Chưa có đầu việc được phân công.</div>`
+                    : linkedTasks
+                        .map((t) => {
+                          const tDoc = t.docUrl ? detectDocMeta(t.docUrl) : null;
+                          const srcHref = `#event/${ev.id}/${t.sourceTab || "checklist"}`;
+                          return `
+                            <div class="dossier-task-chip">
+                              <a href="${esc(srcHref)}" class="badge badge-neutral" style="text-decoration:none;" title="Mở đúng tab nguồn của công việc này">${esc(t.sourceLabel || "Checklist")} ↗</a>
+                              <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : t.team === "Inno" ? "badge-yellow" : "badge-blue"}">${esc(t.team)}</span>
+                              <span style="flex:1;font-weight:700;word-break:break-word;">${esc(t.title)}</span>
+                              ${
+                                t.docUrl
+                                  ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${tDoc.cls}" title="Mở file làm việc">${esc(tDoc.short)} ↗</a>`
+                                  : ""
+                              }
+                              ${
+                                t.outputUrl
+                                  ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">KQ nộp ↗</a>`
+                                  : ""
+                              }
+                              <span class="badge ${badgeClass(t.status)}">${esc(t.status)}</span>
+                            </div>`;
+                        })
+                        .join("")
+                }
               </div>
             </div>
 
-            <div class="dossier-sub-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <span>KHO TÀI LIỆU DRIVE · DOCS & SHEETS (${visibleDocs.length})</span>
-              <a href="#event/${esc(ev.id)}/docs" class="text-link-btn" style="font-size:11.5px;">+ Quản lý / Thêm link →</a>
-            </div>
-            <div class="dossier-docs-mini-list">
-              ${
-                ev.driveFolderUrl
-                  ? `<a href="${esc(ev.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="gw-doc-mini-row is-folder">
-                       <span class="gw-badge gw-badge-folder">Drive Folder</span>
-                       <strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Thư mục Google Drive gốc của sự kiện</strong>
-                       <span class="gw-open-cta">Mở Folder ↗</span>
-                     </a>`
-                  : ""
-              }
-              ${
-                visibleDocs.length === 0 && !ev.driveFolderUrl
-                  ? `<div class="dossier-muted-empty">Chưa gắn link Google Docs / Sheets — bấm <a href="#event/${esc(ev.id)}/docs"><strong>vào Tab 2. Tài liệu Drive</strong></a> để lưu Master Sheet, Kịch bản MC, Đề án hoặc Folder.</div>`
-                  : visibleDocs
-                      .slice(0, 6)
-                      .map(({ doc }) => {
-                        const meta = detectDocMeta(doc.url);
-                        return `
-                          <a href="${esc(doc.url || `#event/${ev.id}/docs`)}" ${doc.url ? 'target="_blank" rel="noopener noreferrer"' : ""} class="gw-doc-mini-row">
-                            <span class="gw-badge ${meta.cls}">${esc(meta.short)}</span>
-                            <span class="gw-doc-mini-title">${esc(doc.title || "Tài liệu chưa đặt tên")}</span>
-                            ${doc.visibility === "admin" ? `<span class="badge badge-yellow" style="font-size:10px;">Chỉ Admin</span>` : ""}
-                            <span class="gw-open-cta">${doc.url ? "Mở ↗" : "Chưa có link"}</span>
-                          </a>
-                        `;
-                      })
-                      .join("")
-              }
+            <div class="dossier-center-spine" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
 
-            <div class="dossier-sub-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <span>ĐẦU VIỆC ĐÃ PHÂN CÔNG TRONG SỰ KIỆN (${linkedTasks.length})</span>
-              <span style="font-size:11px;color:var(--ink-secondary);font-weight:700;">Chọn tên Phụ trách ở các tab Timeline, Dự trù, Rủi ro, Checklist, Khách mời để giao việc trực tiếp</span>
-            </div>
-            <div class="dossier-linked-list">
-              ${
-                linkedTasks.length === 0
-                  ? `<div class="dossier-muted-empty">Chưa phân công ai — hãy mở tab <a href="#event/${esc(ev.id)}/timeline"><strong>Timeline</strong></a>, <a href="#event/${esc(ev.id)}/budget"><strong>Dự trù</strong></a> hoặc <a href="#event/${esc(ev.id)}/checklist"><strong>Checklist</strong></a> và chọn tên ở cột <strong>Phụ trách</strong> để giao việc ngay!</div>`
-                  : linkedTasks
-                      .map((t) => {
-                        const tDoc = t.docUrl ? detectDocMeta(t.docUrl) : null;
-                        const srcHref = `#event/${ev.id}/${t.sourceTab || "checklist"}`;
-                        return `
-                          <div class="dossier-task-chip">
-                            <a href="${esc(srcHref)}" class="badge badge-neutral" style="text-decoration:none;" title="Mở đúng tab nguồn của công việc này">${esc(t.sourceLabel || "Checklist")} ↗</a>
-                            <span class="badge ${t.team === "HR" ? "badge-green" : t.team === "PR" ? "badge-red" : t.team === "Inno" ? "badge-yellow" : "badge-blue"}">${esc(t.team)}</span>
-                            <span style="flex:1;font-weight:700;word-break:break-word;">${esc(t.title)}</span>
-                            ${
-                              t.docUrl
-                                ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${tDoc.cls}" title="Mở file làm việc">${esc(tDoc.short)} ↗</a>`
-                                : ""
-                            }
-                            ${
-                              t.outputUrl
-                                ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">KQ nộp ↗</a>`
-                                : ""
-                            }
-                            <span class="badge ${badgeClass(t.status)}">${esc(t.status)}</span>
-                          </div>`;
-                      })
-                      .join("")
-              }
-            </div>
-          </div>
-
-          <div class="dossier-center-spine" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-
-          <div class="dossier-page dossier-page-right">
-            <div class="dossier-pixel-sticky">
-              <div class="dossier-sticky-pin" aria-hidden="true"></div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <div>
-                  <div class="dossier-sticky-title">TÓM TẮT TIẾN ĐỘ HỒ SƠ</div>
-                  <div style="font-size:13px;font-weight:700;margin-top:3px;">
-                    Hoàn thành <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong> mục Checklist · <strong>${visibleDocs.length}</strong> file Google Docs/Sheets
-                  </div>
-                </div>
-                <img src="assets/club/doc.png" alt="" class="px-art" style="height:34px;width:auto;" />
-              </div>
-              <div class="progress-mini" style="margin-top:8px;background:#ffffff;"><div class="progress-mini-bar" style="width:${ckPct}%;"></div></div>
-            </div>
-
-            <div class="dossier-sub-head" style="margin-top:4px;">6 PHÂN HỆ CHI TIẾT TRONG SỔ (BẤM ĐỂ MỞ TAB)</div>
-            <div class="dossier-summary-cards">
-              <a href="#event/${esc(ev.id)}/docs" class="dos-mod-card dmc-green" style="grid-column:1 / -1;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="dossier-page dossier-page-right">
+              <div class="dossier-pixel-sticky">
+                <div class="dossier-sticky-pin" aria-hidden="true"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                   <div>
-                    <div class="dmc-num">${visibleDocs.length} tài liệu Google Drive · Docs · Sheets</div>
-                    <div class="dmc-lbl">Mở kho lưu trữ Masterplan, Đề án, Kịch bản MC, Slide & Form sự kiện →</div>
+                    <div class="dossier-sticky-title">TIẾN ĐỘ HỒ SƠ</div>
+                    <div style="font-size:13px;font-weight:700;margin-top:3px;">
+                      Checklist <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong> · <strong>${visibleDocs.length}</strong> tài liệu Drive
+                    </div>
                   </div>
-                  <img src="assets/club/docs.png" alt="" class="px-art" style="height:28px;width:auto;" />
+                  <img src="assets/club/doc.png" alt="" class="px-art" style="height:34px;width:auto;" />
                 </div>
-              </a>
-              <a href="#event/${esc(ev.id)}/timeline" class="dos-mod-card dmc-blue">
-                <div class="dmc-num">${wb.timeline.length} mốc</div>
-                <div class="dmc-lbl">Timeline kịch bản →</div>
-              </a>
-              <a href="#event/${esc(ev.id)}/budget" class="dos-mod-card dmc-yellow">
-                <div class="dmc-num">${formatVnd(totalBudget)}</div>
-                <div class="dmc-lbl">Dự trù (Chi: ${formatVnd(totalActual)}) →</div>
-              </a>
-              <a href="#event/${esc(ev.id)}/risks" class="dos-mod-card dmc-red">
-                <div class="dmc-num">${wb.risks.length} mục</div>
-                <div class="dmc-lbl">Phương án Rủi ro & Plan B →</div>
-              </a>
-              <a href="#event/${esc(ev.id)}/checklist" class="dos-mod-card dmc-green">
-                <div class="dmc-num">${ckDone}/${ckTotal}</div>
-                <div class="dmc-lbl">Checklist chuẩn bị (${ckPct}%) →</div>
-              </a>
-              <a href="#event/${esc(ev.id)}/guests" class="dos-mod-card dmc-red" style="grid-column:1 / -1;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <div>
-                    <div class="dmc-num">${eventPartners.length} khách mời / đơn vị</div>
-                    <div class="dmc-lbl">Danh sách BGK, Diễn giả & Mentor sự kiện →</div>
+                <div class="progress-mini" style="margin-top:8px;background:#ffffff;"><div class="progress-mini-bar" style="width:${ckPct}%;"></div></div>
+              </div>
+
+              <div class="dossier-sub-head" style="margin-top:4px;">PHÂN HỆ TRONG SỔ</div>
+              <div class="dossier-summary-cards">
+                <a href="#event/${esc(ev.id)}/docs" class="dos-mod-card dmc-green" style="grid-column:1 / -1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div>
+                      <div class="dmc-num">${visibleDocs.length} tài liệu Drive</div>
+                      <div class="dmc-lbl">Sổ lưu trữ Folder, Sheets, Docs &amp; Slides →</div>
+                    </div>
+                    <img src="assets/club/docs.png" alt="" class="px-art" style="height:28px;width:auto;" />
                   </div>
-                  <img src="assets/club/files.png" alt="" class="px-art" style="height:28px;width:auto;" />
-                </div>
-              </a>
+                </a>
+                <a href="#event/${esc(ev.id)}/timeline" class="dos-mod-card dmc-blue">
+                  <div class="dmc-num">${wb.timeline.length} mốc</div>
+                  <div class="dmc-lbl">Timeline kịch bản →</div>
+                </a>
+                <a href="#event/${esc(ev.id)}/budget" class="dos-mod-card dmc-yellow">
+                  <div class="dmc-num">${formatVnd(totalBudget)}</div>
+                  <div class="dmc-lbl">Dự trù / Thu chi →</div>
+                </a>
+                <a href="#event/${esc(ev.id)}/risks" class="dos-mod-card dmc-red">
+                  <div class="dmc-num">${wb.risks.length} mục</div>
+                  <div class="dmc-lbl">Quản trị Rủi ro →</div>
+                </a>
+                <a href="#event/${esc(ev.id)}/checklist" class="dos-mod-card dmc-green">
+                  <div class="dmc-num">${ckDone}/${ckTotal}</div>
+                  <div class="dmc-lbl">Checklist (${ckPct}%) →</div>
+                </a>
+                <a href="#event/${esc(ev.id)}/guests" class="dos-mod-card dmc-red" style="grid-column:1 / -1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                      <div class="dmc-num">${eventPartners.length} khách mời / đối tác</div>
+                      <div class="dmc-lbl">BGK, Diễn giả &amp; Mentor →</div>
+                    </div>
+                    <img src="assets/club/files.png" alt="" class="px-art" style="height:28px;width:auto;" />
+                  </div>
+                </a>
+              </div>
             </div>
           </div>
         </div>
       `;
     } else if (tab === "docs") {
       const pocketEntries = [];
-      if (ev.driveFolderUrl) {
+      const hasFolderInDocs = visibleDocs.some(({ doc }) => doc && doc.url && doc.url === ev.driveFolderUrl);
+      if (ev.driveFolderUrl && !hasFolderInDocs) {
         pocketEntries.push({
           sourceType: "ev_folder",
           evObj: ev,
@@ -277,7 +278,7 @@
           category: "Kế hoạch & Hành chính",
           team: "Chung",
           visibility: "all",
-          note: "Thư mục lưu trữ gốc trên Google Drive của sự kiện",
+          note: "",
           meta: detectDocMeta(ev.driveFolderUrl),
           canToggleVis: false,
           canAssign: false,
@@ -311,152 +312,44 @@
       const curEvTab = evBinderTabs[ev.id] || "cover";
 
       tabBody = `
-        <div class="sheet-card" style="overflow:visible;">
-          <div class="sheet-totals strip-green" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span>Sổ lưu trữ sự kiện: <strong>${pocketEntries.length} mục</strong> — bấm 4 mác bên mép sổ để mở ngăn tài liệu</span>
-              ${
-                canEdit
-                  ? `<button type="button" id="toggle-ev-docs-table" class="btn btn-subtle btn-sm" style="padding:3px 9px;font-size:11.5px;">
-                       ${evDocsTableOpen ? "Ẩn bảng chỉnh sửa chi tiết" : "Mở bảng chỉnh sửa chi tiết"}
-                     </button>`
-                  : ""
-              }
-            </div>
-            ${
-              me.role === "admin"
-                ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                     <input id="ev-drive-folder-inp" type="url" class="cell-input" style="width:255px;height:30px;font-size:12px;" value="${esc(ev.driveFolderUrl || "")}" placeholder="Dán link Folder Drive gốc sự kiện..." />
-                     ${
-                       ev.driveFolderUrl
-                         ? `<a href="${esc(ev.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-yellow btn-sm">Mở Folder Gốc ↗</a>`
-                         : ""
-                     }
-                   </div>`
-                : ev.driveFolderUrl
-                ? `<a href="${esc(ev.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-yellow btn-sm">Mở Folder Drive Sự Kiện ↗</a>`
-                : ""
-            }
-          </div>
-
+        <div class="gw-clean-book-shell">
           ${
             canEdit
-              ? `<div class="gw-quick-add-bar">
-                   <input id="gw-new-title" type="text" class="sheet-inp" placeholder="+ Tên tài liệu (VD: Script MC / Đề án mượn phòng / MSP Tổng)..." />
-                   <input id="gw-new-url" type="url" class="sheet-inp" placeholder="Dán link Google Docs, Google Sheets, Drive Folder, Canva..." />
-                   <select id="gw-new-cat" class="sheet-sel">
-                     ${DOC_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
-                   </select>
+              ? `<div class="gw-quick-add-bar gw-standalone-add-bar">
+                   <input id="gw-new-title" type="text" class="sheet-inp" placeholder="Tên tài liệu / folder (VD: Script MC, Đề án, MSP Tổng)..." />
+                   <input id="gw-new-url" type="url" class="sheet-inp" placeholder="Dán link Drive Folder, Google Docs, Sheets, Slides, Canva..." />
                    <select id="gw-new-team" class="sheet-sel">
                      ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}">${tm === "Chung" ? "Cả ban" : tm}</option>`).join("")}
                    </select>
                    ${
                      me.role === "admin"
-                       ? `<select id="gw-new-vis" class="sheet-sel" title="Phân quyền ai nhìn thấy link này">
-                            <option value="all">Cả ban xem</option>
-                            <option value="admin">Chỉ Admin</option>
+                       ? `<select id="gw-new-vis" class="sheet-sel" title="Phân quyền xem">
+                            <option value="all">🌐 Cả ban xem</option>
+                            <option value="admin">🔒 Chỉ Admin</option>
                           </select>`
                        : ""
                    }
-                   <button type="button" id="gw-new-add-btn" class="btn btn-green btn-sm" style="white-space:nowrap;">+ Lưu Link ↵</button>
+                   <button type="button" id="gw-new-add-btn" class="btn btn-green btn-sm" style="white-space:nowrap;">+ Lưu link</button>
                  </div>`
               : ""
           }
 
-          <div style="padding:18px 20px 26px;">
-            ${renderMasterGdgFolderBook(esc, {
-              activeTab: curEvTab,
-              folders: evFolders,
-              sheets: evSheets,
-              docs: evDocs,
-              slides: evSlides,
-              isAdmin: me.role === "admin",
-              canDelete: canEdit,
-              coverSubline: `Sự kiện: ${ev.name} · Sổ Lưu Trữ Drive, Sheets, Docs & Slides`,
-            })}
-          </div>
-
-          <!-- Optional Detailed Spreadsheet Table for Bulk Text Editing -->
-          <div class="sheet-scroll ${evDocsTableOpen ? "" : "hidden"}" id="ev-docs-raw-table" style="border-top:2px solid var(--ink);">
-            <table class="sheet-table sheet-wrap-table">
-              <thead>
-                <tr>
-                  <th style="width:118px;">Loại file</th>
-                  <th style="min-width:190px;">Tên tài liệu</th>
-                  <th style="width:155px;">Nhóm tài liệu</th>
-                  <th style="width:98px;">Mảng</th>
-                  <th style="min-width:165px;">Phụ trách (Giao việc)</th>
-                  <th style="width:136px;">Hạn hoàn thiện</th>
-                  ${me.role === "admin" ? `<th style="width:116px;">Quyền xem</th>` : ""}
-                  <th style="min-width:210px;">Link Google Docs / Sheets / Drive</th>
-                  <th style="min-width:140px;">Ghi chú</th>
-                  ${renderCustomColHeaders(esc, wbCustomCols.docs, canEdit)}
-                  <th style="width:112px;text-align:right;">Mở / KQ</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${visibleDocs
-                  .map(({ doc, origIdx }) => {
-                    const meta = detectDocMeta(doc.url);
-                    const deptDefault = ["Event", "HR", "PR", "Inno"].includes(doc.team) ? doc.team : "Event";
-                    return `
-                      <tr>
-                        <td><span class="gw-badge ${meta.cls}">${esc(meta.short)}</span></td>
-                        <td><textarea class="cell-textarea js-doc-cell" data-idx="${origIdx}" data-field="title" rows="1" ${canEdit ? "" : "disabled"}>${esc(doc.title || "")}</textarea></td>
-                        <td>
-                          <select class="cell-select js-doc-cell" data-idx="${origIdx}" data-field="category" ${canEdit ? "" : "disabled"}>
-                            ${DOC_CATEGORIES.map((c) => `<option value="${esc(c)}" ${doc.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
-                          </select>
-                        </td>
-                        <td>
-                          <select class="cell-select ${teamSelectTone(doc.team)} js-doc-cell" data-idx="${origIdx}" data-field="team" ${canEdit ? "" : "disabled"}>
-                            ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}" ${(doc.team || "Chung") === tm ? "selected" : ""}>${tm}</option>`).join("")}
-                          </select>
-                        </td>
-                        <td>
-                          <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="doc" data-idx="${origIdx}" data-dept="${esc(deptDefault)}" ${canEdit ? "" : "disabled"}>
-                            ${renderAssigneeTriggerChips(esc, state, doc.owner, !canEdit)}
-                          </button>
-                        </td>
-                        <td>
-                          <input type="date" class="cell-input date-pick-inp js-doc-cell" data-idx="${origIdx}" data-field="due" value="${esc(doc.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
-                        </td>
-                        ${
-                          me.role === "admin"
-                            ? `<td>
-                                 <select class="cell-select ${doc.visibility === "admin" ? "tone-st-wait" : "tone-st-done"} js-doc-cell" data-idx="${origIdx}" data-field="visibility">
-                                   <option value="all" ${doc.visibility !== "admin" ? "selected" : ""}>Cả ban xem</option>
-                                   <option value="admin" ${doc.visibility === "admin" ? "selected" : ""}>Chỉ Admin</option>
-                                 </select>
-                               </td>`
-                            : ""
-                        }
-                        <td><input type="url" class="cell-input js-doc-cell" data-idx="${origIdx}" data-field="url" value="${esc(doc.url || "")}" ${canEdit ? "" : "disabled"} /></td>
-                        <td><textarea class="cell-textarea js-doc-cell" data-idx="${origIdx}" data-field="note" rows="1" ${canEdit ? "" : "disabled"}>${esc(doc.note || "")}</textarea></td>
-                        ${renderCustomColCells(esc, state, wbCustomCols.docs, doc, origIdx, canEdit)}
-                        <td style="text-align:right;white-space:nowrap;">
-                          <div style="display:inline-flex;align-items:center;gap:5px;">
-                            ${doc.url ? `<a href="${esc(doc.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm" style="padding:4px 8px;font-size:11.5px;">Mở ↗</a>` : ""}
-                            ${doc.outputUrl ? `<a href="${esc(doc.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet" title="Mở file kết quả thành viên nộp">KQ nộp ↗</a>` : ""}
-                            ${canEdit ? `<button type="button" class="row-del-btn js-del-doc" data-idx="${origIdx}" title="Xóa">${ICONS.close}</button>` : ""}
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  })
-                  .join("")}
-              </tbody>
-            </table>
-          </div>
+          ${renderMasterGdgFolderBook(esc, {
+            activeTab: curEvTab,
+            folders: evFolders,
+            sheets: evSheets,
+            docs: evDocs,
+            slides: evSlides,
+            isAdmin: me.role === "admin",
+            canDelete: canEdit,
+            coverSubline: ev.name,
+          })}
         </div>
       `;
     } else if (tab === "timeline") {
       tabBody = `
+        <div class="sheet-plain-meta">Timeline &amp; Run-of-Show · <strong>${wb.timeline.length} mốc chương trình</strong></div>
         <div class="sheet-card">
-          <div class="sheet-totals strip-blue" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Timeline &amp; Run-of-Show: <strong>${wb.timeline.length} mốc chương trình</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách / Hỗ trợ</strong> là mốc đó tự thành công việc giao cho thành viên · Bấm <strong>+ Thêm cột</strong> góc phải nếu cần mở rộng!</span>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
@@ -540,15 +433,14 @@
         "Dự phòng",
       ];
       tabBody = `
+        <div class="sheet-plain-meta">
+          <span>Dự trù: <strong id="budget-total-est">${formatVnd(totalBudget)}</strong></span>
+          <span class="sheet-meta-sep">·</span>
+          <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
+          <span class="sheet-meta-sep">·</span>
+          <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
+        </div>
         <div class="sheet-card">
-          <div class="sheet-totals strip-yellow" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-              <span>Dự trù: <strong id="budget-total-est">${formatVnd(totalBudget)}</strong></span>
-              <span>Thực chi: <strong id="budget-total-act">${formatVnd(totalActual)}</strong></span>
-              <span>Còn lại: <strong id="budget-total-diff">${formatVnd(totalBudget - totalActual)}</strong></span>
-            </div>
-            <span class="ev-assign-inline-hint">Đầy đủ <strong>Nguồn hàng</strong>, <strong>Phụ trách đi mua</strong> &amp; <strong>Người trả / Ứng tiền</strong> · Bấm <strong>+ Thêm cột</strong> nếu cần thêm cột riêng!</span>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
@@ -635,11 +527,8 @@
         "Khác",
       ];
       tabBody = `
+        <div class="sheet-plain-meta">Quản trị rủi ro · <strong>${wb.risks.length} tình huống</strong></div>
         <div class="sheet-card">
-          <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Quản trị rủi ro: <strong>${wb.risks.length} tình huống</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Người trực</strong> để phân công trực tiếp thành viên · Bấm <strong>+ Thêm cột</strong> để mở rộng bảng!</span>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
@@ -709,11 +598,8 @@
     } else if (tab === "checklist") {
       const CK_PHASES = ["Trước sự kiện", "Trong sự kiện", "Sau sự kiện"];
       tabBody = `
+        <div class="sheet-plain-meta">Tiến độ chuẩn bị · <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></div>
         <div class="sheet-card">
-          <div class="sheet-totals strip-green" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Tiến độ chuẩn bị: <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></span>
-            <span class="ev-assign-inline-hint">Chọn tên ở cột <strong>Phụ trách</strong> để giao trực tiếp đầu việc chuẩn bị · Bấm <strong>+ Thêm cột</strong> để tạo thêm cột riêng!</span>
-          </div>
           <div class="sheet-scroll">
             <table class="sheet-table sheet-wrap-table">
               <thead>
@@ -780,14 +666,11 @@
     } else {
       const { PR_ROLES } = window.GDG_DATA;
       tabBody = `
+        <div class="sheet-plain-meta">Khách mời · Diễn giả · BGK · Đối tác · <strong>${eventPartners.length} đơn vị / cá nhân</strong></div>
         <div class="sheet-card">
-          <div class="sheet-totals strip-red" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span>Khách mời · Diễn giả · BGK · Đối tác: <strong>${eventPartners.length} đơn vị / cá nhân</strong></span>
-            <span class="ev-assign-inline-hint">Sửa trực tiếp mọi ô như Sheet · Chọn tên ở cột <strong>PR phụ trách</strong> để giao việc mời khách!</span>
-          </div>
           ${
             eventPartners.length === 0
-              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có BGK, Diễn giả hoặc Nhà tài trợ cho sự kiện này — bấm <strong>+ Thêm khách mời</strong> ở góc phải trên cùng!</span></div>`
+              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có khách mời hoặc đối tác cho sự kiện này.</span></div>`
               : `<div class="sheet-scroll">
                   <table class="sheet-table sheet-wrap-table">
                     <thead>
@@ -892,8 +775,8 @@
           </nav>
 
           ${
-            tab !== "overview"
-              ? `<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;flex-wrap:wrap;">
+            tab !== "overview" && tab !== "docs"
+              ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                    <button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>
                    ${canEdit ? `<button type="button" id="ev-add-custom-col" class="btn btn-subtle btn-sm" title="Thêm cột tùy chỉnh mới vào bảng này">+ Thêm cột</button>` : ""}
                    ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
@@ -902,7 +785,7 @@
           }
         </div>
 
-        <div class="folder-stage-box dossier-open-stage">
+        <div class="dossier-clean-body">
           ${tabBody}
         </div>
       </section>
@@ -1240,13 +1123,12 @@
       },
     };
     const activeCustomSpec = tabCustomMap[tab];
-    if (activeCustomSpec) {
+    if (activeCustomSpec && tab !== "docs") {
       bindCustomColControls(appEl, ctx, activeCustomSpec.cols, activeCustomSpec.getRow);
       const addCustomColBtn = document.getElementById("ev-add-custom-col");
       if (addCustomColBtn) {
         addCustomColBtn.addEventListener("click", () => {
           openAddCustomColumnModal(ctx, `${ev.name} · ${activeCustomSpec.title}`, activeCustomSpec.cols, () => {
-            if (tab === "docs") evDocsTableOpen = true;
             renderApp();
           });
         });
@@ -1260,14 +1142,6 @@
         renderApp();
       });
     });
-
-    const toggleRawTblBtn = document.getElementById("toggle-ev-docs-table");
-    if (toggleRawTblBtn) {
-      toggleRawTblBtn.addEventListener("click", () => {
-        evDocsTableOpen = !evDocsTableOpen;
-        renderApp();
-      });
-    }
 
     appEl.querySelectorAll(".js-pocket-vis").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -1312,16 +1186,6 @@
       });
     });
 
-    const folderUrlInp = document.getElementById("ev-drive-folder-inp");
-    if (folderUrlInp) {
-      folderUrlInp.addEventListener("change", () => {
-        if (me.role !== "admin") return;
-        ev.driveFolderUrl = folderUrlInp.value.trim();
-        saveState("Đã cập nhật link Folder Drive gốc của sự kiện");
-        renderApp();
-      });
-    }
-
     const gwAddBtn = document.getElementById("gw-new-add-btn");
     const gwTitleInp = document.getElementById("gw-new-title");
     const gwUrlInp = document.getElementById("gw-new-url");
@@ -1332,15 +1196,17 @@
         if (gwTitleInp) gwTitleInp.focus();
         return;
       }
-      const catEl = document.getElementById("gw-new-cat");
       const teamEl = document.getElementById("gw-new-team");
       const visEl = document.getElementById("gw-new-vis");
       const guessed = detectDocMeta(urlVal);
       pushUndo("Đã thêm tài liệu Drive");
+      if (guessed.kind === "folder" && urlVal && !ev.driveFolderUrl) {
+        ev.driveFolderUrl = urlVal;
+      }
       wb.docs.unshift({
         id: `doc-${Date.now()}`,
         title: titleVal || `${guessed.short} — ${ev.name}`,
-        category: catEl ? catEl.value : DOC_CATEGORIES[0],
+        category: DOC_CATEGORIES[0],
         team: teamEl ? teamEl.value : "Chung",
         owner: "",
         due: ev.date || "",
@@ -1348,6 +1214,7 @@
         url: urlVal,
         note: "",
       });
+      evBinderTabs[ev.id] = classifyDocBucket(guessed.kind);
       saveState("Đã lưu link tài liệu vào Sổ sự kiện!");
       renderApp();
     };
@@ -1362,39 +1229,6 @@
       });
     });
 
-    appEl.querySelectorAll(".js-doc-cell").forEach((el) => {
-      el.addEventListener("change", () => {
-        const idx = Number(el.dataset.idx);
-        const f = el.dataset.field;
-        if (!wb.docs[idx]) return;
-        wb.docs[idx][f] = el.value;
-        triggerWorkbookSync(false);
-        saveState("Đã lưu cập nhật tài liệu");
-        if (f === "url" || f === "visibility") renderApp();
-      });
-    });
-
-    appEl.querySelectorAll(".js-del-doc").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.idx);
-        if (!wb.docs[idx]) return;
-        pushUndo(`Đã xóa tài liệu "${wb.docs[idx].title || ""}"`);
-        wb.docs.splice(idx, 1);
-        triggerWorkbookSync(false);
-        saveState("Đã xóa link tài liệu");
-        renderApp();
-      });
-    });
-
-    appEl.querySelectorAll(".js-assign-from-doc").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.idx);
-        const docItem = wb.docs[idx];
-        if (!docItem || !ctx.openTaskModalFromDoc) return;
-        ctx.openTaskModalFromDoc(ev, docItem);
-      });
-    });
-
     const addBtn = document.getElementById("ev-primary-add");
     if (addBtn) {
       addBtn.addEventListener("click", () => {
@@ -1402,24 +1236,7 @@
           openPrPartnerModal(ctx, null, ev.id);
           return;
         }
-        if (tab === "docs") {
-          const tInp = document.getElementById("gw-new-title");
-          if (tInp) {
-            tInp.focus();
-            return;
-          }
-          wb.docs.push({
-            id: `doc-${Date.now()}`,
-            title: "",
-            category: DOC_CATEGORIES[0],
-            team: "Chung",
-            owner: "",
-            due: ev.date || "",
-            visibility: "all",
-            url: "",
-            note: "",
-          });
-        } else if (tab === "timeline") {
+        if (tab === "timeline") {
           wb.timeline.push({
             id: `tl-${Date.now()}`,
             date: ev.date || "",

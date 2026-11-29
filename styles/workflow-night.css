@@ -1507,6 +1507,123 @@
   line-height: 1.38;
 }
 
+/* ---------- v39: Decluttered Single-Frame Sheets, Borderless Headers & Clean Drive Binder ---------- */
+.open-dossier-header {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 6px !important;
+}
 
+.dossier-index-bar {
+  align-items: center;
+  padding-bottom: 4px;
+}
 
+.folder-tab-strip {
+  padding-left: 0;
+  margin-top: 8px;
+  margin-bottom: 6px;
+  gap: 6px;
+}
+.dossier-index-bar .folder-tab-strip {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.diecut-tab {
+  height: 34px;
+  padding: 0 13px;
+  border: 1.8px solid var(--ink);
+  border-radius: 9px;
+  margin-bottom: 0 !important;
+  background: #FFFFFF;
+}
+.diecut-tab.is-active {
+  height: 34px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.dossier-clean-body {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 0 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.sheet-plain-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 2px 2px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 0;
+}
+.sheet-plain-meta strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+.sheet-meta-sep {
+  color: var(--ink-muted);
+}
+
+.gw-clean-book-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.gw-standalone-add-bar {
+  background: #FFFFFF;
+  border: 1.8px solid var(--ink);
+  border-radius: 10px;
+  padding: 9px 12px;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.1);
+}
+.gw-clean-book-shell .mbk-stage-wrap {
+  padding-top: 28px;
+}
+
+/* Single-frame task cards on `#mine` (no outer group box, plain heading above card) */
+.wf-event-group-box {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+.wf-event-group-head {
+  border-bottom: 0 !important;
+  padding: 0 2px 8px !important;
+  margin-bottom: 2px !important;
+}
+.wf-ev-date-chip,
+.wf-ev-cnt-chip {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #64748B !important;
+}
+.wf-ev-date-chip::before,
+.wf-ev-cnt-chip::before {
+  content: "· ";
+  color: #94A3B8;
+}
+.wf-workbench {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px dashed rgba(30, 41, 59, 0.18) !important;
+  border-radius: 0 !important;
+  padding: 10px 0 0 !important;
+}
 

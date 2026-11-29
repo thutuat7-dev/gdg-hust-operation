@@ -2533,55 +2533,10 @@
     );
   }
 
-  // ---------- Home View (#home) — Quick-Start Workflow Bridge + 3D Spatial Studio ----------
+  // ---------- Home View (#home) — Clean 2D Spatial Virtual Office ----------
   function renderHomeView(me) {
     const appEl = document.getElementById("app");
-    const isAdmin = me.role === "admin";
-    const myOpenCount = getMyOpenWorkflowCount(me);
-
-    const quickBridgeHtml = isAdmin
-      ? `
-        <section class="wf-home-strip" aria-label="Luồng điều phối theo sự kiện của Admin">
-          <div class="wf-home-flow">
-            <span class="wf-flow-kicker">LÊN VIỆC THEO SỰ KIỆN:</span>
-            <span class="wf-flow-pill"><b>1</b> Mở Sự kiện</span>
-            <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>2</b> Chọn Phụ trách ngay trên Timeline / Dự trù / Checklist</span>
-            <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>3</b> Xem KQ nộp trên dòng</span>
-          </div>
-          <div class="wf-home-actions">
-            <a href="#events" class="wf-cta-primary">Mở Sự Kiện &amp; Phân Việc →</a>
-            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
-            <a href="#events/docs" class="wf-cta-secondary">Sổ Kho Drive</a>
-            <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn</button>
-          </div>
-        </section>
-      `
-      : `
-        <section class="wf-home-strip" aria-label="Luồng bắt đầu làm việc của bạn">
-          <div class="wf-home-flow">
-            <span class="wf-flow-kicker">BẮT ĐẦU LÀM VIỆC:</span>
-            <span class="wf-flow-pill"><b>1</b> Vào Việc của tôi</span>
-            <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>2</b> Bấm mở File Docs/Sheets</span>
-            <span class="wf-flow-arrow">→</span>
-            <span class="wf-flow-pill"><b>3</b> Dán link &amp; Tick xong</span>
-          </div>
-          <div class="wf-home-actions">
-            <a href="#mine" class="wf-cta-primary">
-              <span>Vào Việc của tôi (${myOpenCount} việc cần làm) →</span>
-            </a>
-            <button type="button" class="wf-cta-cork js-open-corkboard">Bảng Ghim gỗ</button>
-            <button type="button" class="wf-cta-guide js-open-guide">? Hướng dẫn từng bước</button>
-          </div>
-        </section>
-      `;
-
-    appEl.innerHTML = `
-      ${quickBridgeHtml}
-      <div id="virtual-office-mount"></div>
-    `;
+    appEl.innerHTML = `<div id="virtual-office-mount"></div>`;
 
     const mount = document.getElementById("virtual-office-mount");
     if (mount && window.GDG_OFFICE) {
@@ -4011,11 +3966,7 @@
           </div>
         </section>
 
-        <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-green is-active">Sổ KeepTrack (${roster.length} TV)</button>
-        </div>
-
-        <div id="hr-tab-body" class="folder-stage-box"></div>
+        <div id="hr-tab-body" class="dossier-clean-body"></div>
       `;
 
       SHEETS.renderHrKeepTrackPanel(ctx, document.getElementById("hr-tab-body"));
@@ -4066,7 +4017,7 @@
           <button type="button" class="diecut-tab tab-c-yellow js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Sổ Biên bản họp (${state.meetings.length})</button>
         </div>
 
-        <div id="pr-tab-body" class="folder-stage-box"></div>
+        <div id="pr-tab-body" class="dossier-clean-body"></div>
       `;
 
       appEl.querySelectorAll(".js-pr-tab").forEach((btn) => {
@@ -4103,11 +4054,7 @@
           </div>
         </section>
 
-        <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-blue is-active">Timeline các Sự kiện (${accessibleEvents.length})</button>
-        </div>
-
-        <div id="event-tab-body" class="folder-stage-box"></div>
+        <div id="event-tab-body" class="dossier-clean-body"></div>
       `;
 
       const body = document.getElementById("event-tab-body");
@@ -4416,8 +4363,7 @@
                        >
                          <span>Mở ${esc(docMeta.short)} để bắt đầu làm ↗</span>
                        </a>`
-                    : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>
-                       <span class="wf-bench-muted">Hoặc làm trên file Docs/Sheets/Canva riêng rồi dán link vào mục 2</span>`
+                    : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>`
                 }
               </div>
             </div>
@@ -4479,45 +4425,14 @@
       <div class="page-bar px-page-banner">
         <div class="px-banner-title-row">
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
-          <h1 class="page-title">Việc Của Tôi · Phân Theo Từng Sự Kiện</h1>
-          <img src="assets/club/doc2.png" alt="" class="px-art" style="height:24px;width:auto;" />
+          <h1 class="page-title">Việc Của Tôi</h1>
         </div>
-        <button type="button" class="btn btn-yellow btn-sm js-open-guide">
-          ${ICONS.help}<span>Xem hướng dẫn từng bước</span>
-        </button>
       </div>
-
-      <!-- Visual 3-Step Workflow Guide Strip -->
-      <section class="wf-steps-strip" aria-label="Quy trình 3 bước làm việc">
-        <div class="wf-step-pill tone-blue">
-          <span class="wf-step-circle">1</span>
-          <div>
-            <strong>Xem việc theo từng Sự kiện</strong>
-            <span>Mọi việc bạn được phân công trong Timeline, Dự trù, Checklist tự hiện tại đây</span>
-          </div>
-        </div>
-        <div class="wf-step-pill tone-yellow">
-          <span class="wf-step-circle">2</span>
-          <div>
-            <strong>Bấm mở File / Bảng sự kiện để làm</strong>
-            <span>Mở trực tiếp Google Docs / Sheets đính kèm hoặc nhảy tới bảng Sự kiện</span>
-          </div>
-        </div>
-        <div class="wf-step-pill tone-green">
-          <span class="wf-step-circle">3</span>
-          <div>
-            <strong>Dán link kết quả &amp; Tick Hoàn thành</strong>
-            <span>Bấm <strong>✓ Hoàn thành</strong> là tiến độ trên bảng Sự kiện tự nhảy Xong!</span>
-          </div>
-        </div>
-      </section>
 
       ${
         isTester
           ? `<div class="wf-tester-banner">
-               <div>
-                 <strong>Chế độ trải nghiệm Tester:</strong> Bạn đang xem các công việc được phân công trực tiếp từ các Sự kiện cho thành viên cả 4 mảng:
-               </div>
+               <strong>Chế độ Tester:</strong>
                <div class="wf-tester-team-pills">
                  ${[
                    { k: "all", lbl: "Tất cả mảng" },
@@ -4576,7 +4491,6 @@
             <span>Tất cả (${sortedAll.length})</span>
           </button>
         </div>
-        <span class="wf-autosave-hint">Đồng bộ 2 chiều với Sự kiện · Nhấn <code>Ctrl + Z</code> để hoàn tác</span>
       </div>
 
       <!-- Event-Grouped Task Sections -->
@@ -4590,7 +4504,6 @@
                      ? "Chưa có công việc nào được đánh dấu Hoàn thành."
                      : "Tuyệt vời! Hiện bạn không còn đầu việc nào tồn đọng."
                  }</strong>
-                 <span>Khi Admin chọn tên bạn ở Timeline, Dự trù, Rủi ro hoặc Checklist của bất kỳ Sự kiện nào, việc sẽ tự hiện tại đây!</span>
                </div>`
             : eventGroups
                 .map(
@@ -4605,7 +4518,7 @@
                       </div>
                       ${
                         grp.evObj
-                          ? `<a href="#event/${esc(grp.evObj.id)}/overview" class="wf-ev-open-link">Mở Sổ &amp; Tài liệu Sự kiện ↗</a>`
+                          ? `<a href="#event/${esc(grp.evObj.id)}/overview" class="wf-ev-open-link">Mở Sự kiện ↗</a>`
                           : ""
                       }
                     </header>
@@ -4621,11 +4534,8 @@
 
       <!-- Personal Scratchpad -->
       <aside class="scratchpad" style="margin-top:20px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-          <strong style="font-size:14px;">Sổ nháp cá nhân của ${esc(getShortName(me.name))}</strong>
-          <span style="font-size:12px;color:var(--ink-secondary);">Chỉ mình bạn thấy · Tự động lưu</span>
-        </div>
-        <textarea id="personal-note-input" placeholder="Ghi nhanh ghi chú cá nhân, checklist nhỏ hoặc nháp ý tưởng...">${esc(
+        <strong style="font-size:14px;display:block;">Sổ nháp cá nhân của ${esc(getShortName(me.name))}</strong>
+        <textarea id="personal-note-input" placeholder="Ghi chú cá nhân...">${esc(
           (state.personalNotes && state.personalNotes[me.id]) || ""
         )}</textarea>
       </aside>
@@ -4787,7 +4697,7 @@
             </button>
           </div>
           ${
-            me.role === "admin"
+            me.role === "admin" && !isDocsMode
               ? `<button type="button" class="btn btn-primary js-add-event">${ICONS.plus}<span>Tạo sự kiện mới</span></button>`
               : ""
           }
@@ -5136,7 +5046,7 @@
         <button type="button" class="diecut-tab tab-c-green js-ppl-tab ${filters.peopleTab === "all" ? "is-active" : ""}" data-tab="all">Danh bạ toàn CLB (${state.clubRoster.length})</button>
       </div>
 
-      <div class="folder-stage-box">
+      <div class="dossier-clean-body">
         <div class="filter-bar">
           <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
             <div class="search-field">

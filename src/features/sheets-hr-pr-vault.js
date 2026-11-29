@@ -77,8 +77,8 @@
         </div>
       </div>
 
+      <div id="hr-kt-summary" class="sheet-plain-meta"></div>
       <div class="sheet-card">
-        <div id="hr-kt-summary" class="sheet-totals strip-green"></div>
         <div id="hr-kt-table-wrap" class="sheet-scroll"></div>
       </div>
     `;
@@ -112,7 +112,7 @@
 
       summaryEl.innerHTML = `
         <span>Đang hiển thị: <strong>${filtered.length}/${roster.length}</strong> thành viên</span>
-        ${firstCol ? `<span>${esc(firstCol.label)}: <strong>${doneFirst}/${filtered.length}</strong> đã tick</span>` : ""}
+        ${firstCol ? `<span class="sheet-meta-sep">·</span><span>${esc(firstCol.label)}: <strong>${doneFirst}/${filtered.length}</strong> đã tick</span>` : ""}
         ${hrReadOnly ? `<span class="badge badge-neutral">${ICONS.lock}<span>Chỉ xem</span></span>` : ""}
       `;
 
@@ -608,10 +608,7 @@
                       ${
                         canEditPr
                           ? `<td class="row-del-cell">
-                              <div style="display:flex;gap:4px;justify-content:flex-end;">
-                                <button type="button" class="row-del-btn js-pr-edit" data-id="${esc(p.id)}" title="Mở form chi tiết">${ICONS.edit}</button>
-                                <button type="button" class="row-del-btn js-pr-del" data-id="${esc(p.id)}" title="Xóa">${ICONS.close}</button>
-                              </div>
+                              <button type="button" class="row-del-btn js-pr-del" data-id="${esc(p.id)}" title="Xóa">${ICONS.close}</button>
                             </td>`
                           : ""
                       }
@@ -1048,53 +1045,28 @@
     const allCatalog = collectAllEntries();
 
     mountEl.innerHTML = `
-      <!-- Sleek Minimal Filter & Add Utility Strip Above the Giant "GDG-HUST folder" Binder -->
-      <div class="filter-bar fpk-top-control-bar">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
-          <select id="vault-ev-select" class="select-clean" aria-label="Lọc theo sự kiện">
-            <option value="all" ${vaultFilter.eventId === "all" ? "selected" : ""}>Mọi sự kiện &amp; Kho CLB (${allCatalog.length})</option>
-            <option value="__club__" ${vaultFilter.eventId === "__club__" ? "selected" : ""}>Chỉ Kho Gốc CLB</option>
-            ${sortedEvents
-              .map((ev) => `<option value="${esc(ev.id)}" ${vaultFilter.eventId === ev.id ? "selected" : ""}>${esc(ev.name)}</option>`)
-              .join("")}
-          </select>
-
-          <div class="search-field">
-            <span class="search-field-icon">${ICONS.search}</span>
-            <input id="vault-doc-search" type="search" value="${esc(vaultFilter.query)}" placeholder="Tìm Secret Santa, MC, Đề án..." />
-          </div>
-        </div>
-
+      <div class="gw-clean-book-shell">
         ${
           me.role === "admin"
-            ? `<button type="button" id="vault-toggle-add" class="btn ${vaultFilter.addDrawerOpen ? "btn-subtle" : "btn-yellow"} btn-sm">
-                 ${ICONS.plus}<span>${vaultFilter.addDrawerOpen ? "Đóng khung thêm" : "Thêm File / Folder"}</span>
-               </button>`
+            ? `<div class="gw-quick-add-bar gw-standalone-add-bar">
+                 <input id="vault-sh-title" type="text" class="sheet-inp" placeholder="Tên file / folder (VD: Kịch bản MC, Folder Hậu cần)..." />
+                 <input id="vault-sh-url" type="url" class="sheet-inp" placeholder="Dán link Drive Folder, Google Sheet, Google Docs, Slides, Form..." />
+                 <select id="vault-sh-target" class="sheet-sel" title="Lưu vào Kho CLB hay Sự kiện">
+                   <option value="__club__">Kho Gốc CLB</option>
+                   ${sortedEvents.map((ev) => `<option value="${esc(ev.id)}">Sự kiện: ${esc(ev.name)}</option>`).join("")}
+                 </select>
+                 <select id="vault-sh-vis" class="sheet-sel">
+                   <option value="all">🌐 Cả ban xem</option>
+                   <option value="admin">🔒 Chỉ Admin</option>
+                 </select>
+                 <button type="button" id="vault-sh-add" class="btn btn-green btn-sm" style="white-space:nowrap;">+ Lưu link</button>
+               </div>`
             : ""
         }
+
+        <!-- ONE GIANT "GDG-HUST folder" MASTER BINDER + 4 PROTRUDING SIDE TAGS! -->
+        <div id="vault-shelves-mount" class="fpk-library-canvas"></div>
       </div>
-
-      <!-- Collapsible Quick-Add Drawer -->
-      ${
-        me.role === "admin"
-          ? `<div id="vault-add-drawer" class="fpk-add-drawer ${vaultFilter.addDrawerOpen ? "" : "hidden"}">
-               <input id="vault-sh-title" type="text" class="sheet-inp" placeholder="Tên file / folder (VD: Kịch bản MC Giáng sinh / Folder Hậu cần)..." />
-               <input id="vault-sh-url" type="url" class="sheet-inp" placeholder="Dán link Drive Folder, Google Sheet, Google Docs, Slides, Form..." />
-               <select id="vault-sh-target" class="sheet-sel" title="Lưu vào Kho CLB hay Sự kiện cụ thể">
-                 <option value="__club__">Lưu vào Kho Gốc CLB</option>
-                 ${sortedEvents.map((ev) => `<option value="${esc(ev.id)}">Sự kiện: ${esc(ev.name)}</option>`).join("")}
-               </select>
-               <select id="vault-sh-vis" class="sheet-sel">
-                 <option value="all">🌐 Cả ban xem</option>
-                 <option value="admin">🔒 Chỉ Admin</option>
-               </select>
-               <button type="button" id="vault-sh-add" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Lưu ngay ↵</button>
-             </div>`
-          : ""
-      }
-
-      <!-- ONE GIANT "GDG-HUST folder" MASTER BINDER + 4 PROTRUDING SIDE TAGS! -->
-      <div id="vault-shelves-mount" class="fpk-library-canvas"></div>
     `;
 
     function renderShelves() {
@@ -1281,7 +1253,7 @@
           note: "",
         });
       }
-      vaultFilter.addDrawerOpen = false;
+      vaultFilter.kind = classifyDocBucket(meta.kind);
       saveState("Đã lưu tài liệu vào đúng ngăn phân loại!");
       renderApp();
     };

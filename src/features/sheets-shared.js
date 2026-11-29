@@ -816,9 +816,8 @@
     return `
       <div class="btb-shelf-showcase">
         <div class="btb-shelf-side-title">
-          <span class="btb-kicker">GIÁ SÁCH DỮ LIỆU</span>
+          <span class="btb-kicker">GIÁ SÁCH</span>
           <strong>${esc(shelfLabel)}</strong>
-          <span>Bấm gáy sách bất kỳ để mở nhanh trên Google</span>
         </div>
         <div class="btb-shelf-stage">
           <div class="btb-books-row">
@@ -937,25 +936,8 @@
           </div>
 
           <p class="mbk-cover-credit">
-            ${esc(coverSubline || "Ban Operation · Sổ Lưu Trữ Drive, Sheets, Docs & Slides")}
+            ${esc(coverSubline || "Ban Operation · Sổ Lưu Trữ Drive")}
           </p>
-
-          <div class="mbk-cover-prompt">
-            <span>Bấm vào <strong>4 mác phân loại lòi ra bên mép phải sổ</strong> (hoặc chọn nhanh bên dưới) để mở ngăn tài liệu:</span>
-            <div class="mbk-cover-quick-pills">
-              ${sideTags
-                .map(
-                  (tg) => `
-                  <button type="button" class="mbk-quick-pill ${tg.cls} js-mbk-tab" data-tab="${tg.id}">
-                    <i style="background:${tg.dot}"></i>
-                    <span>${esc(tg.label)}</span>
-                    <b>${tg.count}</b>
-                  </button>
-                `
-                )
-                .join("")}
-            </div>
-          </div>
 
           <!-- Decorative Perforated Postage Stamp Trio on Cover Corner -->
           <div class="mbk-cover-stamps" aria-hidden="true">
@@ -969,15 +951,12 @@
       innerContentHtml = `
         <div class="mbk-opened-section">
           <header class="mbk-opened-head">
-            <div>
-              <div class="pnb-editorial-title">
-                <span class="pnb-word-bold">${esc(currentTag.wordBold)}</span>
-                <span class="pnb-word-italic">${esc(currentTag.wordItalic)}</span>
-              </div>
-              <p class="pnb-editorial-sub">${esc(currentTag.desc)}</p>
+            <div class="pnb-editorial-title">
+              <span class="pnb-word-bold">${esc(currentTag.wordBold)}</span>
+              <span class="pnb-word-italic">${esc(currentTag.wordItalic)}</span>
             </div>
             <button type="button" class="mbk-back-cover-btn js-mbk-tab" data-tab="cover">
-              ← Gập về bìa GDG-HUST folder
+              ← Về bìa sổ
             </button>
           </header>
 
@@ -985,8 +964,7 @@
             currentTag.items.length === 0
               ? `<div class="mbk-empty-tab">
                    <img src="assets/club/files.png" alt="" class="px-art" style="height:34px;width:auto;" />
-                   <strong>Ngăn ${esc(currentTag.label)} hiện chưa có tài liệu nào</strong>
-                   <span>Bấm "+ Thêm File / Folder" phía trên để dán link vào ngăn này.</span>
+                   <strong>Chưa có tài liệu trong ngăn ${esc(currentTag.label)}</strong>
                  </div>`
               : `
                  ${currentTag.shelfTitle ? renderBookshelfSpineRackHtml(esc, currentTag.items, currentTag.shelfTitle) : ""}
