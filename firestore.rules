@@ -1,0 +1,370 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — GDG-HUST Operation Workspace (v26)
+// ===============================================================
+//
+// Authentication & Whitelist-Only Access Control (Zero Public Signup):
+//   - Supported providers (`isSignedIn()`):
+//       * Google Sign-In (`sign_in_provider == 'google.com'`)
+//       * Provisioned Email/Password (`sign_in_provider == 'password'`)
+//     Unauthenticated requests and Anonymous Auth are strictly rejected (403).
+//   - Authorization (`isAuthorizedMember()`):
+//       * Root club owners (`isRootOwner()`) OR
+//       * Active allowlisted members (`exists(/op_allowlist/$(myEmail()))`
+//         with `active == true`).
+//     Non-whitelisted Google accounts cannot read or write ANY club data
+//     and cannot list `/op_allowlist` (they may only `get` their own
+//     `/op_allowlist/$(myEmail())` document to check access status).
+//
+// Collection 0: /op_allowlist/{emailId}
+//   Dynamic member & admin email whitelist managed by authorized admins.
+//   Document ID: emailId (lowercase email string, length 5..120)
+//   Fields (all 5 required, no extraneous fields):
+//     - email:     string (required, immutable, lowercase, must equal {emailId})
+//     - personId:  string (required, length 2..40) - mapped club member ID (e.g., NS-01)
+//     - role:      string (required, in ['admin', 'member'])
+//     - active:    bool   (required)
+//     - updatedAt: int    (required, > 0, <= 9999999999999) - epoch ms
+//
+// Collection 1: /op_slices/{sliceId}
+//   Shared club workspace state slices (including clubRoster PII).
+//   Accessible ONLY to `isAuthorizedMember()`. Deletions are forbidden.
+//   Document ID: sliceId in ['clubRoster', 'people', 'tasks',
+//     'events', 'eventWorkbooks', 'hrTracker', 'prPartners',
+//     'meetings', 'notifications', 'meta']
+//   Fields (all 5 required, no extraneous fields):
+//     - sliceId:   string (required, immutable, must equal {sliceId})
+//     - json:      string (required, length 2..750000)
+//     - updatedAt: number (required, > 0, <= 9999999999999)
+//     - updatedBy: string (required, length 1..40)
+//     - clientId:  string (required, length 1..64)
+//
+// Collection 2: /op_presence/{personId}
+//   Real-time online presence, 3D pixel-office coordinates, sofa/dance
+//   emotes, live mic indicator, and public/private speech-bubble signals.
+//   Accessible ONLY to `isAuthorizedMember()`.
+//   Provider-switch / multi-device note: Updates do NOT lock personId to a
+//   stale `resource.data.uid` (so switching from password login to Google
+//   Sign-In seamlessly updates presence), provided `request.resource.data.uid == request.auth.uid`.
+//   Deletions require `isAuthorizedAdmin()` or `resource.data.uid == request.auth.uid`.
+//   Document ID: personId (string, length 1..40)
+//
+// Collection 3: /op_rtc/{signalId}
+//   Ephemeral WebRTC voice signaling & speaker beacon documents between
+//   authorized club tabs (`kind` in ['offer', 'answer', 'hangup', 'beacon', 'request']).
+//   Accessible ONLY to `isAuthorizedMember()`.
+//   Document ID: signalId (string, length 1..140)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Authentication & RBAC Whitelist Helpers
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null &&
+             request.auth.uid != null &&
+             'firebase' in request.auth.token &&
+             (request.auth.token.firebase.sign_in_provider == 'google.com' ||
+              request.auth.token.firebase.sign_in_provider == 'password') &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() >= 5 &&
+             request.auth.token.email.size() <= 254;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isRootOwner() {
+      return isSignedIn() &&
+             (myEmail() in [
+               'thutuat7@gmail.com',
+               'thunguyenmh0424@gmail.com',
+               'gdgoc.hust@gmail.com',
+               'duongninh225@gmail.com'
+             ]);
+    }
+
+    function isAllowlisted() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/op_allowlist/$(myEmail())) &&
+             get(/databases/$(database)/documents/op_allowlist/$(myEmail())).data.active == true;
+    }
+
+    function isAuthorizedMember() {
+      return isRootOwner() || isAllowlisted();
+    }
+
+    function isAuthorizedAdmin() {
+      return isRootOwner() ||
+             (isAllowlisted() &&
+              get(/databases/$(database)/documents/op_allowlist/$(myEmail())).data.role == 'admin');
+    }
+
+    // ===============================================================
+    // Generic Validation Helpers
+    // ===============================================================
+
+    function isOwner(userId) {
+      return isAuthorizedMember() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthorizedMember() &&
+             resource.data.uid is string &&
+             request.auth.uid == resource.data.uid;
+    }
+
+    function fieldUnchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasExactFields(fields) {
+      return hasRequiredFields(fields) && hasOnlyAllowedFields(fields);
+    }
+
+    function isValidEpochMs(val) {
+      return val is number && val > 0 && val <= 9999999999999;
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidAllowlistDoc(data, emailId) {
+      return emailId is string &&
+             emailId.size() >= 5 &&
+             emailId.size() <= 120 &&
+             emailId == emailId.lower() &&
+             hasExactFields(['email', 'personId', 'role', 'active', 'updatedAt']) &&
+             data.email is string &&
+             data.email == emailId &&
+             data.personId is string &&
+             data.personId.size() >= 2 &&
+             data.personId.size() <= 40 &&
+             data.role is string &&
+             data.role in ['admin', 'member'] &&
+             data.active is bool &&
+             data.updatedAt is int &&
+             isValidEpochMs(data.updatedAt);
+    }
+
+    function isValidSliceId(sliceId) {
+      return sliceId in [
+        'clubRoster',
+        'people',
+        'tasks',
+        'events',
+        'eventWorkbooks',
+        'hrTracker',
+        'prPartners',
+        'meetings',
+        'notifications',
+        'meta'
+      ];
+    }
+
+    function isValidOpSlice(data, sliceId) {
+      return isValidSliceId(sliceId) &&
+             hasExactFields(['sliceId', 'json', 'updatedAt', 'updatedBy', 'clientId']) &&
+             data.sliceId is string &&
+             data.sliceId == sliceId &&
+             data.json is string &&
+             data.json.size() >= 2 &&
+             data.json.size() <= 750000 &&
+             isValidEpochMs(data.updatedAt) &&
+             data.updatedBy is string &&
+             data.updatedBy.size() >= 1 &&
+             data.updatedBy.size() <= 40 &&
+             data.clientId is string &&
+             data.clientId.size() >= 1 &&
+             data.clientId.size() <= 64;
+    }
+
+    function isValidPersonId(personId) {
+      return personId is string &&
+             personId.size() >= 1 &&
+             personId.size() <= 40;
+    }
+
+    function isValidOpPresence(data, personId) {
+      return isValidPersonId(personId) &&
+             hasRequiredFields([
+               'personId',
+               'uid',
+               'tabId',
+               'online',
+               'atOwnDesk',
+               'gx',
+               'gy',
+               'pose',
+               'chatId',
+               'chatText',
+               'chatFromName',
+               'lastSeen'
+             ]) &&
+             hasOnlyAllowedFields([
+               'personId',
+               'uid',
+               'tabId',
+               'online',
+               'atOwnDesk',
+               'gx',
+               'gy',
+               'pose',
+               'chatId',
+               'chatText',
+               'chatFromName',
+               'chatToId',
+               'micOn',
+               'lastSeen'
+             ]) &&
+             data.personId is string &&
+             data.personId == personId &&
+             data.uid is string &&
+             isOwner(data.uid) &&
+             data.tabId is string &&
+             data.tabId.size() >= 1 &&
+             data.tabId.size() <= 64 &&
+             data.online is bool &&
+             data.atOwnDesk is bool &&
+             isNumberInRange(data.gx, -5, 30) &&
+             isNumberInRange(data.gy, -5, 30) &&
+             data.pose is string &&
+             data.pose in ['stand', 'walkA', 'walkB', 'hello', 'hooray', 'sit', 'dance'] &&
+             data.chatId is string &&
+             data.chatId.size() <= 64 &&
+             data.chatText is string &&
+             data.chatText.size() <= 240 &&
+             data.chatFromName is string &&
+             data.chatFromName.size() <= 60 &&
+             (!('chatToId' in data) || (data.chatToId is string && data.chatToId.size() <= 40)) &&
+             (!('micOn' in data) || (data.micOn is bool)) &&
+             isValidEpochMs(data.lastSeen);
+    }
+
+    function isValidSignalId(signalId) {
+      return signalId is string &&
+             signalId.size() >= 1 &&
+             signalId.size() <= 140;
+    }
+
+    function isValidOpRtcSignal(data, signalId) {
+      return isValidSignalId(signalId) &&
+             hasExactFields([
+               'signalId',
+               'uid',
+               'fromTab',
+               'fromId',
+               'fromName',
+               'toTab',
+               'toId',
+               'kind',
+               'sdp',
+               'candidatesJson',
+               'updatedAt'
+             ]) &&
+             data.signalId is string &&
+             data.signalId == signalId &&
+             data.uid is string &&
+             isOwner(data.uid) &&
+             data.fromTab is string &&
+             data.fromTab.size() >= 1 &&
+             data.fromTab.size() <= 64 &&
+             data.fromId is string &&
+             data.fromId.size() >= 1 &&
+             data.fromId.size() <= 40 &&
+             data.fromName is string &&
+             data.fromName.size() <= 60 &&
+             data.toTab is string &&
+             data.toTab.size() <= 64 &&
+             data.toId is string &&
+             data.toId.size() <= 40 &&
+             data.kind is string &&
+             data.kind in ['offer', 'answer', 'hangup', 'beacon', 'request'] &&
+             data.sdp is string &&
+             data.sdp.size() <= 30000 &&
+             data.candidatesJson is string &&
+             data.candidatesJson.size() <= 30000 &&
+             isValidEpochMs(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Email whitelist & role directory (managed exclusively by admins)
+    match /op_allowlist/{emailId} {
+      allow get: if isSignedIn() &&
+                    (myEmail() == emailId || isAuthorizedAdmin());
+      allow list: if isAuthorizedAdmin();
+      allow create: if isAuthorizedAdmin() &&
+                       isValidAllowlistDoc(request.resource.data, emailId);
+      allow update: if isAuthorizedAdmin() &&
+                       isValidAllowlistDoc(request.resource.data, emailId) &&
+                       fieldUnchanged('email');
+      allow delete: if isAuthorizedAdmin() &&
+                       !(emailId in [
+                         'thutuat7@gmail.com',
+                         'thunguyenmh0424@gmail.com',
+                         'gdgoc.hust@gmail.com'
+                       ]);
+    }
+
+    // Shared club workspace state slices
+    match /op_slices/{sliceId} {
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
+                       isValidOpSlice(request.resource.data, sliceId);
+      allow update: if isAuthorizedMember() &&
+                       isValidOpSlice(request.resource.data, sliceId) &&
+                       fieldUnchanged('sliceId');
+      allow delete: if false;
+    }
+
+    // Real-time member office presence, emotes, mic indicator & speech-bubble state
+    match /op_presence/{personId} {
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
+                       isValidOpPresence(request.resource.data, personId);
+      allow update: if isAuthorizedMember() &&
+                       isValidOpPresence(request.resource.data, personId) &&
+                       fieldUnchanged('personId');
+      allow delete: if isAuthorizedAdmin() || isDocOwner();
+    }
+
+    // Ephemeral WebRTC voice signaling documents between authorized club tabs
+    match /op_rtc/{signalId} {
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
+                       isValidOpRtcSignal(request.resource.data, signalId);
+      allow update: if isAuthorizedMember() &&
+                       isValidOpRtcSignal(request.resource.data, signalId) &&
+                       fieldUnchanged('signalId');
+      allow delete: if isAuthorizedMember();
+    }
+
+    // Default deny for all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

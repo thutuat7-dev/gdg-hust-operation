@@ -1,0 +1,9 @@
+{
+  "name": "gdg-hust-operation",
+  "version": "1.21.0",
+  "private": true,
+  "description": "GDG on Campus HUST · Operation Hub",
+  "scripts": {
+    "fb": "npx -y firebase-tools@latest"
+  }
+}
