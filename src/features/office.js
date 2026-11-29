@@ -261,6 +261,12 @@
     extMeGy: 12.15,
     extMePose: "stand",
     selectedComicId: "comic-1",
+    selectedComicPage: 0,
+    comicFlipDir: "",
+    camYaw: 0,
+    camPitch: 1.0,
+    camZoom: 1.0,
+    orbitDragMode: false,
     extState: {
       doorOpeningUntil: 0,
       logoGlowUntil: 0,
@@ -637,10 +643,12 @@
       runtime.assignOpenForCode = null;
     }
 
+    let justTriggeredLaunch = false;
     if (runtime.exteriorMode && !runtime.hasJumpedInForUser[me.id]) {
       runtime.hasJumpedInForUser[me.id] = true;
       runtime.jumpDropStart = performance.now();
-      runtime.clickRipple = { gx: runtime.extMeGx, gy: runtime.extMeGy, expiresAt: Date.now() + 1050 };
+      runtime.clickRipple = { gx: runtime.extMeGx, gy: runtime.extMeGy, expiresAt: Date.now() + 1250 };
+      justTriggeredLaunch = true;
     }
 
     // Broadcast immediate presence on entry to both same-browser tabs and Cloud Firestore!
@@ -652,6 +660,7 @@
     pushMyCloudPresence(me, {}, true);
 
     const helloName = shortNameOf(me);
+    const launchSlotAlreadyEmpty = !justTriggeredLaunch;
 
     mountEl.innerHTML = `
       <section class="px-office-shell" aria-label="Văn phòng GDG-HUST">
@@ -679,10 +688,18 @@
           <img id="sp-hust" src="assets/club/hust_official.png" alt="" />
         </div>
 
-        <!-- Clean Greeting Strip ONLY + Playful Club Pixel Stickers (Zero Extra Light Buttons Outside!) -->
+        <!-- Clean Greeting Strip: Character Launches From Beside HELLO Into Courtyard, Leaving Slot Empty! -->
         <div class="px-hello-banner">
           <div class="px-hello-left">
-            <div class="px-mini-avatar">${renderPixelCharacterSvg(me, 36)}</div>
+            <div
+              id="px-hello-launch-slot"
+              class="px-hello-launch-slot ${launchSlotAlreadyEmpty ? "is-launched-empty" : ""}"
+              aria-hidden="true"
+            >${
+              launchSlotAlreadyEmpty
+                ? ""
+                : `<canvas id="px-hello-launch-canvas" width="52" height="72" class="px-hello-launch-canvas"></canvas>`
+            }</div>
             <h1 class="px-hello-title">
               HELLO <span class="px-hello-accent">${esc(helloName)}</span>, chúc bạn ngày làm việc với GDG-HUST vui vẻ!
             </h1>
@@ -697,9 +714,24 @@
           </div>
         </div>
 
-        <!-- Isometric High-Craft Viewport (2x Retina Canvas) -->
+        <!-- Isometric & Multi-Angle 360° 3D Viewport (2x Retina Canvas) -->
         <div id="px-stage-wrap" class="px-stage-wrap">
           <canvas id="px-office-canvas" width="2360" height="1356" class="px-office-canvas"></canvas>
+
+          <!-- Multi-Angle 3D Camera Orbit & Zoom Bar (Light Warm Ivory — Zero Black Boxes!) -->
+          <div id="px-cam3d-bar" class="px-cam3d-bar" role="toolbar" aria-label="Điều khiển góc nhìn 3D">
+            <button type="button" class="px-cam-btn" id="cam-rot-l" aria-label="Xoay trái 45 độ">⟲</button>
+            <button
+              type="button"
+              class="px-cam-btn px-cam-pill ${runtime.orbitDragMode ? "is-active" : ""}"
+              id="cam-drag-toggle"
+            >Xoay 3D</button>
+            <button type="button" class="px-cam-btn" id="cam-rot-r" aria-label="Xoay phải 45 độ">⟳</button>
+            <button type="button" class="px-cam-btn" id="cam-pitch-btn" aria-label="Đổi độ nghiêng góc nhìn">⤢</button>
+            <button type="button" class="px-cam-btn" id="cam-zoom-in" aria-label="Phóng to">+</button>
+            <button type="button" class="px-cam-btn" id="cam-zoom-out" aria-label="Thu nhỏ">−</button>
+            <button type="button" class="px-cam-btn" id="cam-reset" aria-label="Về góc chuẩn">⌂</button>
+          </div>
 
           <div id="px-hover-tag" class="px-hover-tag hidden" role="tooltip"></div>
 
@@ -833,21 +865,70 @@
     const RENDER_DPR = 2;
     const ORIGIN_X = 520;
     const ORIGIN_Y = 136;
+    const PIVOT_GX = 9.0;
+    const PIVOT_GY = 7.0;
+    const CENTER_X = 587; // ORIGIN_X + (9 - 7) * 33.5
+    const CENTER_Y = 392; // ORIGIN_Y + (9 + 7) * 16.0
     const TILE_W = 33.5;
     const TILE_H = 16.0;
     const DARK_EDGE = "#262930";
 
     function isoProject(gx, gy, gz) {
+      const yaw = runtime.camYaw || 0;
+      const pitch = runtime.camPitch || 1.0;
+      const zm = runtime.camZoom || 1.0;
+      const dx = gx - PIVOT_GX;
+      const dy = gy - PIVOT_GY;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const rx = dx * c - dy * s;
+      const ry = dx * s + dy * c;
+      const isoX = (rx - ry) * TILE_W * zm;
+      const isoY = ((rx + ry) * TILE_H * pitch - (gz || 0)) * zm;
       return {
-        x: Math.round((ORIGIN_X + (gx - gy) * TILE_W) * 2) / 2,
-        y: Math.round((ORIGIN_Y + (gx + gy) * TILE_H - (gz || 0)) * 2) / 2,
+        x: Math.round((CENTER_X + isoX) * 2) / 2,
+        y: Math.round((CENTER_Y + isoY) * 2) / 2,
       };
     }
 
     function screenToGrid(sx, sy) {
-      const dx = (sx - ORIGIN_X) / TILE_W;
-      const dy = (sy - ORIGIN_Y) / TILE_H;
-      return { gx: (dy + dx) / 2, gy: (dy - dx) / 2 };
+      const yaw = runtime.camYaw || 0;
+      const pitch = runtime.camPitch || 1.0;
+      const zm = runtime.camZoom || 1.0;
+      const ux = (sx - CENTER_X) / (TILE_W * zm);
+      const uy = (sy - CENTER_Y) / (TILE_H * pitch * zm);
+      const rx = (uy + ux) / 2;
+      const ry = (uy - ux) / 2;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      return {
+        gx: PIVOT_GX + (rx * c + ry * s),
+        gy: PIVOT_GY + (-rx * s + ry * c),
+      };
+    }
+
+    function cameraDepth(gx, gy) {
+      const yaw = runtime.camYaw || 0;
+      const dx = gx - PIVOT_GX;
+      const dy = gy - PIVOT_GY;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      return dx * c - dy * s + (dx * s + dy * c);
+    }
+
+    function pointInIsoQuad(sx, sy, q0, q1, q2, q3) {
+      const pts = [q0, q1, q2, q3];
+      let hasPos = false;
+      let hasNeg = false;
+      for (let i = 0; i < 4; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % 4];
+        const cross = (b.x - a.x) * (sy - a.y) - (b.y - a.y) * (sx - a.x);
+        if (cross > 0.5) hasPos = true;
+        else if (cross < -0.5) hasNeg = true;
+        if (hasPos && hasNeg) return false;
+      }
+      return true;
     }
 
     function drawSpriteCrisp(img, dx, dy, dw, dh) {
@@ -886,62 +967,53 @@
     }
 
     function drawIsoBox(gx, gy, gw, gh, zBottom, heightPx, topCol, leftCol, rightCol, outlineCol) {
-      const t0 = isoProject(gx, gy, zBottom + heightPx);
-      const t1 = isoProject(gx + gw, gy, zBottom + heightPx);
-      const t2 = isoProject(gx + gw, gy + gh, zBottom + heightPx);
-      const t3 = isoProject(gx, gy + gh, zBottom + heightPx);
+      const t = [
+        isoProject(gx, gy, zBottom + heightPx),
+        isoProject(gx + gw, gy, zBottom + heightPx),
+        isoProject(gx + gw, gy + gh, zBottom + heightPx),
+        isoProject(gx, gy + gh, zBottom + heightPx),
+      ];
+      const b = [
+        isoProject(gx, gy, zBottom),
+        isoProject(gx + gw, gy, zBottom),
+        isoProject(gx + gw, gy + gh, zBottom),
+        isoProject(gx, gy + gh, zBottom),
+      ];
 
-      const b1 = isoProject(gx + gw, gy, zBottom);
-      const b2 = isoProject(gx + gw, gy + gh, zBottom);
-      const b3 = isoProject(gx, gy + gh, zBottom);
+      // Draw any of the 4 vertical faces that face the current 3D camera angle!
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if (t[j].x < t[i].x - 0.05) {
+          g.beginPath();
+          g.moveTo(t[i].x, t[i].y);
+          g.lineTo(t[j].x, t[j].y);
+          g.lineTo(b[j].x, b[j].y);
+          g.lineTo(b[i].x, b[i].y);
+          g.closePath();
+          g.fillStyle = t[i].y > t[j].y ? leftCol : rightCol;
+          g.fill();
+          if (outlineCol) {
+            g.strokeStyle = outlineCol;
+            g.lineWidth = 1.15;
+            g.lineJoin = "round";
+            g.stroke();
+          }
+        }
+      }
 
+      // Top face
       g.beginPath();
-      g.moveTo(t3.x, t3.y);
-      g.lineTo(t2.x, t2.y);
-      g.lineTo(b2.x, b2.y);
-      g.lineTo(b3.x, b3.y);
-      g.closePath();
-      g.fillStyle = leftCol;
-      g.fill();
-
-      g.beginPath();
-      g.moveTo(t2.x, t2.y);
-      g.lineTo(t1.x, t1.y);
-      g.lineTo(b1.x, b1.y);
-      g.lineTo(b2.x, b2.y);
-      g.closePath();
-      g.fillStyle = rightCol;
-      g.fill();
-
-      g.beginPath();
-      g.moveTo(t0.x, t0.y);
-      g.lineTo(t1.x, t1.y);
-      g.lineTo(t2.x, t2.y);
-      g.lineTo(t3.x, t3.y);
+      g.moveTo(t[0].x, t[0].y);
+      g.lineTo(t[1].x, t[1].y);
+      g.lineTo(t[2].x, t[2].y);
+      g.lineTo(t[3].x, t[3].y);
       g.closePath();
       g.fillStyle = topCol;
       g.fill();
-
       if (outlineCol) {
         g.strokeStyle = outlineCol;
         g.lineWidth = 1.15;
         g.lineJoin = "round";
-        g.beginPath();
-        g.moveTo(t0.x, t0.y);
-        g.lineTo(t1.x, t1.y);
-        g.lineTo(b1.x, b1.y);
-        g.lineTo(b2.x, b2.y);
-        g.lineTo(b3.x, b3.y);
-        g.lineTo(t3.x, t3.y);
-        g.closePath();
-        g.stroke();
-
-        g.beginPath();
-        g.moveTo(t3.x, t3.y);
-        g.lineTo(t2.x, t2.y);
-        g.lineTo(t1.x, t1.y);
-        g.moveTo(t2.x, t2.y);
-        g.lineTo(b2.x, b2.y);
         g.stroke();
       }
     }
@@ -988,18 +1060,38 @@
 
     function drawOnLeftWall(gyCenter, zCenter, drawFn) {
       const anchor = isoProject(0.32, gyCenter, zCenter);
+      let p1 = isoProject(0.32, gyCenter + 0.5, zCenter);
+      let p2 = isoProject(0.32, gyCenter - 0.5, zCenter);
+      if (p2.x < p1.x) {
+        const tmp = p1;
+        p1 = p2;
+        p2 = tmp;
+      }
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const zm = runtime.camZoom || 1.0;
       g.save();
       g.translate(anchor.x, anchor.y);
-      g.transform(1, -TILE_H / TILE_W, 0, 1, 0, 0);
+      g.transform(dx / TILE_W, dy / TILE_W, 0, zm, 0, 0);
       drawFn();
       g.restore();
     }
 
     function drawOnRightWall(gxCenter, zCenter, drawFn) {
       const anchor = isoProject(gxCenter, 0.32, zCenter);
+      let p1 = isoProject(gxCenter - 0.5, 0.32, zCenter);
+      let p2 = isoProject(gxCenter + 0.5, 0.32, zCenter);
+      if (p2.x < p1.x) {
+        const tmp = p1;
+        p1 = p2;
+        p2 = tmp;
+      }
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const zm = runtime.camZoom || 1.0;
       g.save();
       g.translate(anchor.x, anchor.y);
-      g.transform(1, TILE_H / TILE_W, 0, 1, 0, 0);
+      g.transform(dx / TILE_W, dy / TILE_W, 0, zm, 0, 0);
       drawFn();
       g.restore();
     }
@@ -1098,7 +1190,33 @@
       return out;
     }
 
+    function hitTestLeftWallRect(sx, sy, gy1, gy2, z1, z2) {
+      if (cameraDepth(1.0, 7.0) < cameraDepth(0.0, 7.0)) return false;
+      return pointInIsoQuad(
+        sx,
+        sy,
+        isoProject(0.30, gy1, z2),
+        isoProject(0.30, gy2, z2),
+        isoProject(0.30, gy2, z1),
+        isoProject(0.30, gy1, z1)
+      );
+    }
+
+    function hitTestRightWallRect(sx, sy, gx1, gx2, z1, z2) {
+      if (cameraDepth(9.0, 1.0) < cameraDepth(9.0, 0.0)) return false;
+      return pointInIsoQuad(
+        sx,
+        sy,
+        isoProject(gx1, 0.30, z2),
+        isoProject(gx2, 0.30, z2),
+        isoProject(gx2, 0.30, z1),
+        isoProject(gx1, 0.30, z1)
+      );
+    }
+
     function hitTestCanvas(sx, sy) {
+      const zm = runtime.camZoom || 1.0;
+
       if (runtime.exteriorMode && window.GDG_OFFICE_WORLD) {
         return window.GDG_OFFICE_WORLD.hitTestExteriorClubhouse(
           sx,
@@ -1106,15 +1224,10 @@
           isoProject,
           screenToGrid,
           runtime.extState,
-          getCourtyardPeers()
+          getCourtyardPeers(),
+          zm
         );
       }
-
-      // Exact wall-plane coordinates from screen `(sx, sy)`
-      const leftWallGy = 0.30 - (sx - ORIGIN_X) / TILE_W;
-      const leftWallZ = ORIGIN_Y + (0.30 + leftWallGy) * TILE_H - sy;
-      const rightWallGx = 0.30 + (sx - ORIGIN_X) / TILE_W;
-      const rightWallZ = ORIGIN_Y + (rightWallGx + 0.30) * TILE_H - sy;
 
       // 1. Hit-test ROAMING or SOFA-SEATED online colleagues inside the room first!
       for (const rec of deskRecords) {
@@ -1124,17 +1237,17 @@
           const anim = runtime.remoteAnim[rec.person.id] || rem || { gx: rec.gx, gy: rec.gy };
           const isSofaSit = Boolean(rem && rem.pose === "sit");
           const footPt = isoProject(anim.gx, anim.gy, isSofaSit ? 14 : 0);
-          const topSpan = isSofaSit ? 78 : 104;
-          if (Math.abs(sx - footPt.x) <= 34 && sy >= footPt.y - topSpan && sy <= footPt.y + 12) {
+          const topSpan = (isSofaSit ? 78 : 104) * zm;
+          if (Math.abs(sx - footPt.x) <= 32 * zm && sy >= footPt.y - topSpan && sy <= footPt.y + 12 * zm) {
             return { type: "person", rec };
           }
         }
       }
 
-      // 2. Hit-test PR Cat Mascot + PLAY badge + Pink Game Sofa so clicking the Game Lounge walks to sofa & plays!
+      // 2. Hit-test PR Cat Mascot + PLAY badge + Pink Game Sofa
       const catPt = isoProject(16.32, 10.55, 20);
       const sofaPt = isoProject(15.85, 10.65, 12);
-      if (Math.hypot(sx - catPt.x, sy - (catPt.y - 18)) < 52 || Math.hypot(sx - sofaPt.x, sy - sofaPt.y) < 48) {
+      if (Math.hypot(sx - catPt.x, sy - (catPt.y - 18 * zm)) < 50 * zm || Math.hypot(sx - sofaPt.x, sy - sofaPt.y) < 46 * zm) {
         return { type: "station", station: WALL_STATIONS.find((s) => s.id === "cat_game") };
       }
 
@@ -1142,27 +1255,27 @@
       if (!runtime.meAtOwnDesk) {
         const isSofaSit = runtime.mePose === "sit";
         const myFoot = isoProject(runtime.meGx, runtime.meGy, isSofaSit ? 14 : 0);
-        const topSpan = isSofaSit ? 78 : 102;
-        if (Math.abs(sx - myFoot.x) <= 32 && sy >= myFoot.y - topSpan && sy <= myFoot.y + 10) {
+        const topSpan = (isSofaSit ? 78 : 102) * zm;
+        if (Math.abs(sx - myFoot.x) <= 30 * zm && sy >= myFoot.y - topSpan && sy <= myFoot.y + 10 * zm) {
           const meRec = deskRecords.find((r) => r.person.id === me.id) || myRecord;
           return { type: "self_roamer", rec: meRec };
         }
       }
 
-      // 4. Hit-test SEATED characters at desks (body + Top Hat + overhead name pill!)
+      // 4. Hit-test SEATED characters at desks (STRICTLY the person's sprite/hat/name pill -> Private Chat!)
       for (const rec of deskRecords) {
         const isSelf = rec.person.id === me.id;
         const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
         if (!isOcc) continue;
         const seatPt = getSeatedCharacterScreenPoint(rec);
-        if (Math.abs(sx - seatPt.x) <= 34 && sy >= seatPt.y - 78 && sy <= seatPt.y + 14) {
+        if (Math.abs(sx - seatPt.x) <= 29 * zm && sy >= seatPt.y - 76 * zm && sy <= seatPt.y + 10 * zm) {
           return { type: "person", rec };
         }
       }
 
-      // 5. Hit-test individual desks & Gen 6 seat positions
+      // 5. Hit-test individual desks & Gen 6 seat positions (Walk to desk ONLY — NEVER opens Private Chat!)
       let bestDesk = null;
-      let bestDist = 42;
+      let bestDist = 42 * zm;
       deskRecords.forEach((rec) => {
         const pt = getDeskScreenCenter(rec);
         const d = Math.hypot(sx - pt.x, sy - pt.y);
@@ -1174,63 +1287,64 @@
       if (bestDesk) return { type: "desk", rec: bestDesk };
 
       const gen6Center = isoProject(5.2, 11.7, 16);
-      if (Math.abs(sx - gen6Center.x) < 108 && Math.abs(sy - gen6Center.y) < 32) {
+      if (Math.abs(sx - gen6Center.x) < 108 * zm && Math.abs(sy - gen6Center.y) < 32 * zm) {
         return { type: "gen6_table" };
       }
 
-      // 5B. Hit-test Wall-Mounted Light Switches BEFORE wall props/plants so clicking a switch is effortless!
+      // 5B. Hit-test Wall-Mounted Light Switches
       for (const sw of WALL_LIGHT_SWITCHES) {
+        if (sw.wall === "left" && cameraDepth(1.0, 7.0) < cameraDepth(0.0, 7.0)) continue;
+        if (sw.wall === "right" && cameraDepth(9.0, 1.0) < cameraDepth(9.0, 0.0)) continue;
         const pt = isoProject(sw.gx, sw.gy, sw.z);
-        if (Math.hypot(sx - pt.x, sy - pt.y) <= 22) {
+        if (Math.hypot(sx - pt.x, sy - pt.y) <= 22 * zm) {
           return { type: "light_switch", sw };
         }
       }
 
-      // 5C. Hit-test Interactive Wall Props (AC, Window & Curtains, Both Bookshelves, Clock, Sconces, Coat Rack, Exit Door, Trash Bin, Binder Cart)
-      if (leftWallGy >= 0.72 && leftWallGy <= 2.25 && leftWallZ >= 90 && leftWallZ <= 120) {
+      // 5C. Hit-test Interactive Wall Props (360° camera-aware!)
+      if (hitTestLeftWallRect(sx, sy, 0.72, 2.25, 90, 120)) {
         return { type: "aircon" };
       }
-      if (leftWallGy >= 12.38 && leftWallGy <= 13.92 && leftWallZ >= 56 && leftWallZ <= 88) {
+      if (hitTestLeftWallRect(sx, sy, 12.38, 13.92, 56, 88)) {
         return { type: "bookshelf", standGx: 1.45, standGy: 12.85 };
       }
-      if (rightWallGx >= 15.78 && rightWallGx <= 17.32 && rightWallZ >= 76 && rightWallZ <= 108) {
+      if (hitTestRightWallRect(sx, sy, 15.78, 17.32, 76, 108)) {
         return { type: "bookshelf", standGx: 16.35, standGy: 1.55 };
       }
-      if (rightWallGx >= 9.15 && rightWallGx <= 9.95 && rightWallZ >= 94 && rightWallZ <= 118) {
+      if (hitTestRightWallRect(sx, sy, 9.15, 9.95, 94, 118)) {
         return { type: "wall_clock" };
       }
       if (
-        ((rightWallGx >= 3.20 && rightWallGx <= 3.76) || (rightWallGx >= 7.84 && rightWallGx <= 8.40)) &&
-        rightWallZ >= 98 &&
-        rightWallZ <= 118
+        hitTestRightWallRect(sx, sy, 3.20, 3.76, 98, 118) ||
+        hitTestRightWallRect(sx, sy, 7.84, 8.40, 98, 118)
       ) {
         return { type: "wall_sconce" };
       }
 
       const coatPt = isoProject(10.32, 0.65, 26);
-      if (Math.hypot(sx - coatPt.x, sy - coatPt.y) <= 20) {
+      if (Math.hypot(sx - coatPt.x, sy - coatPt.y) <= 20 * zm) {
         return { type: "coat_rack" };
       }
       const trashPt = isoProject(17.55, 1.75, 12);
-      if (Math.hypot(sx - trashPt.x, sy - trashPt.y) <= 20) {
+      if (Math.hypot(sx - trashPt.x, sy - trashPt.y) <= 20 * zm) {
         return { type: "trash_bin" };
       }
       const cartPt = isoProject(9.52, 4.65, 16);
-      if (Math.hypot(sx - cartPt.x, sy - cartPt.y) <= 26) {
+      if (Math.hypot(sx - cartPt.x, sy - cartPt.y) <= 26 * zm) {
         return { type: "binder_cart" };
       }
 
       for (const pl of WALL_PLANTS) {
         const pt = isoProject(pl.gx, pl.gy, 22);
-        if (Math.hypot(sx - pt.x, sy - pt.y) < 32) {
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 32 * zm) {
           return { type: "plant", plant: pl };
         }
       }
 
-      if (leftWallGy >= 8.08 && leftWallGy <= 12.35 && leftWallZ >= 14 && leftWallZ <= 115) {
+      if (hitTestLeftWallRect(sx, sy, 8.08, 12.35, 14, 115)) {
         return { type: "window_curtain" };
       }
-      if (rightWallGx >= 8.82 && rightWallGx <= 10.24 && rightWallZ >= 0 && rightWallZ <= 90) {
+      if (hitTestRightWallRect(sx, sy, 8.82, 10.24, 0, 90)) {
         return { type: "exit_door" };
       }
 
@@ -1241,7 +1355,7 @@
         if (st.id === "printer_hub") zCheck = 26;
         if (st.id === "cat_game") zCheck = 18;
         const pt = isoProject(st.gx, st.gy, zCheck);
-        if (Math.hypot(sx - pt.x, sy - pt.y) < 52) {
+        if (Math.hypot(sx - pt.x, sy - pt.y) < 52 * zm) {
           return { type: "station", station: st };
         }
       }
@@ -1689,12 +1803,22 @@
           boardOverlay,
           esc,
           selectedId: runtime.selectedComicId,
+          pageIndex: runtime.selectedComicPage || 0,
+          flipDir: runtime.comicFlipDir || "",
           onSelectBook: (bookId) => {
             runtime.selectedComicId = bookId;
+            runtime.selectedComicPage = 0;
+            runtime.comicFlipDir = "next";
+            openOverlay("bookshelf");
+          },
+          onTurnPage: (nextPage, dir) => {
+            runtime.selectedComicPage = Math.max(0, Number(nextPage) || 0);
+            runtime.comicFlipDir = dir || "next";
             openOverlay("bookshelf");
           },
           onClose: closeOverlay,
         });
+        runtime.comicFlipDir = "";
       }
     }
     if (window.GDG_OFFICE) {
@@ -2660,7 +2784,36 @@
       });
     }
 
-    function triggerGoToDesk(code) {
+    // STRICT SEPARATION:
+    // 1) `triggerClickPerson(code)` -> ONLY when clicking directly on a person's character! Opens Private Chat + walks beside them.
+    // 2) `triggerWalkToDeskOnly(code)` -> When clicking a desk! Walks to the desk ONLY (NEVER opens Private Chat!).
+    function triggerClickPerson(code) {
+      const rec = deskRecords.find((r) => r.code === code);
+      if (!rec) return;
+      if (rec.person.id === me.id) {
+        openOverlay("note");
+        return;
+      }
+
+      let targetGx = rec.gx - 0.82;
+      let targetGy = rec.gy + 0.58;
+      if (rec.isOnline && !isRemotePeerAtDesk(rec.person.id)) {
+        const remLoc =
+          runtime.remoteAnim[rec.person.id] ||
+          (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id));
+        if (remLoc && Number.isFinite(remLoc.gx) && Number.isFinite(remLoc.gy)) {
+          targetGx = remLoc.gx - 0.78;
+          targetGy = remLoc.gy + 0.35;
+        }
+      }
+      const visitGx = Math.max(1.3, Math.min(17.0, targetGx));
+      const visitGy = Math.max(1.3, Math.min(13.5, targetGy));
+
+      walkCharacterTo(visitGx, visitGy, null);
+      openMiniDock(code);
+    }
+
+    function triggerWalkToDeskOnly(code) {
       const rec = deskRecords.find((r) => r.code === code);
       if (!rec) return;
 
@@ -2679,24 +2832,10 @@
         return;
       }
 
-      // Clicking a Colleague (either their character anywhere in the room OR their desk):
-      // 1) Switch bottom dock IMMEDIATELY (0ms delay!) to Private Chat with this colleague!
-      // 2) Simultaneously walk your character over beside where that colleague actually is!
-      let targetGx = rec.gx - 0.82;
-      let targetGy = rec.gy + 0.58;
-      if (rec.isOnline && !isRemotePeerAtDesk(rec.person.id)) {
-        const remLoc = runtime.remoteAnim[rec.person.id] ||
-          (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(rec.person.id));
-        if (remLoc && Number.isFinite(remLoc.gx) && Number.isFinite(remLoc.gy)) {
-          targetGx = remLoc.gx - 0.78;
-          targetGy = remLoc.gy + 0.35;
-        }
-      }
-      const visitGx = Math.max(1.3, Math.min(17.0, targetGx));
-      const visitGy = Math.max(1.3, Math.min(13.5, targetGy));
-
+      // Clicking someone else's desk -> ONLY walk over to that desk; NEVER open Private Chat!
+      const visitGx = Math.max(1.3, Math.min(17.0, rec.gx));
+      const visitGy = Math.max(1.3, Math.min(13.5, rec.gy + 0.62));
       walkCharacterTo(visitGx, visitGy, null);
-      openMiniDock(code);
     }
 
     function triggerWaterPlant(pl) {
@@ -2752,15 +2891,139 @@
       });
     }
 
-    // Zero black hover tooltip boxes anywhere — clean tactile cursor feedback only!
+    // ---------- Multi-Angle 360° 3D Camera Controls & Smooth Orbit Drag ----------
+    let camTween = null;
+    function animateCameraTo(targetProps) {
+      const gsap = window.gsap;
+      if (camTween) camTween.kill();
+      if (gsap) {
+        camTween = gsap.to(runtime, Object.assign({ duration: 0.34, ease: "power2.out" }, targetProps));
+      } else {
+        Object.assign(runtime, targetProps);
+      }
+    }
+
+    const btnRotL = document.getElementById("cam-rot-l");
+    const btnRotR = document.getElementById("cam-rot-r");
+    const btnDragToggle = document.getElementById("cam-drag-toggle");
+    const btnPitch = document.getElementById("cam-pitch-btn");
+    const btnZoomIn = document.getElementById("cam-zoom-in");
+    const btnZoomOut = document.getElementById("cam-zoom-out");
+    const btnCamReset = document.getElementById("cam-reset");
+
+    if (btnRotL) {
+      btnRotL.onclick = () => animateCameraTo({ camYaw: (runtime.camYaw || 0) - Math.PI / 4 });
+    }
+    if (btnRotR) {
+      btnRotR.onclick = () => animateCameraTo({ camYaw: (runtime.camYaw || 0) + Math.PI / 4 });
+    }
+    if (btnDragToggle) {
+      btnDragToggle.onclick = () => {
+        runtime.orbitDragMode = !runtime.orbitDragMode;
+        btnDragToggle.classList.toggle("is-active", runtime.orbitDragMode);
+        canvas.style.cursor = runtime.orbitDragMode ? "grab" : "default";
+      };
+    }
+    if (btnPitch) {
+      btnPitch.onclick = () => {
+        const cur = runtime.camPitch || 1.0;
+        const nextPitch = cur < 0.9 ? 1.0 : cur < 1.12 ? 1.24 : 0.78;
+        animateCameraTo({ camPitch: nextPitch });
+      };
+    }
+    if (btnZoomIn) {
+      btnZoomIn.onclick = () =>
+        animateCameraTo({ camZoom: Math.min(1.42, (runtime.camZoom || 1.0) + 0.12) });
+    }
+    if (btnZoomOut) {
+      btnZoomOut.onclick = () =>
+        animateCameraTo({ camZoom: Math.max(0.76, (runtime.camZoom || 1.0) - 0.12) });
+    }
+    if (btnCamReset) {
+      btnCamReset.onclick = () => {
+        runtime.orbitDragMode = false;
+        if (btnDragToggle) btnDragToggle.classList.remove("is-active");
+        animateCameraTo({ camYaw: 0, camPitch: 1.0, camZoom: 1.0 });
+      };
+    }
+
+    let orbitSession = null;
+    let suppressNextCanvasClick = false;
+
+    canvas.addEventListener("contextmenu", (ev) => {
+      if (runtime.orbitDragMode || (orbitSession && orbitSession.moved)) {
+        ev.preventDefault();
+      }
+    });
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      const wantOrbit =
+        runtime.orbitDragMode || ev.button === 2 || ev.button === 1 || ev.altKey || ev.shiftKey;
+      if (!wantOrbit) return;
+      if (camTween) camTween.kill();
+      orbitSession = {
+        pointerId: ev.pointerId,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        startYaw: runtime.camYaw || 0,
+        startPitch: runtime.camPitch || 1.0,
+        moved: false,
+      };
+      try {
+        canvas.setPointerCapture(ev.pointerId);
+      } catch (_e) {}
+      canvas.style.cursor = "grabbing";
+    });
+
+    // Zero black hover tooltip boxes anywhere — clean tactile cursor feedback + 3D orbit drag!
     canvas.addEventListener("pointermove", (ev) => {
+      if (orbitSession && ev.pointerId === orbitSession.pointerId) {
+        const dx = ev.clientX - orbitSession.startX;
+        const dy = ev.clientY - orbitSession.startY;
+        if (Math.hypot(dx, dy) > 4) {
+          orbitSession.moved = true;
+        }
+        runtime.camYaw = orbitSession.startYaw + dx * 0.0075;
+        runtime.camPitch = Math.max(0.72, Math.min(1.30, orbitSession.startPitch + dy * 0.0022));
+        if (hoverTag) hoverTag.classList.add("hidden");
+        return;
+      }
+
       const rect = canvas.getBoundingClientRect();
       const sx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
       const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
-      canvas.style.cursor = hit ? "pointer" : "default";
+      canvas.style.cursor = runtime.orbitDragMode ? "grab" : hit ? "pointer" : "default";
       if (hoverTag) hoverTag.classList.add("hidden");
     });
+
+    const endOrbitPointer = (ev) => {
+      if (!orbitSession || ev.pointerId !== orbitSession.pointerId) return;
+      if (orbitSession.moved) {
+        suppressNextCanvasClick = true;
+        setTimeout(() => {
+          suppressNextCanvasClick = false;
+        }, 80);
+      }
+      try {
+        canvas.releasePointerCapture(ev.pointerId);
+      } catch (_e) {}
+      orbitSession = null;
+      canvas.style.cursor = runtime.orbitDragMode ? "grab" : "default";
+    };
+    canvas.addEventListener("pointerup", endOrbitPointer);
+    canvas.addEventListener("pointercancel", endOrbitPointer);
+
+    canvas.addEventListener(
+      "wheel",
+      (ev) => {
+        if (!runtime.orbitDragMode && !ev.ctrlKey && !ev.metaKey && !ev.altKey) return;
+        ev.preventDefault();
+        const delta = ev.deltaY < 0 ? 0.07 : -0.07;
+        runtime.camZoom = Math.max(0.76, Math.min(1.42, (runtime.camZoom || 1.0) + delta));
+      },
+      { passive: false }
+    );
 
     canvas.addEventListener("pointerleave", () => {
       if (hoverTag) hoverTag.classList.add("hidden");
@@ -2777,17 +3040,44 @@
       }
     }
 
+    function pickFreeExteriorCafeChair(preferredChair, preferredTableIdx) {
+      const W = window.GDG_OFFICE_WORLD;
+      if (!W || !Array.isArray(W.EXT_CAFE_CHAIRS)) return null;
+      const peerActors = getCourtyardPeers().map((peer) => ({
+        personId: peer.rec.person.id,
+        gx: peer.gx,
+        gy: peer.gy,
+        pose: peer.pose === "sit" && !peer.moving ? "sit_cafe" : peer.pose,
+      }));
+      const occupied = W.getOccupiedCafeChairIds(peerActors, me.id);
+      if (preferredChair && !occupied.has(preferredChair.id)) {
+        return preferredChair;
+      }
+      const tbl =
+        preferredChair && Number.isFinite(preferredChair.tableIdx)
+          ? preferredChair.tableIdx
+          : preferredTableIdx;
+      if (Number.isFinite(tbl)) {
+        const sameTableFree = W.EXT_CAFE_CHAIRS.find((c) => c.tableIdx === tbl && !occupied.has(c.id));
+        if (sameTableFree) return sameTableFree;
+      }
+      return W.EXT_CAFE_CHAIRS.find((c) => !occupied.has(c.id)) || null;
+    }
+
     canvas.addEventListener("click", (ev) => {
+      if (suppressNextCanvasClick) {
+        suppressNextCanvasClick = false;
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
       const sx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
       const sy = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
       const hit = hitTestCanvas(sx, sy);
       if (!hit) return;
 
-      // Exterior 3D Clubhouse, Café, Puppy & Courtyard Social Interactions
+      // Exterior 3D Clubhouse, Café (1-Person-Per-Chair!), Puppy & Courtyard Social Interactions
       if (runtime.exteriorMode) {
         if (hit.type === "ext_front_door") {
-          // Walk character up the garden walkway & steps to the front door, swing doors open, & step inside!
           walkExteriorTo(8.40, 10.55, () => {
             runtime.extState.doorOpeningUntil = Date.now() + 420;
             setTimeout(() => {
@@ -2801,19 +3091,46 @@
             }, 340);
           });
         } else if (hit.type === "ext_person" && hit.rec) {
-          // Click colleague in courtyard -> walk up beside them & open Private Chat immediately!
+          // Click ONLY on a colleague's character in courtyard -> open Private Chat & walk beside them!
           openMiniDock(hit.rec.code);
           walkExteriorTo(hit.gx - 0.72, hit.gy + 0.35, null);
-        } else if (hit.type === "ext_cafe_seat") {
-          walkExteriorTo(hit.seatGx, hit.seatGy, () => {
+        } else if (hit.type === "ext_cafe_chair" || hit.type === "ext_cafe_table") {
+          const chosenChair = pickFreeExteriorCafeChair(
+            hit.type === "ext_cafe_chair" ? hit.chair : null,
+            hit.type === "ext_cafe_table" ? hit.tableIdx : undefined
+          );
+          if (!chosenChair) {
+            walkExteriorTo(14.05, 8.15, () => {
+              pushSpeechBubble(
+                runtime.extMeGx,
+                runtime.extMeGy,
+                104,
+                shortNameOf(me),
+                "4 ghế cà phê đã có người ngồi hết rồi, đứng chill cạnh bàn nhé!",
+                false,
+                true
+              );
+            });
+            return;
+          }
+          walkExteriorTo(chosenChair.gx, chosenChair.gy, () => {
+            // Re-verify chair is still unoccupied on arrival so two people NEVER overlap!
+            const finalChair = pickFreeExteriorCafeChair(chosenChair, chosenChair.tableIdx);
+            if (!finalChair) {
+              runtime.extMePose = "stand";
+              pushMyCloudPresence(me, { pose: "stand" }, true);
+              return;
+            }
+            runtime.extMeGx = finalChair.gx;
+            runtime.extMeGy = finalChair.gy;
             runtime.extMePose = "sit_cafe";
-            pushMyCloudPresence(me, { pose: "sit" }, true);
+            pushMyCloudPresence(me, { gx: finalChair.gx, gy: finalChair.gy + 16, pose: "sit" }, true);
             pushSpeechBubble(
               runtime.extMeGx,
               runtime.extMeGy,
               92,
               shortNameOf(me),
-              "Ngồi nhâm nhi ly cà phê sân vườn chill quá!",
+              "Ngồi ghế nhâm nhi ly cà phê sân vườn chill quá!",
               false,
               true
             );
@@ -2992,7 +3309,8 @@
         window.location.hash = "#events";
         return;
       }
-      if (hit.type === "person" || hit.type === "desk") triggerGoToDesk(hit.rec.code);
+      if (hit.type === "person") triggerClickPerson(hit.rec.code);
+      else if (hit.type === "desk") triggerWalkToDeskOnly(hit.rec.code);
       else if (hit.type === "self_roamer") openOverlay("note");
       else if (hit.type === "plant") triggerWaterPlant(hit.plant);
       else if (hit.type === "gen6_table") walkCharacterTo(5.2, 12.6, null);
@@ -3028,7 +3346,7 @@
         `;
 
         adminDockEl.querySelectorAll("[data-dock-visit]").forEach((btn) => {
-          btn.onclick = () => triggerGoToDesk(btn.dataset.dockVisit);
+          btn.onclick = () => triggerWalkToDeskOnly(btn.dataset.dockVisit);
         });
         adminDockEl.querySelectorAll("[data-dock-toggle]").forEach((btn) => {
           btn.onclick = (e) => {
@@ -3049,6 +3367,24 @@
           closeOverlay();
         } else if (runtime.dockTarget || runtime.assignOpenForCode) {
           clearDockTarget();
+        }
+        return;
+      }
+      if (runtime.activeOverlay === "bookshelf" && window.GDG_OFFICE_WORLD) {
+        const activeBook =
+          window.GDG_OFFICE_WORLD.CLUB_COMIC_BOOKS.find((b) => b.id === runtime.selectedComicId) ||
+          window.GDG_OFFICE_WORLD.CLUB_COMIC_BOOKS[0];
+        const maxPage = (activeBook && activeBook.pages ? activeBook.pages.length : 1) - 1;
+        if (e.key === "ArrowRight" && runtime.selectedComicPage < maxPage) {
+          e.preventDefault();
+          runtime.selectedComicPage++;
+          runtime.comicFlipDir = "next";
+          openOverlay("bookshelf");
+        } else if (e.key === "ArrowLeft" && runtime.selectedComicPage > 0) {
+          e.preventDefault();
+          runtime.selectedComicPage--;
+          runtime.comicFlipDir = "prev";
+          openOverlay("bookshelf");
         }
       }
     };
@@ -3682,7 +4018,58 @@
         const mePalExt = ZONE_PALETTES[meRecExt.zoneKey] || ZONE_PALETTES.Event;
         const meFramesExt = buildDepartmentFrames(meRecExt.zoneKey, imgBank);
         const jumpElapsed = runtime.jumpDropStart ? (ts || performance.now()) - runtime.jumpDropStart : 9999;
-        const jumpProgress = Math.min(1, Math.max(0, jumpElapsed / 820));
+
+        // First 240ms: real character stands right beside `HELLO [Tên]` in `#px-hello-launch-slot`;
+        // after 240ms: `#px-hello-launch-slot` becomes 100% empty (`trống không luôn`) as that character leaps into the yard!
+        const launchSlotEl = document.getElementById("px-hello-launch-slot");
+        const holdingInHelloSlot = jumpElapsed >= 0 && jumpElapsed < 240;
+        if (launchSlotEl) {
+          if (holdingInHelloSlot) {
+            const lc = document.getElementById("px-hello-launch-canvas");
+            if (lc && meFramesExt && meFramesExt.stand) {
+              const lg = lc.getContext("2d");
+              lg.clearRect(0, 0, lc.width, lc.height);
+              lg.imageSmoothingEnabled = false;
+              lg.drawImage(meFramesExt.stand, 2, 2, 48, 68);
+            }
+          } else if (!launchSlotEl.classList.contains("is-launched-empty")) {
+            launchSlotEl.innerHTML = "";
+            launchSlotEl.classList.add("is-launched-empty");
+          }
+        }
+
+        const jumpProgress = holdingInHelloSlot
+          ? 0
+          : Math.min(1, Math.max(0, (jumpElapsed - 240) / 820));
+
+        const peersOutside = getCourtyardPeers();
+
+        // Guard against simultaneous café chair collision: if both sit on the same chair, nudge `me` to a free chair!
+        if (
+          runtime.extMePose === "sit_cafe" &&
+          Array.isArray(window.GDG_OFFICE_WORLD.EXT_CAFE_CHAIRS)
+        ) {
+          const sameSeatPeer = peersOutside.find(
+            (p) =>
+              p.pose === "sit" &&
+              !p.moving &&
+              Math.hypot(p.gx - runtime.extMeGx, p.gy - runtime.extMeGy) <= 0.32 &&
+              String(p.rec.person.id) < String(me.id)
+          );
+          if (sameSeatPeer) {
+            const altChair = pickFreeExteriorCafeChair(null, undefined);
+            if (altChair) {
+              runtime.extMeGx = altChair.gx;
+              runtime.extMeGy = altChair.gy;
+              pushMyCloudPresence(me, { gx: altChair.gx, gy: altChair.gy + 16, pose: "sit" }, true);
+            } else {
+              runtime.extMePose = "stand";
+              runtime.extMeGx = 14.05;
+              runtime.extMeGy = 8.15;
+              pushMyCloudPresence(me, { gx: 14.05, gy: 8.15 + 16, pose: "stand" }, true);
+            }
+          }
+        }
 
         const courtyardActors = [
           {
@@ -3695,10 +4082,11 @@
             gy: runtime.extMeGy,
             pose: runtime.extMePose || "stand",
             jumpProgress,
+            hideOnCanvas: holdingInHelloSlot,
           },
         ];
 
-        getCourtyardPeers().forEach((peer) => {
+        peersOutside.forEach((peer) => {
           const pPal = ZONE_PALETTES[peer.rec.zoneKey] || ZONE_PALETTES.Event;
           let poseKey = peer.pose || "stand";
           if (peer.moving && poseKey !== "hello" && poseKey !== "hooray" && poseKey !== "dance") {
@@ -3729,6 +4117,8 @@
           speechBubbles: runtime.speechBubbles,
           clickRipple: runtime.clickRipple,
           isoProject,
+          cameraDepth,
+          camZoom: runtime.camZoom || 1.0,
           drawIsoBox,
           drawIsoTilePoly,
           drawSpriteCrisp,
@@ -3740,6 +4130,13 @@
           DARK_EDGE,
         });
         return;
+      }
+
+      // Ensure `#px-hello-launch-slot` is always empty when inside the room
+      const launchSlotInRoom = document.getElementById("px-hello-launch-slot");
+      if (launchSlotInRoom && !launchSlotInRoom.classList.contains("is-launched-empty")) {
+        launchSlotInRoom.innerHTML = "";
+        launchSlotInRoom.classList.add("is-launched-empty");
       }
 
       // 1. Thick Architectural Floor Slab & Subtle Studio Parquet Tile Grid
@@ -3755,58 +4152,83 @@
       drawIsoTilePoly(0.30, 0.30, 0.36, 13.85, "rgba(68, 56, 40, 0.06)", null);
       drawIsoTilePoly(0.30, 0.30, 17.85, 0.36, "rgba(68, 56, 40, 0.06)", null);
 
-      // 2. Stepped Voxel / Architectural Cutaway L-Walls (Reference Image 1 & 2!)
-      // Main wall bodies (`0.30` thick) + stepped architectural cutaway ends!
-      drawIsoBox(0, 0, 0.30, 13.55, 0, 128, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
-      drawIsoBox(0, 13.55, 0.30, 0.40, 0, 92, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
-      drawIsoBox(0, 13.95, 0.30, 0.30, 0, 54, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+      // 2. 360°-Aware Cutaway L-Walls (Automatically drops a wall to a 9px cutaway rim when orbiting behind it!)
+      const showLeftWallFull = cameraDepth(1.0, 7.0) >= cameraDepth(0.0, 7.0);
+      const showRightWallFull = cameraDepth(9.0, 1.0) >= cameraDepth(9.0, 0.0);
 
-      drawIsoBox(0, 0, 17.45, 0.30, 0, 128, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
-      drawIsoBox(17.45, 0, 0.45, 0.30, 0, 96, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
-      drawIsoBox(17.90, 0, 0.35, 0.30, 0, 58, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
-
-      // Warm Honey-Oak Baseboard Trim along both walls
-      drawLeftWallQuad(0.30, 13.55, 0, 8, "#D8B57C", DARK_EDGE, 0.9);
-      drawRightWallQuad(0.30, 17.45, 0, 8, "#CCA76D", DARK_EDGE, 0.9);
-
-      // 3A. LEFT WALL DETAILS:
-      // (i) Interactive Wall-Mounted Split Air Conditioner Unit (`gy = 0.75..2.15`, cool airflow when ON!)
-      if (window.GDG_OFFICE_WORLD) {
-        window.GDG_OFFICE_WORLD.renderInteractiveAcUnit({
-          g,
-          tick,
-          acOn: Boolean(env.acOn),
-          isoProject,
-          drawIsoBox,
-          DARK_EDGE,
-        });
+      if (showLeftWallFull) {
+        drawIsoBox(0, 0, 0.30, 13.55, 0, 128, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+        drawIsoBox(0, 13.55, 0.30, 0.40, 0, 92, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+        drawIsoBox(0, 13.95, 0.30, 0.30, 0, 54, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
+        drawLeftWallQuad(0.30, 13.55, 0, 8, "#D8B57C", DARK_EDGE, 0.9);
+      } else {
+        drawIsoBox(0, 0, 0.30, 14.25, 0, 9, "#EAE0CF", "#E3D6C1", "#FCF9F2", DARK_EDGE);
       }
 
-      // (ii) Framed `LỊCH SỰ KIỆN` Release Schedule Board (`gy = 2.65..5.55`)
-      drawLeftWallQuad(2.65, 5.55, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
-      drawLeftWallQuad(2.65, 5.55, 92, 110, "#FFE078", DARK_EDGE, 1.1);
-      drawOnLeftWall(4.1, 100, () => {
-        g.fillStyle = "#18191C";
-        g.font = "900 10px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("LỊCH SỰ KIỆN", 0, 3.5);
-      });
-      drawLeftWallQuad(2.95, 5.15, 74, 83, "#FF5145", null);
-      drawLeftWallQuad(2.88, 4.78, 59, 68, "#428EFF", null);
-      drawLeftWallQuad(3.25, 5.25, 44, 53, "#3EBC5C", null);
+      if (showRightWallFull) {
+        drawIsoBox(0, 0, 17.45, 0.30, 0, 128, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+        drawIsoBox(17.45, 0, 0.45, 0.30, 0, 96, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+        drawIsoBox(17.90, 0, 0.35, 0.30, 0, 58, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+        drawRightWallQuad(0.30, 17.45, 0, 8, "#CCA76D", DARK_EDGE, 0.9);
+      } else {
+        drawIsoBox(0, 0, 18.25, 0.30, 0, 9, "#EAE0CF", "#FCF9F2", "#F5EEE2", DARK_EDGE);
+      }
 
-      // (iii) Dual Stepped Honey-Oak Filing Wardrobes for `TỦ KEEPTRACK` (`gy = 5.82..7.68`, Reference Image 1!)
-      drawOnLeftWall(6.75, 84, () => {
-        g.fillStyle = "#0D5E22";
-        g.font = "900 9.2px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("TỦ KEEPTRACK", 0, 0);
-      });
-      // Taller rear oak cabinet + slightly lower front oak cabinet + top archive box
+      // 3A. LEFT WALL DETAILS (Rendered when Left Wall is upright):
+      if (showLeftWallFull) {
+        if (window.GDG_OFFICE_WORLD) {
+          window.GDG_OFFICE_WORLD.renderInteractiveAcUnit({
+            g,
+            tick,
+            acOn: Boolean(env.acOn),
+            isoProject,
+            drawIsoBox,
+            DARK_EDGE,
+          });
+        }
+
+        drawLeftWallQuad(2.65, 5.55, 34, 110, "#FFFDF9", DARK_EDGE, 1.4);
+        drawLeftWallQuad(2.65, 5.55, 92, 110, "#FFE078", DARK_EDGE, 1.1);
+        drawOnLeftWall(4.1, 100, () => {
+          g.fillStyle = "#18191C";
+          g.font = "900 10px 'Google Sans', sans-serif";
+          g.textAlign = "center";
+          g.fillText("LỊCH SỰ KIỆN", 0, 3.5);
+        });
+        drawLeftWallQuad(2.95, 5.15, 74, 83, "#FF5145", null);
+        drawLeftWallQuad(2.88, 4.78, 59, 68, "#428EFF", null);
+        drawLeftWallQuad(3.25, 5.25, 44, 53, "#3EBC5C", null);
+
+        drawOnLeftWall(6.75, 84, () => {
+          g.fillStyle = "#0D5E22";
+          g.font = "900 9.2px 'Google Sans', sans-serif";
+          g.textAlign = "center";
+          g.fillText("TỦ KEEPTRACK", 0, 0);
+        });
+
+        if (window.GDG_OFFICE_WORLD) {
+          window.GDG_OFFICE_WORLD.renderInteriorWindowAndSky({
+            g,
+            tick,
+            skyPhase,
+            curtainsClosed: Boolean(env.curtainsClosed),
+            imgBank,
+            isoProject,
+            drawIsoBox,
+            drawIsoTilePoly,
+            drawLeftWallQuad,
+            drawOnLeftWall,
+            DARK_EDGE,
+          });
+        }
+
+        drawPixelBookshelfOnLeftWall(12.45, 62);
+      }
+
+      // Dual Stepped Honey-Oak Filing Wardrobes for `TỦ KEEPTRACK` (3D Floor Furniture!)
       drawIsoBox(0.32, 5.82, 0.88, 0.92, 0, 66, "#E6B87D", "#D19E5F", "#BA8748", DARK_EDGE);
       drawIsoBox(0.32, 6.76, 0.88, 0.90, 0, 52, "#EBC189", "#D7A66A", "#C08F52", DARK_EDGE);
       drawIsoBox(0.42, 6.92, 0.56, 0.54, 52, 10, "#BCEBD0", "#86EFAC", "#4ADE80", DARK_EDGE);
-      // Crisp drawer lines & silver pulls on right face of cabinets
       [16, 32, 48].forEach((dz) => {
         const d0 = isoProject(1.21, 5.92, dz);
         const d1 = isoProject(1.21, 6.64, dz);
@@ -3828,104 +4250,80 @@
         g.stroke();
       });
 
-      // (iv) Dynamic Real-Time Panoramic Window (Sunbeams / Cool Breeze / Rain / Stars) + Interactive Open/Closed Curtains!
-      if (window.GDG_OFFICE_WORLD) {
-        window.GDG_OFFICE_WORLD.renderInteriorWindowAndSky({
-          g,
-          tick,
-          skyPhase,
-          curtainsClosed: Boolean(env.curtainsClosed),
-          imgBank,
-          isoProject,
-          drawIsoBox,
-          drawIsoTilePoly,
-          drawLeftWallQuad,
-          drawOnLeftWall,
-          DARK_EDGE,
-        });
-      }
-
-      drawPixelBookshelfOnLeftWall(12.45, 62);
-
       // 3B. RIGHT / BACK WALL DETAILS:
-      // (i) `KÉT ADMIN` Brushed-Steel Safe (`gx = 0.88..2.06`) — clean breathing room before Sconce!
-      drawOnRightWall(1.46, 66, () => {
-        g.fillStyle = "#5C3D00";
-        g.font = "900 9.2px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("KÉT ADMIN", 0, 0);
-      });
       drawIsoBox(0.88, 0.55, 1.18, 1.06, 0, 46, "#D6E6DE", "#BBD2C7", "#A5C0B3", DARK_EDGE);
       drawIsoBox(1.26, 1.58, 0.36, 0.10, 16, 15, "#FFBB00", "#E5A500", "#CC9200", DARK_EDGE);
 
-      // (ii) Framed `GDG on Campus · HUST` Feature Sign + 2 Warm Wall Sconces (Reference Image 2!)
-      drawRightWallSconce(3.48);
-      drawRightWallSconce(8.12);
-      drawRightWallQuad(3.85, 7.75, 50, 106, "#FFFFFF", DARK_EDGE, 1.6);
-      drawRightWallQuad(3.96, 7.64, 54, 102, "#FCFBF7", "#CBD5E1", 0.9);
-      drawOnRightWall(5.80, 78, () => {
-        if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
-          g.imageSmoothingEnabled = true;
-          g.drawImage(imgBank.brand, -70, -16, 140, 32);
-        }
-      });
+      if (showRightWallFull) {
+        drawOnRightWall(1.46, 66, () => {
+          g.fillStyle = "#5C3D00";
+          g.font = "900 9.2px 'Google Sans', sans-serif";
+          g.textAlign = "center";
+          g.fillText("KÉT ADMIN", 0, 0);
+        });
 
-      // (iii) Recessed Office Entrance Doorway + Round Clock + Green Coat Rack (`gx = 8.75..10.35`, Reference Image 1!)
-      // Recessed Hallway Frame + Burgundy-Mahogany Office Door + Frosted Window Badge
-      drawRightWallQuad(8.85, 10.22, 0, 90, "#CBD5E1", DARK_EDGE, 1.5);
-      drawRightWallQuad(8.92, 9.65, 0, 87, "#6E2E3A", DARK_EDGE, 1.2);
-      drawRightWallQuad(9.65, 10.16, 0, 87, "#94A3B8", null);
-      drawRightWallQuad(9.14, 9.42, 56, 72, "#F8FAFC", DARK_EDGE, 0.9);
-      // Silver door handle
-      drawRightWallQuad(9.48, 9.58, 40, 44, "#E2E8F0", DARK_EDGE, 0.7);
-      // Pixel Wall Clock centered above Doorway (`gx = 9.54, z = 106`)
-      drawOnRightWall(9.54, 106, () => {
-        g.fillStyle = "#5C4033";
-        g.beginPath();
-        g.roundRect(-12, -12, 24, 24, 5);
-        g.fill();
-        g.fillStyle = "#FFFDF5";
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = 1.3;
-        g.beginPath();
-        g.arc(0, 0, 8.8, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.strokeStyle = "#FF5145";
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(0, -5.5);
-        g.moveTo(0, 0);
-        g.lineTo(4.5, 2);
-        g.stroke();
-      });
+        drawRightWallSconce(3.48);
+        drawRightWallSconce(8.12);
+        drawRightWallQuad(3.85, 7.75, 50, 106, "#FFFFFF", DARK_EDGE, 1.6);
+        drawRightWallQuad(3.96, 7.64, 54, 102, "#FCFBF7", "#CBD5E1", 0.9);
+        drawOnRightWall(5.80, 78, () => {
+          if (imgBank.brand && imgBank.brand.complete && imgBank.brand.naturalWidth) {
+            g.imageSmoothingEnabled = true;
+            g.drawImage(imgBank.brand, -70, -16, 140, 32);
+          }
+        });
 
-      // (iv) Realistic Oak-Framed Cork Pinboard on Right Wall (`gx = 10.95..15.40`)
-      drawIsoBox(10.95, 0.28, 4.45, 0.12, 32, 80, "#DFB67C", "#CE9F62", "#B7884B", "#6B4423");
-      drawRightWallQuad(11.12, 15.23, 37, 107, "#BE8E5A", "#8B5E34", 1.0);
-      // Soft shadows + borderless paper notes pinned on wall corkboard
-      const wallNotes = [
-        { gx1: 11.32, gx2: 12.16, z1: 73, z2: 96, col: "#FFF49C", pin: "#EF4444" },
-        { gx1: 11.38, gx2: 12.22, z1: 44, z2: 67, col: "#D7F8E3", pin: "#3B82F6" },
-        { gx1: 12.56, gx2: 13.78, z1: 45, z2: 98, col: "#FFFDF8", pin: "#D97706" },
-        { gx1: 14.08, gx2: 14.94, z1: 72, z2: 95, col: "#FFE4E8", pin: "#16A34A" },
-        { gx1: 14.02, gx2: 14.90, z1: 43, z2: 66, col: "#E0EEFF", pin: "#F59E0B" },
-      ];
-      wallNotes.forEach((wn) => {
-        drawRightWallQuad(wn.gx1 + 0.04, wn.gx2 + 0.04, wn.z1 - 2, wn.z2 - 2, "rgba(58, 32, 10, 0.24)", null);
-        drawRightWallQuad(wn.gx1, wn.gx2, wn.z1, wn.z2, wn.col, "rgba(92, 61, 30, 0.22)", 0.6);
-        const midGx = (wn.gx1 + wn.gx2) / 2;
-        drawRightWallQuad(midGx - 0.05, midGx + 0.05, wn.z2 - 3.5, wn.z2 - 0.5, wn.pin, null);
-      });
-      drawOnRightWall(13.17, 88, () => {
-        g.fillStyle = "#334155";
-        g.font = "800 7px 'Google Sans', sans-serif";
-        g.textAlign = "center";
-        g.fillText("BẢNG GHIM", 0, 0);
-      });
+        drawRightWallQuad(8.85, 10.22, 0, 90, "#CBD5E1", DARK_EDGE, 1.5);
+        drawRightWallQuad(8.92, 9.65, 0, 87, "#6E2E3A", DARK_EDGE, 1.2);
+        drawRightWallQuad(9.65, 10.16, 0, 87, "#94A3B8", null);
+        drawRightWallQuad(9.14, 9.42, 56, 72, "#F8FAFC", DARK_EDGE, 0.9);
+        drawRightWallQuad(9.48, 9.58, 40, 44, "#E2E8F0", DARK_EDGE, 0.7);
+        drawOnRightWall(9.54, 106, () => {
+          g.fillStyle = "#5C4033";
+          g.beginPath();
+          g.roundRect(-12, -12, 24, 24, 5);
+          g.fill();
+          g.fillStyle = "#FFFDF5";
+          g.strokeStyle = DARK_EDGE;
+          g.lineWidth = 1.3;
+          g.beginPath();
+          g.arc(0, 0, 8.8, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.strokeStyle = "#FF5145";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(0, -5.5);
+          g.moveTo(0, 0);
+          g.lineTo(4.5, 2);
+          g.stroke();
+        });
 
-      drawPixelBookshelfOnRightWall(15.85, 82);
+        drawIsoBox(10.95, 0.28, 4.45, 0.12, 32, 80, "#DFB67C", "#CE9F62", "#B7884B", "#6B4423");
+        drawRightWallQuad(11.12, 15.23, 37, 107, "#BE8E5A", "#8B5E34", 1.0);
+        const wallNotes = [
+          { gx1: 11.32, gx2: 12.16, z1: 73, z2: 96, col: "#FFF49C", pin: "#EF4444" },
+          { gx1: 11.38, gx2: 12.22, z1: 44, z2: 67, col: "#D7F8E3", pin: "#3B82F6" },
+          { gx1: 12.56, gx2: 13.78, z1: 45, z2: 98, col: "#FFFDF8", pin: "#D97706" },
+          { gx1: 14.08, gx2: 14.94, z1: 72, z2: 95, col: "#FFE4E8", pin: "#16A34A" },
+          { gx1: 14.02, gx2: 14.90, z1: 43, z2: 66, col: "#E0EEFF", pin: "#F59E0B" },
+        ];
+        wallNotes.forEach((wn) => {
+          drawRightWallQuad(wn.gx1 + 0.04, wn.gx2 + 0.04, wn.z1 - 2, wn.z2 - 2, "rgba(58, 32, 10, 0.24)", null);
+          drawRightWallQuad(wn.gx1, wn.gx2, wn.z1, wn.z2, wn.col, "rgba(92, 61, 30, 0.22)", 0.6);
+          const midGx = (wn.gx1 + wn.gx2) / 2;
+          drawRightWallQuad(midGx - 0.05, midGx + 0.05, wn.z2 - 3.5, wn.z2 - 0.5, wn.pin, null);
+        });
+        drawOnRightWall(13.17, 88, () => {
+          g.fillStyle = "#334155";
+          g.font = "800 7px 'Google Sans', sans-serif";
+          g.textAlign = "center";
+          g.fillText("BẢNG GHIM", 0, 0);
+        });
+
+        drawPixelBookshelfOnRightWall(15.85, 82);
+      }
 
       // 4A. STEPPED 2-TIER EXECUTIVE DAIS (`CLB-01` & `L-01, L-02`):
       drawIsoBox(2.15, 1.55, 6.75, 3.45, 0, 10, "#FFF5D9", "#E5C68E", "#D2B177", DARK_EDGE); // Tier 1 (`z=10`)
@@ -3947,12 +4345,12 @@
         g.stroke();
       }
 
-      // 5. Depth-Sorted Render of Architectural Furniture, Conjoined Cubicle Partitions, Desks & Characters!
+      // 5. 360° Camera-Depth-Sorted Render of Architectural Furniture, Conjoined Cubicle Partitions, Desks & Characters!
       const renderables = [];
 
       // 5A-0. Green Cactus / Coat Rack beside Office Doorway (`gx: 10.32, gy: 0.65`, bounces when clicked!)
       renderables.push({
-        depth: 10.32 + 0.65,
+        depth: cameraDepth(10.32, 0.65),
         draw: () => {
           const hop = Date.now() < runtime.coatBounceUntil ? Math.abs(Math.sin(tick * 0.35)) * 6 : 0;
           drawIsoBox(10.16, 0.50, 0.34, 0.34, hop, 3, "#65A30D", "#4D7C0F", "#3F6212", DARK_EDGE);
@@ -3965,7 +4363,7 @@
       // 5A. Hand-Painted Botanical Potted Wall Flowers (5 Unique Flower Species!)
       WALL_PLANTS.forEach((pl, pIdx) => {
         renderables.push({
-          depth: pl.gx + pl.gy,
+          depth: cameraDepth(pl.gx, pl.gy),
           draw: () => {
             const watered = Boolean(runtime.wateredPlants[pl.id]);
             const pt = isoProject(pl.gx, pl.gy, 0);
@@ -3977,7 +4375,7 @@
                 pl.variant !== undefined ? pl.variant : pIdx,
                 watered,
                 tick,
-                1.05,
+                1.05 * (runtime.camZoom || 1.0),
                 Boolean(pl.hasCan)
               );
             }
@@ -3985,9 +4383,9 @@
         });
       });
 
-      // 5B. Office Water Cooler Dispenser (`gx: 15.85, gy: 0.65`, Reference Images 1 & 3!)
+      // 5B. Office Water Cooler Dispenser (`gx: 15.85, gy: 0.65`)
       renderables.push({
-        depth: 15.85 + 0.65,
+        depth: cameraDepth(15.85, 0.65),
         draw: () => {
           drawIsoBox(15.55, 0.38, 0.68, 0.62, 0, 32, "#FFFFFF", "#F1F5F9", "#CBD5E1", DARK_EDGE);
           drawIsoBox(15.65, 0.98, 0.46, 0.10, 15, 9, "#1E293B", "#0F172A", "#334155", DARK_EDGE);
@@ -4004,9 +4402,9 @@
         },
       });
 
-      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`gx: 17.1, gy: 1.0`, 3-point paper toss when clicked!)
+      // 5C. Cozy Tea/Snack Stand + Club Pixel Trash Bin (`gx: 17.1, gy: 1.0`)
       renderables.push({
-        depth: 17.2 + 1.2,
+        depth: cameraDepth(17.2, 1.2),
         draw: () => {
           drawIsoBox(16.85, 0.52, 0.95, 0.75, 0, 22, "#F5DFB8", "#DFC292", "#CDAE7A", DARK_EDGE);
           drawIsoBox(17.02, 0.68, 0.28, 0.26, 22, 10, "#FFE078", "#FFBB00", "#D99B00", DARK_EDGE);
@@ -4028,100 +4426,86 @@
         },
       });
 
-      // 5D. CONJOINED CUBICLE PARTITIONS & ROLLING BINDER CART (Reference Image 3!):
-      // (1) HR 2-Desk Pod Partitions (`colGx = 3.35, 4.79`, `gySpine = 6.89`, Green Top Rail)
+      // 5D. CONJOINED CUBICLE PARTITIONS & ROLLING BINDER CART:
       [3.35, 4.79].forEach((cGx, idx) => {
         renderables.push({
-          depth: cGx + 6.94,
+          depth: cameraDepth(cGx, 6.94),
           draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 6.89, 31, "#3EBC5C", idx),
         });
       });
       renderables.push({
-        depth: 2.56 + 7.30,
+        depth: cameraDepth(2.56, 7.30),
         draw: () => drawCubicleSideWing(2.54, 6.89, 0.88, 29, "#3EBC5C", false),
       });
       renderables.push({
-        depth: 5.55 + 7.45,
+        depth: cameraDepth(5.55, 7.45),
         draw: () => drawCubicleSideWing(5.51, 6.89, 0.88, 29, "#3EBC5C", true),
       });
 
-      // (2) Event 6-Desk Back-to-Back Cubicle Island (`colGx = 10.95, 12.39, 13.83`, `gySpine = 4.55`, Blue Top Rail)
       [10.95, 12.39, 13.83].forEach((cGx, idx) => {
         renderables.push({
-          depth: cGx + 4.61,
+          depth: cameraDepth(cGx, 4.61),
           draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 4.55, 33, "#428EFF", idx + 1),
         });
       });
-      // Left & Right Privacy End-Wings split cleanly across spine for exact isometric occlusion!
       renderables.push({
-        depth: 10.16 + 4.15,
+        depth: cameraDepth(10.16, 4.15),
         draw: () => drawCubicleSideWing(10.14, 3.78, 0.78, 30, "#428EFF", false),
       });
       renderables.push({
-        depth: 10.16 + 5.05,
+        depth: cameraDepth(10.16, 5.05),
         draw: () => drawCubicleSideWing(10.14, 4.66, 0.78, 30, "#428EFF", true),
       });
       renderables.push({
-        depth: 14.58 + 4.15,
+        depth: cameraDepth(14.58, 4.15),
         draw: () => drawCubicleSideWing(14.55, 3.78, 0.78, 30, "#428EFF", false),
       });
       renderables.push({
-        depth: 14.58 + 5.08,
+        depth: cameraDepth(14.58, 5.08),
         draw: () => drawCubicleSideWing(14.55, 4.66, 0.78, 30, "#428EFF", true),
       });
 
-      // 2-Tier Rolling Ring-Binder Cart beside Event Pod (`gx: 9.52, gy: 4.65`, Reference Image 3!)
       renderables.push({
-        depth: 9.52 + 4.65,
+        depth: cameraDepth(9.52, 4.65),
         draw: () => {
-          // Caster wheels + Warm Putty Steel Cart Frame
           drawIsoBox(9.26, 4.22, 0.52, 0.86, 2, 24, "#DFD8C8", "#CFC6B4", "#BEB39F", DARK_EDGE);
-          // Upper shelf: 4 Red Ring Binders; Lower shelf: 4 Blue Ring Binders!
           for (let b = 0; b < 4; b++) {
             drawIsoBox(9.30, 4.28 + b * 0.19, 0.42, 0.15, 15, 9.5, "#EF4444", "#DC2626", "#FFFDF9", DARK_EDGE);
             drawIsoBox(9.30, 4.28 + b * 0.19, 0.42, 0.15, 4, 9.5, "#3B82F6", "#2563EB", "#FFFDF9", DARK_EDGE);
           }
-          // Cart Top Tray + Tiny Potted Succulent on Top (exact touch from Image 3!)
           drawIsoBox(9.25, 4.20, 0.54, 0.88, 25, 2.5, "#EAE3D5", "#D6CEBC", "#C4B9A5", DARK_EDGE);
           drawIsoBox(9.41, 4.46, 0.22, 0.22, 27.5, 4.5, "#E09F67", "#C8854D", "#B0703B", DARK_EDGE);
           drawIsoBox(9.43, 4.48, 0.18, 0.18, 32, 4.5, "#84CC16", "#65A30D", "#4D7C0F", DARK_EDGE);
         },
       });
 
-      // (3) PR 2-Desk Pod Partitions (`colGx = 10.72, 12.16`, `gySpine = 10.19`, Coral-Red Top Rail)
       [10.72, 12.16].forEach((cGx, idx) => {
         renderables.push({
-          depth: cGx + 10.24,
+          depth: cameraDepth(cGx, 10.24),
           draw: () => drawCubicleSpineSegment(cGx - 0.72, 1.44, 10.19, 31, "#FF5145", idx + 2),
         });
       });
       renderables.push({
-        depth: 9.92 + 10.60,
+        depth: cameraDepth(9.92, 10.60),
         draw: () => drawCubicleSideWing(9.91, 10.19, 0.88, 29, "#FF5145", false),
       });
       renderables.push({
-        depth: 12.92 + 10.75,
+        depth: cameraDepth(12.92, 10.75),
         draw: () => drawCubicleSideWing(12.88, 10.19, 0.88, 29, "#FF5145", true),
       });
 
-      // 5E. CENTRAL SHARED LASER COPIER / PRINTER & DRIVE VAULT ISLAND (`printer_hub` at `gx: 7.85, gy: 7.55`, Reference Image 1!)
+      // 5E. CENTRAL SHARED LASER COPIER / PRINTER & DRIVE VAULT ISLAND (`printer_hub` at `gx: 7.85, gy: 7.55`)
       renderables.push({
-        depth: 7.85 + 7.55,
+        depth: cameraDepth(7.85, 7.55),
         draw: () => {
-          // Stepped Warm Honey-Oak Island Counter
           drawIsoBox(7.15, 7.02, 1.42, 1.05, 0, 19, "#E8BA7E", "#D4A162", "#BD8B4C", DARK_EDGE);
-          // Colored Archive Boxes tucked on side shelf
           drawIsoBox(8.08, 7.62, 0.36, 0.36, 19, 9, "#428EFF", "#2563EB", "#1D4ED8", DARK_EDGE);
           drawIsoBox(8.12, 7.20, 0.34, 0.34, 19, 7, "#FFFDF9", "#E2E8F0", "#CBD5E1", DARK_EDGE);
-          // Multi-Function Office Laser Copier / Scanner Body
           drawIsoBox(7.24, 7.12, 0.78, 0.76, 19, 15, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
-          // Scanner Feeder Lid + Glowing Control Strip
           drawIsoBox(7.26, 7.15, 0.74, 0.70, 34, 3.5, "#94A3B8", "#64748B", "#475569", DARK_EDGE);
           drawIsoBox(7.32, 7.78, 0.24, 0.08, 34.5, 2, "#22C55E", "#16A34A", "#15803D", null);
-          // Paper Output Tray with fresh white sheet
           drawIsoBox(8.02, 7.30, 0.24, 0.38, 25, 2, "#FFFFFF", "#F1F5F9", "#CBD5E1", DARK_EDGE);
 
-          // Crisp Floating Micro-Pill Label (`KHO DRIVE`)
           const lblPt = isoProject(7.72, 7.45, 45);
           g.fillStyle = "rgba(255, 253, 249, 0.94)";
           g.strokeStyle = DARK_EDGE;
@@ -4142,28 +4526,25 @@
         .filter((r) => !r.isGen6Table)
         .forEach((rec) => {
           renderables.push({
-            depth: rec.gx + rec.gy - (rec.zBase || 0) * 0.04,
+            depth: cameraDepth(rec.gx, rec.gy) - (rec.zBase || 0) * 0.04,
             draw: () => renderPixelDesk(rec, tick),
           });
         });
 
       // 5G. Gen 6 Honey-Oak Collaboration Conference Table
       renderables.push({
-        depth: 5.2 + 11.8,
+        depth: cameraDepth(5.2, 11.8),
         draw: () => renderGen6LongTable(tick),
       });
 
-      // 5H. Corner L-Shaped Lounge Sofa + GDG Cushions + Interactive Club Cat (`cat.png`, Reference Image 1!)
+      // 5H. Corner L-Shaped Lounge Sofa + GDG Cushions + Interactive Club Cat
       renderables.push({
-        depth: 15.8 + 10.45, // Behind seated sofa player (`~26.91`)!
+        depth: cameraDepth(15.8, 10.45),
         draw: () => {
-          // Warm Terracotta-Rose Plush L-Sofa Base & Stepped Backrests
           drawIsoBox(15.22, 10.12, 2.02, 0.90, 0, 13, "#F5B8AE", "#EAA094", "#D98B7E", DARK_EDGE);
           drawIsoBox(15.22, 10.02, 2.02, 0.24, 13, 12, "#EAA094", "#D98B7E", "#C6786B", DARK_EDGE);
-          // Right L-return wing
           drawIsoBox(16.44, 10.98, 0.80, 0.86, 0, 13, "#F5B8AE", "#EAA094", "#D98B7E", DARK_EDGE);
           drawIsoBox(16.98, 10.24, 0.26, 1.60, 13, 12, "#EAA094", "#D98B7E", "#C6786B", DARK_EDGE);
-          // GDG Accent Throw Pillows
           drawIsoBox(15.36, 10.26, 0.28, 0.24, 13, 6, "#FFE078", "#F5C842", "#D9A926", DARK_EDGE);
           drawIsoBox(16.66, 11.36, 0.24, 0.28, 13, 6, "#93C5FD", "#60A5FA", "#3B82F6", DARK_EDGE);
 
@@ -4185,9 +4566,8 @@
         },
       });
 
-      // Sky-Mint & Oak Coffee Table in front of L-Sofa (Reference Image 1!)
       renderables.push({
-        depth: 15.55 + 11.82,
+        depth: cameraDepth(15.55, 11.82),
         draw: () => {
           drawIsoBox(15.12, 11.38, 0.96, 0.72, 0, 9, "#D4B07B", "#C09A63", "#AB854E", DARK_EDGE);
           drawIsoBox(15.08, 11.34, 1.04, 0.80, 9, 3.5, "#BAE6FD", "#7DD3FC", "#38BDF8", DARK_EDGE);
@@ -4196,7 +4576,7 @@
 
       if (!runtime.meAtOwnDesk) {
         renderables.push({
-          depth: runtime.meGx + runtime.meGy + (runtime.mePose === "sit" ? 0.65 : 0.15),
+          depth: cameraDepth(runtime.meGx, runtime.meGy) + (runtime.mePose === "sit" ? 0.65 : 0.15),
           draw: () => renderRoamerCharacter(tick),
         });
       }
@@ -4218,7 +4598,7 @@
           const isSofaSit = rem.pose === "sit" && !moving;
 
           renderables.push({
-            depth: anim.gx + anim.gy + (isSofaSit ? 0.64 : 0.14),
+            depth: cameraDepth(anim.gx, anim.gy) + (isSofaSit ? 0.64 : 0.14),
             draw: () => {
               const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.Event;
               const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
@@ -4432,8 +4812,10 @@
         g.restore();
       }
 
-      // Always render the 5 Wall-Mounted Light Switches crisp on top of the walls (glowing LED in the dark!)
+      // Render the 5 Wall-Mounted Light Switches on upright walls
       WALL_LIGHT_SWITCHES.forEach((sw) => {
+        if (sw.wall === "left" && !showLeftWallFull) return;
+        if (sw.wall === "right" && !showRightWallFull) return;
         const swOff = sw.id === "master" ? allZonesOff : Boolean(lights[sw.id]);
         drawWallSwitchFixture(sw, swOff);
       });
@@ -4541,6 +4923,7 @@
       if (rafId) cancelAnimationFrame(rafId);
       if (walkTween) walkTween.kill();
       if (extWalkTween) extWalkTween.kill();
+      if (camTween) camTween.kill();
       if (runtime.poseResetTimer) {
         clearTimeout(runtime.poseResetTimer);
         runtime.poseResetTimer = null;

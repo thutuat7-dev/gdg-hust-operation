@@ -51,7 +51,7 @@
           <p style="margin:0 0 18px;color:var(--ink-secondary);font-size:13.5px;">
             Sự kiện đã hoàn tất hoặc đang được Trưởng ban Operation khóa quyền truy cập đối với thành viên.
           </p>
-          <a href="#events" class="btn btn-yellow">${ICONS.arrowLeft}<span>← Đóng sổ / Về hộp hồ sơ</span></a>
+          <a href="#events" class="btn btn-yellow">${ICONS.arrowLeft}<span>← Về Timeline sự kiện</span></a>
         </div>
       `;
       return;
@@ -735,7 +735,7 @@
         <div class="open-dossier-header">
           <div class="dossier-head-left">
             <a href="#events" class="btn btn-subtle btn-sm">
-              <span>← Đóng sổ / Về hộp hồ sơ</span>
+              <span>← Về Timeline sự kiện</span>
             </a>
             <div class="dossier-title-block">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">

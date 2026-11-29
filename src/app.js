@@ -1710,10 +1710,10 @@
       filters.eventViewMode = "docs";
       return { route: "events", sub: "docs" };
     }
-    if (base === "events" || base === "tasks" || base === "issues") {
+    if (base === "events" || base === "Event" || base === "tasks" || base === "issues") {
       if (sub === "docs") filters.eventViewMode = "docs";
-      else if (sub === "folders") filters.eventViewMode = "folders";
-      return { route: "events", sub };
+      else filters.eventViewMode = "timeline";
+      return { route: "events", sub: sub === "docs" ? "docs" : "" };
     }
     if (base === "mine") return { route: "mine", sub };
     if (base === "home") return { route: base, sub: "" };
@@ -1730,11 +1730,10 @@
     if (base === "people") {
       return me.role === "admin" ? { route: "people", sub } : { route: "home", sub: "" };
     }
-    if (["HR", "PR", "Event"].includes(base)) {
+    if (["HR", "PR"].includes(base)) {
       if (me.role === "admin" || me.team === base || me.canViewAllTeams) {
         if (base === "HR") filters.hrTab = "keeptrack";
         if (base === "PR" && (sub === "partners" || sub === "meetings")) filters.prTab = sub;
-        if (base === "Event") filters.eventTeamTab = "workspaces";
         return { route: base, sub };
       }
       return { route: "home", sub: "" };
@@ -1761,10 +1760,9 @@
           : 0;
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
-        { route: "Event", href: "#Event", label: "Event", dot: "dot-blue", colorKey: "Event" },
         { route: "people", href: "#people", label: "Thành viên", badge: pendingMailPeople, colorKey: "people" },
       ];
     }
@@ -1775,8 +1773,7 @@
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
-        { route: "Event", href: "#Event/workspaces", label: "Event", dot: "dot-blue", colorKey: "Event" },
+        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
       ];
@@ -1787,7 +1784,7 @@
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
       ];
     }
 
@@ -1797,15 +1794,14 @@
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
         { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
-        { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
       ];
     }
 
     return [
       { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
       { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-      { route: "Event", href: "#Event/workspaces", label: "Mini-Sheet", dot: "dot-blue", colorKey: "Event" },
-      { route: "events", href: "#events", label: "Sự kiện", colorKey: "events" },
+      { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
     ];
   }
 
@@ -4767,12 +4763,11 @@
     }
   }
 
-  // ---------- Events Page (#events & #events/docs) — Pixel Filing Box + Central Google Drive Vault ----------
+  // ---------- Events Page (#events & #events/docs) — Unified Single Timeline Hub + Drive Vault ----------
   function renderEventsPage(me) {
     const appEl = document.getElementById("app");
     const isDocsMode = filters.eventViewMode === "docs";
 
-    // Count total visible docs across club vault + events
     const sharedCnt =
       state.adminLinks && Array.isArray(state.adminLinks.sharedVault)
         ? state.adminLinks.sharedVault.filter((d) => me.role === "admin" || d.visibility !== "admin").length
@@ -4788,15 +4783,15 @@
     appEl.innerHTML = `
       <div class="page-bar px-page-banner">
         <div class="px-banner-title-row">
-          <img src="assets/club/c7-yellow.png" alt="" class="px-art" style="height:36px;width:auto;" />
-          <h1 class="page-title">${isDocsMode ? "Kho Tài Liệu Drive · Docs & Sheets CLB" : "Hộp Hồ Sơ Sự Kiện CLB"}</h1>
-          <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
+          <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:36px;width:auto;" />
+          <h1 class="page-title">${isDocsMode ? "Kho Tài Liệu Drive · Docs & Sheets CLB" : "Timeline Sự Kiện CLB"}</h1>
+          <img src="assets/club/map.png" alt="" class="px-art" style="height:26px;width:auto;" />
           <img src="assets/club/cloud1.png" alt="" class="px-art" style="height:18px;width:auto;" />
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div class="segmented" aria-label="Chế độ xem sự kiện & tài liệu">
-            <button type="button" class="seg-btn js-ev-viewmode ${!isDocsMode ? "is-active" : ""}" data-vmode="folders">
-              <span>Hộp Hồ Sơ (${state.events.length})</span>
+            <button type="button" class="seg-btn js-ev-viewmode ${!isDocsMode ? "is-active" : ""}" data-vmode="timeline">
+              <span>Timeline Sự Kiện (${state.events.length})</span>
             </button>
             <button type="button" class="seg-btn js-ev-viewmode ${isDocsMode ? "is-active" : ""}" data-vmode="docs">
               <span>Kho Tài Liệu Drive (${totalDocsCnt})</span>
@@ -4814,7 +4809,6 @@
         isDocsMode
           ? `<section id="event-docs-vault-mount"></section>`
           : `
-            <!-- Top Filter & Search Bar above the Pixel Filing Box -->
             <div class="filter-bar">
               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1;">
                 <div class="segmented" role="tablist" aria-label="Lọc trạng thái sự kiện">
@@ -4839,7 +4833,6 @@
               </div>
             </div>
 
-            <!-- Interactive Pixel Filing Box -->
             <section id="event-results" aria-live="polite"></section>
           `
       }
@@ -4862,22 +4855,25 @@
       return;
     }
 
-    function getFolderColorClass(ev, idx) {
-      if (ev.status === "Hoàn thành") return "fbox-green";
-      if (ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến") return "fbox-yellow";
-      return idx % 2 === 0 ? "fbox-blue" : "fbox-red";
-    }
-
-    function getShortStatusBadge(ev) {
-      if (ev.status === "Hoàn thành") return { text: "Hoàn thành", dotCls: "dot-green" };
-      if (ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến") return { text: "Chờ chốt", dotCls: "dot-yellow" };
-      return { text: "Sắp tới", dotCls: "dot-blue" };
-    }
+    const nodeStickers = [
+      "assets/club/b1-blue.png",
+      "assets/club/c7-yellow.png",
+      "assets/club/library-green.png",
+      "assets/club/computer.png",
+      "assets/club/disk.png",
+      "assets/club/map.png",
+      "assets/club/mail.png",
+      "assets/club/sandglass2.png",
+      "assets/club/print.png",
+      "assets/club/files.png",
+    ];
+    const accentCycle = ["#1E5ED6", "#E03126", "#D99B00", "#168039"];
 
     function updateEventResults() {
       const q = normText(filters.eventQuery.trim());
-      // Strictly sorted in ascending chronological order!
-      let list = sortEventsChronologically(state.events);
+      let list = sortEventsChronologically(state.events).filter(
+        (ev) => me.role === "admin" || (!ev.lockedForMembers && me.canViewEvents !== false)
+      );
 
       if (filters.eventStatus === "upcoming") {
         list = list.filter((e) => e.status !== "Hoàn thành" && e.status !== "Hủy");
@@ -4893,169 +4889,87 @@
 
       const resultsEl = document.getElementById("event-results");
       if (list.length === 0) {
-        resultsEl.innerHTML = `<div class="surface-card empty-box">${ART.emptyStateArt()}<span>Không có hồ sơ sự kiện nào khớp bộ lọc</span></div>`;
+        resultsEl.innerHTML = `<div class="surface-card empty-box">${ART.emptyStateArt()}<span>Không có sự kiện nào khớp bộ lọc</span></div>`;
         return;
       }
 
       resultsEl.innerHTML = `
-        <div class="pixel-filing-box">
-          <div class="filing-box-back-lip" aria-hidden="true">
-            <div class="win-dots">
-              <span class="wd-blue"></span><span class="wd-red"></span><span class="wd-yellow"></span><span class="wd-green"></span>
-            </div>
-            <span>HỘP HỒ SƠ THEO THỜI GIAN (${list.length})</span>
-            <div class="filing-legend-dots">
-              <span><i class="nav-dot dot-green"></i>Hoàn thành</span>
-              <span><i class="nav-dot dot-blue"></i>Sắp tới</span>
-              <span><i class="nav-dot dot-yellow"></i>Chờ chốt</span>
-            </div>
-          </div>
+        <div class="solo-vtimeline">
+          <div class="solo-vtl-spine" aria-hidden="true"></div>
+          ${list
+            .map((ev, idx) => {
+              const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
+              const locked = Boolean(ev.lockedForMembers);
+              const wb = (state.eventWorkbooks && state.eventWorkbooks[ev.id]) || createDefaultEventWorkbook(ev);
+              const est = (wb.budget || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+              const ckArr = Array.isArray(wb.checklist) ? wb.checklist : [];
+              const doneCk = ckArr.filter((c) => c.done || c.taskStatus === "Hoàn thành").length;
+              const ckPct = ckArr.length ? Math.round((doneCk / ckArr.length) * 100) : 0;
+              const docCnt = Array.isArray(wb.docs)
+                ? wb.docs.filter((d) => me.role === "admin" || d.visibility !== "admin").length
+                : 0;
+              const sticker = nodeStickers[idx % nodeStickers.length];
+              const col =
+                ev.status === "Hoàn thành"
+                  ? "#168039"
+                  : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
+                  ? "#C98A00"
+                  : accentCycle[idx % accentCycle.length];
+              const shortD = ev.date ? formatShortDateVN(ev.date) : "TBD";
+              const [dd, mm] = shortD.includes("/") ? shortD.split("/") : [shortD, ""];
 
-          <!-- Layered Chronological Folder Stack: Ear Tab = Date + Event Name; Hover Sheet = Non-Redundant Essential Info ONLY on Hover! -->
-          <div class="filing-folders-stack" id="filing-stack">
-            ${list
-              .map((ev, idx) => {
-                const locked = !!ev.lockedForMembers;
-                const blockedForMe = me.role !== "admin" && (locked || me.canViewEvents === false);
-                const colSlot = idx % 4;
-                const colorCls = getFolderColorClass(ev, idx);
-                const stInfo = getShortStatusBadge(ev);
-                const earDate = !ev.date
-                  ? "Chờ chốt"
-                  : ev.endDate && ev.endDate !== ev.date
-                  ? `${formatShortDateVN(ev.date)}–${formatShortDateVN(ev.endDate)}`
-                  : formatShortDateVN(ev.date);
+              return `
+                <article class="solo-vtl-item ${sideCls}" style="--vtl-col:${col};">
+                  <div class="solo-vtl-center-badge">
+                    <span class="solo-vtl-dd">${esc(dd)}</span>
+                    ${mm ? `<span class="solo-vtl-mm">T${esc(mm)}</span>` : ""}
+                  </div>
 
-                // Essential basic metadata (strictly excluding Date & Event Name already shown on Ear Tab!)
-                const evTasks = (state.tasks || []).filter((t) => t.eventId === ev.id && t.status !== "Hủy");
-                const doneTasks = evTasks.filter((t) => t.status === "Hoàn thành").length;
-                const wb = (state.eventWorkbooks && state.eventWorkbooks[ev.id]) || null;
-                const tlCount = wb && Array.isArray(wb.timeline) ? wb.timeline.length : 0;
-                const ckList = wb && Array.isArray(wb.checklist) ? wb.checklist : [];
-                const ckDone = ckList.filter((c) => c.done || c.status === "Hoàn thành").length;
-                const docCount =
-                  wb && Array.isArray(wb.docs)
-                    ? wb.docs.filter((d) => me.role === "admin" || d.visibility !== "admin").length
-                    : 0;
-                const prCount = (state.prPartners || []).filter((p) => p.eventId === ev.id).length;
-
-                const opsStats = [];
-                if (evTasks.length > 0) {
-                  opsStats.push(`Công việc: ${doneTasks}/${evTasks.length} hoàn thành`);
-                } else if (ckList.length > 0) {
-                  opsStats.push(`Hậu cần: ${ckDone}/${ckList.length} mục`);
-                } else {
-                  opsStats.push("Chưa phân công đầu việc");
-                }
-                if (docCount > 0) opsStats.push(`Tài liệu Drive: ${docCount} file`);
-                if (tlCount > 0) opsStats.push(`Kịch bản: ${tlCount} mốc giờ`);
-                if (prCount > 0) opsStats.push(`Khách mời/BGK: ${prCount}`);
-
-                return `
-                  <article
-                    class="filing-folder-layer ${colorCls} ear-col-${colSlot} ${blockedForMe ? "is-locked-layer" : "js-filing-folder"}"
-                    data-layer-idx="${idx}"
-                    style="--layer-z:${idx + 2};"
-                    ${blockedForMe ? "" : `data-href="#event/${esc(ev.id)}/overview" role="link" tabindex="0"`}
-                  >
-                    <!-- Staggered Top Ear Tab ("Cái lồi lên"): Status Dot + Date + Event Name -->
-                    <div class="filing-ear-tab">
-                      <span class="nav-dot ${stInfo.dotCls}" title="${esc(ev.status)}"></span>
-                      <span class="filing-ear-date">${esc(earDate)}</span>
-                      <span class="filing-ear-title">${esc(ev.name)}</span>
-                      ${locked ? `<span class="ear-lock-ico" title="Đang khóa thành viên">${ICONS.lock}</span>` : ""}
+                  <div class="solo-vtl-branch">
+                    <div class="solo-vtl-connector" aria-hidden="true">
+                      <span class="solo-vtl-dot"></span>
+                      <span class="solo-vtl-dash"></span>
+                      <span class="solo-vtl-icon-circle">
+                        <img src="${sticker}" alt="" class="px-art" />
+                      </span>
                     </div>
 
-                    <!-- Hover-Only Folder Sheet: Essential Basic Info (Status, Type, Phase, Tasks/Timeline/Guests, Note — Zero Name/Date Repetition!) -->
-                    <div class="filing-sheet-peek">
-                      <div class="peek-left">
-                        <div class="peek-meta-pills">
-                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status || "Sắp tới")}</span>
-                          ${ev.type ? `<span class="badge badge-neutral">${esc(ev.type)}</span>` : ""}
-                          ${ev.phase ? `<span class="peek-phase-chip">Giai đoạn: <strong>${esc(ev.phase)}</strong></span>` : ""}
+                    <div class="solo-vtl-card">
+                      <div class="solo-vtl-card-head">
+                        <span class="solo-vtl-step">MỐC ${idx + 1} · ${esc(formatRangeVN(ev.date, ev.endDate))}</span>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          ${locked ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đã khóa TV</span></span>` : ""}
+                          <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
+                          ${
+                            me.role === "admin"
+                              ? `<button type="button" class="efolder-lock-btn js-toggle-ev-lock" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">
+                                   ${locked ? ICONS.lock : ICONS.unlock}
+                                 </button>`
+                              : ""
+                          }
                         </div>
-                        <div class="peek-ops-row">
-                          ${opsStats.map((s) => `<span class="peek-stat-item">${esc(s)}</span>`).join(`<span class="peek-stat-sep">·</span>`)}
-                        </div>
-                        ${
-                          ev.note
-                            ? `<div class="peek-note-line">Ghi chú: ${esc(ev.note)}</div>`
-                            : ""
-                        }
                       </div>
+                      <h3 class="solo-vtl-title">
+                        <a href="#event/${esc(ev.id)}/timeline">${esc(ev.name)}</a>
+                      </h3>
+                      ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
+                      ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
 
-                      <div class="peek-right">
-                        ${
-                          me.role === "admin"
-                            ? `<button type="button" class="efolder-lock-btn js-toggle-ev-lock" data-event-id="${esc(ev.id)}" title="${locked ? "Mở khóa cho thành viên" : "Khóa với thành viên"}">
-                                 ${locked ? ICONS.lock : ICONS.unlock}
-                               </button>`
-                            : ""
-                        }
-                        <span class="peek-open-pill">${blockedForMe ? "Đã khóa TV" : "Mở sổ →"}</span>
+                      <div class="solo-vtl-pills">
+                        <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${(wb.timeline || []).length})</a>
+                        <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">Dự trù ${(est / 1000000).toFixed(2)}M đ</a>
+                        <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${(wb.risks || []).length})</a>
+                        <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
+                        <a href="#event/${esc(ev.id)}/docs" class="solo-mod-pill smp-green">Drive (${docCnt})</a>
                       </div>
                     </div>
-                  </article>
-                `;
-              })
-              .join("")}
-          </div>
-
-          <!-- Front Archive Box Wall with Metal Index Label Holder -->
-          <div class="filing-box-front-wall">
-            <div class="filing-brass-plate">
-              <span class="brass-screw"></span>
-              <div class="brass-text">
-                <strong>HỘP HỒ SƠ SỰ KIỆN · GDG-HUST GEN 6</strong>
-                <span>${list.length}/${state.events.length} HỒ SƠ ĐANG HIỂN THỊ</span>
-              </div>
-              <span class="brass-screw"></span>
-            </div>
-            <img src="assets/club/files.png" alt="" class="px-art filing-front-deco" aria-hidden="true" />
-          </div>
+                  </div>
+                </article>
+              `;
+            })
+            .join("")}
         </div>
       `;
-
-      // Interactive Hover: Pull hovered folder UP (-40px) & gently dip folders in front (+9px)!
-      const stackEl = document.getElementById("filing-stack");
-      const layers = Array.from(stackEl.querySelectorAll(".filing-folder-layer"));
-
-      layers.forEach((layer, hoveredIdx) => {
-        const activateHover = () => {
-          layers.forEach((other, j) => {
-            other.classList.toggle("is-pulled-up", j === hoveredIdx);
-            other.classList.toggle("is-pushed-down", j > hoveredIdx);
-          });
-        };
-        const clearHover = () => {
-          layers.forEach((other) => {
-            other.classList.remove("is-pulled-up", "is-pushed-down");
-          });
-        };
-        layer.addEventListener("mouseenter", activateHover);
-        layer.addEventListener("focus", activateHover);
-        layer.addEventListener("mouseleave", clearHover);
-        layer.addEventListener("blur", clearHover);
-      });
-
-      // Click Folder: Smooth Pull-Up Extraction -> Open 6-Tab Event Dossier!
-      resultsEl.querySelectorAll(".js-filing-folder").forEach((folderEl) => {
-        const triggerOpen = (e) => {
-          if (e.target.closest("button, a")) return;
-          folderEl.classList.add("is-extracting");
-          const targetHref = folderEl.dataset.href;
-          setTimeout(() => {
-            window.location.hash = targetHref;
-          }, 190);
-        };
-        folderEl.addEventListener("click", triggerOpen);
-        folderEl.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            triggerOpen(e);
-          }
-        });
-      });
 
       resultsEl.querySelectorAll(".js-toggle-ev-lock").forEach((btn) => {
         btn.addEventListener("click", (e) => {

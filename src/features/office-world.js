@@ -1,12 +1,12 @@
 // ============================================================================
-// GDG-HUST · Operation — Realistic 3D Exterior Villa, Outdoor Pergola Café,
-// Tall Coconut Palms, Botanical Potted Flowers, Tethered Club Puppy,
-// Dynamic Real-Time Sky, Curtains, AC & Club Mini-Comic Bookshelf (`v42`)
+// GDG-HUST · Operation — 360° 3D Exterior Villa, Non-Overlapping Café Seating,
+// Tall Coconut Palms, Botanical Flowers, Tethered Club Puppy, Dynamic Sky,
+// Curtains, AC & Real Flip-Page Open Comic Storybook (`v43`)
 // ============================================================================
 (function () {
   "use strict";
 
-  // ---------- 1. Six Hilarious Original GDG-HUST Club Mini-Comics ----------
+  // ---------- 1. Six Original GDG-HUST Club Storybooks (Read & Flip Page-by-Page!) ----------
   const CLUB_COMIC_BOOKS = [
     {
       id: "comic-1",
@@ -16,43 +16,47 @@
       color: "#EA4335",
       fg: "#FFFFFF",
       tilt: "-4deg",
-      h: 150,
-      panels: [
+      h: 146,
+      pages: [
         {
           bg: "#EFF6FF",
-          badge: "01:45 SÁNG",
+          badge: "TRANG 1 · 01:45 SÁNG",
           artLeft: "assets/club/computer.png",
           artRight: "assets/club/sandglass.png",
-          speaker: "Team Event",
-          line: "Duyệt xong 18 mốc Run-of-Show Onboarding rồi! Để tạm ổ bánh mì trứng lên bàn đi rửa mặt cái đã...",
-          caption: "Bàn Event sáng rực màn hình lúc gần 2 giờ sáng.",
+          speaker: "Team Event trực đêm",
+          line: "Duyệt xong trọn bộ 18 mốc Run-of-Show Onboarding rồi anh em ơi! Để tạm ổ bánh mì trứng nóng hổi lên góc bàn đi rửa mặt tỉnh táo cái đã...",
+          storyBody: "Đồng hồ góc tường điểm gần 2 giờ sáng. Màn hình máy tính dãy bàn Event vẫn sáng rực bảng phân công chi tiết từng phút cho ngày đón tân thành viên Gen 6.",
+          caption: "Ổ bánh mì trứng thơm phức nằm ngay ngắn cạnh tập kịch bản MC.",
         },
         {
           bg: "#FFFBEB",
-          badge: "01:47 SÁNG",
+          badge: "TRANG 2 · 01:47 SÁNG",
           artLeft: "assets/club/cat.png",
           artRight: "assets/club/files.png",
-          speaker: "Mèo Đen CLB",
-          line: "Meow~ Mùi pate Bách Khoa thơm quá... Không ai tích tên vào cột 'Người sở hữu bánh mì' đúng không?",
-          caption: "Một bóng đen rón rén rời chiếc sofa hồng góc PR...",
+          speaker: "Hoàng Thượng Mèo Đen CLB",
+          line: "Meow~ Mùi pate Bách Khoa thơm nức mũi thế này... Ủa nhìn khắp bảng phân việc không thấy ai điền tên vào cột 'Phụ trách giữ bánh mì' đúng không ta?",
+          storyBody: "Từ chiếc sofa hồng êm ái góc PR, đôi mắt tròn xoe sáng lên trong bóng tối. Một bóng đen nhỏ nhắn rón rén phóng êm ru qua thảm phòng...",
+          caption: "Bước chân không tiếng động của nhân vật quyền lực nhất văn phòng.",
         },
         {
           bg: "#FEF2F2",
-          badge: "01:50 SÁNG",
+          badge: "TRANG 3 · 01:50 SÁNG",
           artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/trash.png",
-          speaker: "Tuấn Nghĩa",
-          line: "Ủa alo?! Mới quay đi 2 phút mà trên bàn chỉ còn đúng tờ giấy gói với dấu chân mèo in trên tờ Timeline?!",
-          caption: "Hiện trường để lại duy nhất 1 dấu chân tròn xoe.",
+          speaker: "Tuấn Nghĩa (Đứng hình)",
+          line: "Ủa alo cả phòng ơi?! Mới đi rửa mặt đúng 120 giây quay lại mà trên bàn chỉ còn tờ giấy gói với dấu chân mèo in chình ình trên tờ Timeline vậy?!",
+          storyBody: "Cả dãy bàn Event bật dậy đeo kính lúp truy tìm thủ phạm. Hiện trường hoàn toàn sạch bóng không còn lấy một vụn vỏ bánh mì giòn.",
+          caption: "Bằng chứng duy nhất để lại là một vết chân tròn xoe dính sốt.",
         },
         {
           bg: "#F0FDF4",
-          badge: "KẾT CỤC",
+          badge: "TRANG 4 · ĐOẠN KẾT",
           artLeft: "assets/club/cat.png",
           artRight: "assets/club/blackHat.png",
           speaker: "Cả ban Operation",
-          line: "Từ đó bảng Dự trù sự kiện nào cũng có thêm 1 dòng ngầm: 'Xúc xích hối lộ Hoàng Thượng Mèo CLB'!",
-          caption: "Hoàng Thượng nằm phơi bụng ngủ ngon lành tới sáng.",
+          line: "Thôi xong, đúng chuẩn lỗi không quản trị rủi ro lương thực ban đêm! Từ mai bảng Dự trù sự kiện nào cũng phải thêm dòng 'Xúc xích cống nạp Hoàng Thượng'!",
+          storyBody: "Góc sofa đằng xa, Hoàng Thượng Mèo đã nằm phơi bụng lim dim ngủ ngon lành tới tận bình minh như chưa hề có cuộc truy tìm nào xảy ra.",
+          caption: "Hết Tập 1 — Lật sang cuốn tiếp theo trên kệ gỗ để đọc tiếp nhé!",
         },
       ],
     },
@@ -64,43 +68,47 @@
       color: "#FBBC04",
       fg: "#18191C",
       tilt: "0deg",
-      h: 158,
-      panels: [
+      h: 154,
+      pages: [
         {
           bg: "#FFFBEB",
-          badge: "22:10 TỐI",
+          badge: "TRANG 1 · 22:10 TỐI",
           artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/computer.png",
           speaker: "Thùy Dương",
-          line: "Tắt bớt đèn góc Inno để bật đèn bàn vàng ấm ngồi duyệt mail cho chill mới được!",
-          caption: "Tách! Góc bục BĐH dịu xuống ánh vàng cực thơ.",
+          line: "Tắt bớt công tắc đèn khu Inno để bật đèn bàn vàng ấm ngồi đọc lại mail giao việc trong ngày cho thật chill mới được!",
+          storyBody: "Sau một ngày chạy tiến độ hăng say, góc bục Ban Điều Hành chuyển sang ánh đèn bàn vàng dịu cực kỳ thơ mộng và yên tĩnh.",
+          caption: "Tách! Ánh đèn vàng ấm áp phủ lên chiếc bàn gỗ.",
         },
         {
           bg: "#EFF6FF",
-          badge: "3 GIÂY SAU",
+          badge: "TRANG 2 · 3 GIÂY SAU",
           artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/b1-blue.png",
           speaker: "Thành viên mới vào web",
-          line: "Ơ kìa sao góc trên tối thui thế này, hay Bách Khoa lại nhảy aptomat rồi?! Để em bấm bật lại hộ chị!",
-          caption: "Tách! Đèn sáng trưng trở lại trên mọi màn hình.",
+          line: "Ơ kìa sao góc trên phòng tối thui thế này, hay khu Bách Khoa lại nhảy aptomat rồi?! Để em nhanh tay bấm công tắc bật sáng lại hộ chị!",
+          storyBody: "Vì công tắc tường đồng bộ thời gian thực trên mọi máy tính, lòng tốt bất ngờ của cậu em Gen 6 làm cả góc phòng loé sáng trưng trở lại!",
+          caption: "Tách! Đèn bật sáng rực trong sự ngơ ngác của khổ chủ.",
         },
         {
           bg: "#FEF2F2",
-          badge: "10 GIÂY TIẾP",
+          badge: "TRANG 3 · 10 GIÂY TIẾP",
           artLeft: "assets/club/sandglass.png",
           artRight: "assets/club/char_stand.png",
-          speaker: "Cả phòng chat",
-          line: "Tách... Tách... Tách... Ủa ai đang chơi nhạc DJ bằng công tắc tổng cạnh cửa ra vào đấy hả trời?!",
-          caption: "5 công tắc đồng bộ thời gian thực biến thành sàn disco.",
+          speaker: "Khung chat cả phòng",
+          line: "Tách... Tách... Tách... Ủa alo ai đang đứng cạnh cửa ra vào chơi nhạc DJ bằng công tắc Điện Tổng đấy hả trời?!",
+          storyBody: "Ba người ở ba đầu cầu Hà Nội cùng thử bấm công tắc một lúc khiến căn phòng nhấp nháy không khác gì sân khấu đại nhạc hội.",
+          caption: "5 chiếc công tắc trên tường bỗng chốc hoá thành bàn mixer ánh sáng.",
         },
         {
           bg: "#F0FDF4",
-          badge: "HOÀ BÌNH",
+          badge: "TRANG 4 · LẬP LẠI TRẬT TỰ",
           artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/cat.png",
-          speaker: "Tâm Thư",
-          line: "Ai ngồi khu nào tự quản công tắc khu nấy nha! Ai bấm Điện Tổng lúc đang họp phạt trà sữa cả ban!",
-          caption: "Luật bất thành văn số 1 của phòng làm việc GDG-HUST.",
+          speaker: "Tâm Thư chốt hạ",
+          line: "Thông báo toàn ban: Ai ngồi mảng nào tự quản công tắc mảng nấy nha! Ai bấm Điện Tổng lúc đang họp phạt khao trà sữa cả phòng!",
+          storyBody: "Ngay lập tức căn phòng trở lại trật tự êm đềm, mỗi góc sáng đúng gu làm việc của từng mảng.",
+          caption: "Đạo luật Ánh Sáng đầu tiên của nhà chung GDG-HUST chính thức ra đời.",
         },
       ],
     },
@@ -112,43 +120,47 @@
       color: "#34A853",
       fg: "#FFFFFF",
       tilt: "4deg",
-      h: 144,
-      panels: [
+      h: 140,
+      pages: [
         {
           bg: "#F0FDF4",
-          badge: "23:45 ĐÊM",
+          badge: "TRANG 1 · 23:45 ĐÊM",
           artLeft: "assets/club/library-green.png",
           artRight: "assets/club/docs.png",
-          speaker: "Team HR",
-          line: "116/117 thành viên đã tick tương tác bài truyền thông! Còn đúng 1 người cuối cùng đang lặn mất tăm!",
-          caption: "Thanh tiến độ dừng ở con số 99% đầy ám ảnh.",
+          speaker: "Team HR căng mắt",
+          line: "116 trên 117 thành viên đã hoàn thành tương tác bài truyền thông! Còn đúng 1 ô trống cuối cùng đang lặn mất tăm anh em ơi!",
+          storyBody: "Thanh tiến độ màu xanh lá dừng ở con số 99.1% đầy hồi hộp. Cả mảng HR nín thở nhìn đồng hồ đếm ngược về mốc nửa đêm.",
+          caption: "Một ô vuông chưa tick duy nhất giữa rừng tích xanh.",
         },
         {
           bg: "#FFFBEB",
-          badge: "23:52 ĐÊM",
+          badge: "TRANG 2 · 23:52 ĐÊM",
           artLeft: "assets/club/mail.png",
           artRight: "assets/club/sandglass.png",
           speaker: "Đăng Khoa & An Nhân",
-          line: "Copy danh sách chưa tick! Gửi tín hiệu khẩn cấp qua đủ mọi mặt trận trước khi đồng hồ điểm 0h00!",
-          caption: "Tiếng 'ting' thông báo vang lên dồn dập trong phòng.",
+          line: "Bấm nút Copy danh sách chưa tick ngay! Gửi tín hiệu triệu hồi khẩn cấp trước khi đồng hồ điểm 00:00 nào!",
+          storyBody: "Những dòng tin nhắn nhắc lịch nhẹ nhàng nhưng thần tốc bay đi trong đêm khuya ký túc xá Bách Khoa.",
+          caption: "Còn đúng 8 phút trước giờ khoá sổ lịch sử.",
         },
         {
           bg: "#EFF6FF",
-          badge: "23:59:54",
+          badge: "TRANG 3 · 23:59:54",
           artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/computer.png",
-          speaker: "Nhân vật bí ẩn",
-          line: "Em vừa đi đá bóng về tới ký túc xá! Đã cmt bài truyền thông và bấm tick KeepTrack kịp giây cuối!!",
-          caption: "Ô vuông thứ 117 bật xanh lá ngay trước mắt cả ban.",
+          speaker: "Nhân vật thứ 117",
+          line: "Em vừa chạy bộ từ sân bóng Bách Khoa về phòng! Đã thả tim, bình luận đầy đủ và báo hoàn thành kịp giây thứ 54!!",
+          storyBody: "Ngay trước khi kim giây chạm đỉnh, ô vuông cuối cùng trên bảng KeepTrack chuyển sang dấu tích xanh tròn trịa!",
+          caption: "Pha ghi bàn phút bù giờ nghẹt thở nhất học kỳ.",
         },
         {
           bg: "#FEF2F2",
-          badge: "00:00 TRÒN",
+          badge: "TRANG 4 · KỶ LỤC 100%",
           artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/disk.png",
-          speaker: "Mảng HR",
-          line: "117/117 — ĐẠT 100% LẦN ĐẦU TIÊN TRONG LỊCH SỬ HỌC KỲ! Xuất file CSV đóng khung treo tường thôi!!",
-          caption: "Pháo giấy tung ngập văn phòng ảo ăn mừng kỳ tích.",
+          speaker: "Cả mảng HR tung hoa",
+          line: "117/117 — ĐẠT 100% LẦN ĐẦU TIÊN TRONG HỌC KỲ! Tải ngay bản CSV lịch sử này lưu vào Két CLB làm kỷ niệm thôi!!",
+          storyBody: "Pháo giấy tung ngập màn hình văn phòng ảo khép lại một đêm trực bảng đầy tự hào.",
+          caption: "Hết Tập 3 — Huyền thoại 100% KeepTrack của nhà HR.",
         },
       ],
     },
@@ -160,43 +172,47 @@
       color: "#4285F4",
       fg: "#FFFFFF",
       tilt: "-3deg",
-      h: 152,
-      panels: [
+      h: 148,
+      pages: [
         {
           bg: "#EFF6FF",
-          badge: "15:30 CHIỀU",
+          badge: "TRANG 1 · 15:30 CHIỀU",
           artLeft: "assets/club/b1-blue.png",
           artRight: "assets/club/cloud2.png",
           speaker: "Khánh Ly & Dạ Ngọc",
-          line: "Trời Bách Khoa bất ngờ đổ mưa rào đúng lúc tụi mình ôm tập Đề án chạy từ nhà B1 sang toà C7!",
-          caption: "Mưa rơi lộp độp ngoài khung cửa sổ văn phòng.",
+          line: "Trời Bách Khoa bất ngờ đổ mưa rào đúng lúc tụi mình ôm tập Đề án giấy chạy từ toà B1 sang văn phòng C7 xin chữ ký duyệt!",
+          storyBody: "Ngoài khung cửa sổ văn phòng ảo, bầu trời chiều cũng chuyển mây xám và lất phất những hạt mưa chéo y hệt ngoài đời thực.",
+          caption: "Chuyến chạy đua với cơn mưa rào bất chợt giữa sân trường.",
         },
         {
           bg: "#FFFBEB",
-          badge: "16:05 CHIỀU",
+          badge: "TRANG 2 · 16:05 CHIỀU",
           artLeft: "assets/club/c7-yellow.png",
           artRight: "assets/club/doc.png",
-          speaker: "Phòng Quản trị Thiết bị",
-          line: "Áo mưa ướt sũng nhưng tập Đề án bọc 3 lớp túi zip vẫn phẳng phiu khô cong không một nếp nhăn!",
-          caption: "Kỹ năng Quản trị Rủi ro Plan B được áp dụng ngoài đời thực.",
+          speaker: "Tuyệt chiêu Plan B",
+          line: "Áo khoác ướt mưa nhưng tập Đề án bọc kỹ 3 lớp bìa nhựa trong suốt vẫn phẳng phiu khô cong không một vết nhăn!",
+          storyBody: "Nhờ bảng Quản trị Rủi ro đã ghi rõ phương án dự phòng thời tiết từ hôm trước, bộ hồ sơ trình ký vẫn đẹp chuẩn chỉnh.",
+          caption: "Sự chuẩn bị kỹ lưỡng của dân Operation toả sáng đúng lúc.",
         },
         {
           bg: "#F0FDF4",
-          badge: "16:25 CHIỀU",
+          badge: "TRANG 3 · 16:25 CHIỀU",
           artLeft: "assets/club/print.png",
           artRight: "assets/club/files.png",
-          speaker: "Thầy phụ trách",
-          line: "Timeline chi tiết thế này thì duyệt luôn hội trường đẹp nhất tầng cho CLB sinh viên làm sự kiện nhé!",
-          caption: "Con dấu đỏ đóng 'Cộp!' vang vọng cả hành lang C7.",
+          speaker: "Thầy phụ trách duyệt phòng",
+          line: "Kịch bản chương trình và phương án hậu cần chi tiết thế này thì thầy ký duyệt luôn hội trường khang trang nhất cho CLB nhé!",
+          storyBody: "Tiếng đóng dấu đỏ vang lên giòn giã giữa buổi chiều mưa làm hai cô gái thở phào sung sướng.",
+          caption: "Tờ giấy duyệt hội trường quý hơn vàng đã nằm gọn trong tay.",
         },
         {
           bg: "#FEF2F2",
-          badge: "16:30 CHIỀU",
+          badge: "TRANG 4 · ĂN MỪNG NGOÀI SÂN",
           artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/c7-yellow.png",
           speaker: "Cả nhóm chạy việc",
-          line: "Dán ngay link giấy duyệt vào Sổ GDG-HUST folder và kéo rèm ngắm mưa uống trà nóng ăn mừng thôi!",
-          caption: "Mọi chuyến chạy mưa vất vả đều trở thành kỷ niệm rực rỡ.",
+          line: "Lưu ngay link bản scan vào sổ GDG-HUST folder rồi ra bàn gỗ ngoài vườn gọi hai tách cà phê nóng ăn mừng thôi!",
+          storyBody: "Cơn mưa tạnh dần nhường chỗ cho nắng chiều dịu nhẹ chiếu xuống khu vườn nhỏ của CLB.",
+          caption: "Hết Tập 4 — Mọi vất vả chạy việc đều hoá thành kỷ niệm vui.",
         },
       ],
     },
@@ -208,43 +224,47 @@
       color: "#7C3AED",
       fg: "#FFFFFF",
       tilt: "0deg",
-      h: 148,
-      panels: [
+      h: 144,
+      pages: [
         {
           bg: "#FAF5FF",
-          badge: "23:55 ĐÊM",
+          badge: "TRANG 1 · 23:55 ĐÊM",
           artLeft: "assets/club/mail.png",
           artRight: "assets/club/computer.png",
           speaker: "Anh Kiệt & Trọng Đạt",
-          line: "Soạn xong thư mời diễn giả Google Developer Expert kỹ từng dấu chấm phẩy! Hẹn sáng mai gửi hay gửi luôn?",
-          caption: "Đắn đo 5 lần trước nút Gửi thư mời.",
+          line: "Soạn xong thư mời diễn giả Google Developer Expert chỉn chu từng câu chữ rồi! Hẹn sáng mai gửi hay bấm gửi luôn đêm nay nhỉ?",
+          storyBody: "Hai thành viên mảng PR đọc đi đọc lại bản nháp lần thứ năm để chắc chắn không sót bất kỳ thông tin sự kiện nào.",
+          caption: "Khoảnh khắc hồi hộp quen thuộc trước khi nhấn nút Gửi thư mời.",
         },
         {
           bg: "#FFFBEB",
-          badge: "00:02 ĐÊM",
+          badge: "TRANG 2 · 00:02 ĐÊM",
           artLeft: "assets/club/hand_cursor.png",
           artRight: "assets/club/mail.png",
-          speaker: "Mảng PR",
-          line: "Bấm gửi luôn cho nóng! Chắc anh diễn giả đang ngủ ngon, trưa mai check mail là vừa đẹp...",
-          caption: "Vừa bấm gửi xong định đứng dậy đi tắt điều hoà.",
+          speaker: "Quyết định táo bạo",
+          line: "Bấm gửi luôn cho nóng sốt! Giờ này chắc anh diễn giả ngủ say rồi, sáng mai mở máy đầu ngày đọc được thư CLB mình là vừa đẹp!",
+          storyBody: "Lá thư điện tử bay vút đi. Cả hai vươn vai định đứng dậy tắt điều hoà đi ngủ...",
+          caption: "Ai ngờ bất ngờ lớn nhất lại đến chỉ sau đúng 120 giây.",
         },
         {
           bg: "#EFF6FF",
-          badge: "00:04 ĐÊM",
+          badge: "TRANG 3 · 00:04 ĐÊM",
           artLeft: "assets/club/doc2.png",
           artRight: "assets/club/sandglass.png",
-          speaker: "Hộp thư đến (Ting!)",
-          line: "'Chào GDG-HUST, anh cũng đang code đêm ở công ty đây! Anh xác nhận tham gia làm BGK với các bạn nhé!'",
-          caption: "Phản hồi thần tốc trong đúng 120 giây làm cả mảng đứng hình!",
+          speaker: "Thông báo Hộp thư đến",
+          line: "“Chào GDG-HUST, anh cũng đang thức tối ưu mô hình AI đây! Rất ấn tượng với sự chu đáo của các bạn, anh nhận lời tham gia nhé!”",
+          storyBody: "Tiếng chuông thông báo nhẹ nhàng vang lên làm cả hai dụi mắt tưởng mình đang nằm mơ giữa đêm.",
+          caption: "Tốc độ phản hồi nhanh kỷ lục trong lịch sử mời diễn giả của CLB!",
         },
         {
           bg: "#F0FDF4",
-          badge: "00:05 ĐÊM",
+          badge: "TRANG 4 · NIỀM VUI NỬA ĐÊM",
           artLeft: "assets/club/blackHat.png",
           artRight: "assets/club/library-red.png",
-          speaker: "Cả mảng PR",
-          line: "Đổi ngay cột Trạng thái mời sang màu xanh 'Đã xác nhận' rồi nhảy điệu Hooray quanh phòng lúc nửa đêm!",
-          caption: "Hội cú đêm công nghệ luôn gặp nhau ở tần số 0 giờ sáng.",
+          speaker: "Cả mảng PR reo vang",
+          line: "Chuyển ngay trạng thái sang màu xanh 'Đã xác nhận' trên bảng Khách mời rồi bấm nút Nhảy ăn mừng khắp phòng thôi!!",
+          storyBody: "Hoá ra hội đam mê công nghệ luôn bắt sóng nhau mạnh nhất vào khung giờ nửa đêm.",
+          caption: "Hết Tập 5 — Tinh thần kết nối cộng đồng của GDG-HUST.",
         },
       ],
     },
@@ -256,70 +276,82 @@
       color: "#0F766E",
       fg: "#FFFFFF",
       tilt: "5deg",
-      h: 140,
-      panels: [
+      h: 138,
+      pages: [
         {
           bg: "#FFFBEB",
-          badge: "CUỐI THÁNG",
+          badge: "TRANG 1 · NGÀY CUỐI THÁNG",
           artLeft: "assets/club/sandglass.png",
           artRight: "assets/club/files.png",
-          speaker: "Team Hậu cần",
-          line: "Standee, thẻ đeo, nước suối, backdrop, quà minigame... nhìn giỏ hàng Shopee mà ví sinh viên run cầm cập!",
-          caption: "Nỗi niềm chung những ngày cuối tháng.",
+          speaker: "Team Hậu cần đặt đồ",
+          line: "Standee, dây đeo thẻ, nước suối, backdrop, quà minigame... nhìn tổng giỏ hàng hậu cần sự kiện mà ví sinh viên cuối tháng run bần bật!",
+          storyBody: "Ngày 29 cuối tháng, ai nấy vừa nhìn bảng báo giá nhà in vừa nhẩm tính số mì tôm còn lại trong tủ.",
+          caption: "Nỗi niềm rất thật mỗi mùa cao điểm chuẩn bị sự kiện lớn.",
         },
         {
           bg: "#EFF6FF",
-          badge: "MỞ TAB DỰ TRÙ",
+          badge: "TRANG 2 · MỞ BẢNG DỰ TRÙ",
           artLeft: "assets/club/computer.png",
           artRight: "assets/club/hand_cursor.png",
-          speaker: "Trưởng ban",
-          line: "Bình tĩnh các em ơi! Nhìn sang cột 'Người trả / Ứng tiền' mới thêm trong bảng Dự trù sự kiện đi kìa!",
-          caption: "Con trỏ chuột di tới ô chọn màu vàng lấp lánh...",
+          speaker: "Trưởng ban mỉm cười",
+          line: "Bình tĩnh nào các chiến thần hậu cần! Bấm vào cột 'Người trả / Ứng tiền' trong tab Dự trù sự kiện xem có nút gì mới kìa!",
+          storyBody: "Con trỏ chuột di nhẹ tới ô phân công thanh toán vừa được nâng cấp trên hệ thống...",
+          caption: "Một nút chọn màu vàng ấm áp hiện ra ngay đầu danh sách.",
         },
         {
           bg: "#F0FDF4",
-          badge: "KHOẢNH KHẮC VÀNG",
+          badge: "TRANG 3 · KHOẢNH KHẮC VÀNG",
           artLeft: "assets/club/c7-yellow.png",
           artRight: "assets/club/disk.png",
-          speaker: "Ô chọn nhanh",
-          line: "[ ✓ Quỹ CLB ] — Thanh toán thẳng từ Quỹ CLB, chỉ cần dán link hoá đơn vào cột bên cạnh là quyết toán xong!",
-          caption: "Hai chữ 'Quỹ CLB' toả hào quang chói hơn cả nắng sớm!",
+          speaker: "Nút chọn nhanh [Quỹ CLB]",
+          line: "“Thanh toán thẳng từ Quỹ CLB — các bạn chỉ cần đi đặt hàng và đính link hoá đơn vào ô bên cạnh là hoàn tất quyết toán!”",
+          storyBody: "Hai chữ 'Quỹ CLB' như toả ra ánh hào quang rực rỡ hơn cả nắng sớm chiếu qua khung cửa sổ.",
+          caption: "Cả đội hậu cần thở phào nhẹ nhõm trong một nốt nhạc.",
         },
         {
           bg: "#FEF2F2",
-          badge: "HAPPY ENDING",
+          badge: "TRANG 4 · KẾT THÚC CÓ HẬU",
           artLeft: "assets/club/char_stand.png",
           artRight: "assets/club/cat.png",
-          speaker: "Toàn bộ Gen 6",
-          line: "Chốt đơn hậu cần trong 1 nốt nhạc! Chiều nay sự kiện thành công rực rỡ, ví ai nấy vẫn ấm êm!",
-          caption: "Hết Tập 6 — Đón đọc các giai thoại tiếp theo tại kệ sách CLB!",
+          speaker: "Toàn thể Gen 6",
+          line: "Chốt đơn vật phẩm đúng hạn, sổ sách minh bạch rõ ràng, chiều nay tổ chức sự kiện tưng bừng rồi ra sân dắt cún đi dạo thôi!",
+          storyBody: "Mọi khâu vận hành khớp nhau trơn tru để cả câu lạc bộ toàn tâm tạo nên những sự kiện thật đáng nhớ.",
+          caption: "Hết trọn bộ 6 tập — Chúc bạn một ngày làm việc thật vui tại GDG-HUST!",
         },
       ],
     },
   ];
 
-  // ---------- 2. Render Club Bookshelf & Interactive 2-Page Comic Reader Overlay ----------
+  // ---------- 2. Real Flip-Page Open Storybook Overlay (`lật trang nào đọc trang đó`) ----------
   function renderClubBookshelfOverlay(opts) {
-    const { boardOverlay, esc, selectedId, onSelectBook, onClose } = opts;
+    const { boardOverlay, esc, selectedId, pageIndex, flipDir, onSelectBook, onTurnPage, onClose } = opts;
     const activeBook = CLUB_COMIC_BOOKS.find((b) => b.id === selectedId) || CLUB_COMIC_BOOKS[0];
-    const activeIdx = CLUB_COMIC_BOOKS.indexOf(activeBook);
-    const prevBook = CLUB_COMIC_BOOKS[(activeIdx - 1 + CLUB_COMIC_BOOKS.length) % CLUB_COMIC_BOOKS.length];
-    const nextBook = CLUB_COMIC_BOOKS[(activeIdx + 1) % CLUB_COMIC_BOOKS.length];
+    const activeBookIdx = CLUB_COMIC_BOOKS.indexOf(activeBook);
+    const pages = activeBook.pages || [];
+    const curPage = Math.max(0, Math.min(pages.length - 1, Number(pageIndex) || 0));
+    const pn = pages[curPage] || pages[0];
+    const leftFolio = curPage * 2 + 1;
+    const rightFolio = curPage * 2 + 2;
+    const totalFolios = pages.length * 2;
+    const nextBook = CLUB_COMIC_BOOKS[(activeBookIdx + 1) % CLUB_COMIC_BOOKS.length];
+    const flipAnimCls = flipDir === "next" ? "is-flipping-next" : flipDir === "prev" ? "is-flipping-prev" : "";
 
     boardOverlay.innerHTML = `
       <div class="px-board-backdrop" id="px-ov-bg"></div>
-      <div class="cbs-modal-card" role="dialog" aria-label="Kệ sách truyện tranh CLB GDG-HUST">
+      <div class="cbs-modal-card cbs-storybook-modal" role="dialog" aria-label="Kệ sách & Truyện lật trang GDG-HUST">
         <button type="button" class="ck-close-btn" id="px-ov-close" aria-label="Đóng kệ sách">✕</button>
 
-        <div class="btb-shelf-showcase cbs-top-shelf">
+        <!-- 1. Compact Wooden Shelf Strip to Pick Any Book -->
+        <div class="btb-shelf-showcase cbs-top-shelf cbs-compact-shelf">
           <div class="btb-shelf-side-title">
             <span class="btb-kicker">KỆ SÁCH CLB</span>
-            <strong>Truyện Vui GDG-HUST</strong>
+            <strong>Chọn Sách Để Đọc</strong>
+            <span>Bấm gáy sách để mở · Bấm mép trang để lật từng trang</span>
           </div>
           <div class="btb-shelf-stage">
             <div class="btb-books-row">
               <div class="btb-bookend-art" aria-hidden="true">
-                <img src="assets/club/library-green.png" alt="" class="px-art" style="height:38px;width:auto;" />
+                <img src="assets/club/library-green.png" alt="" class="px-art" style="height:34px;width:auto;" />
               </div>
               ${CLUB_COMIC_BOOKS.map(
                 (bk, idx) => `
@@ -327,7 +359,7 @@
                     type="button"
                     class="btb-book-spine cbs-spine-btn ${bk.id === activeBook.id ? "is-open-spine" : ""}"
                     data-book-id="${esc(bk.id)}"
-                    style="--sp-bg:${bk.color};--sp-fg:${bk.fg};--sp-tilt:${bk.tilt};--sp-h:${bk.h}px;"
+                    style="--sp-bg:${bk.color};--sp-fg:${bk.fg};--sp-tilt:${bk.tilt};--sp-h:${Math.round(bk.h * 0.84)}px;"
                   >
                     <span class="btb-spine-band"></span>
                     <span class="btb-spine-text">${esc(bk.spineTitle)}</span>
@@ -336,47 +368,87 @@
                 `
               ).join("")}
               <div class="btb-bookend-art" aria-hidden="true">
-                <img src="assets/club/cat.png" alt="" class="px-art" style="height:34px;width:auto;" />
+                <img src="assets/club/cat.png" alt="" class="px-art" style="height:30px;width:auto;" />
               </div>
             </div>
             <div class="btb-wood-ledge" aria-hidden="true"></div>
           </div>
         </div>
 
-        <div class="cbs-open-book">
-          <header class="cbs-book-head">
-            <div>
-              <span class="cbs-book-tag" style="background:${activeBook.color};color:${activeBook.fg};">${esc(activeBook.tag)}</span>
-              <h3 class="cbs-book-title">${esc(activeBook.fullTitle)}</h3>
-            </div>
-            <div class="cbs-nav-btns">
-              <button type="button" class="btn btn-subtle btn-sm" id="cbs-prev-btn">‹ Tập trước</button>
-              <button type="button" class="btn btn-yellow btn-sm" id="cbs-next-btn">Tập tiếp ›</button>
-            </div>
-          </header>
+        <!-- 2. REAL TACTILE 2-PAGE OPEN FLIP BOOK (Flip & Read One Spread at a Time!) -->
+        <div class="cbs-reading-desk">
+          <div class="cbs-physical-book ${flipAnimCls}" style="--book-accent:${activeBook.color};">
+            <!--Bookmark Ribbon at Spine Top-->
+            <span class="cbs-bookmark-ribbon" style="background:${activeBook.color};" aria-hidden="true"></span>
 
-          <div class="cbs-comic-grid">
-            ${activeBook.panels
-              .map(
-                (pn, pIdx) => `
-                  <section class="cbs-comic-panel" style="background:${pn.bg};">
-                    <div class="cbs-panel-top">
-                      <span class="cbs-panel-num">KHUNG ${pIdx + 1}</span>
-                      <span class="cbs-panel-time">${esc(pn.badge)}</span>
-                    </div>
-                    <div class="cbs-panel-stage">
-                      <img src="${pn.artLeft}" alt="" class="px-art cbs-stage-img is-left" />
-                      <div class="cbs-speech-balloon">
-                        <strong>${esc(pn.speaker)}:</strong>
-                        <p>“${esc(pn.line)}”</p>
-                      </div>
-                      <img src="${pn.artRight}" alt="" class="px-art cbs-stage-img is-right" />
-                    </div>
-                    <div class="cbs-panel-caption">${esc(pn.caption)}</div>
-                  </section>
-                `
-              )
-              .join("")}
+            <!-- LEFT PAGE: Illustrated Scene Page -->
+            <section class="cbs-book-page cbs-page-left" id="cbs-click-prev-zone">
+              <header class="cbs-running-head">
+                <span class="cbs-genre-pill" style="background:${activeBook.color};color:${activeBook.fg};">${esc(activeBook.tag)}</span>
+                <span class="cbs-head-badge">${esc(pn.badge)}</span>
+              </header>
+
+              <div class="cbs-illus-canvas" style="background:${pn.bg};">
+                <div class="cbs-illus-scene">
+                  <img src="${pn.artLeft}" alt="" class="px-art cbs-illus-sprite" />
+                  <div class="cbs-illus-sparkle" aria-hidden="true">✦</div>
+                  <img src="${pn.artRight}" alt="" class="px-art cbs-illus-sprite" />
+                </div>
+                <p class="cbs-illus-caption">${esc(pn.caption)}</p>
+              </div>
+
+              <footer class="cbs-page-foot">
+                <button
+                  type="button"
+                  class="cbs-turn-btn"
+                  id="cbs-prev-page"
+                  ${curPage === 0 ? "disabled" : ""}
+                >‹ Trang trước</button>
+                <span class="cbs-folio-num">Trang ${leftFolio} / ${totalFolios}</span>
+              </footer>
+            </section>
+
+            <!-- CENTER BOOK SPINE CREASE -->
+            <div class="cbs-spine-crease" aria-hidden="true"></div>
+
+            <!-- RIGHT PAGE: Narrative & Dialogue Page + Corner Page Curl -->
+            <section class="cbs-book-page cbs-page-right" id="cbs-click-next-zone">
+              <header class="cbs-running-head is-right">
+                <span class="cbs-running-bookname">${esc(activeBook.fullTitle)}</span>
+              </header>
+
+              <div class="cbs-story-prose">
+                <div class="cbs-dialogue-card">
+                  <span class="cbs-speaker-name">${esc(pn.speaker)}</span>
+                  <blockquote class="cbs-quote-line">“${esc(pn.line)}”</blockquote>
+                </div>
+                <p class="cbs-narrative-p">${esc(pn.storyBody || "")}</p>
+              </div>
+
+              <div class="cbs-page-dots" role="tablist" aria-label="Chọn trang sách">
+                ${pages
+                  .map(
+                    (_, i) => `
+                      <button
+                        type="button"
+                        class="cbs-dot-btn ${i === curPage ? "is-current" : ""}"
+                        data-goto-page="${i}"
+                        aria-label="Trang ${i + 1}"
+                      ></button>
+                    `
+                  )
+                  .join("")}
+              </div>
+
+              <footer class="cbs-page-foot is-right">
+                <span class="cbs-folio-num">Trang ${rightFolio} / ${totalFolios}</span>
+                ${
+                  curPage < pages.length - 1
+                    ? `<button type="button" class="cbs-turn-btn is-primary-turn" id="cbs-next-page">Lật trang tiếp ›</button>`
+                    : `<button type="button" class="cbs-turn-btn is-next-book" id="cbs-next-book-btn">Đọc tập #${((activeBookIdx + 1) % CLUB_COMIC_BOOKS.length) + 1} ›</button>`
+                }
+              </footer>
+            </section>
           </div>
         </div>
       </div>
@@ -384,21 +456,60 @@
 
     document.getElementById("px-ov-bg").onclick = onClose;
     document.getElementById("px-ov-close").onclick = onClose;
-    document.getElementById("cbs-prev-btn").onclick = () => onSelectBook(prevBook.id);
-    document.getElementById("cbs-next-btn").onclick = () => onSelectBook(nextBook.id);
+
     boardOverlay.querySelectorAll("[data-book-id]").forEach((btn) => {
       btn.onclick = () => onSelectBook(btn.dataset.bookId);
     });
+    boardOverlay.querySelectorAll("[data-goto-page]").forEach((dot) => {
+      dot.onclick = (e) => {
+        e.stopPropagation();
+        const target = Number(dot.dataset.gotoPage);
+        if (target !== curPage) {
+          onTurnPage(target, target > curPage ? "next" : "prev");
+        }
+      };
+    });
+
+    const prevBtn = document.getElementById("cbs-prev-page");
+    if (prevBtn) {
+      prevBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (curPage > 0) onTurnPage(curPage - 1, "prev");
+      };
+    }
+    const nextBtn = document.getElementById("cbs-next-page");
+    if (nextBtn) {
+      nextBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (curPage < pages.length - 1) onTurnPage(curPage + 1, "next");
+      };
+    }
+    const nextBookBtn = document.getElementById("cbs-next-book-btn");
+    if (nextBookBtn) {
+      nextBookBtn.onclick = (e) => {
+        e.stopPropagation();
+        onSelectBook(nextBook.id);
+      };
+    }
+
+    // Clicking the right page body turns forward; clicking the left page body turns back!
+    const leftZone = document.getElementById("cbs-click-prev-zone");
+    if (leftZone) {
+      leftZone.onclick = (e) => {
+        if (e.target.closest("button")) return;
+        if (curPage > 0) onTurnPage(curPage - 1, "prev");
+      };
+    }
+    const rightZone = document.getElementById("cbs-click-next-zone");
+    if (rightZone) {
+      rightZone.onclick = (e) => {
+        if (e.target.closest("button")) return;
+        if (curPage < pages.length - 1) onTurnPage(curPage + 1, "next");
+      };
+    }
   }
 
-  // ---------- 3. Hand-Painted Botanical Potted Flowers (6 Unique Flower Species!) ----------
-  // Directly inspired by the 6 pastel botanical flowerpots reference:
-  //   0: Golden Marigolds in Lavender Label Pot
-  //   1: Crimson Camellia Twigs in Warm Stone Pot
-  //   2: Sakura-Pink Primrose Rosette in Charcoal-Slate Pot
-  //   3: Ivory-Cream Jasmine in Rounded Sky-Blue Pot
-  //   4: Magenta Cyclamen in Soft Blush Pot
-  //   5: Rose-Pink Yellow-Center Cosmos in Dusty-Plum Pot
+  // ---------- 3. Hand-Painted Botanical Potted Flowers (6 Unique Species!) ----------
   function drawFivePetalFlower(g, fx, fy, rPetal, petalCol, centerCol) {
     g.fillStyle = petalCol;
     for (let k = 0; k < 5; k++) {
@@ -439,25 +550,23 @@
     const boost = watered ? 1.09 : 1.0;
 
     const potStyles = [
-      { body: "#CDB7D6", shade: "#B59BC0", rim: "#DAC8E2", tag: true }, // 0: Lavender pot + white label
-      { body: "#E2DCD2", shade: "#CBC3B6", rim: "#EDE8DF", round: true }, // 1: Warm stone pot
-      { body: "#7D8A8D", shade: "#647174", rim: "#94A1A4" }, // 2: Slate-grey pot
-      { body: "#8AB6F5", shade: "#6C9CE6", rim: "#A6C8FA", round: true }, // 3: Sky-blue rounded pot
-      { body: "#FADCE6", shade: "#F2C2D2", rim: "#FDEAF0" }, // 4: Soft blush-pink pot
-      { body: "#AE8A97", shade: "#94707D", rim: "#C2A1AD" }, // 5: Dusty-plum pot
+      { body: "#CDB7D6", shade: "#B59BC0", rim: "#DAC8E2", tag: true },
+      { body: "#E2DCD2", shade: "#CBC3B6", rim: "#EDE8DF", round: true },
+      { body: "#7D8A8D", shade: "#647174", rim: "#94A1A4" },
+      { body: "#8AB6F5", shade: "#6C9CE6", rim: "#A6C8FA", round: true },
+      { body: "#FADCE6", shade: "#F2C2D2", rim: "#FDEAF0" },
+      { body: "#AE8A97", shade: "#94707D", rim: "#C2A1AD" },
     ][v];
 
     g.save();
     g.translate(cx, cy);
     g.scale(sc, sc);
 
-    // Soft ground shadow
     g.fillStyle = "rgba(30, 35, 45, 0.16)";
     g.beginPath();
     g.ellipse(0, 2, 16, 6.5, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Optional cute sky-blue watering can beside plant
     if (hasCan) {
       g.save();
       g.translate(21, 1);
@@ -465,7 +574,6 @@
       g.beginPath();
       g.ellipse(0, 2, 8, 3.5, 0, 0, Math.PI * 2);
       g.fill();
-      // Spout
       g.strokeStyle = "#2563EB";
       g.lineWidth = 2.6;
       g.lineCap = "round";
@@ -477,13 +585,11 @@
       g.beginPath();
       g.ellipse(12, -11, 2.5, 1.6, -0.5, 0, Math.PI * 2);
       g.fill();
-      // Handle
       g.strokeStyle = "#3B82F6";
       g.lineWidth = 1.8;
       g.beginPath();
       g.arc(-5, -6, 4.2, Math.PI * 0.5, Math.PI * 1.6);
       g.stroke();
-      // Can body
       g.fillStyle = "#60A5FA";
       g.strokeStyle = "#1E3A8A";
       g.lineWidth = 1.1;
@@ -494,7 +600,6 @@
       g.restore();
     }
 
-    // Ceramic Tapered / Rounded Pot Body
     const topW = 13.5;
     const botW = potStyles.round ? 10.2 : 9.8;
     const potH = 18.5;
@@ -520,7 +625,6 @@
     g.lineWidth = 1.05;
     g.stroke();
 
-    // Pot Top Rim + Rich Warm Terracotta Soil Ellipse
     g.fillStyle = potStyles.rim;
     g.beginPath();
     g.ellipse(0, -potH, topW + 0.6, 4.4, 0, 0, Math.PI * 2);
@@ -532,7 +636,6 @@
     g.ellipse(0, -potH, topW - 1.8, 3.1, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Cute white ceramic label tag on Lavender Pot (`variant 0`)
     if (potStyles.tag) {
       g.fillStyle = "#FFFFFF";
       g.strokeStyle = "#64748B";
@@ -543,13 +646,11 @@
       g.stroke();
     }
 
-    // Species-specific Stems, Leaves & Blossoms!
     g.save();
     g.translate(0, -potH);
     g.scale(boost, boost);
 
     if (v === 0) {
-      // 0: Golden-Orange Marigolds (`Cúc vạn thọ vàng cam`)
       const stalks = [
         { bx: -7, tx: -11 + sway, ty: -18, r: 4.2 },
         { bx: -3.5, tx: -5.5 + sway * 0.8, ty: -24, r: 3.8 },
@@ -565,10 +666,8 @@
         g.moveTo(st.bx, 0);
         g.quadraticCurveTo((st.bx + st.tx) * 0.5, st.ty * 0.5, st.tx, st.ty);
         g.stroke();
-        // Tiny opposite leaves along stem
         drawLeafOval(g, (st.bx + st.tx) * 0.5 - 2.6, st.ty * 0.48, 3.1, 1.4, -0.45, "#84CC16", null);
         drawLeafOval(g, (st.bx + st.tx) * 0.5 + 2.6, st.ty * 0.58, 3.1, 1.4, 0.45, "#65A30D", null);
-        // Cupped green calyx + fluffy golden-orange marigold head
         g.fillStyle = "#65A30D";
         g.beginPath();
         g.arc(st.tx, st.ty + 1.5, st.r * 0.62, 0, Math.PI);
@@ -581,7 +680,6 @@
         }
       });
     } else if (v === 1) {
-      // 1: Crimson-Red Camellia Branching Shrub (`Hải đường / Đào đỏ`)
       const branches = [
         [0, 0, -9 + sway * 0.7, -16, -15 + sway, -31],
         [0, -3, -2 + sway * 0.6, -19, -4 + sway, -33],
@@ -596,7 +694,6 @@
         g.moveTo(x0, y0);
         g.quadraticCurveTo(cx1, cy1, x2, y2);
         g.stroke();
-        // Pointed green leaves + crimson blossoms along twig
         for (let t = 0.32; t <= 0.95; t += 0.3) {
           const px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx1 + t * t * x2;
           const py = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy1 + t * t * y2;
@@ -613,20 +710,18 @@
         }
       });
     } else if (v === 2) {
-      // 2: Pastel Sakura-Pink Primrose with Basal Leaf Rosette (`Anh thảo hồng phấn`)
       const leafAngles = [-2.5, -1.8, -0.5, 0.5, 1.55];
       leafAngles.forEach((ang, li) => {
         const lx = Math.cos(ang) * 7.5;
         const ly = Math.sin(ang) * 3.2 + 1.5;
         drawLeafOval(g, lx, ly, 6.8, 3.6, ang * 0.35, li % 2 === 0 ? "#4D9A2A" : "#65B738", "#A3E635");
       });
-      const blooms = [
+      [
         { x: -8 + sway, y: -14 },
         { x: -2.5 + sway * 0.9, y: -22 },
         { x: 4.5 + sway, y: -20 },
         { x: 8.5 + sway * 0.8, y: -13 },
-      ];
-      blooms.forEach((bl) => {
+      ].forEach((bl) => {
         g.strokeStyle = "#65A30D";
         g.lineWidth = 1.5;
         g.beginPath();
@@ -636,13 +731,11 @@
         drawFivePetalFlower(g, bl.x, bl.y, 4.4, "#F9A8D4", "#E11D48");
       });
     } else if (v === 3) {
-      // 3: Ivory-Cream Jasmine in Sky-Blue Rounded Pot (`Trà / Nhài trắng kem`)
-      const stems = [
+      [
         [-4, 0, -7 + sway, -24],
         [0, 0, 0 + sway * 0.9, -29],
         [5, 0, 8 + sway * 0.8, -22],
-      ];
-      stems.forEach(([sx0, sy0, sx1, sy1]) => {
+      ].forEach(([sx0, sy0, sx1, sy1]) => {
         g.strokeStyle = "#8C5230";
         g.lineWidth = 1.6;
         g.beginPath();
@@ -661,21 +754,18 @@
         drawFivePetalFlower(g, fx, fy, 4.5, "#FFFBEB", "#FB7185");
       });
     } else if (v === 4) {
-      // 4: Magenta Cyclamen with Deep Forest Heart Leaves (`Tiên khách lai hồng`)
-      const stems = [
+      [
         [-6, -2, -8 + sway, -23],
         [-2, -2, -2 + sway, -26],
         [2.5, -2, 3.5 + sway, -25],
         [6.5, -2, 9 + sway, -21],
-      ];
-      stems.forEach(([x0, y0, x1, y1]) => {
+      ].forEach(([x0, y0, x1, y1]) => {
         g.strokeStyle = "#4D7C0F";
         g.lineWidth = 1.45;
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(x1, y1);
         g.stroke();
-        // Swept-back cyclamen butterfly petals
         g.fillStyle = "#F472B6";
         g.beginPath();
         g.ellipse(x1 - 2, y1 - 2.5, 2.6, 4.8, -0.25, 0, Math.PI * 2);
@@ -686,20 +776,17 @@
         g.arc(x1, y1 + 1, 2.2, 0, Math.PI * 2);
         g.fill();
       });
-      // Lush dark-emerald patterned foliage mound at rim
       [-8, -3, 3, 8, 0].forEach((lx, idx) => {
-        drawLeafOval(g, lx, -3 - (idx % 2) * 3, 5.2, 4.2, (lx * 0.05), idx % 2 === 0 ? "#166534" : "#3F6212", "#86EFAC");
+        drawLeafOval(g, lx, -3 - (idx % 2) * 3, 5.2, 4.2, lx * 0.05, idx % 2 === 0 ? "#166534" : "#3F6212", "#86EFAC");
       });
     } else {
-      // 5: Rose-Pink Yellow-Center Cosmos (`Đồng tiền / Lưu ly hồng nhụy vàng`)
-      const blooms = [
+      [
         { bx: -6, x: -9 + sway, y: -15 },
         { bx: -3, x: -5 + sway, y: -23 },
         { bx: 0, x: -1 + sway, y: -29 },
         { bx: 2, x: 4.5 + sway, y: -23 },
         { bx: 5.5, x: 9.5 + sway, y: -17 },
-      ];
-      blooms.forEach((b) => {
+      ].forEach((b) => {
         g.strokeStyle = "#65A30D";
         g.lineWidth = 1.5;
         g.beginPath();
@@ -712,7 +799,6 @@
       });
     }
 
-    // Sparkling golden star motes if freshly watered!
     if (watered) {
       g.fillStyle = "#FACC15";
       [
@@ -878,7 +964,6 @@
     drawLeftWallQuad(10.85, 10.93, 33, 105, "#334155", null);
     drawLeftWallQuad(8.50, 12.05, 84, 87, "#334155", null);
     drawIsoBox(0.30, 8.28, 0.18, 4.00, 25, 3.5, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
-
     drawIsoBox(0.32, 8.08, 0.12, 4.40, 111, 2.8, "#64748B", "#475569", "#334155", DARK_EDGE);
 
     if (curtainsClosed) {
@@ -952,7 +1037,29 @@
     }
   }
 
-  // ---------- 6. Organic Realistic Trees, Tall Coconut Palms & Animated Club Puppy ----------
+  // ---------- 6. Four Individual Outdoor Café Chairs (Strict 1-Person-Per-Chair!) ----------
+  const EXT_CAFE_CHAIRS = [
+    { id: "cafe_0", tableIdx: 0, gx: 14.66, gy: 6.75, side: "left" },
+    { id: "cafe_1", tableIdx: 0, gx: 16.04, gy: 6.75, side: "right" },
+    { id: "cafe_2", tableIdx: 1, gx: 14.51, gy: 9.35, side: "left" },
+    { id: "cafe_3", tableIdx: 1, gx: 15.89, gy: 9.35, side: "right" },
+  ];
+
+  function getOccupiedCafeChairIds(courtyardActors, excludePersonId) {
+    const occupied = new Set();
+    (courtyardActors || []).forEach((act) => {
+      if (!act || (excludePersonId && act.personId === excludePersonId)) return;
+      if (act.pose !== "sit_cafe" && act.pose !== "sit") return;
+      EXT_CAFE_CHAIRS.forEach((ch) => {
+        if (Math.hypot(act.gx - ch.gx, act.gy - ch.gy) <= 0.38) {
+          occupied.add(ch.id);
+        }
+      });
+    });
+    return occupied;
+  }
+
+  // ---------- 7. Organic Trees, Tall Coconut Palms & Animated Club Puppy ----------
   function drawOrganicCanopyTree(g, isoProject, tgx, tgy, scale, paletteType, tick, bounceBoost) {
     const base = isoProject(tgx, tgy, 0);
     const sway = Math.sin(tick * 0.04 + tgx * 1.3 + (bounceBoost ? tick * 0.3 : 0)) * 2.2;
@@ -962,13 +1069,11 @@
     g.translate(base.x, base.y);
     g.scale(sc, sc);
 
-    // Soft tree ground shadow
     g.fillStyle = "rgba(25, 35, 22, 0.20)";
     g.beginPath();
     g.ellipse(4, 3, 28, 12, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Natural branching wooden trunk (curved Y-branches like Reference Image 2!)
     g.strokeStyle = "#5C3D24";
     g.lineCap = "round";
     g.lineWidth = 6.5;
@@ -985,7 +1090,6 @@
     g.quadraticCurveTo(12, -28, 16 + sway * 0.5, -38);
     g.stroke();
 
-    // Multi-layered soft organic foliage clouds
     const cols =
       paletteType === "golden"
         ? { dark: "#4D7C0F", mid: "#65A30D", light: "#A3E635", bloom: "#FACC15", bloomHi: "#FEF08A" }
@@ -993,7 +1097,7 @@
         ? { dark: "#2F6F3E", mid: "#479958", light: "#74C686", bloom: "#F8FAFC", bloomHi: "#E2E8F0" }
         : { dark: "#1E6B34", mid: "#2F944A", light: "#5EC274", bloom: "#FB7185", bloomHi: "#FDE047" };
 
-    const puffs = [
+    [
       { x: -18 + sway * 0.7, y: -38, rx: 16, ry: 12, c: cols.dark },
       { x: 18 + sway * 0.7, y: -39, rx: 16, ry: 12, c: cols.dark },
       { x: 0 + sway * 0.8, y: -35, rx: 20, ry: 14, c: cols.dark },
@@ -1002,24 +1106,21 @@
       { x: 0 + sway, y: -53, rx: 18, ry: 13.5, c: cols.mid },
       { x: -6 + sway, y: -57, rx: 12, ry: 9, c: cols.light },
       { x: 8 + sway, y: -54, rx: 11, ry: 8.5, c: cols.light },
-    ];
-    puffs.forEach((pf) => {
+    ].forEach((pf) => {
       g.fillStyle = pf.c;
       g.beginPath();
       g.ellipse(pf.x, pf.y, pf.rx, pf.ry, 0, 0, Math.PI * 2);
       g.fill();
     });
 
-    // Delicate blossom clusters across canopy crown
-    const blossoms = [
+    [
       [-16, -44],
       [-7, -56],
       [4, -59],
       [15, -48],
       [-2, -45],
       [10, -40],
-    ];
-    blossoms.forEach(([bx, by], bi) => {
+    ].forEach(([bx, by], bi) => {
       g.fillStyle = bi % 2 === 0 ? cols.bloom : cols.bloomHi;
       g.beginPath();
       g.arc(bx + sway, by, 2.7, 0, Math.PI * 2);
@@ -1030,7 +1131,6 @@
     g.restore();
   }
 
-  // Tall Graceful Tropical Coconut Palm Tree (`trồng thêm cây dừa cao cao ý`)
   function drawTallCoconutPalm(g, isoProject, tgx, tgy, scale, leanDir, tick, bounceBoost) {
     const base = isoProject(tgx, tgy, 0);
     const sc = scale || 1;
@@ -1041,19 +1141,16 @@
     g.translate(base.x, base.y);
     g.scale(sc, sc);
 
-    // Palm ground shadow
     g.fillStyle = "rgba(25, 35, 22, 0.18)";
     g.beginPath();
     g.ellipse(lean * 12, 3, 26, 10, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Tall curved segmented coconut trunk (`88px` tall!)
     const topX = lean * 18 + breeze * 0.65;
     const topY = -88;
     const ctrlX = lean * 24 + breeze * 0.3;
     const ctrlY = -44;
 
-    // Trunk base root flare + 14 natural ring segments tapering up
     const segs = 15;
     for (let i = 0; i < segs; i++) {
       const t0 = i / segs;
@@ -1062,9 +1159,8 @@
       const y0 = (1 - t0) * (1 - t0) * 0 + 2 * (1 - t0) * t0 * ctrlY + t0 * t0 * topY;
       const x1 = (1 - t1) * (1 - t1) * 0 + 2 * (1 - t1) * t1 * ctrlX + t1 * t1 * topX;
       const y1 = (1 - t1) * (1 - t1) * 0 + 2 * (1 - t1) * t1 * ctrlY + t1 * t1 * topY;
-      const w = 9.2 - t0 * 4.4;
       g.strokeStyle = i % 2 === 0 ? "#8B5E3C" : "#A47551";
-      g.lineWidth = w;
+      g.lineWidth = 9.2 - t0 * 4.4;
       g.lineCap = "round";
       g.beginPath();
       g.moveTo(x0, y0);
@@ -1072,7 +1168,6 @@
       g.stroke();
     }
 
-    // Cluster of 4 ripe brown & fresh green Coconuts nestled right under the fronds!
     const cocoCols = ["#78350F", "#92400E", "#65A30D", "#854D0E"];
     [
       [-5, 3],
@@ -1089,8 +1184,7 @@
       g.stroke();
     });
 
-    // 7 Long Graceful Arching Feathery Coconut Fronds (`tàu lá dừa cao rủ cong`)
-    const fronds = [
+    [
       { dx: -44, dy: 8, cy: -22, col: "#15803D" },
       { dx: 44, dy: 10, cy: -20, col: "#15803D" },
       { dx: -36, dy: -16, cy: -30, col: "#16A34A" },
@@ -1098,15 +1192,13 @@
       { dx: -24, dy: 24, cy: -8, col: "#22C55E" },
       { dx: 26, dy: 23, cy: -8, col: "#22C55E" },
       { dx: lean * 8, dy: -26, cy: -34, col: "#4ADE80" },
-    ];
-    fronds.forEach((fr, fi) => {
+    ].forEach((fr, fi) => {
       const swayTip = Math.sin(tick * 0.055 + fi * 1.1) * 2.5;
       const ex = topX + fr.dx + swayTip;
       const ey = topY + fr.dy + Math.abs(swayTip) * 0.4;
       const mx = topX + fr.dx * 0.52;
       const my = topY + fr.cy;
 
-      // Central frond rib
       g.strokeStyle = "#166534";
       g.lineWidth = 2.0;
       g.beginPath();
@@ -1114,7 +1206,6 @@
       g.quadraticCurveTo(mx, my, ex, ey);
       g.stroke();
 
-      // Feathery leaflets hanging along the arch
       g.strokeStyle = fr.col;
       g.lineWidth = 1.65;
       for (let s = 0.16; s <= 0.96; s += 0.11) {
@@ -1133,7 +1224,6 @@
     g.restore();
   }
 
-  // Blooming Hydrangea / Flower Bush Cluster (Image 2 Corner Garden Beds!)
   function drawHydrangeaCluster(g, isoProject, gx, gy, bloomHexA, bloomHexB, tick) {
     const pt = isoProject(gx, gy, 0);
     const sway = Math.sin(tick * 0.04 + gx) * 0.8;
@@ -1145,7 +1235,6 @@
     g.ellipse(0, 2, 18, 8, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Rich dark-green foliage cushion
     [
       [-9, -4, 10, 7, "#166534"],
       [9, -4, 10, 7, "#166534"],
@@ -1159,7 +1248,6 @@
       g.fill();
     });
 
-    // Clustered hydrangea pom-pom blooms
     [
       [-8, -10, bloomHexA],
       [0, -14, bloomHexB],
@@ -1178,9 +1266,7 @@
     g.restore();
   }
 
-  // Adorable Animated Golden Shiba / Corgi Club Puppy + Tether / Held Leash!
   function drawClubPuppy(g, dogScreenPt, leashStartPt, tick, isMoving, isEating, facingRight) {
-    // 1. Curved Leash (from Wooden Post OR from Player's Hand to Puppy's Red Collar!)
     if (leashStartPt) {
       const collarX = dogScreenPt.x + (facingRight ? 6 : -6);
       const collarY = dogScreenPt.y - 11;
@@ -1199,7 +1285,6 @@
       g.restore();
     }
 
-    // 2. Animated Golden Shiba Puppy
     g.save();
     g.translate(dogScreenPt.x, dogScreenPt.y);
     if (!facingRight) g.scale(-1, 1);
@@ -1208,13 +1293,11 @@
     const bounce = isMoving ? Math.abs(Math.sin(tick * 0.35)) * -2.2 : isEating ? Math.sin(tick * 0.25) * 1.2 : 0;
     const wag = Math.sin(tick * (isEating || isMoving ? 0.42 : 0.22)) * 4;
 
-    // Ground shadow
     g.fillStyle = "rgba(30, 35, 45, 0.2)";
     g.beginPath();
     g.ellipse(0, 1.5, 11, 4.5, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Animated Paws
     g.strokeStyle = "#92400E";
     g.lineWidth = 2.8;
     g.lineCap = "round";
@@ -1229,7 +1312,6 @@
     g.lineTo(8 - trot, 0);
     g.stroke();
 
-    // Fluffy Curled Shiba Tail (wagging!)
     g.strokeStyle = "#D97706";
     g.lineWidth = 3.8;
     g.beginPath();
@@ -1237,7 +1319,6 @@
     g.quadraticCurveTo(-14, -17 + bounce + wag * 0.5, -10 + wag * 0.4, -19 + bounce);
     g.stroke();
 
-    // Plump Golden-Tan Body + Cream Belly
     g.fillStyle = "#EA8C28";
     g.strokeStyle = "#262930";
     g.lineWidth = 1.15;
@@ -1251,7 +1332,6 @@
     g.ellipse(3.5, -8 + bounce, 5.2, 3.8, 0, 0, Math.PI * 2);
     g.fill();
 
-    // Red Collar + Tiny Golden Bell
     g.strokeStyle = "#DC2626";
     g.lineWidth = 2.2;
     g.beginPath();
@@ -1263,11 +1343,9 @@
     g.arc(7.5, -8 + bounce, 1.8, 0, Math.PI * 2);
     g.fill();
 
-    // Head (Tilts down toward food bowl when `isEating`!)
     const headY = (isEating ? -10.5 : -14.5) + bounce;
     const headX = isEating ? 9.5 : 7.5;
 
-    // Perky Triangular Shiba Ears
     g.fillStyle = "#D97706";
     g.strokeStyle = "#262930";
     g.lineWidth = 1.05;
@@ -1287,7 +1365,6 @@
     g.fill();
     g.stroke();
 
-    // Round Puppy Head + Cream Cheeks + Cute Nose & Eye
     g.fillStyle = "#F59E0B";
     g.beginPath();
     g.arc(headX, headY, 6.2, 0, Math.PI * 2);
@@ -1307,7 +1384,6 @@
 
     g.restore();
 
-    // Floating Pink Hearts `♥` when puppy is eating or being walked!
     if (isEating) {
       const hy = dogScreenPt.y - 26 - ((tick * 0.5) % 12);
       g.save();
@@ -1319,7 +1395,7 @@
     }
   }
 
-  // ---------- 7. Complete Realistic 3D Exterior Clubhouse, Pergola Café & Garden ----------
+  // ---------- 8. Complete 360° 3D Exterior Clubhouse, Pergola Café & Garden ----------
   function renderExteriorClubhouseScene(api) {
     const {
       g,
@@ -1331,16 +1407,19 @@
       speechBubbles,
       clickRipple,
       isoProject,
+      cameraDepth,
+      camZoom,
       drawIsoBox,
       drawIsoTilePoly,
       drawSpriteCrisp,
       drawOnlineHeadNameTag,
       LOGICAL_W,
       LOGICAL_H,
-      TILE_W,
-      TILE_H,
       DARK_EDGE,
     } = api;
+
+    const getDepth = typeof cameraDepth === "function" ? cameraDepth : (gx, gy) => gx + gy;
+    const zm = camZoom || 1;
 
     // 1. Ambient Sky Aura
     g.save();
@@ -1384,23 +1463,20 @@
     g.restore();
 
     // 2. WIDE ARCHITECTURAL GARDEN DIORAMA PLINTH (`gx: 0.5..17.7, gy: 0.6..13.9`)
-    const sh0 = isoProject(0.5, 0.6, -16);
-    const sh1 = isoProject(17.9, 0.6, -16);
-    const sh2 = isoProject(17.9, 14.1, -16);
-    const sh3 = isoProject(0.5, 14.1, -16);
+    const shPts = [
+      isoProject(0.5, 0.6, -16),
+      isoProject(17.9, 0.6, -16),
+      isoProject(17.9, 14.1, -16),
+      isoProject(0.5, 14.1, -16),
+    ];
     g.fillStyle = "rgba(30, 35, 45, 0.14)";
     g.beginPath();
-    g.moveTo(sh0.x, sh0.y + 8);
-    g.lineTo(sh1.x + 12, sh1.y + 10);
-    g.lineTo(sh2.x, sh2.y + 18);
-    g.lineTo(sh3.x - 12, sh3.y + 10);
+    shPts.forEach((p, idx) => (idx === 0 ? g.moveTo(p.x, p.y + 12) : g.lineTo(p.x, p.y + 12)));
     g.closePath();
     g.fill();
 
-    // Architectural Travertine Stone Curb Rim
     drawIsoBox(0.5, 0.6, 17.2, 13.3, -14, 14, "#F2EEE5", "#DFD8C8", "#C8BFA9", DARK_EDGE);
 
-    // Rich Natural Multi-Tone Emerald Lawn
     drawIsoTilePoly(0.92, 0.95, 16.36, 12.55, "#59A83B", "#397223", 0.2, 1.1);
     for (let gx = 1; gx < 17; gx++) {
       for (let gy = 1; gy < 13; gy++) {
@@ -1410,38 +1486,34 @@
       }
     }
 
-    // 3A. NATURAL RIVER-PEBBLE BED & ORGANIC WHITE STEPPING STONES (Reference Image 2!)
-    // Pebble bed strip leading up to Entrance Steps & branching right to the Wooden Café Deck
+    // 3A. River-Pebble Bed & Organic White Stepping Stones
     drawIsoTilePoly(7.05, 10.15, 2.70, 3.32, "#6E7885", "rgba(51,65,85,0.45)", 0.3, 0.9);
     drawIsoTilePoly(9.75, 10.45, 3.65, 1.35, "#6E7885", "rgba(51,65,85,0.4)", 0.3, 0.8);
 
-    // Subtle river pebble dots
     g.fillStyle = "rgba(226, 232, 240, 0.28)";
-    for (let p = 0; p < 38; p++) {
+    for (let p = 0; p < 36; p++) {
       const pgx = 7.2 + ((p * 0.43) % 2.4);
       const pgy = 10.4 + ((p * 0.37) % 2.9);
       const ppt = isoProject(pgx, pgy, 0.35);
       g.beginPath();
-      g.arc(ppt.x, ppt.y, 1.5, 0, Math.PI * 2);
+      g.arc(ppt.x, ppt.y, 1.5 * zm, 0, Math.PI * 2);
       g.fill();
     }
 
-    // Irregular Organic Rounded White Limestone Stepping Stones!
-    const steppingStones = [
+    [
       { gx: 7.78, gy: 12.95, rx: 19, ry: 9, rot: -0.08 },
       { gx: 8.95, gy: 12.55, rx: 18, ry: 8.5, rot: 0.12 },
       { gx: 7.82, gy: 12.02, rx: 20, ry: 9.2, rot: 0.05 },
       { gx: 8.88, gy: 11.55, rx: 19, ry: 8.8, rot: -0.1 },
       { gx: 8.35, gy: 11.08, rx: 24, ry: 9.5, rot: 0 },
-      // Branching stepping stones over to Café Deck (`gx: 10.2 .. 12.8`)
       { gx: 10.35, gy: 11.12, rx: 16, ry: 7.8, rot: 0.14 },
       { gx: 11.45, gy: 11.08, rx: 17, ry: 8.0, rot: -0.08 },
       { gx: 12.55, gy: 11.02, rx: 16, ry: 7.8, rot: 0.1 },
-    ];
-    steppingStones.forEach((st) => {
+    ].forEach((st) => {
       const sp = isoProject(st.gx, st.gy, 0.7);
       g.save();
       g.translate(sp.x, sp.y);
+      g.scale(zm, zm);
       g.rotate(st.rot);
       g.fillStyle = "#D6D1C4";
       g.beginPath();
@@ -1457,11 +1529,9 @@
       g.restore();
     });
 
-    // 3B. RAISED WARM TEAK-WOOD OUTDOOR CAFÉ DECK (`bên ngoài có chỗ ngồi uống cà phê`, Reference Image 2!)
-    // Warm golden LED under-step strip glow around teak deck edge
+    // 3B. Raised Warm Teak-Wood Outdoor Café Deck (`13.28..16.94, 4.82..11.07`)
     drawIsoTilePoly(13.20, 4.75, 3.82, 6.42, "rgba(253, 224, 71, 0.34)", null, 0.3);
     drawIsoBox(13.28, 4.82, 3.66, 6.25, 0, 4.5, "#C88E55", "#A9713B", "#8F5D2D", DARK_EDGE);
-    // Realistic Teak Wood Plank Seam Lines
     for (let py = 5.15; py < 10.95; py += 0.42) {
       const w0 = isoProject(13.34, py, 4.6);
       const w1 = isoProject(16.88, py, 4.6);
@@ -1473,412 +1543,437 @@
       g.stroke();
     }
 
-    // 2 Wide Travertine Entrance Steps in front of Main Door (`gx: 7.15..9.65, gy: 10.15..10.95`)
+    // 2 Wide Travertine Entrance Steps
     drawIsoBox(7.15, 10.15, 2.50, 0.82, 0, 3.5, "#F5F2EA", "#DFD9CC", "#CBC3B3", DARK_EDGE);
     drawIsoBox(7.25, 10.15, 2.30, 0.46, 3.5, 3.5, "#FAF8F3", "#E5DFD2", "#D2CBB9", DARK_EDGE);
 
-    // Click Ripple on Courtyard Floor
     if (clickRipple && Date.now() < clickRipple.expiresAt) {
       const rp = isoProject(clickRipple.gx, clickRipple.gy, 1);
       g.strokeStyle = "#FACC15";
       g.lineWidth = 2.2;
       g.beginPath();
-      g.ellipse(rp.x, rp.y, 14, 7, 0, 0, Math.PI * 2);
+      g.ellipse(rp.x, rp.y, 14 * zm, 7 * zm, 0, 0, Math.PI * 2);
       g.stroke();
     }
 
-    // Back-Row Organic Trees + Tall Back-Right Coconut Palm (behind house for natural occlusion!)
-    const treeBounce = extState.treeBounceUntil > Date.now();
-    drawOrganicCanopyTree(g, isoProject, 2.15, 2.55, 1.08, "emerald", tick, treeBounce);
-    drawOrganicCanopyTree(g, isoProject, 1.85, 5.65, 0.98, "white_bloom", tick, treeBounce);
-    drawOrganicCanopyTree(g, isoProject, 14.55, 2.15, 1.02, "golden", tick, treeBounce);
-    drawTallCoconutPalm(g, isoProject, 16.25, 3.35, 1.04, 1, tick, treeBounce);
-
     // ========================================================================
-    // 4. COMPLETE ENCLOSED 4-WALL 3D ARCHITECTURAL CLUBHOUSE (`gx: 3.6..13.2, gy: 2.2..10.2`)
+    // 4. 360°-AWARE 4-WALL ARCHITECTURAL CLUBHOUSE RENDERER (`gx: 3.6..13.2, gy: 2.2..10.2`)
     // ========================================================================
-    drawIsoBox(3.60, 2.20, 9.60, 8.00, 4, 104, "#F6F3EC", "#FAF8F3", "#EAE4D7", DARK_EDGE);
-    drawIsoBox(3.52, 2.12, 9.76, 8.16, 0, 6.5, "#E2DDD2", "#D5CEC0", "#C2B9A8", DARK_EDGE);
+    const renderCompleteHouseAndRoof = () => {
+      drawIsoBox(3.60, 2.20, 9.60, 8.00, 4, 104, "#F6F3EC", "#FAF8F3", "#EAE4D7", DARK_EDGE);
+      drawIsoBox(3.52, 2.12, 9.76, 8.16, 0, 6.5, "#E2DDD2", "#D5CEC0", "#C2B9A8", DARK_EDGE);
 
-    const drawFrontLeftQuad = (gx1, gx2, z1, z2, fillCol, strokeCol, lw) => {
-      const p0 = isoProject(gx1, 10.21, z2);
-      const p1 = isoProject(gx2, 10.21, z2);
-      const p2 = isoProject(gx2, 10.21, z1);
-      const p3 = isoProject(gx1, 10.21, z1);
-      g.beginPath();
-      g.moveTo(p0.x, p0.y);
-      g.lineTo(p1.x, p1.y);
-      g.lineTo(p2.x, p2.y);
-      g.lineTo(p3.x, p3.y);
-      g.closePath();
-      g.fillStyle = fillCol;
-      g.fill();
-      if (strokeCol) {
-        g.strokeStyle = strokeCol;
-        g.lineWidth = lw || 1.2;
-        g.stroke();
-      }
-    };
-
-    const drawFrontRightQuad = (gy1, gy2, z1, z2, fillCol, strokeCol, lw) => {
-      const p0 = isoProject(13.21, gy1, z2);
-      const p1 = isoProject(13.21, gy2, z2);
-      const p2 = isoProject(13.21, gy2, z1);
-      const p3 = isoProject(13.21, gy1, z1);
-      g.beginPath();
-      g.moveTo(p0.x, p0.y);
-      g.lineTo(p1.x, p1.y);
-      g.lineTo(p2.x, p2.y);
-      g.lineTo(p3.x, p3.y);
-      g.closePath();
-      g.fillStyle = fillCol;
-      g.fill();
-      if (strokeCol) {
-        g.strokeStyle = strokeCol;
-        g.lineWidth = lw || 1.2;
-        g.stroke();
-      }
-    };
-
-    const winUpperGlow = allInteriorOff ? "#1E293B" : "#FFF3C4";
-    const winLowerGlow = allInteriorOff ? "#0F172A" : "#FDE68A";
-
-    // Panoramic Glass Windows + Warm Interior Silhouettes + Sheer Drape Accents
-    drawFrontLeftQuad(4.10, 6.95, 12, 72, winUpperGlow, "#262930", 1.8);
-    drawFrontLeftQuad(4.18, 6.87, 13, 38, winLowerGlow, null);
-    drawFrontLeftQuad(4.20, 4.48, 13, 71, "rgba(255,253,248,0.65)", null);
-    drawFrontLeftQuad(4.65, 5.45, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
-    drawFrontLeftQuad(5.80, 6.60, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
-    drawFrontLeftQuad(5.03, 5.10, 12, 72, "#262930", null);
-    drawFrontLeftQuad(5.98, 6.05, 12, 72, "#262930", null);
-    drawFrontLeftQuad(4.10, 6.95, 52, 55, "#262930", null);
-
-    drawFrontLeftQuad(9.85, 12.70, 12, 72, winUpperGlow, "#262930", 1.8);
-    drawFrontLeftQuad(9.93, 12.62, 13, 38, winLowerGlow, null);
-    drawFrontLeftQuad(12.32, 12.60, 13, 71, "rgba(255,253,248,0.65)", null);
-    drawFrontLeftQuad(10.30, 11.25, 13, 27, allInteriorOff ? "#334155" : "#93C5FD", null);
-    drawFrontLeftQuad(11.55, 12.25, 13, 27, allInteriorOff ? "#334155" : "#FCA5A5", null);
-    drawFrontLeftQuad(10.78, 10.85, 12, 72, "#262930", null);
-    drawFrontLeftQuad(11.73, 11.80, 12, 72, "#262930", null);
-    drawFrontLeftQuad(9.85, 12.70, 52, 55, "#262930", null);
-
-    drawFrontRightQuad(2.95, 9.35, 12, 72, winUpperGlow, "#262930", 1.8);
-    drawFrontRightQuad(3.03, 9.27, 13, 38, winLowerGlow, null);
-    drawFrontRightQuad(3.05, 3.42, 13, 71, "rgba(255,253,248,0.62)", null);
-    drawFrontRightQuad(8.90, 9.25, 13, 71, "rgba(255,253,248,0.62)", null);
-    drawFrontRightQuad(3.60, 5.20, 13, 28, allInteriorOff ? "#334155" : "#86EFAC", null);
-    drawFrontRightQuad(6.40, 8.30, 13, 28, allInteriorOff ? "#334155" : "#FDBA74", null);
-    [4.55, 6.15, 7.75].forEach((mGy) => {
-      drawFrontRightQuad(mGy, mGy + 0.08, 12, 72, "#262930", null);
-    });
-    drawFrontRightQuad(2.95, 9.35, 52, 55, "#262930", null);
-
-    // Warm Architectural Wall Sconces flanking Front Entrance!
-    [7.12, 9.68].forEach((sx) => {
-      const sPt = isoProject(sx, 10.22, 58);
-      const sGlow = g.createRadialGradient(sPt.x, sPt.y, 1, sPt.x, sPt.y, 20);
-      sGlow.addColorStop(0, "rgba(253, 224, 71, 0.55)");
-      sGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
-      g.fillStyle = sGlow;
-      g.beginPath();
-      g.arc(sPt.x, sPt.y, 20, 0, Math.PI * 2);
-      g.fill();
-      drawFrontLeftQuad(sx - 0.08, sx + 0.08, 54, 63, "#FEF3C7", DARK_EDGE, 1.0);
-    });
-
-    // Main Entrance Double Door + Gleaming Golden Door Knob (`gx = 8.40, gy = 10.25, z = 39`)
-    drawFrontLeftQuad(7.35, 9.45, 7, 81, "#EA4335", DARK_EDGE, 1.6);
-    drawFrontLeftQuad(7.52, 9.28, 7, 77, "#FFF3C4", DARK_EDGE, 1.3);
-
-    const isOpening = extState.doorOpeningUntil > Date.now();
-    const swingFrac = isOpening ? Math.min(1, 1 - (extState.doorOpeningUntil - Date.now()) / 420) : 0;
-    const leafSpan = 0.86 * (1 - swingFrac * 0.65);
-
-    drawFrontLeftQuad(7.54, 7.54 + leafSpan, 8, 76, "#2563EB", DARK_EDGE, 1.3);
-    drawFrontLeftQuad(7.64, 7.54 + Math.max(0.18, leafSpan - 0.10), 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
-    drawFrontLeftQuad(9.26 - leafSpan, 9.26, 8, 76, "#2563EB", DARK_EDGE, 1.3);
-    drawFrontLeftQuad(9.26 - Math.max(0.18, leafSpan - 0.10), 9.16, 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
-    if (!isOpening) {
-      drawFrontLeftQuad(8.38, 8.42, 8, 76, "#1E293B", null);
-    }
-
-    const knobPt = isoProject(8.40, 10.26, 39);
-    const pulseR = 9.5 + Math.sin(tick * 0.1) * 2.2;
-    g.save();
-    g.strokeStyle = "rgba(250, 204, 21, 0.72)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(knobPt.x, knobPt.y, pulseR, 0, Math.PI * 2);
-    g.stroke();
-
-    g.fillStyle = "#B45309";
-    g.strokeStyle = "#18191C";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.roundRect(knobPt.x - 7, knobPt.y - 6, 14, 12, 3);
-    g.fill();
-    g.stroke();
-    [-3.2, 3.2].forEach((dx) => {
-      g.fillStyle = "#FACC15";
-      g.beginPath();
-      g.arc(knobPt.x + dx, knobPt.y, 3.3, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.fillStyle = "#FEF9C3";
-      g.beginPath();
-      g.arc(knobPt.x + dx - 1, knobPt.y - 1, 1.1, 0, Math.PI * 2);
-      g.fill();
-    });
-    g.restore();
-
-    // Google-Palette Striped Awnings over Front Windows
-    const drawFrontLeftAwning = (gxStart, gxEnd, colA, colB) => {
-      const stripes = 6;
-      const step = (gxEnd - gxStart) / stripes;
-      for (let i = 0; i < stripes; i++) {
-        const sx1 = gxStart + i * step;
-        const sx2 = sx1 + step;
-        const c = i % 2 === 0 ? colA : colB;
-        const t0 = isoProject(sx1, 10.21, 82);
-        const t1 = isoProject(sx2, 10.21, 82);
-        const b1 = isoProject(sx2, 10.88, 69);
-        const b0 = isoProject(sx1, 10.88, 69);
+      const drawWallQuad = (pts3d, fillCol, strokeCol, lw) => {
+        const p = pts3d.map(([x, y, z]) => isoProject(x, y, z));
         g.beginPath();
-        g.moveTo(t0.x, t0.y);
-        g.lineTo(t1.x, t1.y);
-        g.lineTo(b1.x, b1.y);
-        g.lineTo(b0.x, b0.y);
+        p.forEach((pt, idx) => (idx === 0 ? g.moveTo(pt.x, pt.y) : g.lineTo(pt.x, pt.y)));
         g.closePath();
-        g.fillStyle = c;
+        g.fillStyle = fillCol;
         g.fill();
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = 1.0;
-        g.stroke();
-        drawIsoBox(sx1, 10.82, step, 0.08, 64.5, 4.8, c, c, c, DARK_EDGE);
-      }
-    };
-    drawFrontLeftAwning(4.02, 7.02, "#EA4335", "#FBBC04");
-    drawFrontLeftAwning(9.78, 12.78, "#4285F4", "#34A853");
+        if (strokeCol) {
+          g.strokeStyle = strokeCol;
+          g.lineWidth = lw || 1.2;
+          g.stroke();
+        }
+      };
 
-    // 4-Color Google Cornice Ribbon & Clean White Architectural Facade Lettering
-    drawIsoBox(3.52, 10.12, 2.44, 0.16, 95, 6.5, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
-    drawIsoBox(5.96, 10.12, 2.44, 0.16, 95, 6.5, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
-    drawIsoBox(8.40, 10.12, 2.44, 0.16, 95, 6.5, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
-    drawIsoBox(10.84, 10.12, 2.44, 0.16, 95, 6.5, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
-    drawIsoBox(13.12, 2.12, 0.16, 4.08, 95, 6.5, "#4ADE80", "#16A34A", "#34A853", DARK_EDGE);
-    drawIsoBox(13.12, 6.20, 0.16, 4.08, 95, 6.5, "#60A5FA", "#2563EB", "#4285F4", DARK_EDGE);
+      const winUpperGlow = allInteriorOff ? "#1E293B" : "#FFF3C4";
+      const winLowerGlow = allInteriorOff ? "#0F172A" : "#FDE68A";
 
-    const signAnchor = isoProject(8.40, 10.24, 88);
-    g.save();
-    g.translate(signAnchor.x, signAnchor.y);
-    g.transform(1, TILE_H / TILE_W, 0, 1, 0, 0);
-    g.font = "900 12.5px 'Google Sans', sans-serif";
-    g.textAlign = "center";
-    g.fillStyle = "rgba(100, 116, 139, 0.45)";
-    g.fillText("GDG · HUST", 1.5, 1.5);
-    g.fillStyle = "#FFFFFF";
-    g.strokeStyle = "#334155";
-    g.lineWidth = 2.2;
-    g.strokeText("GDG · HUST", 0, 0);
-    g.fillText("GDG · HUST", 0, 0);
-    g.restore();
+      // Check which of the 4 exterior walls face the current 3D camera!
+      const showFrontY = getDepth(8.4, 11.2) > getDepth(8.4, 10.2); // `gy = 10.21` (Main Entrance Facade)
+      const showRightX = getDepth(14.2, 6.2) > getDepth(13.2, 6.2); // `gx = 13.21` (Café Patio Facade)
+      const showLeftX = getDepth(2.6, 6.2) > getDepth(3.6, 6.2); // `gx = 3.59` (West Garden Facade)
+      const showBackY = getDepth(8.4, 1.2) > getDepth(8.4, 2.2); // `gy = 2.19` (North Rear Facade)
 
-    const sideSign = isoProject(13.24, 6.15, 88);
-    g.save();
-    g.translate(sideSign.x, sideSign.y);
-    g.transform(1, -TILE_H / TILE_W, 0, 1, 0, 0);
-    g.font = "900 10.5px 'Google Sans', sans-serif";
-    g.textAlign = "center";
-    g.fillStyle = "#FFFFFF";
-    g.strokeStyle = "#334155";
-    g.lineWidth = 2.0;
-    g.strokeText("OPERATION", 0, 0);
-    g.fillText("OPERATION", 0, 0);
-    g.restore();
+      // 4A. MAIN FRONT FACADE (`gy = 10.21`)
+      if (showFrontY) {
+        const drawFL = (gx1, gx2, z1, z2, fc, sc, lw) =>
+          drawWallQuad(
+            [
+              [gx1, 10.21, z2],
+              [gx2, 10.21, z2],
+              [gx2, 10.21, z1],
+              [gx1, 10.21, z1],
+            ],
+            fc,
+            sc,
+            lw
+          );
 
-    // ========================================================================
-    // 5. WARM BEIGE / LIGHT-STONE RECESSED ROOF DECK + 3D `< >` CLUB LOGO (NO BLACK ROOF!)
-    // ========================================================================
-    drawIsoBox(3.44, 2.04, 9.92, 8.32, 108, 11, "#FAF8F3", "#EDE8DC", "#DCD5C5", DARK_EDGE);
-    // Warm Architectural Sandstone-Beige / Light Travertine Roof Deck (`#EAE3D4`, NOT black!)
-    drawIsoTilePoly(3.82, 2.42, 9.16, 7.56, "#EAE3D4", "#BDB39E", 119.2, 1.4);
-    // Subtle architectural travertine roof seam lines (inspired by Reference Image 2's warm roof!)
-    for (let rGy = 3.2; rGy <= 9.4; rGy += 0.85) {
-      const rl0 = isoProject(3.92, rGy, 119.3);
-      const rl1 = isoProject(12.88, rGy, 119.3);
-      g.strokeStyle = "rgba(148, 134, 112, 0.24)";
-      g.lineWidth = 0.9;
-      g.beginPath();
-      g.moveTo(rl0.x, rl0.y);
-      g.lineTo(rl1.x, rl1.y);
-      g.stroke();
-    }
+        drawFL(4.10, 6.95, 12, 72, winUpperGlow, "#262930", 1.8);
+        drawFL(4.18, 6.87, 13, 38, winLowerGlow, null);
+        drawFL(4.20, 4.48, 13, 71, "rgba(255,253,248,0.65)", null);
+        drawFL(4.65, 5.45, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
+        drawFL(5.80, 6.60, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
+        drawFL(5.03, 5.10, 12, 72, "#262930", null);
+        drawFL(5.98, 6.05, 12, 72, "#262930", null);
+        drawFL(4.10, 6.95, 52, 55, "#262930", null);
 
-    // Giant 3D Extruded `< >` Club Logo Mark on Warm Beige Roof (ZERO Text on Roof!)
-    const logoHop = extState.logoGlowUntil > Date.now() ? Math.abs(Math.sin(tick * 0.28)) * 6 : 0;
-    const roofCtr = isoProject(8.40, 6.20, 120);
-    const rCx = roofCtr.x;
-    const rCy = roofCtr.y - logoHop;
+        drawFL(9.85, 12.70, 12, 72, winUpperGlow, "#262930", 1.8);
+        drawFL(9.93, 12.62, 13, 38, winLowerGlow, null);
+        drawFL(12.32, 12.60, 13, 71, "rgba(255,253,248,0.65)", null);
+        drawFL(10.30, 11.25, 13, 27, allInteriorOff ? "#334155" : "#93C5FD", null);
+        drawFL(11.55, 12.25, 13, 27, allInteriorOff ? "#334155" : "#FCA5A5", null);
+        drawFL(10.78, 10.85, 12, 72, "#262930", null);
+        drawFL(11.73, 11.80, 12, 72, "#262930", null);
+        drawFL(9.85, 12.70, 52, 55, "#262930", null);
 
-    const drawExtrudedRoofCapsule = (x1, y1, x2, y2, topHex, sideHex, highlightHex) => {
-      const thick = 24;
-      const extrudeH = 11;
-      g.save();
-      g.lineCap = "round";
+        [7.12, 9.68].forEach((sx) => {
+          const sPt = isoProject(sx, 10.22, 58);
+          const sGlow = g.createRadialGradient(sPt.x, sPt.y, 1, sPt.x, sPt.y, 20 * zm);
+          sGlow.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+          sGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+          g.fillStyle = sGlow;
+          g.beginPath();
+          g.arc(sPt.x, sPt.y, 20 * zm, 0, Math.PI * 2);
+          g.fill();
+          drawFL(sx - 0.08, sx + 0.08, 54, 63, "#FEF3C7", DARK_EDGE, 1.0);
+        });
 
-      // Soft warm shadow on beige travertine roof
-      g.strokeStyle = "rgba(78, 66, 48, 0.28)";
-      g.lineWidth = thick + 4;
-      g.beginPath();
-      g.moveTo(x1 + 4, y1 + 6);
-      g.lineTo(x2 + 4, y2 + 6);
-      g.stroke();
+        // Main Entrance Double Door + Gleaming Golden Door Knob
+        drawFL(7.35, 9.45, 7, 81, "#EA4335", DARK_EDGE, 1.6);
+        drawFL(7.52, 9.28, 7, 77, "#FFF3C4", DARK_EDGE, 1.3);
 
-      g.strokeStyle = DARK_EDGE;
-      g.lineWidth = thick + 3;
-      g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
-      g.stroke();
+        const isOpening = extState.doorOpeningUntil > Date.now();
+        const swingFrac = isOpening ? Math.min(1, 1 - (extState.doorOpeningUntil - Date.now()) / 420) : 0;
+        const leafSpan = 0.86 * (1 - swingFrac * 0.65);
 
-      for (let dz = 1; dz < extrudeH; dz++) {
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = thick + 3;
+        drawFL(7.54, 7.54 + leafSpan, 8, 76, "#2563EB", DARK_EDGE, 1.3);
+        drawFL(7.64, 7.54 + Math.max(0.18, leafSpan - 0.10), 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
+        drawFL(9.26 - leafSpan, 9.26, 8, 76, "#2563EB", DARK_EDGE, 1.3);
+        drawFL(9.26 - Math.max(0.18, leafSpan - 0.10), 9.16, 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
+        if (!isOpening) drawFL(8.38, 8.42, 8, 76, "#1E293B", null);
+
+        const knobPt = isoProject(8.40, 10.26, 39);
+        const pulseR = (9.5 + Math.sin(tick * 0.1) * 2.2) * zm;
+        g.save();
+        g.strokeStyle = "rgba(250, 204, 21, 0.72)";
+        g.lineWidth = 2;
         g.beginPath();
-        g.moveTo(x1, y1 - dz);
-        g.lineTo(x2, y2 - dz);
+        g.arc(knobPt.x, knobPt.y, pulseR, 0, Math.PI * 2);
         g.stroke();
 
-        g.strokeStyle = sideHex;
-        g.lineWidth = thick;
+        g.fillStyle = "#B45309";
+        g.strokeStyle = "#18191C";
+        g.lineWidth = 1.2;
         g.beginPath();
-        g.moveTo(x1, y1 - dz);
-        g.lineTo(x2, y2 - dz);
+        g.roundRect(knobPt.x - 7 * zm, knobPt.y - 6 * zm, 14 * zm, 12 * zm, 3);
+        g.fill();
+        g.stroke();
+        [-3.2, 3.2].forEach((dx) => {
+          g.fillStyle = "#FACC15";
+          g.beginPath();
+          g.arc(knobPt.x + dx * zm, knobPt.y, 3.3 * zm, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        });
+        g.restore();
+
+        const drawFrontAwning = (gxStart, gxEnd, colA, colB) => {
+          const stripes = 6;
+          const step = (gxEnd - gxStart) / stripes;
+          for (let i = 0; i < stripes; i++) {
+            const sx1 = gxStart + i * step;
+            const sx2 = sx1 + step;
+            const c = i % 2 === 0 ? colA : colB;
+            drawWallQuad(
+              [
+                [sx1, 10.21, 82],
+                [sx2, 10.21, 82],
+                [sx2, 10.88, 69],
+                [sx1, 10.88, 69],
+              ],
+              c,
+              DARK_EDGE,
+              1.0
+            );
+            drawIsoBox(sx1, 10.82, step, 0.08, 64.5, 4.8, c, c, c, DARK_EDGE);
+          }
+        };
+        drawFrontAwning(4.02, 7.02, "#EA4335", "#FBBC04");
+        drawFrontAwning(9.78, 12.78, "#4285F4", "#34A853");
+
+        // Wall Sign `GDG · HUST` aligned dynamically to the wall tangent!
+        const sL = isoProject(7.40, 10.24, 88);
+        const sR = isoProject(9.40, 10.24, 88);
+        const sMid = isoProject(8.40, 10.24, 88);
+        const ang = Math.atan2(sR.y - sL.y, sR.x - sL.x);
+        g.save();
+        g.translate(sMid.x, sMid.y);
+        g.rotate(ang);
+        g.font = `900 ${(12.5 * zm).toFixed(1)}px 'Google Sans', sans-serif`;
+        g.textAlign = "center";
+        g.fillStyle = "#FFFFFF";
+        g.strokeStyle = "#334155";
+        g.lineWidth = 2.2;
+        g.strokeText("GDG · HUST", 0, 0);
+        g.fillText("GDG · HUST", 0, 0);
+        g.restore();
+      }
+
+      // 4B. RIGHT CAFÉ PATIO FACADE (`gx = 13.21`)
+      if (showRightX) {
+        const drawFR = (gy1, gy2, z1, z2, fc, sc, lw) =>
+          drawWallQuad(
+            [
+              [13.21, gy1, z2],
+              [13.21, gy2, z2],
+              [13.21, gy2, z1],
+              [13.21, gy1, z1],
+            ],
+            fc,
+            sc,
+            lw
+          );
+        drawFR(2.95, 9.35, 12, 72, winUpperGlow, "#262930", 1.8);
+        drawFR(3.03, 9.27, 13, 38, winLowerGlow, null);
+        drawFR(3.05, 3.42, 13, 71, "rgba(255,253,248,0.62)", null);
+        drawFR(8.90, 9.25, 13, 71, "rgba(255,253,248,0.62)", null);
+        drawFR(3.60, 5.20, 13, 28, allInteriorOff ? "#334155" : "#86EFAC", null);
+        drawFR(6.40, 8.30, 13, 28, allInteriorOff ? "#334155" : "#FDBA74", null);
+        [4.55, 6.15, 7.75].forEach((mGy) => drawFR(mGy, mGy + 0.08, 12, 72, "#262930", null));
+        drawFR(2.95, 9.35, 52, 55, "#262930", null);
+
+        const sA = isoProject(13.24, 7.25, 88);
+        const sB = isoProject(13.24, 5.05, 88);
+        const sM = isoProject(13.24, 6.15, 88);
+        const angR = Math.atan2(sB.y - sA.y, sB.x - sA.x);
+        g.save();
+        g.translate(sM.x, sM.y);
+        g.rotate(angR);
+        g.font = `900 ${(10.5 * zm).toFixed(1)}px 'Google Sans', sans-serif`;
+        g.textAlign = "center";
+        g.fillStyle = "#FFFFFF";
+        g.strokeStyle = "#334155";
+        g.lineWidth = 2.0;
+        g.strokeText("OPERATION", 0, 0);
+        g.fillText("OPERATION", 0, 0);
+        g.restore();
+      }
+
+      // 4C. WEST GARDEN FACADE (`gx = 3.59`, visible when orbiting left/back!)
+      if (showLeftX) {
+        const drawBL = (gy1, gy2, z1, z2, fc, sc, lw) =>
+          drawWallQuad(
+            [
+              [3.59, gy1, z2],
+              [3.59, gy2, z2],
+              [3.59, gy2, z1],
+              [3.59, gy1, z1],
+            ],
+            fc,
+            sc,
+            lw
+          );
+        drawBL(3.40, 8.85, 22, 76, winUpperGlow, "#262930", 1.6);
+        drawBL(3.48, 8.77, 23, 45, winLowerGlow, null);
+        drawBL(5.20, 5.28, 22, 76, "#262930", null);
+        drawBL(7.05, 7.13, 22, 76, "#262930", null);
+        drawBL(3.40, 8.85, 56, 59, "#262930", null);
+        // Exterior Split-AC Condenser Box mounted on West Wall
+        drawIsoBox(3.12, 2.55, 0.46, 0.78, 52, 16, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+      }
+
+      // 4D. NORTH REAR GARDEN FACADE (`gy = 2.19`, visible when orbiting 180° behind the house!)
+      if (showBackY) {
+        const drawBR = (gx1, gx2, z1, z2, fc, sc, lw) =>
+          drawWallQuad(
+            [
+              [gx1, 2.19, z2],
+              [gx2, 2.19, z2],
+              [gx2, 2.19, z1],
+              [gx1, 2.19, z1],
+            ],
+            fc,
+            sc,
+            lw
+          );
+        drawBR(4.45, 7.65, 24, 76, winUpperGlow, "#262930", 1.6);
+        drawBR(4.53, 7.57, 25, 46, winLowerGlow, null);
+        drawBR(6.02, 6.10, 24, 76, "#262930", null);
+        drawBR(9.20, 12.20, 24, 76, winUpperGlow, "#262930", 1.6);
+        drawBR(9.28, 12.12, 25, 46, winLowerGlow, null);
+        drawBR(10.68, 10.76, 24, 76, "#262930", null);
+        // Rear Garden Service Door
+        drawBR(8.05, 8.88, 7, 68, "#475569", DARK_EDGE, 1.3);
+        drawBR(8.18, 8.75, 38, 60, "#DBEAFE", DARK_EDGE, 0.9);
+      }
+
+      // 4-Color Wrap-Around Google Cornice Band (All 4 Sides!)
+      drawIsoBox(3.52, 10.12, 2.44, 0.16, 95, 6.5, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
+      drawIsoBox(5.96, 10.12, 2.44, 0.16, 95, 6.5, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
+      drawIsoBox(8.40, 10.12, 2.44, 0.16, 95, 6.5, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
+      drawIsoBox(10.84, 10.12, 2.44, 0.16, 95, 6.5, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
+
+      drawIsoBox(13.12, 2.12, 0.16, 4.08, 95, 6.5, "#4ADE80", "#16A34A", "#34A853", DARK_EDGE);
+      drawIsoBox(13.12, 6.20, 0.16, 4.08, 95, 6.5, "#60A5FA", "#2563EB", "#4285F4", DARK_EDGE);
+
+      drawIsoBox(3.52, 2.12, 0.16, 4.08, 95, 6.5, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
+      drawIsoBox(3.52, 6.20, 0.16, 4.08, 95, 6.5, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
+
+      drawIsoBox(3.52, 2.12, 4.88, 0.16, 95, 6.5, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
+      drawIsoBox(8.40, 2.12, 4.88, 0.16, 95, 6.5, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
+
+      // 5. WARM BEIGE TRAVERTINE ROOF DECK + TRUE 3D PERSPECTIVE `< >` CLUB EMBLEM!
+      drawIsoBox(3.44, 2.04, 9.92, 8.32, 108, 11, "#FAF8F3", "#EDE8DC", "#DCD5C5", DARK_EDGE);
+      drawIsoTilePoly(3.82, 2.42, 9.16, 7.56, "#EAE3D4", "#BDB39E", 119.2, 1.4);
+      for (let rGy = 3.2; rGy <= 9.4; rGy += 0.85) {
+        const rl0 = isoProject(3.92, rGy, 119.3);
+        const rl1 = isoProject(12.88, rGy, 119.3);
+        g.strokeStyle = "rgba(148, 134, 112, 0.24)";
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(rl0.x, rl0.y);
+        g.lineTo(rl1.x, rl1.y);
         g.stroke();
       }
 
-      g.strokeStyle = DARK_EDGE;
-      g.lineWidth = thick + 3;
-      g.beginPath();
-      g.moveTo(x1, y1 - extrudeH);
-      g.lineTo(x2, y2 - extrudeH);
-      g.stroke();
+      const logoHop = extState.logoGlowUntil > Date.now() ? Math.abs(Math.sin(tick * 0.28)) * 6 : 0;
+      const roofLocalTo3D = (ux, uy, zVal) => {
+        const gx = 8.40 + ux / 67 + uy / 32;
+        const gy = 6.20 - ux / 67 + uy / 32;
+        return isoProject(gx, gy, zVal);
+      };
 
-      g.strokeStyle = topHex;
-      g.lineWidth = thick;
-      g.beginPath();
-      g.moveTo(x1, y1 - extrudeH);
-      g.lineTo(x2, y2 - extrudeH);
-      g.stroke();
+      const draw3DRoofCapsule = (u1, v1, u2, v2, topHex, sideHex, highlightHex) => {
+        const thick = 23 * zm;
+        const zBaseLogo = 119.6 + logoHop;
+        const extrudeSteps = 10;
+        g.save();
+        g.lineCap = "round";
 
-      g.strokeStyle = highlightHex;
-      g.lineWidth = 5;
-      g.beginPath();
-      g.moveTo(x1, y1 - extrudeH - 2);
-      g.lineTo(x2, y2 - extrudeH - 2);
-      g.stroke();
-      g.restore();
+        const shA = roofLocalTo3D(u1 + 3, v1 + 5, 119.4);
+        const shB = roofLocalTo3D(u2 + 3, v2 + 5, 119.4);
+        g.strokeStyle = "rgba(78, 66, 48, 0.28)";
+        g.lineWidth = thick + 4 * zm;
+        g.beginPath();
+        g.moveTo(shA.x, shA.y);
+        g.lineTo(shB.x, shB.y);
+        g.stroke();
+
+        for (let dz = 0; dz <= extrudeSteps; dz++) {
+          const pA = roofLocalTo3D(u1, v1, zBaseLogo + dz * 1.1);
+          const pB = roofLocalTo3D(u2, v2, zBaseLogo + dz * 1.1);
+          g.strokeStyle = DARK_EDGE;
+          g.lineWidth = thick + 3 * zm;
+          g.beginPath();
+          g.moveTo(pA.x, pA.y);
+          g.lineTo(pB.x, pB.y);
+          g.stroke();
+
+          g.strokeStyle = dz === extrudeSteps ? topHex : sideHex;
+          g.lineWidth = thick;
+          g.beginPath();
+          g.moveTo(pA.x, pA.y);
+          g.lineTo(pB.x, pB.y);
+          g.stroke();
+
+          if (dz === extrudeSteps) {
+            g.strokeStyle = highlightHex;
+            g.lineWidth = 4.5 * zm;
+            g.beginPath();
+            g.moveTo(pA.x, pA.y - 1.8 * zm);
+            g.lineTo(pB.x, pB.y - 1.8 * zm);
+            g.stroke();
+          }
+        }
+        g.restore();
+      };
+
+      draw3DRoofCapsule(-28, -36, -104, 0, "#EA4335", "#B91C1C", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(-104, 0, -28, 36, "#4285F4", "#1D4ED8", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(28, -36, 104, 0, "#34A853", "#15803D", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(104, 0, 28, 36, "#FBBC04", "#B45309", "rgba(255,255,255,0.42)");
     };
 
-    drawExtrudedRoofCapsule(rCx - 28, rCy - 36, rCx - 104, rCy, "#EA4335", "#B91C1C", "rgba(255,255,255,0.28)");
-    drawExtrudedRoofCapsule(rCx - 104, rCy, rCx - 28, rCy + 36, "#4285F4", "#1D4ED8", "rgba(255,255,255,0.28)");
-    drawExtrudedRoofCapsule(rCx + 28, rCy - 36, rCx + 104, rCy, "#34A853", "#15803D", "rgba(255,255,255,0.28)");
-    drawExtrudedRoofCapsule(rCx + 104, rCy, rCx + 28, rCy + 36, "#FBBC04", "#B45309", "rgba(255,255,255,0.42)");
-
     // ========================================================================
-    // 6. DEPTH-SORTED COURTYARD WORLD: CAFÉ LOUNGE, PALMS, FLOWERS, PUPPY & CHARACTERS!
+    // 6. COLLECT ALL COURTYARD PROPS, TREES, CAFÉ CHAIRS, PUPPY & CHARACTERS
+    //    AND PARTITION CLEANLY BEHIND vs IN FRONT OF HOUSE AT ANY 360° ANGLE!
     // ========================================================================
-    const extItems = [];
+    const allWorldItems = [];
+    const treeBounce = extState.treeBounceUntil > Date.now();
 
-    // 6A. Botanical Potted Flowers flanking Front Entrance & Café Deck (Distinct Flower Species!)
+    // Helper: add an exterior renderable at `(gx, gy)` with optional tie-breaker bias `bias`
+    const pushWorldItem = (gx, gy, bias, drawFn) => {
+      const clampedHx = Math.max(3.6, Math.min(13.2, gx));
+      const clampedHy = Math.max(2.2, Math.min(10.2, gy));
+      const dObj = getDepth(gx, gy);
+      const dHouseRef = getDepth(clampedHx, clampedHy);
+      allWorldItems.push({
+        behindHouse: dObj < dHouseRef - 0.02,
+        depth: dObj + (bias || 0),
+        draw: drawFn,
+      });
+    };
+
+    // 6A. Garden Trees & Tall Coconut Palms (Placed in wide lawn corners — ZERO roof overlap!)
+    pushWorldItem(1.55, 11.45, 0, () =>
+      drawTallCoconutPalm(g, isoProject, 1.55, 11.45, 1.10 * zm, -1, tick, treeBounce)
+    );
+    pushWorldItem(2.25, 12.85, 0, () =>
+      drawOrganicCanopyTree(g, isoProject, 2.25, 12.85, 0.94 * zm, "white_bloom", tick, treeBounce)
+    );
+    pushWorldItem(16.45, 4.25, 0, () =>
+      drawTallCoconutPalm(g, isoProject, 16.45, 4.25, 1.05 * zm, 1, tick, treeBounce)
+    );
+    pushWorldItem(16.25, 1.95, 0, () =>
+      drawOrganicCanopyTree(g, isoProject, 16.25, 1.95, 0.98 * zm, "golden", tick, treeBounce)
+    );
+
+    // 6B. Botanical Potted Flowers (Distinct Flower Species!)
     [
-      { gx: 6.72, gy: 10.65, z: 0, variant: 0, sc: 0.96 }, // Golden Marigolds left of door
-      { gx: 10.05, gy: 10.65, z: 0, variant: 2, sc: 0.96 }, // Sakura Primrose right of door
-      { gx: 13.68, gy: 10.75, z: 4.5, variant: 3, sc: 0.92 }, // Ivory Jasmine on café deck corner
-      { gx: 16.58, gy: 5.25, z: 4.5, variant: 5, sc: 0.92 }, // Rose Cosmos on rear café deck
+      { gx: 6.72, gy: 10.65, z: 0, variant: 0, sc: 0.96 },
+      { gx: 10.05, gy: 10.65, z: 0, variant: 2, sc: 0.96 },
+      { gx: 13.68, gy: 10.75, z: 4.5, variant: 3, sc: 0.92 },
+      { gx: 16.58, gy: 5.25, z: 4.5, variant: 5, sc: 0.92 },
     ].forEach((fp) => {
-      extItems.push({
-        depth: fp.gx + fp.gy,
-        draw: () => {
-          const pt = isoProject(fp.gx, fp.gy, fp.z);
-          drawBotanicalPottedPlant(g, pt.x, pt.y, fp.variant, false, tick, fp.sc, false);
-        },
+      pushWorldItem(fp.gx, fp.gy, 0, () => {
+        const pt = isoProject(fp.gx, fp.gy, fp.z);
+        drawBotanicalPottedPlant(g, pt.x, pt.y, fp.variant, false, tick, fp.sc * zm, false);
       });
     });
 
-    // 6B. Hydrangea & Azalea Garden Beds (Purple & White Hydrangeas like Reference Image 2!)
+    // 6C. Hydrangea Clusters
     [
-      { gx: 2.35, gy: 9.25, a: "#A855F7", b: "#D8B4FE" },
+      { gx: 1.75, gy: 8.85, a: "#A855F7", b: "#D8B4FE" },
       { gx: 6.25, gy: 12.65, a: "#F8FAFC", b: "#E2E8F0" },
       { gx: 11.45, gy: 12.45, a: "#A855F7", b: "#F3E8FF" },
       { gx: 15.15, gy: 12.25, a: "#FB7185", b: "#FECDD3" },
     ].forEach((hb) => {
-      extItems.push({
-        depth: hb.gx + hb.gy,
-        draw: () => drawHydrangeaCluster(g, isoProject, hb.gx, hb.gy, hb.a, hb.b, tick),
-      });
+      pushWorldItem(hb.gx, hb.gy, 0, () => drawHydrangeaCluster(g, isoProject, hb.gx, hb.gy, hb.a, hb.b, tick));
     });
 
-    // 6C. Tall Front-Left Tropical Coconut Palm Tree!
-    extItems.push({
-      depth: 1.95 + 11.65,
-      draw: () => drawTallCoconutPalm(g, isoProject, 1.95, 11.65, 1.12, -1, tick, treeBounce),
-    });
-
-    // 6D. Cozy Wooden Doghouse + Tether Post + Red Food Bowl + Animated Club Puppy!
-    extItems.push({
-      depth: 3.95 + 11.15,
-      draw: () => {
-        // Cozy Wooden Doghouse (`gx: 3.55..4.35, gy: 10.75..11.45`)
-        drawIsoBox(3.55, 10.75, 0.82, 0.72, 0, 15, "#E8C38E", "#CFA165", "#B5864B", DARK_EDGE);
-        // Pitched terracotta doghouse roof
-        drawIsoBox(3.48, 10.68, 0.96, 0.86, 15, 5.5, "#EA580C", "#C2410C", "#9A3412", DARK_EDGE);
-        drawIsoBox(3.64, 10.82, 0.64, 0.58, 20.5, 4, "#F97316", "#EA580C", "#C2410C", DARK_EDGE);
-        // Arched dark doorway opening on front-left of doghouse
+    // 6D. Wooden Doghouse + Tether Post + Red Food Bowl + Animated Club Puppy
+    pushWorldItem(3.96, 11.12, 0, () => {
+      drawIsoBox(3.55, 10.75, 0.82, 0.72, 0, 15, "#E8C38E", "#CFA165", "#B5864B", DARK_EDGE);
+      drawIsoBox(3.48, 10.68, 0.96, 0.86, 15, 5.5, "#EA580C", "#C2410C", "#9A3412", DARK_EDGE);
+      drawIsoBox(3.64, 10.82, 0.64, 0.58, 20.5, 4, "#F97316", "#EA580C", "#C2410C", DARK_EDGE);
+      if (getDepth(3.96, 12.0) > getDepth(3.96, 11.0)) {
         const dhDoor = isoProject(3.96, 11.48, 6);
         g.fillStyle = "#292524";
         g.beginPath();
-        g.arc(dhDoor.x, dhDoor.y, 6.5, Math.PI, 0);
-        g.lineTo(dhDoor.x + 6.5, dhDoor.y + 6);
-        g.lineTo(dhDoor.x - 6.5, dhDoor.y + 6);
+        g.arc(dhDoor.x, dhDoor.y, 6.5 * zm, Math.PI, 0);
+        g.lineTo(dhDoor.x + 6.5 * zm, dhDoor.y + 6 * zm);
+        g.lineTo(dhDoor.x - 6.5 * zm, dhDoor.y + 6 * zm);
         g.closePath();
         g.fill();
-
-        // Wooden Tether Post (`cọc xích cún` at `4.62, 11.55`)
-        drawIsoBox(4.56, 11.49, 0.14, 0.14, 0, 15, "#A16207", "#854D0E", "#713F12", DARK_EDGE);
-        const ringPt = isoProject(4.63, 11.56, 12);
-        g.strokeStyle = "#FACC15";
-        g.lineWidth = 1.4;
-        g.beginPath();
-        g.arc(ringPt.x, ringPt.y, 2.5, 0, Math.PI * 2);
-        g.stroke();
-
-        // Red Ceramic Dog Food Bowl (`5.08, 11.88`) + Golden Kibble when fed!
-        const bowlPt = isoProject(5.08, 11.88, 2);
-        g.fillStyle = "#EF4444";
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = 1.1;
-        g.beginPath();
-        g.ellipse(bowlPt.x, bowlPt.y + 2, 7.5, 3.8, 0, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.fillStyle = Date.now() < extState.dogFedUntil ? "#D97706" : "#FCA5A5";
-        g.beginPath();
-        g.ellipse(bowlPt.x, bowlPt.y, 5.8, 2.5, 0, 0, Math.PI * 2);
-        g.fill();
-        if (Date.now() < extState.dogFedUntil) {
-          // Tiny white bone treat in bowl!
-          g.strokeStyle = "#FFFBEB";
-          g.lineWidth = 2.2;
-          g.beginPath();
-          g.moveTo(bowlPt.x - 3, bowlPt.y - 1);
-          g.lineTo(bowlPt.x + 3, bowlPt.y - 1);
-          g.stroke();
-        }
-      },
+      }
+      drawIsoBox(4.56, 11.49, 0.14, 0.14, 0, 15, "#A16207", "#854D0E", "#713F12", DARK_EDGE);
+      const bowlPt = isoProject(5.08, 11.88, 2);
+      g.fillStyle = "#EF4444";
+      g.strokeStyle = DARK_EDGE;
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(bowlPt.x, bowlPt.y + 2, 7.5 * zm, 3.8 * zm, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = Date.now() < extState.dogFedUntil ? "#D97706" : "#FCA5A5";
+      g.beginPath();
+      g.ellipse(bowlPt.x, bowlPt.y, 5.8 * zm, 2.5 * zm, 0, 0, Math.PI * 2);
+      g.fill();
     });
 
-    // Compute Puppy Live Position & Leash Anchor!
     const isEatingNow = !extState.dogWalkingWithMe && Date.now() < extState.dogFedUntil;
     let dogGx = extState.dogGx || 5.15;
     let dogGy = extState.dogGy || 12.25;
@@ -1887,7 +1982,7 @@
     let leashOriginScreen = isoProject(4.63, 11.56, 12);
 
     const meActor = (courtyardActors || []).find((a) => a.isMe);
-    if (extState.dogWalkingWithMe && meActor) {
+    if (extState.dogWalkingWithMe && meActor && !meActor.hideOnCanvas) {
       const targetDogGx = meActor.gx - 0.68;
       const targetDogGy = meActor.gy + 0.36;
       const dx = targetDogGx - dogGx;
@@ -1900,8 +1995,8 @@
       }
       extState.dogGx = dogGx;
       extState.dogGy = dogGy;
-      const meHand = isoProject(meActor.gx, meActor.gy, meActor.pose === "sit_cafe" ? 24 : 30);
-      leashOriginScreen = { x: meHand.x - 10, y: meHand.y };
+      const meHand = isoProject(meActor.gx, meActor.gy, meActor.pose === "sit_cafe" ? 22 : 30);
+      leashOriginScreen = { x: meHand.x - 10 * zm, y: meHand.y };
     } else if (isEatingNow) {
       dogGx += (4.82 - dogGx) * 0.2;
       dogGy += (11.96 - dogGy) * 0.2;
@@ -1909,7 +2004,6 @@
       extState.dogGy = dogGy;
       dogFaceRight = true;
     } else {
-      // Gentle playful idle circle within tether radius around `(4.95, 12.15)`
       const wanderAngle = tick * 0.018;
       const wGx = 4.95 + Math.cos(wanderAngle) * 0.34;
       const wGy = 12.22 + Math.sin(wanderAngle) * 0.28;
@@ -1921,88 +2015,95 @@
       extState.dogGy = dogGy;
     }
 
-    extItems.push({
-      depth: dogGx + dogGy + 0.1,
-      draw: () => {
-        const dPt = isoProject(dogGx, dogGy, dogGx >= 13.25 && dogGy >= 4.8 && dogGy <= 11.1 ? 4.5 : 0);
-        drawClubPuppy(g, dPt, leashOriginScreen, tick, dogMoving, isEatingNow, dogFaceRight);
-      },
+    pushWorldItem(dogGx, dogGy, 0.08, () => {
+      const dPt = isoProject(dogGx, dogGy, dogGx >= 13.25 && dogGy >= 4.8 && dogGy <= 11.1 ? 4.5 : 0);
+      drawClubPuppy(g, dPt, leashOriginScreen, tick, dogMoving, isEatingNow, dogFaceRight);
     });
 
-    // 6E. OUTDOOR WOODEN PERGOLA CAFÉ LOUNGE (`chỗ ngồi uống cà phê`)
-    // (1) Outdoor Espresso & Pastry Counter (`gx: 13.48..14.32, gy: 5.05..6.05`)
-    extItems.push({
-      depth: 13.85 + 5.55,
-      draw: () => {
-        drawIsoBox(13.48, 5.08, 0.78, 0.98, 4.5, 17, "#F5EFE6", "#E5D9C5", "#D1C1A8", DARK_EDGE);
-        drawIsoBox(13.44, 5.04, 0.86, 1.06, 21.5, 2.5, "#C88E55", "#A9713B", "#8F5D2D", DARK_EDGE);
-        // Silver Espresso Machine + Golden Croissant Dome
-        drawIsoBox(13.58, 5.18, 0.36, 0.36, 24, 10, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
-        drawIsoBox(13.62, 5.66, 0.32, 0.32, 24, 5.5, "#FEF3C7", "#FDE68A", "#F59E0B", DARK_EDGE);
-      },
+    // 6E. Outdoor Espresso Counter + Separate Individual Café Chairs & Tables (True Seated Layering!)
+    pushWorldItem(13.85, 5.55, 0, () => {
+      drawIsoBox(13.48, 5.08, 0.78, 0.98, 4.5, 17, "#F5EFE6", "#E5D9C5", "#D1C1A8", DARK_EDGE);
+      drawIsoBox(13.44, 5.04, 0.86, 1.06, 21.5, 2.5, "#C88E55", "#A9713B", "#8F5D2D", DARK_EDGE);
+      drawIsoBox(13.58, 5.18, 0.36, 0.36, 24, 10, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
+      drawIsoBox(13.62, 5.66, 0.32, 0.32, 24, 5.5, "#FEF3C7", "#FDE68A", "#F59E0B", DARK_EDGE);
     });
 
-    // Helper to draw a Café Table + Woven Chairs + Steaming Coffee Cups!
-    const drawOutdoorCafeSet = (cgx, cgy, hasUmbrella) => {
-      // Back/Left Chair (`cgx - 0.72, cgy`)
-      drawIsoBox(cgx - 0.90, cgy - 0.24, 0.44, 0.48, 4.5, 8.5, "#E8C38E", "#CFA165", "#B5864B", DARK_EDGE);
-      drawIsoBox(cgx - 0.92, cgy - 0.24, 0.10, 0.48, 13, 9.5, "#D9AE74", "#BE9056", "#A3763E", DARK_EDGE);
+    // Draw each of the 4 individual Café Chairs as Cushion + Backrest at its own exact 3D coordinates!
+    EXT_CAFE_CHAIRS.forEach((ch) => {
+      const backGx = ch.side === "left" ? ch.gx - 0.22 : ch.gx + 0.14;
+      const backInFrontOfSeat = getDepth(backGx, ch.gy) > getDepth(ch.gx, ch.gy);
 
-      // Front/Right Chair (`cgx + 0.48, cgy`)
-      drawIsoBox(cgx + 0.46, cgy - 0.24, 0.44, 0.48, 4.5, 8.5, "#E8C38E", "#CFA165", "#B5864B", DARK_EDGE);
-      drawIsoBox(cgx + 0.80, cgy - 0.24, 0.10, 0.48, 13, 9.5, "#D9AE74", "#BE9056", "#A3763E", DARK_EDGE);
+      // Chair base & cushion (always UNDER any character seated on `ch`!)
+      pushWorldItem(ch.gx, ch.gy, -0.18, () => {
+        if (!backInFrontOfSeat) {
+          drawIsoBox(backGx, ch.gy - 0.23, 0.09, 0.46, 13, 10.5, "#D9AE74", "#BE9056", "#A3763E", DARK_EDGE);
+        }
+        drawIsoBox(ch.gx - 0.22, ch.gy - 0.24, 0.44, 0.48, 4.5, 8.5, "#E8C38E", "#CFA165", "#B5864B", DARK_EDGE);
+        // Soft cream seat cushion pad
+        drawIsoBox(ch.gx - 0.19, ch.gy - 0.21, 0.38, 0.42, 13, 2.0, "#FFFBEB", "#FDE68A", "#F59E0B", DARK_EDGE);
+      });
 
-      // Round/Square Teak Café Table (`cgx, cgy`)
-      drawIsoBox(cgx - 0.08, cgy - 0.08, 0.16, 0.16, 4.5, 12, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
-      drawIsoBox(cgx - 0.46, cgy - 0.44, 0.92, 0.88, 16.5, 3.2, "#F3D2A2", "#DFB880", "#C79E63", DARK_EDGE);
+      // If backrest is closer to camera than seat cushion, draw backrest AFTER seated character (`+0.26`) so character sits INSIDE the chair!
+      if (backInFrontOfSeat) {
+        pushWorldItem(ch.gx, ch.gy, 0.26, () => {
+          drawIsoBox(backGx, ch.gy - 0.23, 0.09, 0.46, 13, 10.5, "#D9AE74", "#BE9056", "#A3763E", DARK_EDGE);
+        });
+      }
+    });
 
-      // 2 White Porcelain Coffee Cups + Dark Espresso + Rising Warm Steam Wisps!
+    // Draw Café Tables + Steaming Porcelain Coffee Cups
+    const drawCafeTableOnly = (cgx, cgy, hasUmbrella) => {
+      drawIsoBox(cgx - 0.08, cgy - 0.08, 0.16, 0.16, 4.5, 12.5, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
+      drawIsoBox(cgx - 0.44, cgy - 0.42, 0.88, 0.84, 17, 3.2, "#F3D2A2", "#DFB880", "#C79E63", DARK_EDGE);
+
       [
-        [cgx - 0.18, cgy - 0.12],
-        [cgx + 0.18, cgy + 0.14],
+        [cgx - 0.20, cgy - 0.06],
+        [cgx + 0.20, cgy + 0.06],
       ].forEach(([cupX, cupY], ci) => {
-        const cpt = isoProject(cupX, cupY, 20.5);
-        // Saucer
+        const cpt = isoProject(cupX, cupY, 21);
         g.fillStyle = "#FFFFFF";
         g.strokeStyle = "#64748B";
         g.lineWidth = 0.8;
         g.beginPath();
-        g.ellipse(cpt.x, cpt.y + 1, 5.2, 2.6, 0, 0, Math.PI * 2);
+        g.ellipse(cpt.x, cpt.y + 1, 5.0 * zm, 2.5 * zm, 0, 0, Math.PI * 2);
         g.fill();
         g.stroke();
-        // Cup + Rich Roast Coffee inside
         g.fillStyle = "#FFFDF9";
         g.beginPath();
-        g.arc(cpt.x, cpt.y - 1.5, 3.3, 0, Math.PI * 2);
+        g.arc(cpt.x, cpt.y - 1.5 * zm, 3.2 * zm, 0, Math.PI * 2);
         g.fill();
         g.stroke();
         g.fillStyle = "#6F4E37";
         g.beginPath();
-        g.ellipse(cpt.x, cpt.y - 2.6, 2.4, 1.3, 0, 0, Math.PI * 2);
+        g.ellipse(cpt.x, cpt.y - 2.5 * zm, 2.3 * zm, 1.2 * zm, 0, 0, Math.PI * 2);
         g.fill();
 
-        // Rising delicate white coffee steam wisp
-        const stOff = ((tick * 0.18 + ci * 9) % 12);
+        const stOff = (tick * 0.18 + ci * 9) % 12;
         g.strokeStyle = `rgba(255, 255, 255, ${(0.72 * (1 - stOff / 12)).toFixed(2)})`;
         g.lineWidth = 1.2;
         g.beginPath();
-        g.moveTo(cpt.x, cpt.y - 5 - stOff * 0.5);
-        g.quadraticCurveTo(cpt.x + Math.sin(tick * 0.08 + ci) * 3, cpt.y - 9 - stOff * 0.7, cpt.x, cpt.y - 13 - stOff);
+        g.moveTo(cpt.x, cpt.y - (5 + stOff * 0.5) * zm);
+        g.quadraticCurveTo(
+          cpt.x + Math.sin(tick * 0.08 + ci) * 3 * zm,
+          cpt.y - (9 + stOff * 0.7) * zm,
+          cpt.x,
+          cpt.y - (13 + stOff) * zm
+        );
         g.stroke();
       });
 
       if (hasUmbrella) {
-        drawIsoBox(cgx - 0.05, cgy - 0.05, 0.10, 0.10, 19.5, 34, "#475569", "#334155", "#1E293B", DARK_EDGE);
+        drawIsoBox(cgx - 0.05, cgy - 0.05, 0.10, 0.10, 20.2, 34, "#475569", "#334155", "#1E293B", DARK_EDGE);
         const umbSpin = extState.umbrellaSpinUntil > Date.now() ? tick * 0.22 : 0;
         const umbTop = isoProject(cgx, cgy, 56);
         const umbCols = ["#EA4335", "#FBBC04", "#34A853", "#4285F4"];
         for (let q = 0; q < 8; q++) {
           const a0 = umbSpin + (q * Math.PI) / 4;
           const a1 = a0 + Math.PI / 4;
-          const pA = { x: umbTop.x + Math.cos(a0) * 44, y: umbTop.y + 10 + Math.sin(a0) * 21 };
-          const pB = { x: umbTop.x + Math.cos(a1) * 44, y: umbTop.y + 10 + Math.sin(a1) * 21 };
+          const pA = { x: umbTop.x + Math.cos(a0) * 44 * zm, y: umbTop.y + (10 + Math.sin(a0) * 21) * zm };
+          const pB = { x: umbTop.x + Math.cos(a1) * 44 * zm, y: umbTop.y + (10 + Math.sin(a1) * 21) * zm };
           g.beginPath();
-          g.moveTo(umbTop.x, umbTop.y - 6);
+          g.moveTo(umbTop.x, umbTop.y - 6 * zm);
           g.lineTo(pA.x, pA.y);
           g.lineTo(pB.x, pB.y);
           g.closePath();
@@ -2015,148 +2116,152 @@
       }
     };
 
-    // Café Table #1 (Under Wooden Pergola: `15.35, 6.75`)
-    extItems.push({
-      depth: 15.35 + 6.75,
-      draw: () => drawOutdoorCafeSet(15.35, 6.75, false),
+    pushWorldItem(15.35, 6.75, 0.05, () => drawCafeTableOnly(15.35, 6.75, false));
+    pushWorldItem(15.20, 9.35, 0.05, () => drawCafeTableOnly(15.20, 9.35, true));
+
+    // Slatted Teak Pergola Posts & Overhead Slats
+    [
+      [13.42, 5.02],
+      [16.62, 5.02],
+      [13.42, 7.62],
+      [16.62, 7.62],
+    ].forEach(([px, py]) => {
+      pushWorldItem(px, py, 0, () => {
+        drawIsoBox(px, py, 0.12, 0.12, 4.5, 58, "#B87E47", "#9C6532", "#7E4F24", DARK_EDGE);
+      });
+    });
+    pushWorldItem(15.10, 6.35, 1.4, () => {
+      drawIsoBox(13.38, 4.98, 3.40, 0.14, 62.5, 3.5, "#D9A066", "#B87E47", "#9C6532", DARK_EDGE);
+      drawIsoBox(13.38, 7.60, 3.40, 0.14, 62.5, 3.5, "#D9A066", "#B87E47", "#9C6532", DARK_EDGE);
+      for (let sx = 13.55; sx <= 16.55; sx += 0.48) {
+        drawIsoBox(sx, 4.98, 0.14, 2.76, 65.5, 2.5, "#E6B47C", "#C88E55", "#A9713B", DARK_EDGE);
+      }
     });
 
-    // Architectural Slatted Teak Pergola Roof (`giàn gỗ pergola` over upper café deck, Reference Image 2!)
-    extItems.push({
-      depth: 15.45 + 7.65,
-      draw: () => {
-        // 4 Slim Teak Pergola Posts
-        [
-          [13.42, 5.02],
-          [16.62, 5.02],
-          [13.42, 7.62],
-          [16.62, 7.62],
-        ].forEach(([px, py]) => {
-          drawIsoBox(px, py, 0.12, 0.12, 4.5, 58, "#B87E47", "#9C6532", "#7E4F24", DARK_EDGE);
-        });
-        // Perimeter Pergola Frame + 7 Sun-Filtering Slats
-        drawIsoBox(13.38, 4.98, 3.40, 0.14, 62.5, 3.5, "#D9A066", "#B87E47", "#9C6532", DARK_EDGE);
-        drawIsoBox(13.38, 7.60, 3.40, 0.14, 62.5, 3.5, "#D9A066", "#B87E47", "#9C6532", DARK_EDGE);
-        for (let sx = 13.55; sx <= 16.55; sx += 0.48) {
-          drawIsoBox(sx, 4.98, 0.14, 2.76, 65.5, 2.5, "#E6B47C", "#C88E55", "#A9713B", DARK_EDGE);
-        }
-      },
+    // Garden Streetlamp (`16.55, 11.45`)
+    pushWorldItem(16.55, 11.45, 0, () => {
+      const lampLit =
+        extState.gardenLampManual !== null
+          ? extState.gardenLampManual
+          : skyPhase === "night" || skyPhase === "afternoon";
+      drawIsoBox(16.38, 11.28, 0.34, 0.34, 0, 6, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
+      drawIsoBox(16.49, 11.39, 0.12, 0.12, 6, 52, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
+      drawIsoBox(
+        16.36,
+        11.26,
+        0.38,
+        0.38,
+        58,
+        12,
+        lampLit ? "#FEF08A" : "#E2E8F0",
+        lampLit ? "#FACC15" : "#CBD5E1",
+        lampLit ? "#EAB308" : "#94A3B8",
+        DARK_EDGE
+      );
+      drawIsoBox(16.32, 11.22, 0.46, 0.46, 70, 4, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
+      if (lampLit) {
+        const lPt = isoProject(16.55, 11.45, 64);
+        const lGrad = g.createRadialGradient(lPt.x, lPt.y, 3, lPt.x, lPt.y, 72 * zm);
+        lGrad.addColorStop(0, "rgba(253, 224, 71, 0.52)");
+        lGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+        g.fillStyle = lGrad;
+        g.beginPath();
+        g.arc(lPt.x, lPt.y, 72 * zm, 0, Math.PI * 2);
+        g.fill();
+      }
     });
 
-    // Café Table #2 (Under 4-Color Google Umbrella: `15.20, 9.35`)
-    extItems.push({
-      depth: 15.20 + 9.35,
-      draw: () => drawOutdoorCafeSet(15.20, 9.35, true),
-    });
-
-    // Vintage Garden Streetlamp (`16.55, 11.45`)
-    extItems.push({
-      depth: 16.55 + 11.45,
-      draw: () => {
-        const lampLit =
-          extState.gardenLampManual !== null
-            ? extState.gardenLampManual
-            : skyPhase === "night" || skyPhase === "afternoon";
-        drawIsoBox(16.38, 11.28, 0.34, 0.34, 0, 6, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
-        drawIsoBox(16.49, 11.39, 0.12, 0.12, 6, 52, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
-        drawIsoBox(
-          16.36,
-          11.26,
-          0.38,
-          0.38,
-          58,
-          12,
-          lampLit ? "#FEF08A" : "#E2E8F0",
-          lampLit ? "#FACC15" : "#CBD5E1",
-          lampLit ? "#EAB308" : "#94A3B8",
-          DARK_EDGE
-        );
-        drawIsoBox(16.32, 11.22, 0.46, 0.46, 70, 4, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
-        if (lampLit) {
-          const lPt = isoProject(16.55, 11.45, 64);
-          const lGrad = g.createRadialGradient(lPt.x, lPt.y, 3, lPt.x, lPt.y, 72);
-          lGrad.addColorStop(0, "rgba(253, 224, 71, 0.52)");
-          lGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
-          g.fillStyle = lGrad;
-          g.beginPath();
-          g.arc(lPt.x, lPt.y, 72, 0, Math.PI * 2);
-          g.fill();
-        }
-      },
-    });
-
-    // 6F. COURTYARD CHARACTERS (Including Parabolic Jump-In from `HELLO [Tên]` Banner + Café Sitting + Walking + Dancing!)
+    // 6F. Courtyard Characters (Jump-from-Hello-Slot + True Seated Café Pose + Roaming!)
     (courtyardActors || []).forEach((act) => {
-      extItems.push({
-        depth: act.gx + act.gy + 0.22,
-        draw: () => {
-          const onDeck = act.gx >= 13.25 && act.gy >= 4.8 && act.gy <= 11.1;
-          const groundZ = onDeck ? 4.5 : act.gx >= 7.15 && act.gx <= 9.65 && act.gy <= 10.95 ? 3.5 : 0;
-          const landPt = isoProject(act.gx, act.gy, groundZ);
+      if (act.hideOnCanvas) return;
+      pushWorldItem(act.gx, act.gy, 0.06, () => {
+        const onDeck = act.gx >= 13.25 && act.gy >= 4.8 && act.gy <= 11.1;
+        const groundZ = onDeck ? 4.5 : act.gx >= 7.15 && act.gx <= 9.65 && act.gy <= 10.95 ? 3.5 : 0;
+        const landPt = isoProject(act.gx, act.gy, groundZ);
+        const cw = 62 * zm;
+        const ch = 88 * zm;
 
-          // Check if this character is mid-jump from the top-left `HELLO [Tên]` banner!
-          if (act.jumpProgress !== undefined && act.jumpProgress < 1) {
-            const p = Math.max(0, Math.min(1, act.jumpProgress));
-            const easeP = 1 - Math.pow(1 - p, 2.2);
-            const startX = 64;
-            const startY = -12;
-            const curX = startX + (landPt.x - startX) * easeP;
-            const arcLift = Math.sin(p * Math.PI) * 115;
-            const curY = startY + (landPt.y - startY) * p - arcLift;
+        if (act.jumpProgress !== undefined && act.jumpProgress < 1) {
+          const p = Math.max(0, Math.min(1, act.jumpProgress));
+          const easeP = 1 - Math.pow(1 - p, 2.2);
+          const startX = 46;
+          const startY = -16;
+          const curX = startX + (landPt.x - startX) * easeP;
+          const arcLift = Math.sin(p * Math.PI) * 118;
+          const curY = startY + (landPt.y - startY) * p - arcLift;
 
-            // Growing landing shadow on courtyard stone walkway
-            g.fillStyle = `rgba(35, 38, 45, ${(0.06 + p * 0.16).toFixed(2)})`;
-            g.beginPath();
-            g.ellipse(landPt.x, landPt.y + 2, 7 + p * 8, 3.5 + p * 4, 0, 0, Math.PI * 2);
-            g.fill();
-
-            if (act.frames) {
-              drawSpriteCrisp(act.frames.hooray || act.frames.stand, curX - 31, curY - 80, 62, 88);
-            }
-            drawOnlineHeadNameTag(curX, curY - 80, act.shortName, act.accentHex, act.isMe, act.personId, tick);
-            return;
-          }
-
-          // Seated sipping coffee at the Outdoor Café!
-          if (act.pose === "sit_cafe" || act.pose === "sit") {
-            const seatPt = isoProject(act.gx, act.gy, groundZ + 11);
-            const bob = Math.round(Math.sin(tick * 0.08 + act.gx) * 1.1);
-            if (act.frames) {
-              drawSpriteCrisp(act.frames.typing || act.frames.stand, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
-            }
-            drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, act.shortName, act.accentHex, act.isMe, act.personId, tick);
-            return;
-          }
-
-          // Standing / Walking / Dancing in the Garden Courtyard!
-          g.fillStyle = "rgba(35, 38, 45, 0.2)";
+          g.fillStyle = `rgba(35, 38, 45, ${(0.06 + p * 0.16).toFixed(2)})`;
           g.beginPath();
-          g.ellipse(landPt.x, landPt.y + 2, 15, 7.5, 0, 0, Math.PI * 2);
+          g.ellipse(landPt.x, landPt.y + 2, (7 + p * 8) * zm, (3.5 + p * 4) * zm, 0, 0, Math.PI * 2);
           g.fill();
 
-          const isDance = act.pose === "dance";
-          const swayX = isDance ? Math.round(Math.sin(tick * 0.34) * 4) : 0;
-          const hop =
-            act.pose === "hooray" || isDance
-              ? Math.abs(Math.sin(tick * (isDance ? 0.3 : 0.25))) * -8.5
-              : 0;
           if (act.frames) {
-            const sp = isDance
-              ? Math.floor(tick / 7) % 2 === 0
-                ? act.frames.hello
-                : act.frames.hooray
-              : act.frames[act.pose] || act.frames.stand;
-            drawSpriteCrisp(sp, landPt.x - 31 + swayX, landPt.y - 80 + hop, 62, 88);
+            drawSpriteCrisp(act.frames.hooray || act.frames.stand, curX - cw / 2, curY - ch + 8 * zm, cw, ch);
           }
-          drawOnlineHeadNameTag(landPt.x + swayX, landPt.y - 80 + hop, act.shortName, act.accentHex, act.isMe, act.personId, tick);
-        },
+          drawOnlineHeadNameTag(curX, curY - ch + 8 * zm, act.shortName, act.accentHex, act.isMe, act.personId, tick);
+          return;
+        }
+
+        // Genuinely Seated IN the Café Chair Cushion (`z = 15` right on the cream cushion!)
+        if (act.pose === "sit_cafe" || act.pose === "sit") {
+          const seatPt = isoProject(act.gx, act.gy, 15.5);
+          const bob = Math.round(Math.sin(tick * 0.08 + act.gx) * 1.0);
+          const sw = 54 * zm;
+          const sh = 62 * zm;
+          if (act.frames) {
+            drawSpriteCrisp(act.frames.typing || act.frames.stand, seatPt.x - sw / 2, seatPt.y - sh + 10 * zm + bob, sw, sh);
+          }
+          drawOnlineHeadNameTag(
+            seatPt.x,
+            seatPt.y - sh + 10 * zm + bob,
+            act.shortName,
+            act.accentHex,
+            act.isMe,
+            act.personId,
+            tick
+          );
+          return;
+        }
+
+        g.fillStyle = "rgba(35, 38, 45, 0.2)";
+        g.beginPath();
+        g.ellipse(landPt.x, landPt.y + 2, 15 * zm, 7.5 * zm, 0, 0, Math.PI * 2);
+        g.fill();
+
+        const isDance = act.pose === "dance";
+        const swayX = isDance ? Math.round(Math.sin(tick * 0.34) * 4) : 0;
+        const hop =
+          act.pose === "hooray" || isDance
+            ? Math.abs(Math.sin(tick * (isDance ? 0.3 : 0.25))) * -8.5 * zm
+            : 0;
+        if (act.frames) {
+          const sp = isDance
+            ? Math.floor(tick / 7) % 2 === 0
+              ? act.frames.hello
+              : act.frames.hooray
+            : act.frames[act.pose] || act.frames.stand;
+          drawSpriteCrisp(sp, landPt.x - cw / 2 + swayX, landPt.y - ch + 8 * zm + hop, cw, ch);
+        }
+        drawOnlineHeadNameTag(
+          landPt.x + swayX,
+          landPt.y - ch + 8 * zm + hop,
+          act.shortName,
+          act.accentHex,
+          act.isMe,
+          act.personId,
+          tick
+        );
       });
     });
 
-    extItems.sort((a, b) => a.depth - b.depth);
-    extItems.forEach((it) => it.draw());
+    // Render Back-of-House Items -> Complete 3D House & Roof -> Front-of-House Items!
+    const behindHouse = allWorldItems.filter((i) => i.behindHouse).sort((a, b) => a.depth - b.depth);
+    const frontOfHouse = allWorldItems.filter((i) => !i.behindHouse).sort((a, b) => a.depth - b.depth);
 
-    // Afternoon Rain Streaks Across the Garden
+    behindHouse.forEach((it) => it.draw());
+    renderCompleteHouseAndRoof();
+    frontOfHouse.forEach((it) => it.draw());
+
     if (skyPhase === "afternoon") {
       g.save();
       g.strokeStyle = "rgba(147, 197, 253, 0.55)";
@@ -2172,7 +2277,7 @@
       g.restore();
     }
 
-    // 7. Live Speech Bubbles in Courtyard (Clean Warm Ivory/Amber Pills — Zero Black Boxes!)
+    // 7. Courtyard Speech Bubbles
     const now = Date.now();
     const activeBubbles = (speechBubbles || []).filter((b) => now < b.expiresAt && b.isExterior);
     const placedBoxes = [];
@@ -2212,12 +2317,14 @@
     });
   }
 
-  function hitTestExteriorClubhouse(sx, sy, isoProject, screenToGrid, extState, courtyardPeers) {
-    // 1. Online Colleagues in the Courtyard (Click to Walk Up & Private Chat!)
+  function hitTestExteriorClubhouse(sx, sy, isoProject, screenToGrid, extState, courtyardPeers, camZoom) {
+    const zm = camZoom || 1;
+
+    // 1. Online Colleagues in the Courtyard (Click PERSON ONLY to Private Chat!)
     if (Array.isArray(courtyardPeers)) {
       for (const peer of courtyardPeers) {
         const pPt = isoProject(peer.gx, peer.gy, peer.gx >= 13.25 && peer.gy >= 4.8 && peer.gy <= 11.1 ? 4.5 : 0);
-        if (Math.abs(sx - pPt.x) <= 34 && sy >= pPt.y - 96 && sy <= pPt.y + 12) {
+        if (Math.abs(sx - pPt.x) <= 34 * zm && sy >= pPt.y - 96 * zm && sy <= pPt.y + 12 * zm) {
           return { type: "ext_person", rec: peer.rec, gx: peer.gx, gy: peer.gy };
         }
       }
@@ -2225,62 +2332,69 @@
 
     // 2. Main Entrance Door & Golden Door Knob (`gx: 8.40, gy: 10.25, z: 42`)
     const knobPt = isoProject(8.40, 10.25, 42);
-    if (Math.abs(sx - knobPt.x) <= 46 && Math.abs(sy - knobPt.y) <= 48) {
+    if (Math.abs(sx - knobPt.x) <= 46 * zm && Math.abs(sy - knobPt.y) <= 48 * zm) {
       return { type: "ext_front_door" };
     }
 
-    // 3. Giant 3D `< >` Rooftop Logo (`gx: 8.4, gy: 6.2, z: 125`)
+    // 3. Giant 3D `< >` Rooftop Logo
     const roofPt = isoProject(8.4, 6.2, 125);
-    if (Math.abs(sx - roofPt.x) <= 110 && Math.abs(sy - roofPt.y) <= 52) {
+    if (Math.abs(sx - roofPt.x) <= 110 * zm && Math.abs(sy - roofPt.y) <= 52 * zm) {
       return { type: "ext_roof_logo" };
     }
 
-    // 4. Club Puppy (Click to Walk / Toggle Leash!) & Dog Bowl / Doghouse (Click to Feed!)
+    // 4. Club Puppy & Dog Bowl / Doghouse
     const dogGx = (extState && extState.dogGx) || 5.15;
     const dogGy = (extState && extState.dogGy) || 12.25;
     const dogPt = isoProject(dogGx, dogGy, 8);
-    if (Math.hypot(sx - dogPt.x, sy - dogPt.y) <= 24) {
+    if (Math.hypot(sx - dogPt.x, sy - dogPt.y) <= 24 * zm) {
       return { type: "ext_dog_walk", gx: dogGx, gy: dogGy };
     }
     const bowlPt = isoProject(5.08, 11.88, 4);
     const housePt = isoProject(3.96, 11.12, 12);
-    if (Math.hypot(sx - bowlPt.x, sy - bowlPt.y) <= 22 || Math.hypot(sx - housePt.x, sy - housePt.y) <= 28) {
+    if (Math.hypot(sx - bowlPt.x, sy - bowlPt.y) <= 22 * zm || Math.hypot(sx - housePt.x, sy - housePt.y) <= 28 * zm) {
       return { type: "ext_dog_feed" };
     }
 
-    // 5. Outdoor Café Tables & Chairs (`Table 1` under Pergola & `Table 2` under Umbrella!)
+    // 5. Patio Umbrella Canopy
     const umbCanopy = isoProject(15.20, 9.35, 58);
-    if (Math.hypot(sx - umbCanopy.x, sy - umbCanopy.y) <= 38) {
+    if (Math.hypot(sx - umbCanopy.x, sy - umbCanopy.y) <= 36 * zm) {
       return { type: "ext_umbrella" };
     }
-    const cafe1Pt = isoProject(15.35, 6.75, 16);
-    if (Math.hypot(sx - cafe1Pt.x, sy - cafe1Pt.y) <= 44) {
-      return { type: "ext_cafe_seat", seatGx: 14.68, seatGy: 6.75 };
+
+    // 6. Individual Café Chairs (`EXT_CAFE_CHAIRS`) & Tables
+    for (const ch of EXT_CAFE_CHAIRS) {
+      const chPt = isoProject(ch.gx, ch.gy, 14);
+      if (Math.hypot(sx - chPt.x, sy - chPt.y) <= 24 * zm) {
+        return { type: "ext_cafe_chair", chair: ch };
+      }
     }
-    const cafe2Pt = isoProject(15.20, 9.35, 16);
-    if (Math.hypot(sx - cafe2Pt.x, sy - cafe2Pt.y) <= 44) {
-      return { type: "ext_cafe_seat", seatGx: 14.52, seatGy: 9.35 };
+    const cafe1Pt = isoProject(15.35, 6.75, 18);
+    if (Math.hypot(sx - cafe1Pt.x, sy - cafe1Pt.y) <= 34 * zm) {
+      return { type: "ext_cafe_table", tableIdx: 0 };
+    }
+    const cafe2Pt = isoProject(15.20, 9.35, 18);
+    if (Math.hypot(sx - cafe2Pt.x, sy - cafe2Pt.y) <= 34 * zm) {
+      return { type: "ext_cafe_table", tableIdx: 1 };
     }
 
-    // 6. Garden Streetlamp (`16.55, 11.45`)
+    // 7. Garden Streetlamp
     const lampPt = isoProject(16.55, 11.45, 58);
-    if (Math.hypot(sx - lampPt.x, sy - lampPt.y) <= 30) {
+    if (Math.hypot(sx - lampPt.x, sy - lampPt.y) <= 30 * zm) {
       return { type: "ext_lamp" };
     }
 
-    // 7. Tall Coconut Palms & Canopy Trees
+    // 8. Tall Coconut Palms & Canopy Trees
     const treePts = [
-      isoProject(1.95, 11.65, 54),
-      isoProject(16.25, 3.35, 54),
-      isoProject(2.15, 2.55, 36),
-      isoProject(14.55, 2.15, 36),
-      isoProject(1.85, 6.85, 34),
+      isoProject(1.55, 11.45, 54),
+      isoProject(2.25, 12.85, 36),
+      isoProject(16.45, 4.25, 54),
+      isoProject(16.25, 1.95, 36),
     ];
-    if (treePts.some((tp) => Math.hypot(sx - tp.x, sy - tp.y) <= 42)) {
+    if (treePts.some((tp) => Math.hypot(sx - tp.x, sy - tp.y) <= 42 * zm)) {
       return { type: "ext_tree" };
     }
 
-    // 8. Walkable Courtyard Lawn, Stepping Stones & Wooden Café Deck (outside the 4-wall house footprint!)
+    // 9. Walkable Courtyard Lawn, Stepping Stones & Wooden Café Deck
     if (typeof screenToGrid === "function") {
       const gr = screenToGrid(sx, sy);
       const insideHouseFootprint = gr.gx >= 3.45 && gr.gx <= 13.25 && gr.gy >= 2.05 && gr.gy <= 10.18;
@@ -2293,6 +2407,8 @@
 
   window.GDG_OFFICE_WORLD = {
     CLUB_COMIC_BOOKS,
+    EXT_CAFE_CHAIRS,
+    getOccupiedCafeChairIds,
     renderClubBookshelfOverlay,
     drawBotanicalPottedPlant,
     renderInteriorWindowAndSky,
