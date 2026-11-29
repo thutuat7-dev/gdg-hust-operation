@@ -2570,6 +2570,11 @@
       }
 
       canvas.style.cursor = "pointer";
+      if (hit.type === "light_switch") {
+        hoverTag.classList.add("hidden");
+        return;
+      }
+
       hoverTag.classList.remove("hidden");
       hoverTag.style.left = `${ev.clientX - rect.left}px`;
       hoverTag.style.top = `${ev.clientY - rect.top - 10}px`;
@@ -2579,15 +2584,6 @@
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(r.person))}</strong> (${esc(r.code)})`;
       } else if (hit.type === "self_roamer") {
         hoverTag.innerHTML = `<strong>${esc(shortNameOf(me))}</strong> (Ghi chú của tôi)`;
-      } else if (hit.type === "light_switch") {
-        const F = window.GDG_FEATURES;
-        const isOff =
-          hit.sw.id === "master"
-            ? F && F.areAllOfficeLightsOff(state)
-            : F && F.isZoneLightOff(state, hit.sw.id);
-        hoverTag.innerHTML = `<strong>💡 ${esc(hit.sw.label)}</strong> · ${
-          isOff ? "Đang TẮT (Bấm bật)" : "Đang BẬT (Bấm tắt)"
-        } · <em>Đồng bộ mọi máy</em>`;
       } else if (hit.type === "plant") {
         hoverTag.innerHTML = `<strong>${esc(hit.plant.title)}</strong>`;
       } else if (hit.type === "gen6_table") {
@@ -2607,9 +2603,7 @@
       if (!hit) return;
       if (hit.type === "light_switch") {
         if (window.GDG_FEATURES && window.GDG_FEATURES.toggleOfficeLightZone) {
-          const turnedOff = window.GDG_FEATURES.toggleOfficeLightZone(state, hit.sw.id, () =>
-            ctx.saveState()
-          );
+          window.GDG_FEATURES.toggleOfficeLightZone(state, hit.sw.id, () => ctx.saveState());
           if (presenceBus) {
             try {
               presenceBus.postMessage({
@@ -2617,11 +2611,6 @@
                 officeLights: state.adminLinks && state.adminLinks.officeLights,
               });
             } catch (_e) {}
-          }
-          if (ctx.showToast) {
-            ctx.showToast(
-              `${turnedOff ? "🌙 Đã tắt" : "💡 Đã bật"} ${hit.sw.label} (đồng bộ trực tiếp sang mọi máy)!`
-            );
           }
         }
         return;
@@ -3271,20 +3260,6 @@
         g.beginPath();
         g.arc(0, ph / 2 - 2.8, 1.8, 0, Math.PI * 2);
         g.fill();
-
-        // Subtle crisp micro-pill label right above the switch plate so everyone spots it on the wall!
-        g.font = "900 6.5px 'Google Sans', sans-serif";
-        const tagW = Math.ceil(g.measureText(sw.shortTag).width) + 7;
-        g.fillStyle = isOff ? "rgba(30, 41, 59, 0.92)" : "rgba(255, 253, 248, 0.94)";
-        g.strokeStyle = isOff ? "#FBBF24" : "#334155";
-        g.lineWidth = 0.85;
-        g.beginPath();
-        g.roundRect(-tagW / 2, -ph / 2 - 11.5, tagW, 9.5, 2.5);
-        g.fill();
-        g.stroke();
-        g.fillStyle = isOff ? "#FDE047" : "#1E293B";
-        g.textAlign = "center";
-        g.fillText(sw.shortTag, 0, -ph / 2 - 4.5);
       };
 
       if (sw.wall === "left") {
