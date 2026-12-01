@@ -41,7 +41,7 @@
   function dockSignature() {
     const vs = voiceState();
     if (!vs) return "novoice";
-    return [vs.micOn, vs.screenOn, vs.connectedPeers, vs.connectingPeers, vs.needsAudioUnlock, vs.speakerMuted, vs.screen ? vs.screen.tab : ""].join(",");
+    return [vs.micOn, vs.camOn, vs.camAvailable, vs.screenOn, vs.connectedPeers, vs.connectingPeers, vs.needsAudioUnlock, vs.speakerMuted, vs.screen ? vs.screen.tab : ""].join(",");
   }
 
   function dockHtml() {
@@ -62,6 +62,12 @@
           <span class="px-md-mic-meter" aria-hidden="true"><span id="md-mic-meter-fill"></span></span>
           <span>🎙</span>
         </button>
+        ${
+          vs.camAvailable || vs.camOn
+            ? `<button type="button" class="px-md-btn px-md-cam px-md-emo ${vs.camOn ? "is-live" : ""}" id="md-btn-cam" aria-pressed="${vs.camOn}"
+                 title="${vs.camOn ? "Tắt cam" : "Bật cam (mặt bạn hiện trên nhân vật)"}" aria-label="${vs.camOn ? "Tắt cam" : "Bật cam"}">📷</button>`
+            : ""
+        }
         ${
           canShareScreen()
             ? `<button type="button" class="px-md-btn px-md-screen px-md-emo ${vs.screenOn ? "is-live" : ""}" id="md-btn-screen" aria-pressed="${vs.screenOn}"
@@ -86,6 +92,14 @@
     else if (res.active) toast("Mic đang bật — mọi người trong Office đều nghe thấy bạn. Ngồi chung phòng thật thì nên đeo tai nghe để khỏi vang.");
   }
 
+  async function toggleCam(me) {
+    const c = cloud();
+    if (!c || !c.toggleCamera) return;
+    const res = await c.toggleCamera(me.id, displayName(me));
+    if (!res.ok) toast(res.message);
+    else if (res.active) toast("Cam đang bật — mặt bạn hiện ngay trên nhân vật của bạn trong Office.");
+  }
+
   async function toggleScreen(me) {
     const c = cloud();
     if (!c) return;
@@ -104,6 +118,8 @@
   function bindDock(me) {
     const mic = document.getElementById("md-btn-mic");
     if (mic) mic.onclick = () => toggleMic(me);
+    const cam = document.getElementById("md-btn-cam");
+    if (cam) cam.onclick = () => toggleCam(me);
     const screen = document.getElementById("md-btn-screen");
     if (screen) screen.onclick = () => toggleScreen(me);
     const unlock = document.getElementById("md-btn-unlock");

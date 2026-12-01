@@ -218,6 +218,8 @@
 
   // ---------- Office Live Room State ----------
   let localMicStream = null;
+  let localCamStream = null; // webcam shown inside my character's face (Daily only)
+  let localCamVideo = null;
   let localScreenStream = null;
   let myVoiceInfo = { personId: "", name: "" };
   let liveRoom = null;
@@ -351,7 +353,8 @@
     });
   }
 
-  function flushPresenceNow() {
+  // reason: "action" (user did something in this tab), "heartbeat" (keep-alive) or "offline".
+  function flushPresenceNow(reason) {
     if (presenceThrottleTimer) {
       clearTimeout(presenceThrottleTimer);
       presenceThrottleTimer = null;
@@ -360,6 +363,10 @@
     const p = latestLocalPresence;
     const personId = String(p.personId || "").trim().slice(0, 40);
     if (!personId) return Promise.resolve();
+    if (isViewingAsOther(personId)) return Promise.resolve();
+    // A visible tab that acts takes the doc over; hidden tabs and keep-alives only write while they own it.
+    const takesOver = (reason || "action") === "action" && tabIsVisible();
+    if (!takesOver && !ownsPresence()) return Promise.resolve();
 
     lastPresenceFlushAt = Date.now();
     const hasRecentChat = p.chatId && Date.now() - p.chatStartedAt < CHAT_SIGNAL_TTL_MS;
@@ -377,6 +384,7 @@
       chatFromName: hasRecentChat ? String(p.chatFromName || "").slice(0, 60) : "",
       chatToId: hasRecentChat ? String(p.chatToId || "").slice(0, 40) : "",
       micOn: Boolean(localMicStream),
+      camOn: Boolean(localCamStream),
       lastSeen: Date.now(),
     };
 
@@ -384,6 +392,9 @@
       .collection("op_presence")
       .doc(personId)
       .set(docBody)
+      .then(() => {
+        selfPresenceDoc = { tabId: docBody.tabId, lastSeen: docBody.lastSeen };
+      })
       .catch((err) => {
         console.warn("[GDG_CLOUD] flushPresence warning:", err && err.message ? err.message : err);
       });
@@ -442,7 +453,7 @@
       chatFromName: "",
       chatToId: "",
     });
-    return flushPresenceNow();
+    return flushPresenceNow("offline"); // only if this tab still owns the doc: closing a spare tab keeps you online
   }
 
   function getLiveOnlineIds() {
@@ -479,7 +490,38 @@
   let iceCache = null;
   let rtcGcDone = false;
 
+  // The member this browser is really signed in as (not the account an admin is "viewing as").
+  function getRealPersonId() {
+    if (appHooks && typeof appHooks.getRealUserId === "function") {
+      const id = appHooks.getRealUserId();
+      if (id) return id;
+    }
+    return "";
+  }
+
+  // Admin "Đổi TK" preview of another member: watch only, never write as them.
+  function isViewingAsOther(personId) {
+    const real = getRealPersonId();
+    return Boolean(real && personId && personId !== real);
+  }
+
+  // Several tabs/devices of one member share one presence doc. Only the tab that wrote it last
+  // (or any tab once it goes stale) owns it, so a background tab never overwrites the live one.
+  let selfPresenceDoc = null; // { tabId, lastSeen } of my own doc as last seen in Firestore
+
+  function ownsPresence() {
+    if (!selfPresenceDoc || !selfPresenceDoc.tabId) return true;
+    if (selfPresenceDoc.tabId === CLIENT_ID.slice(0, 64)) return true;
+    return Date.now() - (selfPresenceDoc.lastSeen || 0) >= PRESENCE_TTL_MS;
+  }
+
+  function tabIsVisible() {
+    return typeof document === "undefined" || document.visibilityState !== "hidden";
+  }
+
   function getMyActivePersonId() {
+    const real = getRealPersonId();
+    if (real) return real;
     if (myVoiceInfo && myVoiceInfo.personId) return myVoiceInfo.personId;
     if (latestLocalPresence && latestLocalPresence.personId) return latestLocalPresence.personId;
     if (appHooks && typeof appHooks.getCurrentUserId === "function") {
@@ -771,6 +813,7 @@
   function cutOverFromDaily() {
     const hadMic = Boolean(localMicStream);
     if (hadMic) stopVoiceMic();
+    if (localCamStream) stopCamera();
     if (dailyScreenOn && dailyRoom) dailyRoom.stopScreen();
     if (dailyRoom) dailyRoom.leave();
     if (appHooks && typeof appHooks.onDailyLimit === "function") appHooks.onDailyLimit(getDailyUsage(), hadMic);
@@ -860,7 +903,7 @@
         tab: peer.tabId,
         personId: peer.personId,
         name: peer.chatFromName || peer.personId,
-        active: Boolean(peer.micOn) || isFreshScreenBeacon(remoteScreens[peer.tabId]),
+        active: Boolean(peer.micOn) || Boolean(peer.camOn) || isFreshScreenBeacon(remoteScreens[peer.tabId]),
       });
     });
     return list;
@@ -907,8 +950,17 @@
     if (dailyRoom) dailyRoom.unlockAudio();
   }
 
+  function meetingIdentity(personId, displayName) {
+    const real = getRealPersonId();
+    if (real && personId && real !== personId) {
+      const realName = appHooks && typeof appHooks.getRealUserName === "function" ? appHooks.getRealUserName() : "";
+      return { personId: real, name: realName || myVoiceInfo.name || "" };
+    }
+    return { personId: personId || myVoiceInfo.personId || "", name: displayName || myVoiceInfo.name || "" };
+  }
+
   async function toggleVoiceMic(personId, displayName) {
-    myVoiceInfo = { personId: personId || myVoiceInfo.personId || "", name: displayName || myVoiceInfo.name || "" };
+    myVoiceInfo = meetingIdentity(personId, displayName);
     if (localMicStream) {
       stopVoiceMic();
       return { ok: true, active: false };
@@ -977,8 +1029,83 @@
     notifyVoiceUi();
   }
 
+  // ---------- Camera: my face inside my character (sent through Daily only) ----------
+  async function toggleCamera(personId, displayName) {
+    if (localCamStream) {
+      stopCamera();
+      return { ok: true, active: false };
+    }
+    if (!useDaily()) {
+      return { ok: false, message: "Camera cần phòng họp Daily đang hoạt động." };
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return { ok: false, message: "Trình duyệt này chưa hỗ trợ camera." };
+    }
+    myVoiceInfo = meetingIdentity(personId, displayName);
+    try {
+      localCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 }, facingMode: "user" },
+        audio: false,
+      });
+    } catch (err) {
+      localCamStream = null;
+      const name = String((err && err.name) || "");
+      if (name === "NotFoundError") return { ok: false, message: "Không tìm thấy camera trên máy này." };
+      if (name === "NotReadableError") return { ok: false, message: "Camera đang bị ứng dụng khác dùng (Zoom, Meet...)." };
+      return {
+        ok: false,
+        message: "Chưa có quyền Camera: bấm biểu tượng bên trái thanh địa chỉ → Camera → Cho phép, rồi bấm lại. " +
+          "Mac còn cần bật Chrome trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Camera.",
+      };
+    }
+    const track = localCamStream.getVideoTracks()[0] || null;
+    if (track) track.onended = () => stopCamera();
+    localCamVideo = document.createElement("video");
+    localCamVideo.muted = true;
+    localCamVideo.playsInline = true;
+    localCamVideo.autoplay = true;
+    localCamVideo.srcObject = localCamStream;
+    localCamVideo.play().catch(() => {});
+    const res = await getDaily().setCam(track);
+    if (!res.ok) {
+      stopCamera();
+      return res;
+    }
+    flushPresenceNow();
+    syncLivePeers();
+    notifyVoiceUi();
+    return { ok: true, active: true };
+  }
+
+  function stopCamera() {
+    if (localCamStream) {
+      localCamStream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch (_e) {}
+      });
+      localCamStream = null;
+      flushPresenceNow();
+    }
+    if (localCamVideo) {
+      localCamVideo.srcObject = null;
+      localCamVideo = null;
+    }
+    if (dailyRoom) dailyRoom.setCam(null);
+    notifyVoiceUi();
+  }
+
+  // The <video> to paint inside this member's face, or null when their camera is off.
+  function getCamVideo(personId) {
+    if (!personId) return null;
+    if (personId === getMyActivePersonId()) {
+      return localCamVideo && localCamVideo.readyState >= 2 ? localCamVideo : null;
+    }
+    return dailyRoom ? dailyRoom.getCamVideo(personId) : null;
+  }
+
   async function startScreenShare(personId, displayName) {
-    myVoiceInfo = { personId: personId || myVoiceInfo.personId || "", name: displayName || myVoiceInfo.name || "" };
+    myVoiceInfo = meetingIdentity(personId, displayName);
     if (localScreenStream || dailyScreenOn) return { ok: true, active: true };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       return { ok: false, message: "Trình duyệt này chưa hỗ trợ chiếu màn hình (hãy dùng Chrome hoặc Edge trên máy tính)." };
@@ -1077,6 +1204,7 @@
 
   function leaveLiveRoom() {
     stopVoiceMic();
+    stopCamera();
     stopScreenShare();
     if (liveRoom) liveRoom.setPeers([]);
     if (dailyRoom) dailyRoom.leave();
@@ -1098,6 +1226,8 @@
       return {
         backend: "daily",
         micOn: Boolean(localMicStream),
+        camOn: Boolean(localCamStream),
+        camAvailable: true,
         micLevel: currentMicLevel,
         screenOn: dailyScreenOn,
         screen: getScreenShare(),
@@ -1116,6 +1246,8 @@
     return {
       backend: "p2p",
       micOn: Boolean(localMicStream),
+      camOn: false,
+      camAvailable: false,
       micLevel: currentMicLevel,
       screenOn: Boolean(localScreenStream),
       screen: getScreenShare(),
@@ -1196,8 +1328,12 @@
 
   function ingestPresenceDocs(rawList) {
     const freshChats = [];
+    const myPid = getRealPersonId() || (latestLocalPresence && latestLocalPresence.personId) || "";
     rawList.forEach((raw) => {
       if (!raw || !raw.personId) return;
+      if (myPid && raw.personId === myPid) {
+        selfPresenceDoc = { tabId: String(raw.tabId || ""), lastSeen: Number(raw.lastSeen) || 0 };
+      }
       const normalized = {
         personId: raw.personId,
         uid: raw.uid || "",
@@ -1212,6 +1348,7 @@
         chatFromName: raw.chatFromName || "",
         chatToId: raw.chatToId || "",
         micOn: Boolean(raw.micOn),
+        camOn: Boolean(raw.camOn),
         lastSeen: Number(raw.lastSeen) || 0,
       };
       remotePeers[raw.personId] = normalized;
@@ -1620,7 +1757,7 @@
 
   setInterval(() => {
     if (isReady && latestLocalPresence && latestLocalPresence.online) {
-      flushPresenceNow();
+      flushPresenceNow("heartbeat");
     }
     if (localScreenStream || dailyScreenOn) publishScreenBeacon();
     syncLivePeers();
@@ -1664,6 +1801,9 @@
     stopVoiceMic,
     getVoiceState,
     unlockBlockedAudio,
+    toggleCamera,
+    stopCamera,
+    getCamVideo,
     startScreenShare,
     stopScreenShare,
     getScreenShare,
@@ -1682,6 +1822,7 @@
     getAuthEmail: () => authEmail || "",
     isRootOwnerSession: () => Boolean(authEmail && ROOT_OWNER_EMAILS.includes(authEmail)),
     isConnected: () => isReady,
+    isViewingAsOther: () => isViewingAsOther((latestLocalPresence && latestLocalPresence.personId) || ""),
   };
 
   bootSessionListener();

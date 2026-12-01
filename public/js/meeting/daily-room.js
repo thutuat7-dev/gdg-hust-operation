@@ -20,6 +20,7 @@
     let joinPromise = null;
     let joined = false;
     let micTrack = null;
+    let camTrack = null;
     let screenOn = false;
     let speakerMuted = false;
     let watchingSession = "";
@@ -28,6 +29,7 @@
     let fatal = false; // account/room problem: stop trying until the page reloads
     let netState = "unknown";
     const audioEls = new Map(); // session_id -> <audio>
+    const camEls = new Map(); // session_id -> hidden <video> drawn onto the character's face
     const blocked = new Set();
 
     const changed = () => {
@@ -105,6 +107,48 @@
       });
     }
 
+    // Hidden <video> per remote camera; the Office canvas draws it inside the character's face.
+    function syncCamElements() {
+      const live = new Set();
+      audible().forEach((p) => {
+        const v = p.tracks && p.tracks.video;
+        const track = v && v.state === "playable" && v.persistentTrack;
+        if (!track) return;
+        live.add(p.session_id);
+        let el = camEls.get(p.session_id);
+        if (!el) {
+          el = document.createElement("video");
+          el.muted = true;
+          el.playsInline = true;
+          el.autoplay = true;
+          el.style.display = "none";
+          document.body.appendChild(el);
+          camEls.set(p.session_id, el);
+        }
+        const current = el.srcObject && el.srcObject.getVideoTracks()[0];
+        if (current !== track) {
+          el.srcObject = new MediaStream([track]);
+          const pr = el.play();
+          if (pr && pr.catch) pr.catch(() => {});
+        }
+        el.dataset.personId = personOf(p).personId;
+      });
+      camEls.forEach((el, id) => {
+        if (live.has(id)) return;
+        el.srcObject = null;
+        el.remove();
+        camEls.delete(id);
+      });
+    }
+
+    function getCamVideo(personId) {
+      if (!personId) return null;
+      for (const el of camEls.values()) {
+        if (el.dataset.personId === personId && el.readyState >= 2) return el;
+      }
+      return null;
+    }
+
     function syncSubscriptions() {
       if (!call || !joined) return;
       const updates = {};
@@ -112,7 +156,7 @@
         updates[p.session_id] = {
           setSubscribedTracks: {
             audio: !isMyOtherTab(p),
-            video: false,
+            video: !isMyOtherTab(p), // faces are tiny: the receive layer below keeps them low-res
             screenVideo: p.session_id === watchingSession,
             screenAudio: false,
           },
@@ -128,6 +172,7 @@
     function onAnyChange() {
       syncSubscriptions();
       syncAudioElements();
+      syncCamElements();
       changed();
     }
 
@@ -195,6 +240,9 @@
           joined = true;
           lastError = "";
           idleSince = 0;
+          try {
+            await c.updateReceiveSettings({ "*": { video: { layer: 0 } } }); // smallest simulcast layer
+          } catch (_e) {}
           onAnyChange();
           return true;
         } catch (err) {
@@ -240,6 +288,34 @@
         try {
           call.setLocalAudio(false);
           await call.setInputDevicesAsync({ audioSource: false });
+        } catch (_e) {}
+      }
+      changed();
+      return { ok: true };
+    }
+
+    async function setCam(track) {
+      if (track) {
+        if (!(await join())) return { ok: false, message: "Chưa vào được phòng họp: " + (lastError || "kiểm tra mạng") };
+        camTrack = track;
+        try {
+          await call.setInputDevicesAsync({ videoSource: track });
+          call.setLocalVideo(true);
+          try {
+            await call.updateSendSettings({ video: { maxQuality: "low" } });
+          } catch (_e) {}
+        } catch (err) {
+          camTrack = null;
+          return { ok: false, message: "Không gửi được hình: " + ((err && err.message) || err) };
+        }
+        changed();
+        return { ok: true };
+      }
+      camTrack = null;
+      if (call && joined) {
+        try {
+          call.setLocalVideo(false);
+          await call.setInputDevicesAsync({ videoSource: false });
         } catch (_e) {}
       }
       changed();
@@ -309,7 +385,7 @@
     // Join while anyone in the Office is live; leave after a quiet spell (saves minutes).
     function setOfficeActivity(someoneLive, iAmInOffice) {
       if (!opts.getRoomUrl()) return;
-      const meLive = Boolean(micTrack || screenOn);
+      const meLive = Boolean(micTrack || camTrack || screenOn);
       if (iAmInOffice && (someoneLive || meLive)) {
         idleSince = 0;
         if (!joined) join();
@@ -317,6 +393,7 @@
       }
       if (!joined || meLive) return;
       const othersTalking = remotes().some((p) => p.tracks && ((p.tracks.audio && p.tracks.audio.state !== "off") ||
+        (p.tracks.video && p.tracks.video.state !== "off") ||
         (p.tracks.screenVideo && p.tracks.screenVideo.state !== "off")));
       if (othersTalking && iAmInOffice) {
         idleSince = 0;
@@ -371,6 +448,7 @@
       return {
         joined,
         micOn: Boolean(micTrack),
+        camOn: Boolean(camTrack),
         screenOn,
         connectedPeers: joined ? rs.length : 0,
         connectingPeers: joinPromise ? 1 : 0,
@@ -386,6 +464,8 @@
       join,
       leave,
       setMic,
+      setCam,
+      getCamVideo,
       startScreen,
       stopScreen,
       sharer,

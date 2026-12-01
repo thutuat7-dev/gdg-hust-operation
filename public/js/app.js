@@ -1033,6 +1033,12 @@
     return person;
   }
 
+  function getRealSignedInPerson() {
+    const email = window.GDG_CLOUD && window.GDG_CLOUD.getAuthEmail ? String(window.GDG_CLOUD.getAuthEmail() || "").toLowerCase() : "";
+    if (!email) return null;
+    return state.people.find((p) => p && p.active && String(p.email || "").trim().toLowerCase() === email) || null;
+  }
+
   function isAdminMasterSession(me) {
     if (IS_LOCAL_DEV) return true;
     if (me && me.role === "admin") return true;
@@ -6967,6 +6973,16 @@
       getCurrentUserId: () => {
         const u = getCurrentUser();
         return u ? u.id : "seed";
+      },
+      // The member whose Google/email account is signed in (differs from getCurrentUser while
+      // an admin uses "Đổi TK" to view the web as someone else).
+      getRealUserId: () => {
+        const real = getRealSignedInPerson();
+        return real ? real.id : "";
+      },
+      getRealUserName: () => {
+        const real = getRealSignedInPerson();
+        return real ? real.name : "";
       },
       onRemoteSlice: (sliceId, parsed) => {
         if (!parsed) return;

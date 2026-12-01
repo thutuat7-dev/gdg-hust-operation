@@ -297,3 +297,10 @@
   font-weight: 700;
 }
 
+
+/* Camera button (face on the character) */
+.px-md-cam.is-live {
+  background: #E8F0FE;
+  border-color: #1A73E8;
+  box-shadow: 1.5px 1.5px 0 #1A73E8;
+}
