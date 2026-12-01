@@ -658,6 +658,7 @@
   }
 
   function useDaily() {
+    if (dailyRoom && dailyRoom.isFatal()) return false; // Daily refused (account/room): fall back to peer-to-peer
     return Boolean(window.GDG_DAILY_ROOM && window.Daily && getDailyRoomUrl());
   }
 
@@ -670,6 +671,11 @@
         name: myVoiceInfo.name || (appHooks && appHooks.getCurrentUserName && appHooks.getCurrentUserName()) || "Thành viên",
       }),
       onChange: () => notifyVoiceUi(),
+      onFatal: (msg) => {
+        console.warn("[GDG_CLOUD] Daily unavailable, using peer-to-peer:", msg);
+        syncLivePeers();
+        notifyVoiceUi();
+      },
       onScreenChange: (on) => {
         dailyScreenOn = Boolean(on);
         if (dailyScreenOn) publishScreenBeacon();
@@ -784,14 +790,22 @@
     });
     startLocalMicMeter(localMicStream);
     const micTrack = localMicStream.getAudioTracks()[0] || null;
+    let sentViaDaily = false;
     if (useDaily()) {
       const res = await getDaily().setMic(micTrack);
-      if (!res.ok) {
+      sentViaDaily = res.ok;
+      if (!res.ok && useDaily()) {
         stopVoiceMic();
         return res;
       }
-    } else {
-      getLiveRoom().setMicTrack(micTrack);
+    }
+    if (!sentViaDaily) {
+      const room = getLiveRoom();
+      if (!room) {
+        stopVoiceMic();
+        return { ok: false, message: "Trình duyệt này chưa hỗ trợ gọi thoại WebRTC." };
+      }
+      room.setMicTrack(micTrack);
     }
     unlockBlockedAudio();
     flushPresenceNow();
@@ -825,7 +839,8 @@
     if (useDaily()) {
       const res = await getDaily().startScreen();
       notifyVoiceUi();
-      return res.ok ? { ok: true, active: true } : res;
+      if (res.ok) return { ok: true, active: true };
+      if (useDaily()) return res; // otherwise Daily just failed for good: share peer-to-peer below
     }
     if (!getLiveRoom()) return { ok: false, message: "Trình duyệt này chưa hỗ trợ WebRTC." };
     try {

@@ -25,6 +25,7 @@
     let watchingSession = "";
     let idleSince = 0;
     let lastError = "";
+    let fatal = false; // account/room problem: stop trying until the page reloads
     let netState = "unknown";
     const audioEls = new Map(); // session_id -> <audio>
     const blocked = new Set();
@@ -183,6 +184,10 @@
         } catch (err) {
           lastError = (err && (err.errorMsg || err.message)) || "Không vào được phòng họp";
           console.warn("[DailyRoom] join failed:", lastError);
+          if (/account|payment|not-found|no-room|exp|ejected|not allowed/i.test(lastError)) {
+            fatal = true;
+            opts.onFatal && opts.onFatal(lastError);
+          }
           return false;
         } finally {
           joinPromise = null;
@@ -376,6 +381,8 @@
       getStats,
       getState,
       isJoined: () => joined,
+      isFatal: () => fatal,
+      getLastError: () => lastError,
     };
   }
 
