@@ -47,12 +47,10 @@
   function dockHtml() {
     const vs = voiceState();
     if (!vs) return "";
-    const status =
-      vs.micOn || vs.screenOn || vs.connectedPeers || vs.connectingPeers
-        ? `<button type="button" class="px-md-btn px-md-meet-status" id="md-btn-netdiag" title="Xem chất lượng kết nối với từng người">📶 ${vs.connectedPeers}${
-            vs.connectingPeers ? ` · đang nối ${vs.connectingPeers}` : ""
-          }</button>`
-        : "";
+    const live = vs.micOn || vs.screenOn || vs.connectedPeers || vs.connectingPeers;
+    const status = `<button type="button" class="px-md-btn px-md-meet-status" id="md-btn-netdiag" title="Kiểm tra kết nối họp">📶${
+      live ? ` ${vs.connectedPeers}${vs.connectingPeers ? ` · đang nối ${vs.connectingPeers}` : ""}` : ""
+    }</button>`;
     return `
       <div class="px-md-meet" role="group" aria-label="Họp trong Office">
         <button type="button" class="px-md-btn px-md-mic ${vs.micOn ? "is-live" : ""}" id="md-btn-mic" aria-pressed="${vs.micOn}">
@@ -159,6 +157,11 @@
     const vs = c.getVoiceState();
     const stats = await c.getLiveStats();
     if (!diag) return;
+    if (diag.editing) return;
+    if (stats && stats.mode === "sfu") {
+      renderSfuDiag(vs, stats);
+      return;
+    }
     const now = Date.now();
     const rows = stats.map((st) => {
       const before = diag.prev.get(st.tab);
@@ -207,7 +210,83 @@
         vs.needsAudioUnlock ? " · <b>trình duyệt đang chặn tiếng, bấm vào trang</b>" : ""
       }${vs.speakerMuted ? " · loa đang tắt" : ""}</p>
       ${rows.length ? `<ul class="px-netdiag-list">${rows.join("")}</ul>` : '<p class="px-netdiag-me">Chưa nối với ai. Khi có người bật mic hoặc chiếu, kết nối sẽ hiện ở đây.</p>'}
-      <p class="px-netdiag-foot">Thanh xanh nhảy theo tiếng người kia: thanh nhảy mà không nghe gì thì kiểm tra loa/tai nghe của bạn.</p>`;
+      <p class="px-netdiag-foot">Thanh xanh nhảy theo tiếng người kia: thanh nhảy mà không nghe gì thì kiểm tra loa/tai nghe của bạn.</p>
+      ${adminRoomForm()}`;
+    bindAdminRoomForm();
+  }
+
+  function adminRoomForm() {
+    const me = ctxRef && ctxRef.me;
+    if (!me || me.role !== "admin") return "";
+    const cur = (ctxRef.state.adminLinks && ctxRef.state.adminLinks.dailyRoomUrl) || "";
+    return `
+      <form class="px-netdiag-admin js-daily-form">
+        <label>Phòng họp Daily (chỉ admin thấy)
+          <input type="url" name="room" placeholder="https://tenclb.daily.co/hop-clb" value="${esc(cur)}" />
+        </label>
+        <button type="submit" class="px-md-btn">Lưu</button>
+      </form>`;
+  }
+
+  function bindAdminRoomForm() {
+    const form = diag && diag.el.querySelector(".js-daily-form");
+    if (!form) return;
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const url = String(form.room.value || "").trim();
+      if (url && !cloud().isDailyUrl(url)) {
+        toast("Link phòng phải có dạng https://<tên>.daily.co/<phòng>");
+        return;
+      }
+      ctxRef.state.adminLinks = ctxRef.state.adminLinks || {};
+      ctxRef.state.adminLinks.dailyRoomUrl = url;
+      ctxRef.saveState(url ? "Đã lưu phòng họp Daily — cả CLB dùng phòng này khi họp" : "Đã tắt Daily, quay về kết nối trực tiếp");
+      refreshDiag();
+    });
+    // Keep the form from being redrawn under the admin's cursor.
+    form.addEventListener("focusin", () => (diag.editing = true));
+    form.addEventListener("focusout", () => (diag.editing = false));
+  }
+
+  function renderSfuDiag(vs, st) {
+    if (diag.editing) return;
+    const toneOf = { good: "ok", warning: "warn", bad: "bad" };
+    const tone = toneOf[st.netState] || "warn";
+    const verdict = !st.joined
+      ? vs.lastError
+        ? "Chưa vào được phòng họp: " + vs.lastError
+        : "Chưa vào phòng: khi có người bật mic hoặc chiếu, bạn sẽ tự vào."
+      : st.netState === "bad"
+        ? "Mạng của bạn yếu: tiếng có thể vỡ. Thử đổi Wi-Fi/4G hoặc tắt chiếu màn hình."
+        : st.netState === "warning"
+          ? "Mạng hơi chập chờn, máy chủ đang tự giảm chất lượng cho bạn."
+          : "Ổn.";
+    const people = (st.people || [])
+      .map((p) => {
+        const talking = p.audioState === "playable";
+        const note = talking ? '<span class="px-netdiag-mic">MIC</span>' : p.audioState === "blocked" ? "chặn mic" : "đang nghe";
+        return `<li class="px-netdiag-row is-ok"><div class="px-netdiag-name"><strong>${esc(p.name)}</strong> ${note}</div></li>`;
+      })
+      .join("");
+    diag.el.innerHTML = `
+      <header class="px-netdiag-head">
+        <strong>📶 Kết nối họp · máy chủ Daily</strong>
+        <button type="button" class="js-diag-close" aria-label="Đóng">✕</button>
+      </header>
+      <div class="px-netdiag-row is-${st.joined ? tone : "warn"}">
+        <div class="px-netdiag-meta">Mic của bạn: ${vs.micOn ? `<b>đang bật</b> · mức ${vs.micLevel}%` : "đang tắt"}${
+          vs.needsAudioUnlock ? " · <b>trình duyệt đang chặn tiếng, bấm vào trang</b>" : ""
+        }${vs.speakerMuted ? " · loa đang tắt" : ""}</div>
+        ${
+          st.joined
+            ? `<div class="px-netdiag-meta">Ping tới máy chủ ${st.rttMs ?? "?"}ms · nhận tiếng ${st.audioRecvKbps} kbps (mất ${st.recvLossPct}%) · gửi ${st.audioSendKbps} kbps (mất ${st.sendLossPct}%)</div>`
+            : ""
+        }
+        <div class="px-netdiag-verdict">${esc(verdict)}</div>
+      </div>
+      ${people ? `<ul class="px-netdiag-list">${people}</ul>` : ""}
+      ${adminRoomForm()}`;
+    bindAdminRoomForm();
   }
 
   // ---------- Screen viewer (opens from the logo board) ----------
@@ -348,7 +427,7 @@
     const c = cloud();
     const vs = voiceState();
     if (vs && vs.screenOn) {
-      const stream = c.getScreenStream(c.CLIENT_ID);
+      const stream = c.getScreenStream(vs.screen && vs.screen.isMe ? vs.screen.tab : c.CLIENT_ID);
       if (!localPreview) {
         localPreview = document.createElement("video");
         localPreview.muted = true;

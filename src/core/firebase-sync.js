@@ -618,7 +618,7 @@
   }
 
   function publishScreenBeacon() {
-    if (!localScreenStream) return Promise.resolve();
+    if (!localScreenStream && !dailyScreenOn) return Promise.resolve();
     return writeRtcDoc(`scr_${CLIENT_ID}`, "*", "", "beacon", "", "[]");
   }
 
@@ -646,7 +646,48 @@
     return Boolean(isReady && latestLocalPresence && latestLocalPresence.online);
   }
 
+  // ---------- Daily (SFU) backend: used when an admin has set the club's Daily room ----------
+  let dailyRoom = null;
+  let dailyScreenOn = false;
+  const DAILY_URL_RE = /^https:\/\/[a-z0-9-]+\.daily\.co\/[A-Za-z0-9_-]+$/;
+
+  function getDailyRoomUrl() {
+    const st = appHooks && typeof appHooks.getState === "function" ? appHooks.getState() : null;
+    const url = String((st && st.adminLinks && st.adminLinks.dailyRoomUrl) || "").trim();
+    return DAILY_URL_RE.test(url) ? url : "";
+  }
+
+  function useDaily() {
+    return Boolean(window.GDG_DAILY_ROOM && window.Daily && getDailyRoomUrl());
+  }
+
+  function getDaily() {
+    if (dailyRoom || !useDaily()) return dailyRoom;
+    dailyRoom = window.GDG_DAILY_ROOM.create({
+      getRoomUrl: getDailyRoomUrl,
+      getIdentity: () => ({
+        personId: getMyActivePersonId(),
+        name: myVoiceInfo.name || (appHooks && appHooks.getCurrentUserName && appHooks.getCurrentUserName()) || "Thành viên",
+      }),
+      onChange: () => notifyVoiceUi(),
+      onScreenChange: (on) => {
+        dailyScreenOn = Boolean(on);
+        if (dailyScreenOn) publishScreenBeacon();
+        else deleteScreenBeacon();
+        notifyVoiceUi();
+      },
+    });
+    return dailyRoom;
+  }
+
   function syncLivePeers() {
+    if (useDaily()) {
+      if (liveRoom) liveRoom.setPeers([]); // the peer-to-peer mesh stays idle while Daily carries the meeting
+      const live = inOfficeNow() ? getLivePeerList() : [];
+      const room = getDaily();
+      if (room) room.setOfficeActivity(live.some((p) => p.active), inOfficeNow());
+      return;
+    }
     const peers = inOfficeNow() ? getLivePeerList() : [];
     // Nobody pays for connections until someone in the office turns the mic or screen on.
     const needRoom = localMicStream || localScreenStream || peers.some((p) => p.active);
@@ -690,7 +731,7 @@
       }
       return;
     }
-    if (data.toTab !== CLIENT_ID) return;
+    if (data.toTab !== CLIENT_ID || useDaily()) return;
     const room = getLiveRoom();
     if (!room) return;
     const meta = { personId: data.fromId || "", name: data.fromName || "" };
@@ -710,6 +751,7 @@
   function unlockBlockedAudio() {
     if (micAudioCtx && micAudioCtx.state === "suspended") micAudioCtx.resume().catch(() => {});
     if (liveRoom) liveRoom.unlockAudio();
+    if (dailyRoom) dailyRoom.unlockAudio();
   }
 
   async function toggleVoiceMic(personId, displayName) {
@@ -721,7 +763,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return { ok: false, message: "Trình duyệt này chưa hỗ trợ mở Micro (cần HTTPS và Chrome/Edge/Safari mới)." };
     }
-    if (!getLiveRoom()) return { ok: false, message: "Trình duyệt này chưa hỗ trợ gọi thoại WebRTC." };
+    if (!useDaily() && !getLiveRoom()) return { ok: false, message: "Trình duyệt này chưa hỗ trợ gọi thoại WebRTC." };
     try {
       localMicStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -741,7 +783,16 @@
       t.onended = () => stopVoiceMic();
     });
     startLocalMicMeter(localMicStream);
-    getLiveRoom().setMicTrack(localMicStream.getAudioTracks()[0] || null);
+    const micTrack = localMicStream.getAudioTracks()[0] || null;
+    if (useDaily()) {
+      const res = await getDaily().setMic(micTrack);
+      if (!res.ok) {
+        stopVoiceMic();
+        return res;
+      }
+    } else {
+      getLiveRoom().setMicTrack(micTrack);
+    }
     unlockBlockedAudio();
     flushPresenceNow();
     syncLivePeers();
@@ -761,14 +812,20 @@
       flushPresenceNow();
     }
     if (liveRoom) liveRoom.setMicTrack(null);
+    if (dailyRoom) dailyRoom.setMic(null);
     notifyVoiceUi();
   }
 
   async function startScreenShare(personId, displayName) {
     myVoiceInfo = { personId: personId || myVoiceInfo.personId || "", name: displayName || myVoiceInfo.name || "" };
-    if (localScreenStream) return { ok: true, active: true };
+    if (localScreenStream || dailyScreenOn) return { ok: true, active: true };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       return { ok: false, message: "Trình duyệt này chưa hỗ trợ chiếu màn hình (hãy dùng Chrome hoặc Edge trên máy tính)." };
+    }
+    if (useDaily()) {
+      const res = await getDaily().startScreen();
+      notifyVoiceUi();
+      return res.ok ? { ok: true, active: true } : res;
     }
     if (!getLiveRoom()) return { ok: false, message: "Trình duyệt này chưa hỗ trợ WebRTC." };
     try {
@@ -805,11 +862,20 @@
       deleteScreenBeacon();
     }
     if (liveRoom) liveRoom.setScreenTrack(null);
+    if (dailyRoom) dailyRoom.stopScreen();
     notifyVoiceUi();
   }
 
   // The newest live screen share in the office (mine wins while I am sharing).
   function getScreenShare() {
+    if (useDaily() && dailyRoom && dailyRoom.isJoined()) {
+      const s = dailyRoom.sharer();
+      if (s) {
+        return s.isMe
+          ? { tab: "local", personId: getMyActivePersonId(), name: myVoiceInfo.name || "Bạn", isMe: true }
+          : { tab: s.session, personId: s.personId, name: s.name, isMe: false };
+      }
+    }
     if (localScreenStream) {
       return { tab: CLIENT_ID, personId: getMyActivePersonId(), name: myVoiceInfo.name || "Bạn", isMe: true };
     }
@@ -817,11 +883,24 @@
     const best = Object.values(remoteScreens)
       .filter((b) => isFreshScreenBeacon(b) && liveTabs.has(b.fromTab))
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
-    return best ? { tab: best.fromTab, personId: best.fromId, name: best.fromName || best.fromId, isMe: false } : null;
+    if (!best) return null;
+    // On Daily the sharer is known by its Daily session once we are in the room; until then, join first.
+    const tab = useDaily() ? "daily-pending" : best.fromTab;
+    return { tab, personId: best.fromId, name: best.fromName || best.fromId, isMe: false };
   }
 
   function watchScreen(tab, on) {
-    if (!tab || tab === CLIENT_ID) return;
+    if (!tab || tab === CLIENT_ID || tab === "local") return;
+    if (useDaily()) {
+      const room = getDaily();
+      if (!room) return;
+      if (tab === "daily-pending") {
+        if (on) room.join();
+        return;
+      }
+      room.watch(tab, on);
+      return;
+    }
     const room = getLiveRoom();
     if (!room) return;
     syncLivePeers();
@@ -829,6 +908,7 @@
   }
 
   function getScreenStream(tab) {
+    if (useDaily() && dailyRoom) return tab === "daily-pending" ? null : dailyRoom.getScreenStream(tab);
     if (tab === CLIENT_ID) return localScreenStream;
     return liveRoom ? liveRoom.getRemoteVideo(tab) : null;
   }
@@ -837,6 +917,7 @@
     stopVoiceMic();
     stopScreenShare();
     if (liveRoom) liveRoom.setPeers([]);
+    if (dailyRoom) dailyRoom.leave();
   }
 
   function getVoiceState() {
@@ -850,8 +931,27 @@
     if (localMicStream && myVoiceInfo.personId && !activeSpeakers.includes(myVoiceInfo.personId)) {
       activeSpeakers.push(myVoiceInfo.personId);
     }
+    if (useDaily()) {
+      const ds = dailyRoom ? dailyRoom.getState() : { connectedPeers: 0, connectingPeers: 0, needsAudioUnlock: false };
+      return {
+        backend: "daily",
+        micOn: Boolean(localMicStream),
+        micLevel: currentMicLevel,
+        screenOn: dailyScreenOn,
+        screen: getScreenShare(),
+        connectedPeers: ds.connectedPeers,
+        connectingPeers: ds.connectingPeers,
+        needsAudioUnlock: ds.needsAudioUnlock,
+        speakerMuted: Boolean(ds.speakerMuted),
+        joined: Boolean(ds.joined),
+        lastError: ds.lastError || "",
+        turnConfigured: true,
+        activeSpeakers,
+      };
+    }
     const rs = liveRoom ? liveRoom.getState() : { connectedPeers: 0, needsAudioUnlock: false, peers: [] };
     return {
+      backend: "p2p",
       micOn: Boolean(localMicStream),
       micLevel: currentMicLevel,
       screenOn: Boolean(localScreenStream),
@@ -1351,7 +1451,7 @@
     if (isReady && latestLocalPresence && latestLocalPresence.online) {
       flushPresenceNow();
     }
-    if (localScreenStream) publishScreenBeacon();
+    if (localScreenStream || dailyScreenOn) publishScreenBeacon();
     syncLivePeers();
     if (appHooks && typeof appHooks.onPresenceSnapshot === "function") {
       appHooks.onPresenceSnapshot(remotePeers, []);
@@ -1398,8 +1498,15 @@
     getScreenShare,
     watchScreen,
     getScreenStream,
-    setSpeakerMuted: (on) => liveRoom && liveRoom.setOutputMuted(on),
-    getLiveStats: () => (liveRoom ? liveRoom.getStats() : Promise.resolve([])),
+    setSpeakerMuted: (on) => {
+      if (useDaily()) return dailyRoom && dailyRoom.setSpeakerMuted(on);
+      return liveRoom && liveRoom.setOutputMuted(on);
+    },
+    getLiveStats: () => {
+      if (useDaily()) return dailyRoom ? dailyRoom.getStats() : Promise.resolve({ mode: "sfu", joined: false, people: [] });
+      return liveRoom ? liveRoom.getStats() : Promise.resolve([]);
+    },
+    isDailyUrl: (url) => DAILY_URL_RE.test(String(url || "").trim()),
     getAuthEmail: () => authEmail || "",
     isRootOwnerSession: () => Boolean(authEmail && ROOT_OWNER_EMAILS.includes(authEmail)),
     isConnected: () => isReady,
