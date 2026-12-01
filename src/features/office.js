@@ -1616,7 +1616,9 @@
 
     // ---------- Character interactions: everyone in the Office sees them ----------
     // Sent as a public chat whose id carries the kind and target: fx_{kind}_{targetId}_{stamp}.
-    const FX_KINDS = { hand: 2600, fight: 2400 };
+    const FX_KINDS = { hand: 2600, fight: 1500 }; // a fight press = 3 punches by the presser only
+    const FX_PAIR_MEMORY_MS = 8000; // a counter-punch soon after keeps both standing where they were
+    const fxPairSpots = {}; // "idA|idB" -> { stage, leftId, until }
     let lastFxAt = 0;
 
     function personAnchor(pid) {
@@ -1633,9 +1635,18 @@
     }
 
     function startFx(kind, fromId, toId) {
-      if (!FX_KINDS[kind] || !fromId || !toId) return;
-      runtime.fxList = runtime.fxList.filter((f) => !(f.fromId === fromId && f.toId === toId));
-      runtime.fxList.push({ kind, fromId, toId, start: Date.now(), dur: FX_KINDS[kind] });
+      if (!FX_KINDS[kind] || !fromId || !toId || fromId === toId) return;
+      const now = Date.now();
+      const key = [fromId, toId].sort().join("|");
+      const prev = fxPairSpots[key] && fxPairSpots[key].until > now ? fxPairSpots[key] : null;
+      const stage = prev ? prev.stage : computeFxStage(fromId, toId);
+      if (!stage) return;
+      const leftId = prev ? prev.leftId : fromId;
+      // One action per person at a time: a counter-punch replaces the punch it answers.
+      runtime.fxList = runtime.fxList.filter((f) => ![f.fromId, f.toId].some((id) => id === fromId || id === toId));
+      const dur = FX_KINDS[kind];
+      runtime.fxList.push({ kind, fromId, toId, start: now, dur, stage, leftId });
+      fxPairSpots[key] = { stage, leftId, until: now + dur + FX_PAIR_MEMORY_MS };
       if (runtime.fxList.length > 6) runtime.fxList.shift();
     }
 
@@ -1652,7 +1663,7 @@
 
     function sendInteraction(kind, targetPerson) {
       if (!targetPerson || targetPerson.id === me.id) return;
-      if (Date.now() - lastFxAt < 2500) return;
+      if (Date.now() - lastFxAt < 1200) return;
       lastFxAt = Date.now();
       const short = shortNameOf(targetPerson);
       const text =
@@ -1679,17 +1690,21 @@
       return Boolean(activeFxFor(pid));
     }
 
-    // Where the pair stands: next to the target (the spot a visitor walks to), side by side on screen.
     function fxStage(f) {
-      const a = personAnchor(f.fromId);
-      const b = personAnchor(f.toId);
+      return (f && f.stage) || null;
+    }
+
+    // Where the pair stands: next to the target (the spot a visitor walks to), side by side on screen.
+    function computeFxStage(fromId, toId) {
+      const a = personAnchor(fromId);
+      const b = personAnchor(toId);
       if (!a || !b || a.isExterior || b.isExterior) return null;
       let gx;
       let gy;
-      const rec = deskRecords.find((r) => r.person.id === f.toId);
+      const rec = deskRecords.find((r) => r.person.id === toId);
       // Standing somewhere in the room: act it out right there. Seated (or offline at a desk): step out in front of the desk.
       const targetRoaming =
-        f.toId === me.id ? !runtime.meAtOwnDesk : Boolean(rec && rec.isOnline && !isRemotePeerAtDesk(f.toId));
+        toId === me.id ? !runtime.meAtOwnDesk : Boolean(rec && rec.isOnline && !isRemotePeerAtDesk(toId));
       if (!targetRoaming && rec) {
         gx = Math.max(1.3, Math.min(17.0, rec.gx - 0.82));
         gy = Math.max(1.3, Math.min(13.5, rec.gy + 0.58));
@@ -1760,8 +1775,11 @@
       const t = el / f.dur;
       const base = isoProject(st.gx, st.gy, 0);
       const gap = f.kind === "fight" ? 22 : 23;
-      const ax = base.x - gap;
-      const bx = base.x + gap;
+      const fromLeft = f.leftId !== f.toId;
+      const fromX0 = fromLeft ? base.x - gap : base.x + gap;
+      const toX0 = fromLeft ? base.x + gap : base.x - gap;
+      const fromDir = fromLeft ? 1 : -1;
+      const toDir = -fromDir;
       const y = base.y;
       if (f.kind === "hand") {
         // Reach out (0-12%), pump up and down, let go (last 12%).
@@ -1771,59 +1789,39 @@
         const meetY = y - 32 + pump;
         const handFor = (fx, dir) => {
           const sx = fx + dir * 10.5;
-          const sy = y - 80 + 36.4;
           const restX = sx + dir * 2;
           const restY = y - 20;
           return { x: restX + (meetX - dir * 2 - restX) * reach, y: restY + (meetY - restY) * reach, fist: false };
         };
         const bob = pump > 1 ? 1 : 0;
         const hang = { dx: -2, dy: 22, fist: false };
-        drawFxFigure(f.fromId, ax, y, 1, { bodyDy: bob, near: handFor(ax, 1), far: hang }, tick);
-        drawFxFigure(f.toId, bx, y, -1, { bodyDy: bob, near: handFor(bx, -1), far: hang }, tick);
+        drawFxFigure(f.fromId, fromX0, y, fromDir, { bodyDy: bob, near: handFor(fromX0, fromDir), far: hang }, tick);
+        drawFxFigure(f.toId, toX0, y, toDir, { bodyDy: bob, near: handFor(toX0, toDir), far: hang }, tick);
         return;
       }
-      // Play fight: they take turns throwing a punch at the other's face; the one hit flinches back.
-      const PERIOD = 480;
-      const turn = Math.floor(el / PERIOD);
+      // Play fight: only the one who pressed punches (3 jabs at the face); the other keeps a guard
+      // up and flinches on each hit. They punch back by pressing 🥊 themselves.
+      const PERIOD = f.dur / 3;
       const u = (el % PERIOD) / PERIOD;
       const ext = u < 0.3 ? u / 0.3 : u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5;
-      const attackerIsA = turn % 2 === 0;
       const hop = (k) => -Math.round(Math.abs(Math.sin(el / 140 + k)) * 3);
       const shY = (top) => top + 36.4;
       // Fists up at chest height (faces stay visible); a punch lands on the other's face.
       const guard = (fx, dir, top) => ({ x: fx + dir * 13, y: shY(top) + 3, fist: true });
-      const punch = (fx, dir, top, foeX, foeTop) => {
-        const g0 = guard(fx, dir, top);
-        const tx = foeX - dir * 7;
-        const ty = foeTop + 25;
-        return { x: g0.x + (tx - g0.x) * ext, y: g0.y + (ty - g0.y) * ext, fist: true };
-      };
       const farGuard = { dx: 7, dy: 6, fist: true };
       const hit = ext > 0.85;
-      const flinch = hit ? 4 : 0;
-      const aX = ax - (!attackerIsA ? flinch : 0);
-      const bX = bx + (attackerIsA ? flinch : 0);
-      const aTop = y - 80 + hop(0);
-      const bTop = y - 80 + hop(1.4);
-      drawFxFigure(
-        f.fromId,
-        aX,
-        y,
-        1,
-        { bodyDy: hop(0), near: attackerIsA ? punch(aX, 1, aTop, bX, bTop) : guard(aX, 1, aTop), far: farGuard },
-        tick
-      );
-      drawFxFigure(
-        f.toId,
-        bX,
-        y,
-        -1,
-        { bodyDy: hop(1.4), near: !attackerIsA ? punch(bX, -1, bTop, aX, aTop) : guard(bX, -1, bTop), far: farGuard },
-        tick
-      );
+      const toX = toX0 + toDir * -1 * (hit ? 4 : 0); // knocked back away from the puncher
+      const fromX = fromX0;
+      const fromTop = y - 80 + hop(0);
+      const toTop = y - 80 + hop(1.4) - (hit ? 1 : 0);
+      const g0 = guard(fromX, fromDir, fromTop);
+      const tx = toX - fromDir * 7;
+      const ty = toTop + 25;
+      const punchArm = { x: g0.x + (tx - g0.x) * ext, y: g0.y + (ty - g0.y) * ext, fist: true };
+      drawFxFigure(f.fromId, fromX, y, fromDir, { bodyDy: hop(0), near: punchArm, far: farGuard }, tick);
+      drawFxFigure(f.toId, toX, y, toDir, { bodyDy: hop(1.4) - (hit ? 1 : 0), near: guard(toX, toDir, toTop), far: farGuard }, tick);
       if (hit) {
-        const sx = attackerIsA ? bX - 6 : aX + 6;
-        drawImpactStar(Math.round(sx), Math.round((attackerIsA ? bTop : aTop) + 18), 5 + Math.round((ext - 0.85) * 20));
+        drawImpactStar(Math.round(toX - fromDir * 6), Math.round(toTop + 18), 5 + Math.round((ext - 0.85) * 20));
       }
     }
 
@@ -5513,7 +5511,7 @@
               const who = peer.chatFromName || "Ai đó";
               ctx.showToast(
                 fx.kind === "fight"
-                  ? `🥊 ${who} vừa rủ bạn oánh nhau! Bấm vào ${who} để đáp trả.`
+                  ? `🥊 ${who} vừa đấm bạn! Bấm vào ${who} rồi bấm 🥊 để đấm lại.`
                   : `🤝 ${who} vừa bắt tay bạn!`
               );
             }

@@ -44,6 +44,17 @@
       return participants().filter((p) => !p.local);
     }
 
+    // My own other tabs/devices (same member): never play their sound here. Playing my own voice
+    // back through the speakers is what my mic then picks up again -> echo for everyone.
+    function isMyOtherTab(p) {
+      const mine = (opts.getIdentity() || {}).personId;
+      return Boolean(mine) && personOf(p).personId === mine;
+    }
+
+    function audible() {
+      return remotes().filter((p) => !isMyOtherTab(p));
+    }
+
     function personOf(p) {
       const data = p && p.userData && typeof p.userData === "object" ? p.userData : {};
       return { personId: data.personId || "", name: p.user_name || data.name || "Thành viên" };
@@ -64,7 +75,7 @@
 
     function syncAudioElements() {
       const live = new Set();
-      remotes().forEach((p) => {
+      audible().forEach((p) => {
         const track = p.tracks && p.tracks.audio && p.tracks.audio.persistentTrack;
         if (!track) return;
         live.add(p.session_id);
@@ -99,7 +110,12 @@
       const updates = {};
       remotes().forEach((p) => {
         updates[p.session_id] = {
-          setSubscribedTracks: { audio: true, video: false, screenVideo: p.session_id === watchingSession, screenAudio: false },
+          setSubscribedTracks: {
+            audio: !isMyOtherTab(p),
+            video: false,
+            screenVideo: p.session_id === watchingSession,
+            screenAudio: false,
+          },
         };
       });
       if (Object.keys(updates).length) {
