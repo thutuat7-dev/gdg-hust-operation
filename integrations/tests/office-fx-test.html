@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <base href="../../" />
+  <title>Office interaction test (local only)</title>
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/office-pinboard.css" />
+</head>
+<body>
+  <!-- Local harness: renders the real Office with fake people, no cloud, nothing is sent. -->
+  <div id="mount"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="src/core/members.js"></script>
+  <script src="src/core/data.js"></script>
+  <script src="src/ui/illustrations.js"></script>
+  <script src="src/core/hub-features.js"></script>
+  <script src="vendor/three_gsap_runtime.js"></script>
+  <script src="src/features/office-world.js"></script>
+  <script src="src/features/office.js"></script>
+  <script>
+    const people = [
+      { id: "T-01", name: "Nguyễn Test Admin", role: "admin", team: "Event", active: true, email: "a@test.local" },
+      { id: "T-02", name: "Trần Thử Hai", role: "member", team: "HR", active: true, email: "b@test.local" },
+      { id: "T-03", name: "Lê Thử Ba", role: "member", team: "PR", active: true, email: "c@test.local" },
+    ];
+    const state = {
+      people, tasks: [], events: [], eventWorkbooks: {}, hrTracker: [], prPartners: [], meetings: [],
+      notifications: [], clubRoster: [], adminLinks: {}, officeNotes: {}, settings: {},
+    };
+    const now = Date.now();
+    const presence = {};
+    people.forEach((p) => (presence[p.id] = { personId: p.id, ts: now + 3600e3 }));
+    try {
+      const keys = Object.keys(localStorage);
+      keys.filter((k) => /presence/i.test(k)).forEach((k) => localStorage.removeItem(k));
+    } catch (_e) {}
+    window.__fxState = state;
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    function boot() {
+      window.GDG_OFFICE.renderVirtualOfficeSection(
+        {
+          state, me: people[0], esc,
+          formatShortDateVN: (d) => d, formatDateVN: (d) => d, badgeClass: () => "",
+          saveState: () => {}, pushUndo: () => {}, showToast: (m) => console.log("toast:", m), renderApp: () => {},
+          openEnvelopeMail: () => {}, openTaskForPerson: () => {}, openTaskEdit: () => {}, nudgeTaskById: () => {},
+        },
+        document.getElementById("mount")
+      );
+    }
+    window.addEventListener("load", boot);
+  </script>
+</body>
+</html>

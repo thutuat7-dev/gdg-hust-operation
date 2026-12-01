@@ -572,6 +572,8 @@
       hooray: pose(hoorayImg, CH),
       typing: pose(downImg, 292),
       seatedHello: pose(helloImg, 292),
+      // Body without arms: interactions draw their own arms (handshake / punches)
+      bare: hasImage(nohandImg) ? makeComposite(nohandImg, null, CH, 0) : makeComposite(standBase, standArms, CH, 0),
     };
 
     tintedFrameCache[zk] = frames;
@@ -1637,6 +1639,12 @@
       if (runtime.fxList.length > 6) runtime.fxList.shift();
     }
 
+    // Local-only preview (nothing is sent): GDG_OFFICE.previewFx("fight", "NS-01", "CLB-01")
+    runtime.previewFx = (kind, fromId, toId) => startFx(kind, fromId || me.id, toId);
+    if (/\/integrations\/tests\//.test(location.pathname)) {
+      window.__officeFxDebug = { runtime, fxStage, personAnchor, drawFxPair, isoProject }; // local test harness only
+    }
+
     function parseFxChatId(chatId) {
       const m = /^fx_(hand|fight)_(.+)_[a-z0-9]+$/.exec(String(chatId || ""));
       return m ? { kind: m[1], toId: m[2] } : null;
@@ -1661,93 +1669,162 @@
       emitMyActionOrChat(text, kind === "fight" ? "hooray" : "hello", FX_KINDS[kind], null, cid);
     }
 
-    function drawFightCloud(x, y, t, now, spread) {
-      const fade = Math.min(1, t * 6, (1 - t) * 6);
-      const r = Math.max(30, spread * 0.55 + 26);
-      g.save();
-      g.globalAlpha = fade;
-      // Dust cloud puffs that boil around the two fighters
-      for (let i = 0; i < 9; i++) {
-        const ang = (i / 9) * Math.PI * 2 + now / 260;
-        const wob = Math.sin(now / 90 + i * 1.7) * 4;
-        const px = x + Math.cos(ang) * (r * 0.62 + wob);
-        const py = y + Math.sin(ang) * (r * 0.38 + wob * 0.6);
-        g.fillStyle = i % 2 ? "#F1F5F9" : "#FFFFFF";
-        g.strokeStyle = DARK_EDGE;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(px, py, r * 0.42 + Math.sin(now / 120 + i) * 2.5, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-      g.fillStyle = "#FFFFFF";
-      g.beginPath();
-      g.ellipse(x, y, r * 0.78, r * 0.5, 0, 0, Math.PI * 2);
-      g.fill();
-      // Fists, stars and bangs flying out of the cloud
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const bits = ["🥊", "⭐", "💥", "🦶", "💫", "🥊"];
-      bits.forEach((ch, i) => {
-        const ang = now / 180 + i * 1.05;
-        const d = r * (0.55 + 0.35 * Math.abs(Math.sin(now / 150 + i)));
-        g.font = 14 + (i % 3) * 3 + "px sans-serif";
-        g.fillText(ch, x + Math.cos(ang) * d, y + Math.sin(ang) * d * 0.6);
-      });
-      const words = ["BỐP!", "CHÁT!", "HỰ!", "ỐI!"];
-      const w = words[Math.floor(now / 380) % words.length];
-      g.font = "900 15px 'Google Sans', sans-serif";
-      g.lineWidth = 3;
-      g.strokeStyle = "#18191C";
-      g.fillStyle = ["#EA4335", "#FBBC04", "#4285F4", "#34A853"][Math.floor(now / 380) % 4];
-      const wx = x + Math.sin(now / 200) * 10;
-      const wy = y - r * 0.72;
-      g.strokeText(w, wx, wy);
-      g.fillText(w, wx, wy);
-      g.restore();
-    }
-
-    function drawHandshake(x, y, t, now) {
-      const fade = Math.min(1, t * 5, (1 - t) * 5);
-      const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.55 : 1.15 - Math.min(0.15, (t - 0.15) * 0.5);
-      const shake = Math.sin(now / 70) * 3; // the up-down pump of a handshake
-      g.save();
-      g.globalAlpha = fade;
-      g.fillStyle = "#FFF6CC";
-      g.strokeStyle = DARK_EDGE;
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.arc(x, y + shake, 20 * pop, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.font = Math.round(24 * pop) + "px sans-serif";
-      g.fillText("🤝", x, y + shake + 1);
-      ["✨", "💛", "✨", "💙", "💚", "❤️"].forEach((ch, i) => {
-        const k = (t * 1.6 + i / 6) % 1;
-        g.globalAlpha = fade * (1 - k);
-        g.font = "12px sans-serif";
-        g.fillText(ch, x + Math.cos(i * 1.9) * (16 + k * 18), y - 10 - k * 34);
-      });
-      g.restore();
-    }
-
-    function drawInteractionFx() {
+    // Is this person acting out an interaction right now? (Then the normal sprite is hidden.)
+    function activeFxFor(pid) {
       const now = Date.now();
-      runtime.fxList = runtime.fxList.filter((f) => now < f.start + f.dur);
-      runtime.fxList.forEach((f) => {
-        const a = personAnchor(f.fromId);
-        const b = personAnchor(f.toId);
-        if (!a || !b || a.isExterior || b.isExterior) return;
-        const pa = isoProject(a.gx, a.gy, Math.max(30, (a.z || 100) - 45));
-        const pb = isoProject(b.gx, b.gy, Math.max(30, (b.z || 100) - 45));
-        const t = (now - f.start) / f.dur;
-        const mx = (pa.x + pb.x) / 2;
-        const my = (pa.y + pb.y) / 2;
-        if (f.kind === "fight") drawFightCloud(mx, my, t, now, Math.hypot(pa.x - pb.x, pa.y - pb.y));
-        else drawHandshake(mx, my - 6, t, now);
-      });
+      return runtime.fxList.find((f) => now < f.start + f.dur && (f.fromId === pid || f.toId === pid) && fxStage(f)) || null;
+    }
+
+    function inFx(pid) {
+      return Boolean(activeFxFor(pid));
+    }
+
+    // Where the pair stands: next to the target (the spot a visitor walks to), side by side on screen.
+    function fxStage(f) {
+      const a = personAnchor(f.fromId);
+      const b = personAnchor(f.toId);
+      if (!a || !b || a.isExterior || b.isExterior) return null;
+      let gx;
+      let gy;
+      const rec = deskRecords.find((r) => r.person.id === f.toId);
+      // Standing somewhere in the room: act it out right there. Seated (or offline at a desk): step out in front of the desk.
+      const targetRoaming =
+        f.toId === me.id ? !runtime.meAtOwnDesk : Boolean(rec && rec.isOnline && !isRemotePeerAtDesk(f.toId));
+      if (!targetRoaming && rec) {
+        gx = Math.max(1.3, Math.min(17.0, rec.gx - 0.82));
+        gy = Math.max(1.3, Math.min(13.5, rec.gy + 0.58));
+      } else {
+        gx = b.gx;
+        gy = b.gy;
+      }
+      return { gx, gy };
+    }
+
+    // Chunky pixel arm: black sleeve from shoulder to hand, white hand (bigger when it is a fist).
+    function drawPixelArm(sx, sy, hx, hy, fist) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(hx - sx, hy - sy)));
+      g.fillStyle = "#18191C";
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps;
+        const w = 6 - k * 1.5;
+        g.fillRect(Math.round(sx + (hx - sx) * k - w / 2), Math.round(sy + (hy - sy) * k - w / 2), Math.round(w), Math.round(w));
+      }
+      const hs = fist ? 6 : 4;
+      g.fillStyle = "#18191C";
+      g.fillRect(Math.round(hx - hs / 2 - 1), Math.round(hy - hs / 2 - 1), hs + 2, hs + 2);
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(Math.round(hx - hs / 2), Math.round(hy - hs / 2), hs, hs);
+    }
+
+    function drawImpactStar(x, y, size) {
+      const r = Math.round(size);
+      g.fillStyle = "#18191C";
+      g.fillRect(x - r - 1, y - 2, r * 2 + 2, 4);
+      g.fillRect(x - 2, y - r - 1, 4, r * 2 + 2);
+      g.fillStyle = "#FBBC04";
+      g.fillRect(x - r, y - 1, r * 2, 2);
+      g.fillRect(x - 1, y - r, 2, r * 2);
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(x - 1, y - 1, 2, 2);
+    }
+
+    // One participant: bare body sprite + arms posed for this frame. dir = +1 faces right.
+    function drawFxFigure(pid, fx, fy, dir, arms, tick) {
+      const rec = deskRecords.find((r) => r.person.id === pid);
+      const person = pid === me.id ? me : rec && rec.person;
+      if (!person) return;
+      const zoneKey = rec ? rec.zoneKey : myRecord && myRecord.zoneKey;
+      const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
+      const frames = buildDepartmentFrames(zoneKey, imgBank);
+      const footY = fy;
+      g.fillStyle = "rgba(35, 38, 45, 0.2)";
+      g.beginPath();
+      g.ellipse(fx, footY + 2, 15, 7.5, 0, 0, Math.PI * 2);
+      g.fill();
+      const top = footY - 80 + arms.bodyDy;
+      if (frames) drawSpriteCrisp(frames.bare || frames.stand, fx - 31, top, 62, 88);
+      const shY = top + 36.4;
+      const near = { x: fx + dir * 10.5, y: shY };
+      const far = { x: fx - dir * 10.5, y: shY };
+      // Far arm first (behind the body edge), then the arm toward the partner.
+      drawPixelArm(far.x, far.y, far.x + arms.far.dx * dir, far.y + arms.far.dy, arms.far.fist);
+      drawPixelArm(near.x, near.y, arms.near.x, arms.near.y, arms.near.fist);
+      drawOnlineHeadNameTag(fx, top, shortNameOf(person), pal.accentHex, pid === me.id, pid, tick);
+    }
+
+    function drawFxPair(f, tick) {
+      const st = fxStage(f);
+      if (!st) return;
+      const now = Date.now();
+      const el = now - f.start;
+      const t = el / f.dur;
+      const base = isoProject(st.gx, st.gy, 0);
+      const gap = f.kind === "fight" ? 22 : 23;
+      const ax = base.x - gap;
+      const bx = base.x + gap;
+      const y = base.y;
+      if (f.kind === "hand") {
+        // Reach out (0-12%), pump up and down, let go (last 12%).
+        const reach = t < 0.12 ? t / 0.12 : t > 0.88 ? (1 - t) / 0.12 : 1;
+        const pump = t > 0.12 && t < 0.88 ? Math.round(Math.sin(el / 85) * 3) : 0;
+        const meetX = base.x;
+        const meetY = y - 32 + pump;
+        const handFor = (fx, dir) => {
+          const sx = fx + dir * 10.5;
+          const sy = y - 80 + 36.4;
+          const restX = sx + dir * 2;
+          const restY = y - 20;
+          return { x: restX + (meetX - dir * 2 - restX) * reach, y: restY + (meetY - restY) * reach, fist: false };
+        };
+        const bob = pump > 1 ? 1 : 0;
+        const hang = { dx: -2, dy: 22, fist: false };
+        drawFxFigure(f.fromId, ax, y, 1, { bodyDy: bob, near: handFor(ax, 1), far: hang }, tick);
+        drawFxFigure(f.toId, bx, y, -1, { bodyDy: bob, near: handFor(bx, -1), far: hang }, tick);
+        return;
+      }
+      // Play fight: they take turns throwing a punch at the other's face; the one hit flinches back.
+      const PERIOD = 480;
+      const turn = Math.floor(el / PERIOD);
+      const u = (el % PERIOD) / PERIOD;
+      const ext = u < 0.3 ? u / 0.3 : u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5;
+      const attackerIsA = turn % 2 === 0;
+      const hop = (k) => -Math.round(Math.abs(Math.sin(el / 140 + k)) * 3);
+      const shY = (top) => top + 36.4;
+      // Fists up at chest height (faces stay visible); a punch lands on the other's face.
+      const guard = (fx, dir, top) => ({ x: fx + dir * 13, y: shY(top) + 3, fist: true });
+      const punch = (fx, dir, top, foeX, foeTop) => {
+        const g0 = guard(fx, dir, top);
+        const tx = foeX - dir * 7;
+        const ty = foeTop + 25;
+        return { x: g0.x + (tx - g0.x) * ext, y: g0.y + (ty - g0.y) * ext, fist: true };
+      };
+      const farGuard = { dx: 7, dy: 6, fist: true };
+      const hit = ext > 0.85;
+      const flinch = hit ? 4 : 0;
+      const aX = ax - (!attackerIsA ? flinch : 0);
+      const bX = bx + (attackerIsA ? flinch : 0);
+      const aTop = y - 80 + hop(0);
+      const bTop = y - 80 + hop(1.4);
+      drawFxFigure(
+        f.fromId,
+        aX,
+        y,
+        1,
+        { bodyDy: hop(0), near: attackerIsA ? punch(aX, 1, aTop, bX, bTop) : guard(aX, 1, aTop), far: farGuard },
+        tick
+      );
+      drawFxFigure(
+        f.toId,
+        bX,
+        y,
+        -1,
+        { bodyDy: hop(1.4), near: !attackerIsA ? punch(bX, -1, bTop, aX, aTop) : guard(bX, -1, bTop), far: farGuard },
+        tick
+      );
+      if (hit) {
+        const sx = attackerIsA ? bX - 6 : aX + 6;
+        drawImpactStar(Math.round(sx), Math.round((attackerIsA ? bTop : aTop) + 18), 5 + Math.round((ext - 0.85) * 20));
+      }
     }
 
     function clearDockTarget() {
@@ -4211,7 +4288,8 @@
       const { gx, gy, zBase, person, zoneKey, isOnline, isFacingOut, deskTheme, podIdx } = rec;
       const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person?.id === me.id;
-      const isOccupiedNow = Boolean(person) && isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id));
+      const isOccupiedNow =
+        Boolean(person) && isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id)) && !inFx(person.id);
       const isPodDesk = Number.isInteger(podIdx) && podIdx >= 0;
       const deskW = isPodDesk ? 1.44 : 1.38;
       const halfW = deskW / 2;
@@ -4310,7 +4388,7 @@
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
-        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
+        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) && !inFx(rec.person.id);
         drawSwivelChairSeatAndBase(s.gx, s.gy - 0.14, 0, "#3EBC5C", true);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
@@ -4357,7 +4435,7 @@
         const rec = seatMap[slot.code] || null;
         const isSelf = rec && rec.person.id === me.id;
         const isOcc = Boolean(
-          rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id))
+          rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) && !inFx(rec.person.id)
         );
 
         // Open Silver Laptop with Dark Screen OR Closed Laptop + Notebook & Mug
@@ -4393,7 +4471,7 @@
 
     function renderRoamerCharacter(tick) {
       const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
-      if (!meRecNow.isOnline || runtime.meAtOwnDesk) return;
+      if (!meRecNow.isOnline || runtime.meAtOwnDesk || inFx(me.id)) return;
 
       const pal = ZONE_PALETTES[meRecNow.zoneKey] || ZONE_PALETTES.Event;
       const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
@@ -5128,7 +5206,7 @@
       // Render Remote Online Colleagues who are walking, dancing, or sitting inside the Office!
       if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getRemotePeer === "function") {
         deskRecords.forEach((rec) => {
-          if (rec.person.id === me.id || !rec.isOnline) return;
+          if (rec.person.id === me.id || !rec.isOnline || inFx(rec.person.id)) return;
           const rem = window.GDG_CLOUD.getRemotePeer(rec.person.id);
           if (!rem || rem.atOwnDesk !== false || (Number.isFinite(rem.gy) && rem.gy >= 16)) return;
 
@@ -5186,6 +5264,14 @@
           });
         });
       }
+
+      // Handshakes / play fights: the two characters act it out where they stand.
+      runtime.fxList = runtime.fxList.filter((f) => Date.now() < f.start + f.dur);
+      runtime.fxList.forEach((f) => {
+        const st = fxStage(f);
+        if (!st) return;
+        renderables.push({ depth: 1e9, draw: () => drawFxPair(f, tick) }); // in front of furniture so the gesture reads
+      });
 
       renderables.sort((a, b) => a.depth - b.depth);
       renderables.forEach((item) => item.draw());
@@ -5406,8 +5492,6 @@
           g.fillText(clipped, bx + tw / 2, by + 17.5);
         });
 
-      // 7. Handshakes / play fights between characters (drawn on top of everyone)
-      drawInteractionFx();
     }
 
     const onStorageSync = (ev) => {
@@ -5556,6 +5640,7 @@
   }
 
   window.GDG_OFFICE = {
+    previewFx: (kind, fromId, toId) => runtime.previewFx && runtime.previewFx(kind, fromId, toId),
     renderVirtualOfficeSection,
     leaveOfficeForWork,
     resetOfficeEntrance,
