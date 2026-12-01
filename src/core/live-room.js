@@ -19,7 +19,8 @@
   const CONNECT_TIMEOUT_MS = 15000;
   const HEALTH_TICK_MS = 4000;
   const TRICKLE_DEBOUNCE_MS = 150;
-  const SCREEN_MAX_BITRATE = 1200000;
+  const SCREEN_MAX_BITRATE = 2500000;
+  const BAD_GRACE_MS = 8000; // a 'disconnected' blip usually heals by itself; only rebuild after this
   const SCREEN_MAX_FPS = 15;
 
   const newSession = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -30,6 +31,7 @@
     let micTrack = null;
     let screenTrack = null;
     let destroyed = false;
+    let outputMuted = false;
     const blockedAudio = new Set();
 
     const changed = () => {
@@ -63,6 +65,7 @@
           wantsMyScreen: false,
           lastRestartSeen: 0,
           lastRestartAsked: 0,
+          badSince: 0,
           waitSince: 0,
           starting: false,
           buildingSession: "",
@@ -102,6 +105,8 @@
         if (!params.encodings || !params.encodings.length) params.encodings = [{}];
         params.encodings[0].maxBitrate = SCREEN_MAX_BITRATE;
         params.encodings[0].maxFramerate = SCREEN_MAX_FPS;
+        // Slides and code must stay sharp: drop frames before dropping resolution.
+        params.degradationPreference = "maintain-resolution";
         sender.setParameters(params).catch(() => {});
       } catch (_e) {}
     }
@@ -169,6 +174,8 @@
       pc.ontrack = (ev) => {
         if (peer.pc !== pc) return;
         const stream = new MediaStream([ev.track]);
+        // Leave the jitter buffer adaptive: forcing it to 0 made speech over long-distance
+        // links break up into crackle, because late packets had no time to arrive.
         if (ev.track.kind === "audio") {
           if (!peer.audioEl) {
             const el = document.createElement("audio");
@@ -176,6 +183,7 @@
             el.playsInline = true;
             el.dataset.liveRoomPeer = peer.tab;
             el.style.display = "none";
+            el.muted = outputMuted;
             document.body.appendChild(el);
             peer.audioEl = el;
           }
@@ -370,8 +378,12 @@
         const needed = selfActive() || peer.active || Boolean(peer.pc);
         if (!needed) return;
         const st = peer.pc ? peer.pc.connectionState : "none";
-        const stuck = st !== "connected" && now - peer.startedAt > CONNECT_TIMEOUT_MS;
-        const broken = st === "failed" || st === "closed";
+        if (st === "connected") peer.badSince = 0;
+        else if (st === "disconnected" && !peer.badSince) peer.badSince = now;
+        const neverConnected = st === "new" || st === "connecting";
+        const stuck = neverConnected && now - peer.startedAt > CONNECT_TIMEOUT_MS;
+        const broken = st === "failed" || st === "closed" ||
+          (st === "disconnected" && peer.badSince && now - peer.badSince > BAD_GRACE_MS);
         if (isOfferer(peer.tab)) {
           if (!peer.pc || broken || stuck) startOffer(peer);
           return;
@@ -395,6 +407,11 @@
 
     function setMicTrack(track) {
       micTrack = track || null;
+      if (micTrack) {
+        try {
+          micTrack.contentHint = "speech";
+        } catch (_e) {}
+      }
       peers.forEach((peer) => applyTracks(peer));
       healthCheck();
       changed();
@@ -422,6 +439,53 @@
 
     function unlockAudio() {
       Array.from(blockedAudio).forEach(playAudio);
+    }
+
+    function setOutputMuted(on) {
+      outputMuted = Boolean(on);
+      peers.forEach((peer) => {
+        if (peer.audioEl) peer.audioEl.muted = outputMuted;
+      });
+      changed();
+    }
+
+    // Connection diagnostics: route (direct / relay), round-trip time, loss, bitrate.
+    async function getStats() {
+      const out = [];
+      for (const peer of peers.values()) {
+        if (!peer.pc) continue;
+        const row = { tab: peer.tab, personId: peer.personId, state: peer.pc.connectionState };
+        try {
+          const report = await peer.pc.getStats();
+          const byId = new Map();
+          report.forEach((r) => byId.set(r.id, r));
+          report.forEach((r) => {
+            if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") {
+              const local = byId.get(r.localCandidateId);
+              const remote = byId.get(r.remoteCandidateId);
+              row.route = (local && local.candidateType) + "→" + (remote && remote.candidateType);
+              row.rttMs = r.currentRoundTripTime ? Math.round(r.currentRoundTripTime * 1000) : null;
+            }
+            if (r.type === "inbound-rtp") {
+              row["in_" + r.kind] = {
+                bytes: r.bytesReceived,
+                packets: r.packetsReceived,
+                lost: r.packetsLost,
+                jitterMs: r.jitter ? Math.round(r.jitter * 1000) : 0,
+                fps: r.framesPerSecond,
+                level: r.audioLevel,
+                concealed: r.concealedSamples,
+                samples: r.totalSamplesReceived,
+              };
+            }
+            if (r.type === "outbound-rtp") {
+              row["out_" + r.kind] = { bytes: r.bytesSent, fps: r.framesPerSecond, limit: r.qualityLimitationReason };
+            }
+          });
+        } catch (_e) {}
+        out.push(row);
+      }
+      return out;
     }
 
     function getState() {
@@ -464,6 +528,9 @@
       setScreenTrack,
       watch,
       unlockAudio,
+      setOutputMuted,
+      getStats,
+      isOutputMuted: () => outputMuted,
       getState,
       getRemoteVideo,
       isHealthy: (tab) => (peers.get(tab) ? isHealthy(peers.get(tab)) : false),

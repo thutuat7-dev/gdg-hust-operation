@@ -27,6 +27,7 @@
   }
 
   function displayName(me) {
+    if (me && (me.id === "CLB-01" || me.isClubAccount)) return "GDG-HUST";
     const name = String((me && (me.nickname || me.name)) || "").trim();
     const parts = name.split(/\s+/);
     return parts.length > 1 ? parts.slice(-2).join(" ") : name || "Thành viên";
@@ -40,7 +41,7 @@
   function dockSignature() {
     const vs = voiceState();
     if (!vs) return "novoice";
-    return [vs.micOn, vs.screenOn, vs.connectedPeers, vs.connectingPeers, vs.needsAudioUnlock, vs.screen ? vs.screen.tab : ""].join(",");
+    return [vs.micOn, vs.screenOn, vs.connectedPeers, vs.connectingPeers, vs.needsAudioUnlock, vs.speakerMuted, vs.screen ? vs.screen.tab : ""].join(",");
   }
 
   function dockHtml() {
@@ -48,9 +49,9 @@
     if (!vs) return "";
     const status =
       vs.micOn || vs.screenOn || vs.connectedPeers || vs.connectingPeers
-        ? `<span class="px-md-meet-status" title="Số người đang nghe/nói cùng bạn">🔊 ${vs.connectedPeers}${
+        ? `<button type="button" class="px-md-btn px-md-meet-status" id="md-btn-netdiag" title="Xem chất lượng kết nối với từng người">📶 ${vs.connectedPeers}${
             vs.connectingPeers ? ` · đang nối ${vs.connectingPeers}` : ""
-          }</span>`
+          }</button>`
         : "";
     return `
       <div class="px-md-meet" role="group" aria-label="Họp trong Office">
@@ -65,7 +66,12 @@
                </button>`
             : ""
         }
-        ${vs.needsAudioUnlock ? '<button type="button" class="px-md-btn px-md-yellow" id="md-btn-unlock">🔊 Bấm để nghe</button>' : ""}
+        ${vs.needsAudioUnlock ? '<button type="button" class="px-md-btn px-md-yellow px-md-unlock" id="md-btn-unlock">🔊 Bấm để nghe</button>' : ""}
+        ${
+          vs.connectedPeers
+            ? `<button type="button" class="px-md-btn" id="md-btn-speaker" aria-pressed="${vs.speakerMuted}" title="Tắt/bật tiếng người khác (khi ngồi chung phòng thật)">${vs.speakerMuted ? "🔇 Bật loa" : "🔈 Tắt loa"}</button>`
+            : ""
+        }
         ${status}
       </div>`;
   }
@@ -75,7 +81,7 @@
     if (!c) return;
     const res = await c.toggleVoiceMic(me.id, displayName(me));
     if (!res.ok) toast(res.message);
-    else if (res.active) toast("Mic đang bật — mọi người trong Office đều nghe thấy bạn.");
+    else if (res.active) toast("Mic đang bật — mọi người trong Office đều nghe thấy bạn. Ngồi chung phòng thật thì nên đeo tai nghe để khỏi vang.");
   }
 
   async function toggleScreen(me) {
@@ -100,6 +106,108 @@
     if (screen) screen.onclick = () => toggleScreen(me);
     const unlock = document.getElementById("md-btn-unlock");
     if (unlock) unlock.onclick = () => cloud() && cloud().unlockBlockedAudio();
+    const diag = document.getElementById("md-btn-netdiag");
+    if (diag) diag.onclick = () => toggleDiagPanel();
+    const speaker = document.getElementById("md-btn-speaker");
+    if (speaker) speaker.onclick = () => cloud() && cloud().setSpeakerMuted(!cloud().getVoiceState().speakerMuted);
+  }
+
+  // ---------- Connection check panel (📶) ----------
+  let diag = null; // { el, timer, prev: Map(tab -> {t, inA, outA}) }
+
+  function personName(id) {
+    const people = (ctxRef && ctxRef.state && ctxRef.state.people) || [];
+    const p = people.find((x) => x.id === id);
+    if (!p) return id || "Thành viên";
+    if (p.id === "CLB-01" || p.isClubAccount) return "GDG-HUST";
+    const parts = String(p.name || "").trim().split(/\s+/);
+    return parts.length > 1 ? parts.slice(-2).join(" ") : p.name;
+  }
+
+  function closeDiagPanel() {
+    if (!diag) return;
+    clearInterval(diag.timer);
+    diag.el.remove();
+    diag = null;
+  }
+
+  function toggleDiagPanel() {
+    if (diag) {
+      closeDiagPanel();
+      return;
+    }
+    const el = document.createElement("section");
+    el.className = "px-netdiag";
+    el.setAttribute("aria-label", "Kiểm tra kết nối họp");
+    document.body.appendChild(el);
+    diag = { el, timer: null, prev: new Map() };
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".js-diag-close")) closeDiagPanel();
+    });
+    refreshDiag();
+    diag.timer = setInterval(refreshDiag, 1500);
+  }
+
+  function kbps(bytesNow, bytesBefore, ms) {
+    if (!Number.isFinite(bytesNow) || !Number.isFinite(bytesBefore) || ms <= 0) return 0;
+    return Math.max(0, Math.round(((bytesNow - bytesBefore) * 8) / ms));
+  }
+
+  async function refreshDiag() {
+    if (!diag || !cloud()) return;
+    const c = cloud();
+    const vs = c.getVoiceState();
+    const stats = await c.getLiveStats();
+    if (!diag) return;
+    const now = Date.now();
+    const rows = stats.map((st) => {
+      const before = diag.prev.get(st.tab);
+      const inA = st.in_audio || {};
+      const outA = st.out_audio || {};
+      const ms = before ? now - before.t : 0;
+      const inK = before ? kbps(inA.bytes, before.inA, ms) : 0;
+      const outK = before ? kbps(outA.bytes, before.outA, ms) : 0;
+      const lostPct = inA.packets ? Math.round((100 * (inA.lost || 0)) / ((inA.lost || 0) + inA.packets)) : 0;
+      const brokenPct = inA.samples ? Math.round((100 * (inA.concealed || 0)) / inA.samples) : 0;
+      diag.prev.set(st.tab, { t: now, inA: inA.bytes, outA: outA.bytes });
+      const name = personName(st.personId);
+      const theyTalk = vs.activeSpeakers.includes(st.personId);
+      const relay = /relay/.test(st.route || "");
+      let verdict = "Ổn";
+      let tone = "ok";
+      if (st.state !== "connected") {
+        verdict = "Đang nối lại…";
+        tone = "warn";
+      } else if (theyTalk && before && inK < 4) {
+        verdict = `Chưa nhận được tiếng của ${name}: nhờ ${name} kiểm tra nút mic đỏ và quyền Micro của Chrome.`;
+        tone = "bad";
+      } else if (lostPct >= 8 || brokenPct >= 15) {
+        verdict = "Mạng chập chờn nên tiếng bị vỡ: thử đổi Wi-Fi/4G, tắt chiếu màn hình hoặc tắt tab nặng.";
+        tone = "bad";
+      } else if ((st.rttMs || 0) > 400) {
+        verdict = "Trễ cao: tiếng sẽ đến chậm.";
+        tone = "warn";
+      }
+      const level = Math.min(100, Math.round((inA.level || 0) * 300));
+      return `
+        <li class="px-netdiag-row is-${tone}">
+          <div class="px-netdiag-name"><strong>${esc(name)}</strong>${theyTalk ? ' <span class="px-netdiag-mic">MIC</span>' : ""}</div>
+          <div class="px-netdiag-meta">${relay ? "Qua máy chủ TURN" : st.route ? "Trực tiếp" : "—"} · ping ${st.rttMs ?? "?"}ms</div>
+          <div class="px-netdiag-meta">Nhận tiếng ${inK} kbps · mất ${lostPct}% · vỡ ${brokenPct}% · gửi ${outK} kbps</div>
+          <div class="px-netdiag-level" aria-hidden="true"><span style="width:${level}%"></span></div>
+          <div class="px-netdiag-verdict">${esc(verdict)}</div>
+        </li>`;
+    });
+    diag.el.innerHTML = `
+      <header class="px-netdiag-head">
+        <strong>📶 Kết nối họp</strong>
+        <button type="button" class="js-diag-close" aria-label="Đóng">✕</button>
+      </header>
+      <p class="px-netdiag-me">Mic của bạn: ${vs.micOn ? `<b>đang bật</b> · mức ${vs.micLevel}%` : "đang tắt"}${
+        vs.needsAudioUnlock ? " · <b>trình duyệt đang chặn tiếng, bấm vào trang</b>" : ""
+      }${vs.speakerMuted ? " · loa đang tắt" : ""}</p>
+      ${rows.length ? `<ul class="px-netdiag-list">${rows.join("")}</ul>` : '<p class="px-netdiag-me">Chưa nối với ai. Khi có người bật mic hoặc chiếu, kết nối sẽ hiện ở đây.</p>'}
+      <p class="px-netdiag-foot">Thanh xanh nhảy theo tiếng người kia: thanh nhảy mà không nghe gì thì kiểm tra loa/tai nghe của bạn.</p>`;
   }
 
   // ---------- Screen viewer (opens from the logo board) ----------
@@ -107,6 +215,7 @@
     if (!viewer) return;
     const v = viewer;
     viewer = null;
+    clearInterval(v.poll);
     if (v.tab && cloud()) cloud().watchScreen(v.tab, false);
     try {
       v.video.srcObject = null;
@@ -132,11 +241,14 @@
       if (!share.isMe) c.watchScreen(share.tab, true);
     }
     const stream = c.getScreenStream(share.tab);
-    const live = stream && stream.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
-    if (stream && viewer.video.srcObject !== stream) viewer.video.srcObject = stream;
-    viewer.video.hidden = !live;
-    viewer.status.textContent = live ? "" : "Đang kết nối tới màn hình chiếu…";
-    if (live) viewer.video.play().catch(() => {});
+    if (stream && viewer.video.srcObject !== stream) {
+      viewer.video.srcObject = stream;
+      viewer.video.play().catch(() => {});
+    }
+    // Keep the last frame on screen through short stalls; only show the notice before the first frame.
+    const hasFrame = viewer.video.readyState >= 2 && viewer.video.videoWidth > 0;
+    viewer.video.hidden = !hasFrame;
+    viewer.status.textContent = hasFrame ? "" : "Đang kết nối tới màn hình chiếu…";
   }
 
   function openBoard(ctx) {
@@ -172,6 +284,9 @@
       tab: "",
     };
     viewer.video.onloadeddata = () => attachViewerStream();
+    viewer.video.onresize = () => attachViewerStream();
+    // Frames can arrive before any state change; poll briefly until the first one shows.
+    viewer.poll = setInterval(() => viewer && attachViewerStream(), 500);
     dialog.querySelector(".js-close").onclick = closeViewer;
     dialog.querySelector(".js-full").onclick = () => {
       const stage = dialog.querySelector(".px-screen-stage");

@@ -7045,6 +7045,9 @@
     },
     { passive: true }
   );
+  // Any key press is also a user gesture: let it unlock Office meeting audio too.
+  document.addEventListener("keydown", () => window.GDG_CLOUD?.unlockBlockedAudio?.(), { passive: true });
+
 
   window.addEventListener("hashchange", renderApp);
   renderApp();

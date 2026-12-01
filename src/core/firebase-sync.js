@@ -859,6 +859,7 @@
       connectedPeers: rs.connectedPeers,
       connectingPeers: rs.peers.filter((p) => p.connection === "new" || p.connection === "connecting").length,
       needsAudioUnlock: rs.needsAudioUnlock,
+      speakerMuted: Boolean(liveRoom && liveRoom.isOutputMuted()),
       turnConfigured: hasTurnConfigured(),
       activeSpeakers,
     };
@@ -1397,6 +1398,8 @@
     getScreenShare,
     watchScreen,
     getScreenStream,
+    setSpeakerMuted: (on) => liveRoom && liveRoom.setOutputMuted(on),
+    getLiveStats: () => (liveRoom ? liveRoom.getStats() : Promise.resolve([])),
     getAuthEmail: () => authEmail || "",
     isRootOwnerSession: () => Boolean(authEmail && ROOT_OWNER_EMAILS.includes(authEmail)),
     isConnected: () => isReady,
