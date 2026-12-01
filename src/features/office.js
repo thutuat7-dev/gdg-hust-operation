@@ -1836,28 +1836,16 @@
 
           ${window.GDG_OFFICE_MEETING ? window.GDG_OFFICE_MEETING.dockHtml() : ""}
 
-          <button type="button" class="px-md-btn px-md-wave-btn" id="md-btn-wave">
-            <img src="assets/club/hello.png" alt="" class="px-art" style="height:14px;width:auto;" />
-            <span>${targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả"}</span>
-          </button>
+          <button type="button" class="px-md-btn px-md-wave-btn px-md-emo" id="md-btn-wave"
+            title="${targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả"}" aria-label="${targetRec ? `Chào ${esc(targetShort)}` : "Chào tất cả"}">👋</button>
 
           <div class="px-md-actions-group" role="group" aria-label="Hành động vui">
-            <button type="button" class="px-md-btn px-md-act" id="md-act-yay">
-              <img src="assets/club/hooray.png" alt="" class="px-art" style="height:14px;width:auto;" />
-              <span>Tung hoa</span>
-            </button>
-            <button type="button" class="px-md-btn px-md-act" id="md-act-dance">
-              <img src="assets/club/char_stand.png" alt="" class="px-art" style="height:14px;width:auto;" />
-              <span>Nhảy</span>
-            </button>
+            <button type="button" class="px-md-btn px-md-act px-md-emo" id="md-act-yay" title="Tung hoa" aria-label="Tung hoa">🎉</button>
+            <button type="button" class="px-md-btn px-md-act px-md-emo" id="md-act-dance" title="Nhảy" aria-label="Nhảy">💃</button>
             ${
               targetRec
-                ? `<button type="button" class="px-md-btn px-md-act" id="md-act-hand" title="Bắt tay ${esc(targetShort)}">
-                     <span>🤝 Bắt tay</span>
-                   </button>
-                   <button type="button" class="px-md-btn px-md-act px-md-fight" id="md-act-fight" title="Oánh nhau vui với ${esc(targetShort)}">
-                     <span>🥊 Oánh nhau</span>
-                   </button>`
+                ? `<button type="button" class="px-md-btn px-md-act px-md-emo" id="md-act-hand" title="Bắt tay ${esc(targetShort)}" aria-label="Bắt tay ${esc(targetShort)}">🤝</button>
+                   <button type="button" class="px-md-btn px-md-act px-md-emo px-md-fight" id="md-act-fight" title="Oánh nhau vui với ${esc(targetShort)}" aria-label="Oánh nhau vui với ${esc(targetShort)}">🥊</button>`
                 : ""
             }
           </div>
@@ -1877,15 +1865,12 @@
             class="px-md-btn px-md-log-btn ${runtime.chatLogOpen ? "is-active" : ""}"
             id="md-btn-chatlog"
           >
-            <span>💬 Chat${todayChatsCount > 0 ? ` (${todayChatsCount})` : ""}</span>
+            <span title="Lịch sử chat" aria-label="Lịch sử chat">💬${todayChatsCount > 0 ? ` ${todayChatsCount}` : ""}</span>
           </button>
 
           ${
             targetRec && me.role === "admin"
-              ? `<button type="button" class="px-md-btn px-md-yellow" id="md-btn-assign">
-                   <img src="assets/club/doc2.png" alt="" class="px-art" style="height:13px;width:auto;" />
-                   <span>+ Giao</span>
-                 </button>`
+              ? `<button type="button" class="px-md-btn px-md-yellow px-md-emo" id="md-btn-assign" title="Giao việc" aria-label="Giao việc">📝</button>`
               : ""
           }
         </div>

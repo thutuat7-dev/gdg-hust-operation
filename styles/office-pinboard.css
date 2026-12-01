@@ -5217,3 +5217,16 @@ a.gw-badge:hover {
 .px-md-fight {
   background: #FFEBEA;
 }
+
+/* Emoji-only dock buttons (label lives in title / aria-label) */
+.px-md-btn.px-md-emo {
+  min-width: 34px;
+  justify-content: center;
+  padding-left: 7px;
+  padding-right: 7px;
+  font-size: 16px;
+  line-height: 1;
+}
+.px-md-log-btn span {
+  font-size: 14px;
+}

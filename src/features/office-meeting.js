@@ -57,21 +57,21 @@
     }</button>`;
     return `
       <div class="px-md-meet" role="group" aria-label="Họp trong Office">
-        <button type="button" class="px-md-btn px-md-mic ${vs.micOn ? "is-live" : ""}" id="md-btn-mic" aria-pressed="${vs.micOn}">
+        <button type="button" class="px-md-btn px-md-mic px-md-emo ${vs.micOn ? "is-live" : ""}" id="md-btn-mic" aria-pressed="${vs.micOn}"
+          title="${vs.micOn ? "Tắt mic" : "Bật mic"}" aria-label="${vs.micOn ? "Tắt mic" : "Bật mic"}">
           <span class="px-md-mic-meter" aria-hidden="true"><span id="md-mic-meter-fill"></span></span>
-          <span>${vs.micOn ? "Tắt mic" : "Bật mic"}</span>
+          <span>🎙</span>
         </button>
         ${
           canShareScreen()
-            ? `<button type="button" class="px-md-btn px-md-screen ${vs.screenOn ? "is-live" : ""}" id="md-btn-screen" aria-pressed="${vs.screenOn}">
-                 <span aria-hidden="true">🖥</span><span>${vs.screenOn ? "Dừng chiếu" : "Chiếu màn hình"}</span>
-               </button>`
+            ? `<button type="button" class="px-md-btn px-md-screen px-md-emo ${vs.screenOn ? "is-live" : ""}" id="md-btn-screen" aria-pressed="${vs.screenOn}"
+                 title="${vs.screenOn ? "Dừng chiếu" : "Chiếu màn hình"}" aria-label="${vs.screenOn ? "Dừng chiếu" : "Chiếu màn hình"}">🖥</button>`
             : ""
         }
-        ${vs.needsAudioUnlock ? '<button type="button" class="px-md-btn px-md-yellow px-md-unlock" id="md-btn-unlock">🔊 Bấm để nghe</button>' : ""}
+        ${vs.needsAudioUnlock ? '<button type="button" class="px-md-btn px-md-yellow px-md-unlock px-md-emo" id="md-btn-unlock" title="Bấm để nghe mọi người" aria-label="Bấm để nghe mọi người">🔊</button>' : ""}
         ${
           vs.connectedPeers
-            ? `<button type="button" class="px-md-btn" id="md-btn-speaker" aria-pressed="${vs.speakerMuted}" title="Tắt/bật tiếng người khác (khi ngồi chung phòng thật)">${vs.speakerMuted ? "🔇 Bật loa" : "🔈 Tắt loa"}</button>`
+            ? `<button type="button" class="px-md-btn px-md-emo" id="md-btn-speaker" aria-pressed="${vs.speakerMuted}" title="${vs.speakerMuted ? "Bật loa" : "Tắt loa (khi ngồi chung phòng thật)"}" aria-label="${vs.speakerMuted ? "Bật loa" : "Tắt loa"}">${vs.speakerMuted ? "🔇" : "🔈"}</button>`
             : ""
         }
         ${status}

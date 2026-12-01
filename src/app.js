@@ -1248,17 +1248,7 @@
     req.answeredBy = me.name;
     req.answerText = answerText;
     saveState(`Đã gửi giải đáp cho ${getShortName((asker && asker.name) || req.senderName || "thành viên")}`);
-    let gmailUrl = "";
-    if (asker && asker.email) {
-      gmailUrl = buildGmailComposeUrl(
-        asker.email,
-        `[GDG-HUST Operation] ${senderTitle} đã giải đáp hỗ trợ bạn: ${taskName}`,
-        `Chào ${asker.name},\n\n${senderTitle} (${me.name}) đã giải đáp yêu cầu hỗ trợ của bạn ở "${taskName}":\n\n` +
-          (question ? `Bạn hỏi: "${question}"\n\n` : "") +
-          `${answerText}\n\nXem trong Hộp thư Web: ${window.location.origin}${window.location.pathname}#mine\n\nGDG on Campus · HUST Operation`
-      );
-    }
-    return { gmailUrl };
+    return true;
   }
 
   function getMyNotifications(me) {
@@ -2098,8 +2088,7 @@
                        <label for="px-letter-reply-text">Giải đáp cho ${esc(getShortName(n.senderName || "bạn ấy"))}</label>
                        <textarea id="px-letter-reply-text" rows="3" maxlength="1200" placeholder="Viết câu trả lời / hướng xử lý…" required></textarea>
                        <div class="px-letter-reply-actions">
-                         <button type="submit" class="btn btn-sm btn-green" data-reply-mode="web">Gửi giải đáp</button>
-                         <button type="submit" class="btn btn-sm btn-blue" data-reply-mode="gmail">Gửi + báo qua Gmail</button>
+                         <button type="submit" class="btn btn-sm btn-green">Gửi giải đáp</button>
                        </div>
                      </form>`
                   : ""
@@ -2163,17 +2152,11 @@
         };
         const replyForm = document.getElementById("px-letter-reply");
         if (replyForm) {
-          let replyMode = "web";
-          replyForm.querySelectorAll("[data-reply-mode]").forEach((b) => {
-            b.addEventListener("click", () => (replyMode = b.dataset.replyMode));
-          });
           replyForm.onsubmit = (e) => {
             e.preventDefault();
             const text = String(document.getElementById("px-letter-reply-text").value || "").trim();
             if (!text) return;
-            const sent = answerSupportRequest(n, text, me);
-            if (!sent) return;
-            if (replyMode === "gmail" && sent.gmailUrl) window.open(sent.gmailUrl, "_blank", "noopener,noreferrer");
+            if (!answerSupportRequest(n, text, me)) return;
             renderMailScreen();
           };
         }
