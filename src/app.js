@@ -7023,6 +7023,10 @@
           showToast("Có người đang nói trong Office — bấm vào bất kỳ đâu trên trang để nghe.");
         }
         audioUnlockToastShown = blocked;
+        announceDailyUsage(voiceState && voiceState.dailyUsage);
+      },
+      onDailyLimit: () => {
+        showToast("Đã hết phút miễn phí Daily tháng này — mic đã tắt và web chuyển sang kết nối trực tiếp, không mất tiền. Bấm mic lại để nói tiếp.");
       },
       onCloudConnected: () => {
         const me = getCurrentUser();
@@ -7035,6 +7039,21 @@
   }
 
   let audioUnlockToastShown = false;
+  let lastDailyUsageLevel = "";
+
+  // Warn admins (on any page) when the club's free Daily minutes are running out or used up.
+  function announceDailyUsage(u) {
+    if (!u || !u.loaded || !u.configured || u.level === lastDailyUsageLevel) return;
+    lastDailyUsageLevel = u.level;
+    const me = getCurrentUser();
+    if (!me || me.role !== "admin") return;
+    const n = (v) => Number(v || 0).toLocaleString("vi-VN");
+    if (u.level === "warn") {
+      showToast(`Daily đã dùng ${n(u.minutes)}/${n(u.free)} phút miễn phí tháng này. Đến ${n(u.stopAt)} phút web tự dừng Daily để không mất tiền.`);
+    } else if (u.level === "stopped") {
+      showToast("Đã hết phút miễn phí Daily tháng này: web đã dừng Daily, họp bằng kết nối trực tiếp nên không mất tiền. Xem 📶 trong Office.");
+    }
+  }
   document.addEventListener(
     "pointerdown",
     () => {

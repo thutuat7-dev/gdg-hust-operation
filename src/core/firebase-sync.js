@@ -659,7 +659,154 @@
 
   function useDaily() {
     if (dailyRoom && dailyRoom.isFatal()) return false; // Daily refused (account/room): fall back to peer-to-peer
+    if (dailyOverFreeLimit()) return false; // free minutes used up: stay free on peer-to-peer
     return Boolean(window.GDG_DAILY_ROOM && window.Daily && getDailyRoomUrl());
+  }
+
+  // ---------- Daily free-minute guard ----------
+  // Daily bills per participant-minute beyond 10,000 free each calendar month. Every tab
+  // adds its own joined minutes (rounded up) to op_usage/{YYYY-MM}_{personId}; all tabs sum
+  // the month and stop using Daily before the free allowance runs out.
+  const DAILY_FREE_MINUTES = 10000;
+  const DAILY_WARN_MINUTES = 8000;
+  const DAILY_STOP_MINUTES = 9500; // margin for Daily's own rounding and non-app joins
+  const USAGE_TICK_MS = 15000;
+  const usageByDoc = {};
+  let unsubUsage = null;
+  let usageLoaded = false;
+  let usageTimer = null;
+  let usageLastTick = 0;
+  let usagePendingMs = 0;
+  let usageSessionOpen = false;
+  let usageStreamMonth = "";
+
+  function usageMonth() {
+    const d = new Date();
+    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+  }
+
+  function dailyMinutesThisMonth() {
+    const prefix = usageMonth() + "_";
+    let testOffset = 0; // this browser only: lets an admin rehearse the limit without spending minutes
+    try {
+      testOffset = Number(localStorage.getItem("gdg-daily-usage-test")) || 0;
+    } catch (_e) {}
+    return testOffset + Object.keys(usageByDoc).reduce((sum, id) => (id.startsWith(prefix) ? sum + (usageByDoc[id] || 0) : sum), 0);
+  }
+
+  function dailyPaidAllowed() {
+    const st = appHooks && typeof appHooks.getState === "function" ? appHooks.getState() : null;
+    return Boolean(st && st.adminLinks && st.adminLinks.dailyAllowPaidMonth === usageMonth());
+  }
+
+  function dailyOverFreeLimit() {
+    return dailyMinutesThisMonth() >= DAILY_STOP_MINUTES && !dailyPaidAllowed();
+  }
+
+  function getDailyUsage() {
+    const minutes = dailyMinutesThisMonth();
+    const paid = dailyPaidAllowed();
+    let level = "ok";
+    if (minutes >= DAILY_STOP_MINUTES) level = paid ? "paid" : "stopped";
+    else if (minutes >= DAILY_WARN_MINUTES) level = "warn";
+    return {
+      month: usageMonth(),
+      minutes,
+      free: DAILY_FREE_MINUTES,
+      warnAt: DAILY_WARN_MINUTES,
+      stopAt: DAILY_STOP_MINUTES,
+      level,
+      loaded: usageLoaded,
+      configured: Boolean(getDailyRoomUrl()),
+    };
+  }
+
+  function writeUsageMinutes(n) {
+    const personId = getMyActivePersonId();
+    if (!db || !authUid || !personId || n <= 0) return;
+    const month = usageMonth();
+    const id = `${month}_${personId}`.slice(0, 80);
+    usageByDoc[id] = (usageByDoc[id] || 0) + n; // count locally at once so the limit holds offline too
+    db.collection("op_usage")
+      .doc(id)
+      .set(
+        {
+          month,
+          personId,
+          uid: authUid,
+          minutes: window.firebase.firestore.FieldValue.increment(n),
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      )
+      .catch((err) => console.warn("[GDG_CLOUD] usage write failed:", err && err.message ? err.message : err));
+  }
+
+  function usageTick() {
+    const now = Date.now();
+    if (usageStreamMonth && usageStreamMonth !== usageMonth()) startUsageStream(); // new month: fresh allowance
+    const joined = Boolean(dailyRoom && dailyRoom.isJoined());
+    if (joined) {
+      if (usageLastTick) usagePendingMs += now - usageLastTick;
+      if (!usageSessionOpen) {
+        usageSessionOpen = true;
+        writeUsageMinutes(1); // Daily rounds each join up, so charge the first minute at once
+        usagePendingMs = 0;
+      }
+      const whole = Math.floor(usagePendingMs / 60000);
+      if (whole > 0) {
+        writeUsageMinutes(whole);
+        usagePendingMs -= whole * 60000;
+      }
+      usageLastTick = now;
+      if (dailyOverFreeLimit()) cutOverFromDaily();
+    } else {
+      usageSessionOpen = false;
+      usagePendingMs = 0;
+      usageLastTick = 0;
+    }
+  }
+
+  // Limit reached mid-meeting: leave Daily now; the next mic/screen press uses peer-to-peer.
+  function cutOverFromDaily() {
+    const hadMic = Boolean(localMicStream);
+    if (hadMic) stopVoiceMic();
+    if (dailyScreenOn && dailyRoom) dailyRoom.stopScreen();
+    if (dailyRoom) dailyRoom.leave();
+    if (appHooks && typeof appHooks.onDailyLimit === "function") appHooks.onDailyLimit(getDailyUsage(), hadMic);
+    syncLivePeers();
+    notifyVoiceUi();
+  }
+
+  function startUsageStream() {
+    if (!db) return;
+    if (unsubUsage) {
+      try {
+        unsubUsage();
+      } catch (_e) {}
+    }
+    usageStreamMonth = usageMonth();
+    unsubUsage = db
+      .collection("op_usage")
+      .where("month", "==", usageMonth())
+      .onSnapshot(
+        (snap) => {
+          snap.docs.forEach((d) => {
+            const v = Number(d.data().minutes);
+            if (Number.isFinite(v)) usageByDoc[d.id] = Math.max(v, d.metadata.hasPendingWrites ? usageByDoc[d.id] || 0 : 0);
+          });
+          usageLoaded = true;
+          notifyVoiceUi();
+        },
+        (err) => {
+          console.warn("[GDG_CLOUD] op_usage stream warning:", err && err.message ? err.message : err);
+          unsubUsage = null;
+          setTimeout(() => {
+            if (!unsubUsage && isReady) startUsageStream(); // e.g. rules still propagating: try again
+          }, 30000);
+        }
+      );
+    if (!usageTimer) usageTimer = setInterval(usageTick, USAGE_TICK_MS);
   }
 
   function getDaily() {
@@ -962,6 +1109,7 @@
         lastError: ds.lastError || "",
         turnConfigured: true,
         activeSpeakers,
+        dailyUsage: getDailyUsage(),
       };
     }
     const rs = liveRoom ? liveRoom.getState() : { connectedPeers: 0, needsAudioUnlock: false, peers: [] };
@@ -977,6 +1125,7 @@
       speakerMuted: Boolean(liveRoom && liveRoom.isOutputMuted()),
       turnConfigured: hasTurnConfigured(),
       activeSpeakers,
+      dailyUsage: getDailyUsage(),
     };
   }
 
@@ -1106,6 +1255,12 @@
       } catch (_e) {}
       unsubRtc = null;
     }
+    if (unsubUsage) {
+      try {
+        unsubUsage();
+      } catch (_e) {}
+      unsubUsage = null;
+    }
   }
 
   function startRealtimeStreams() {
@@ -1145,6 +1300,7 @@
     );
 
     collectOldRtcDocs();
+    startUsageStream();
     unsubRtc = db.collection("op_rtc").where("toTab", "in", [CLIENT_ID, "*"]).onSnapshot(
       (snap) => {
         snap.docChanges().forEach((ch) => {
@@ -1521,6 +1677,7 @@
       if (useDaily()) return dailyRoom ? dailyRoom.getStats() : Promise.resolve({ mode: "sfu", joined: false, people: [] });
       return liveRoom ? liveRoom.getStats() : Promise.resolve([]);
     },
+    getDailyUsage,
     isDailyUrl: (url) => DAILY_URL_RE.test(String(url || "").trim()),
     getAuthEmail: () => authEmail || "",
     isRootOwnerSession: () => Boolean(authEmail && ROOT_OWNER_EMAILS.includes(authEmail)),

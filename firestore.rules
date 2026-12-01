@@ -58,6 +58,11 @@ rules_version = '2';
 //   Accessible ONLY to `isAuthorizedMember()`.
 //   Document ID: signalId (string, length 1..140)
 //
+// Collection 4: /op_usage/{YYYY-MM}_{personId}
+//   Daily (SFU) participant-minutes counted by each member's tabs for the month,
+//   fields month, personId, uid, minutes (only grows), updatedAt. Every tab sums the
+//   month and stops using Daily before the 10,000 free minutes run out.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -309,6 +314,23 @@ service cloud.firestore {
              isValidEpochMs(data.updatedAt);
     }
 
+    function isValidOpUsage(data, usageId) {
+      return usageId is string &&
+             usageId.size() >= 9 &&
+             usageId.size() <= 80 &&
+             hasExactFields(['month', 'personId', 'uid', 'minutes', 'updatedAt']) &&
+             data.month is string &&
+             data.month.size() == 7 &&
+             data.personId is string &&
+             data.personId.size() >= 1 &&
+             data.personId.size() <= 40 &&
+             usageId == data.month + '_' + data.personId &&
+             data.uid is string &&
+             isOwner(data.uid) &&
+             isNumberInRange(data.minutes, 0, 1000000) &&
+             isValidEpochMs(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -362,6 +384,18 @@ service cloud.firestore {
                        isValidOpRtcSignal(request.resource.data, signalId) &&
                        fieldUnchanged('signalId');
       allow delete: if isAuthorizedMember();
+    }
+
+    // Monthly Daily participant-minute counters (free-allowance guard). Counters only grow.
+    match /op_usage/{usageId} {
+      allow read: if isAuthorizedMember();
+      allow create: if isAuthorizedMember() &&
+                       isValidOpUsage(request.resource.data, usageId);
+      allow update: if isAuthorizedMember() &&
+                       isValidOpUsage(request.resource.data, usageId) &&
+                       fieldUnchanged('month') &&
+                       request.resource.data.minutes >= resource.data.minutes;
+      allow delete: if isAuthorizedAdmin();
     }
 
     // Default deny for all unmatched paths

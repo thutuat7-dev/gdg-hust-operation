@@ -211,24 +211,70 @@
       }${vs.speakerMuted ? " · loa đang tắt" : ""}</p>
       ${rows.length ? `<ul class="px-netdiag-list">${rows.join("")}</ul>` : '<p class="px-netdiag-me">Chưa nối với ai. Khi có người bật mic hoặc chiếu, kết nối sẽ hiện ở đây.</p>'}
       <p class="px-netdiag-foot">Thanh xanh nhảy theo tiếng người kia: thanh nhảy mà không nghe gì thì kiểm tra loa/tai nghe của bạn.</p>
+      ${usageBlock(vs)}
       ${adminRoomForm()}`;
     bindAdminRoomForm();
+  }
+
+  const fmtNum = (n) => Number(n || 0).toLocaleString("vi-VN");
+
+  // Daily free-minute meter: what the club used this month and what happens at the limit.
+  function usageBlock(vs) {
+    const u = vs && vs.dailyUsage;
+    if (!u || !u.configured) return "";
+    const pct = Math.min(100, Math.round((u.minutes / u.free) * 100));
+    const tone = u.level === "ok" ? "ok" : u.level === "warn" ? "warn" : "bad";
+    const notes = {
+      ok: `Còn trong phần miễn phí. Đến ${fmtNum(u.stopAt)} phút web tự chuyển sang kết nối trực tiếp để không mất tiền.`,
+      warn: `Sắp hết phần miễn phí: đến ${fmtNum(u.stopAt)} phút web tự chuyển sang kết nối trực tiếp (miễn phí, kém mượt hơn).`,
+      stopped: "Đã dừng máy chủ Daily để không mất tiền. Tháng này họp bằng kết nối trực tiếp, sang tháng mới Daily tự bật lại.",
+      paid: "Admin đã cho dùng tiếp Daily tháng này: phần vượt sẽ bị Daily tính phí.",
+    };
+    const [yy, mm] = String(u.month).split("-");
+    return `
+      <div class="px-netdiag-usage is-${tone}">
+        <div class="px-netdiag-meta">Daily tháng ${esc(mm)}/${esc(yy)}: <b>${fmtNum(u.minutes)}</b> / ${fmtNum(u.free)} phút-người miễn phí${u.loaded ? "" : " (đang tải…)"}</div>
+        <div class="px-netdiag-bar"><span style="width:${pct}%"></span></div>
+        <div class="px-netdiag-verdict">${esc(notes[u.level] || "")}</div>
+      </div>`;
   }
 
   function adminRoomForm() {
     const me = ctxRef && ctxRef.me;
     if (!me || me.role !== "admin") return "";
-    const cur = (ctxRef.state.adminLinks && ctxRef.state.adminLinks.dailyRoomUrl) || "";
+    const links = ctxRef.state.adminLinks || {};
+    const cur = links.dailyRoomUrl || "";
+    const vs = voiceState();
+    const u = vs && vs.dailyUsage;
+    const showPaid = u && u.configured && (u.level === "stopped" || u.level === "paid");
     return `
       <form class="px-netdiag-admin js-daily-form">
         <label>Phòng họp Daily (chỉ admin thấy)
           <input type="url" name="room" placeholder="https://tenclb.daily.co/hop-clb" value="${esc(cur)}" />
         </label>
         <button type="submit" class="px-md-btn">Lưu</button>
-      </form>`;
+      </form>
+      ${
+        showPaid
+          ? `<label class="px-netdiag-check"><input type="checkbox" class="js-daily-paid" ${u.level === "paid" ? "checked" : ""} />
+              Cho dùng tiếp Daily tháng này (phần vượt sẽ bị tính phí)</label>`
+          : ""
+      }`;
   }
 
   function bindAdminRoomForm() {
+    const paid = diag && diag.el.querySelector(".js-daily-paid");
+    if (paid) {
+      paid.addEventListener("change", () => {
+        const u = voiceState().dailyUsage || {};
+        ctxRef.state.adminLinks = ctxRef.state.adminLinks || {};
+        ctxRef.state.adminLinks.dailyAllowPaidMonth = paid.checked ? u.month : "";
+        ctxRef.saveState(
+          paid.checked ? "Đã cho dùng tiếp Daily tháng này — phần vượt sẽ bị tính phí" : "Đã dừng Daily tháng này — không mất tiền"
+        );
+        refreshDiag();
+      });
+    }
     const form = diag && diag.el.querySelector(".js-daily-form");
     if (!form) return;
     form.addEventListener("submit", (e) => {
@@ -285,6 +331,7 @@
         <div class="px-netdiag-verdict">${esc(verdict)}</div>
       </div>
       ${people ? `<ul class="px-netdiag-list">${people}</ul>` : ""}
+      ${usageBlock(vs)}
       ${adminRoomForm()}`;
     bindAdminRoomForm();
   }
