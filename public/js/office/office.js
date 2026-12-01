@@ -1169,6 +1169,21 @@
       g.restore();
     }
 
+    const PRESENTER_SPOT = { gx: 3.46, gy: 1.66, z: 10 };
+
+    function getBoardShareInfo() {
+      if (runtime.exteriorMode) return null;
+      return window.GDG_OFFICE_MEETING && typeof window.GDG_OFFICE_MEETING.getBoardState === "function"
+        ? window.GDG_OFFICE_MEETING.getBoardState()
+        : null;
+    }
+
+    function isPresentingAtBoard(pid) {
+      if (!pid || runtime.exteriorMode) return false;
+      const share = getBoardShareInfo();
+      return Boolean(share && share.personId === pid && !inFx(pid));
+    }
+
     // Logo board doubles as the meeting screen: live frames when available, else a LIVE card.
     function drawLiveScreenBoard(share, tick) {
       drawRightWallQuad(3.96, 7.64, 54, 102, "#111827", "#CBD5E1", 0.9);
@@ -1188,10 +1203,10 @@
           g.fillStyle = "#F8FAFC";
           g.textAlign = "center";
           g.font = "800 8.6px 'Google Sans', sans-serif";
-          g.fillText(share.isMe ? "Bạn đang chiếu màn hình" : `${share.name} đang chiếu`, 0, -2);
+          g.fillText(share.isMe ? "Bạn đang trình bày" : `${share.name} đang trình bày`, 0, -2);
           g.fillStyle = "#FFE078";
           g.font = "700 7.4px 'Google Sans', sans-serif";
-          g.fillText("Bấm vào bảng để xem", 0, 10);
+          g.fillText("Bấm bảng để xem từ bàn", 0, 10);
         }
         const pulseOn = Math.floor((tick || 0) / 12) % 2 === 0;
         g.fillStyle = pulseOn ? "#FF5145" : "#D92117";
@@ -1408,8 +1423,20 @@
         return { type: "station", station: WALL_STATIONS.find((s) => s.id === "cat_game") };
       }
 
+      // 3A. Hit-test LIVE PRESENTER standing beside the logo screen board
+      const activeShare = getBoardShareInfo();
+      if (activeShare && activeShare.personId && !inFx(activeShare.personId)) {
+        const pFoot = isoProject(PRESENTER_SPOT.gx, PRESENTER_SPOT.gy, PRESENTER_SPOT.z);
+        if (Math.abs(sx - pFoot.x) <= 28 * zm && sy >= pFoot.y - 96 * zm && sy <= pFoot.y + 10 * zm) {
+          const pRec = deskRecords.find((r) => r.person.id === activeShare.personId);
+          if (pRec) {
+            return pRec.person.id === me.id ? { type: "logo_board" } : { type: "person", rec: pRec };
+          }
+        }
+      }
+
       // 3. Hit-test YOUR OWN roaming character if standing/sitting away from own desk!
-      if (!runtime.meAtOwnDesk) {
+      if (!runtime.meAtOwnDesk && !isPresentingAtBoard(me.id)) {
         const isSofaSit = runtime.mePose === "sit";
         const myFoot = isoProject(runtime.meGx, runtime.meGy, isSofaSit ? 14 : 0);
         const topSpan = (isSofaSit ? 78 : 102) * zm;
@@ -1434,7 +1461,11 @@
       // 4. Hit-test SEATED characters at desks (STRICTLY the person's sprite/hat/name pill -> Private Chat!)
       for (const rec of deskRecords) {
         const isSelf = rec.person.id === me.id;
-        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id));
+        const isOcc =
+          rec.isOnline &&
+          (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
+          !inFx(rec.person.id) &&
+          !isPresentingAtBoard(rec.person.id);
         if (!isOcc) continue;
         const seatPt = getSeatedCharacterScreenPoint(rec);
         if (Math.abs(sx - seatPt.x) <= 29 * zm && sy >= seatPt.y - 76 * zm && sy <= seatPt.y + 10 * zm) {
@@ -1560,6 +1591,30 @@
     let lastBottomDockSig = "";
     let lastAdminDockSig = "";
 
+    function getDeskSpeechAnchor(rec) {
+      if (!rec) return { gx: 5.8, gy: 7.0, z: 88 };
+      if (rec.isGen6Table) {
+        const isBack = rec.gen6Side === "back" || GEN6_BASE_SEATS.findIndex((s) => s.code === rec.code) >= 4;
+        return {
+          gx: rec.gx,
+          gy: isBack ? rec.gy - 0.10 : 12.22,
+          z: isBack ? 86 : 85,
+        };
+      }
+      if (rec.isFacingOut) {
+        return {
+          gx: rec.gx,
+          gy: rec.gy - 0.26,
+          z: (rec.zBase || 0) + 89,
+        };
+      }
+      return {
+        gx: rec.gx - 0.06,
+        gy: rec.gy + 0.46,
+        z: (rec.zBase || 0) + 88,
+      };
+    }
+
     function getMySpeechAnchor() {
       if (runtime.exteriorMode) {
         const isCafeSit = runtime.extMePose === "sit_cafe";
@@ -1570,12 +1625,21 @@
           isExterior: true,
         };
       }
+      if (isPresentingAtBoard(me.id)) {
+        return {
+          gx: PRESENTER_SPOT.gx,
+          gy: PRESENTER_SPOT.gy,
+          z: PRESENTER_SPOT.z + 98,
+          isExterior: false,
+        };
+      }
       const meRecNow = deskRecords.find((r) => r.person.id === me.id) || myRecord;
       if (runtime.meAtOwnDesk && meRecNow) {
+        const seatAnc = getDeskSpeechAnchor(meRecNow);
         return {
-          gx: meRecNow.gx,
-          gy: meRecNow.gy,
-          z: (meRecNow.zBase || 0) + 100,
+          gx: seatAnc.gx,
+          gy: seatAnc.gy,
+          z: seatAnc.z,
           isExterior: false,
         };
       }
@@ -3313,9 +3377,10 @@
         const peer = action.personId === me.id ? getMySpeechAnchor() :
           window.GDG_CLOUD?.getRemotePeer?.(action.personId);
         const onFloor = peer && peer.atOwnDesk === false && peer.gy < 16;
-        const gx = action.personId === me.id || onFloor ? peer.gx : actor.gx;
-        const gy = action.personId === me.id || onFloor ? peer.gy : actor.gy;
-        pushSpeechBubble(gx, gy, peer?.z || (actor.zBase || 0) + 100, shortNameOf(actor.person), action.text);
+        const seatAnc = getDeskSpeechAnchor(actor);
+        const gx = action.personId === me.id || onFloor ? peer.gx : seatAnc.gx;
+        const gy = action.personId === me.id || onFloor ? peer.gy : seatAnc.gy;
+        pushSpeechBubble(gx, gy, peer?.z || seatAnc.z, shortNameOf(actor.person), action.text);
       }
     }
 
@@ -3996,7 +4061,9 @@
 
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
-        if (runtime.activeOverlay) {
+        if (window.GDG_OFFICE_MEETING && window.GDG_OFFICE_MEETING.isViewerOpen && window.GDG_OFFICE_MEETING.isViewerOpen()) {
+          window.GDG_OFFICE_MEETING.closeViewer();
+        } else if (runtime.activeOverlay) {
           closeOverlay();
         } else if (runtime.dockTarget || runtime.assignOpenForCode) {
           clearDockTarget();
@@ -4048,9 +4115,10 @@
             const senderRec = deskRecords.find((r) => r.person.id === d.fromId);
             if (senderRec) {
               runtime.colleagueWaveCode = senderRec.code;
-              const bGx = d.isExterior && Number.isFinite(d.gx) ? d.gx : senderRec.gx;
-              const bGy = d.isExterior && Number.isFinite(d.gy) ? d.gy : senderRec.gy;
-              const bZ = d.isExterior ? 104 : (senderRec.zBase || 0) + 92;
+              const seatAnc = getDeskSpeechAnchor(senderRec);
+              const bGx = d.isExterior && Number.isFinite(d.gx) ? d.gx : seatAnc.gx;
+              const bGy = d.isExterior && Number.isFinite(d.gy) ? d.gy : seatAnc.gy;
+              const bZ = d.isExterior ? 104 : seatAnc.z;
               pushSpeechBubble(
                 bGx,
                 bGy,
@@ -4340,7 +4408,11 @@
       const pal = ZONE_PALETTES[zoneKey] || ZONE_PALETTES.Event;
       const isSelf = person?.id === me.id;
       const isOccupiedNow =
-        Boolean(person) && isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id)) && !inFx(person.id);
+        Boolean(person) &&
+        isOnline &&
+        (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(person.id)) &&
+        !inFx(person.id) &&
+        !isPresentingAtBoard(person.id);
       const isPodDesk = Number.isInteger(podIdx) && podIdx >= 0;
       const deskW = isPodDesk ? 1.44 : 1.38;
       const halfW = deskW / 2;
@@ -4439,7 +4511,11 @@
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
-        const isOcc = rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) && !inFx(rec.person.id);
+        const isOcc =
+          rec.isOnline &&
+          (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
+          !inFx(rec.person.id) &&
+          !isPresentingAtBoard(rec.person.id);
         drawSwivelChairSeatAndBase(s.gx, s.gy - 0.14, 0, "#3EBC5C", true);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
@@ -4486,7 +4562,11 @@
         const rec = seatMap[slot.code] || null;
         const isSelf = rec && rec.person.id === me.id;
         const isOcc = Boolean(
-          rec && rec.isOnline && (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) && !inFx(rec.person.id)
+          rec &&
+            rec.isOnline &&
+            (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
+            !inFx(rec.person.id) &&
+            !isPresentingAtBoard(rec.person.id)
         );
 
         // Open Silver Laptop with Dark Screen OR Closed Laptop + Notebook & Mug
@@ -4522,7 +4602,7 @@
 
     function renderRoamerCharacter(tick) {
       const meRecNow = deskRecords.find((d) => d.person.id === me.id) || myRecord;
-      if (!meRecNow.isOnline || runtime.meAtOwnDesk || inFx(me.id)) return;
+      if (!meRecNow.isOnline || runtime.meAtOwnDesk || inFx(me.id) || isPresentingAtBoard(me.id)) return;
 
       const pal = ZONE_PALETTES[meRecNow.zoneKey] || ZONE_PALETTES.Event;
       const frames = buildDepartmentFrames(meRecNow.zoneKey, imgBank);
@@ -5257,7 +5337,7 @@
       // Render Remote Online Colleagues who are walking, dancing, or sitting inside the Office!
       if (window.GDG_CLOUD && typeof window.GDG_CLOUD.getRemotePeer === "function") {
         deskRecords.forEach((rec) => {
-          if (rec.person.id === me.id || !rec.isOnline || inFx(rec.person.id)) return;
+          if (rec.person.id === me.id || !rec.isOnline || inFx(rec.person.id) || isPresentingAtBoard(rec.person.id)) return;
           const rem = window.GDG_CLOUD.getRemotePeer(rec.person.id);
           if (!rem || rem.atOwnDesk !== false || (Number.isFinite(rem.gy) && rem.gy >= 16)) return;
 
@@ -5313,6 +5393,46 @@
               drawOnlineHeadNameTag(footPt.x + swayX, footPt.y - 80 + hop, shortNameOf(rec.person), pal.accentHex, false, rec.person.id, tick);
             },
           });
+        });
+      }
+
+      // Live Screen-Share Presenter standing on the dais beside the logo board, pointing & gesturing!
+      const livePresenterShare = getBoardShareInfo();
+      if (
+        livePresenterShare &&
+        livePresenterShare.personId &&
+        !inFx(livePresenterShare.personId) &&
+        window.GDG_MEETING_STAGE &&
+        typeof window.GDG_MEETING_STAGE.drawPresenterFigure === "function"
+      ) {
+        const pid = livePresenterShare.personId;
+        const pRec = deskRecords.find((r) => r.person.id === pid) || null;
+        const pZone = pRec ? pRec.zoneKey : "Event";
+        const pPal = ZONE_PALETTES[pZone] || ZONE_PALETTES.Event;
+        const pLabel = pRec ? shortNameOf(pRec.person) : livePresenterShare.name || "Thành viên";
+        renderables.push({
+          depth: cameraDepth(PRESENTER_SPOT.gx, PRESENTER_SPOT.gy) + 0.25,
+          draw: () => {
+            const footPt = isoProject(PRESENTER_SPOT.gx, PRESENTER_SPOT.gy, PRESENTER_SPOT.z);
+            const boardAim = isoProject(4.35, 0.35, 76);
+            const frames = buildDepartmentFrames(pZone, imgBank);
+            window.GDG_MEETING_STAGE.drawPresenterFigure(g, {
+              x: footPt.x,
+              y: footPt.y,
+              scale: runtime.camZoom || 1.0,
+              side: -1,
+              frames,
+              accentHex: pPal.accentHex,
+              label: pLabel,
+              isMe: pid === me.id,
+              personId: pid,
+              speaking: isPersonSpeakingMic(pid),
+              timeSec: (ts || performance.now()) / 1000,
+              targetPoint: boardAim,
+              pointerLen: 20,
+              drawNameTag: (cx, topY) => drawOnlineHeadNameTag(cx, topY, pLabel, pPal.accentHex, pid === me.id, pid, tick),
+            });
+          },
         });
       }
 
@@ -5575,10 +5695,23 @@
           runtime.colleagueWaveCode = senderRec.code;
           const peerOutside = peer.atOwnDesk === false && Number.isFinite(peer.gy) && peer.gy >= 16;
           const isSofaSit = peer.atOwnDesk === false && peer.pose === "sit";
-          const bubbleGx = peer.atOwnDesk === false ? peer.gx : senderRec.gx;
-          const bubbleGy = peerOutside ? peer.gy - 16 : peer.atOwnDesk === false ? peer.gy : senderRec.gy;
-          const bubbleZ =
-            peer.atOwnDesk === false ? (isSofaSit ? 94 : 110) : (senderRec.zBase || 0) + 100;
+          const peerPresenting = !peerOutside && isPresentingAtBoard(peer.personId);
+          const seatAnc = getDeskSpeechAnchor(senderRec);
+          const bubbleGx = peerPresenting ? PRESENTER_SPOT.gx : peer.atOwnDesk === false ? peer.gx : seatAnc.gx;
+          const bubbleGy = peerPresenting
+            ? PRESENTER_SPOT.gy
+            : peerOutside
+              ? peer.gy - 16
+              : peer.atOwnDesk === false
+                ? peer.gy
+                : seatAnc.gy;
+          const bubbleZ = peerPresenting
+            ? PRESENTER_SPOT.z + 98
+            : peer.atOwnDesk === false
+              ? isSofaSit
+                ? 94
+                : 110
+              : seatAnc.z;
           pushSpeechBubble(
             bubbleGx,
             bubbleGy,
@@ -5601,6 +5734,67 @@
       renderBottomDock({ force: false });
     };
 
+    let savedCamBeforePov = null;
+    if (window.GDG_MEETING_STAGE && typeof window.GDG_MEETING_STAGE.setProvider === "function") {
+      window.GDG_MEETING_STAGE.setProvider(() => {
+        const meRecLive = deskRecords.find((r) => r.person.id === me.id) || myRecord;
+        const shareNow = getBoardShareInfo();
+        const lightsNow =
+          window.GDG_FEATURES && window.GDG_FEATURES.ensureOfficeLights
+            ? window.GDG_FEATURES.ensureOfficeLights(state)
+            : { inno: false, event: false, hr: false, pr: false };
+        return {
+          me,
+          myRecord: meRecLive,
+          deskRecords,
+          presenterId: shareNow ? shareNow.personId : "",
+          ZONE_PALETTES,
+          getFrames: (zk) => buildDepartmentFrames(zk, imgBank),
+          isSpeaking: (pid) => isPersonSpeakingMic(pid),
+          shortNameOf,
+          lights: lightsNow,
+          speechBubbles: runtime.speechBubbles,
+          getPersonPos(rec) {
+            if (!rec || !rec.person) return { gx: 5.8, gy: 8, outside: false };
+            const pid = rec.person.id;
+            if (pid === me.id) {
+              return {
+                gx: runtime.meAtOwnDesk ? rec.gx : runtime.meGx,
+                gy: runtime.meAtOwnDesk ? rec.gy : runtime.meGy,
+                outside: Boolean(runtime.exteriorMode),
+              };
+            }
+            const rem = window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer ? window.GDG_CLOUD.getRemotePeer(pid) : null;
+            if (!rem || rem.atOwnDesk !== false) return { gx: rec.gx, gy: rec.gy, outside: false };
+            if (Number.isFinite(rem.gy) && rem.gy >= 16) return { gx: rec.gx, gy: rec.gy, outside: true };
+            const anim = runtime.remoteAnim[pid];
+            return {
+              gx: anim ? anim.gx : Number.isFinite(rem.gx) ? rem.gx : rec.gx,
+              gy: anim ? anim.gy : Number.isFinite(rem.gy) ? rem.gy : rec.gy,
+              outside: false,
+            };
+          },
+          onPovOpen() {
+            savedCamBeforePov = {
+              camYaw: runtime.camYaw || 0,
+              camPitch: runtime.camPitch || 1.0,
+              camZoom: runtime.camZoom || 1.0,
+              camPanX: runtime.camPanX || 0,
+              camPanY: runtime.camPanY || 0,
+            };
+            animateCameraTo({ camZoom: Math.min(1.28, (runtime.camZoom || 1.0) + 0.18), camPanY: 28 });
+          },
+          onPovClose() {
+            if (savedCamBeforePov) {
+              const restore = savedCamBeforePov;
+              savedCamBeforePov = null;
+              animateCameraTo(restore);
+            }
+          },
+        };
+      });
+    }
+
     syncAdminDock();
     renderChatBacklogPanel();
     renderBottomDock({ force: true });
@@ -5615,6 +5809,12 @@
     window.addEventListener("focus", cancelDeskBlur);
 
     runtime.activeCleanup = () => {
+      if (window.GDG_OFFICE_MEETING && window.GDG_OFFICE_MEETING.closeViewer) {
+        window.GDG_OFFICE_MEETING.closeViewer();
+      }
+      if (window.GDG_MEETING_STAGE && window.GDG_MEETING_STAGE.setProvider) {
+        window.GDG_MEETING_STAGE.setProvider(null);
+      }
       runtime.goToDeskForWork = null;
       document.removeEventListener("visibilitychange", onOfficeVisibilityChange);
       window.removeEventListener("blur", onOfficeBlur);

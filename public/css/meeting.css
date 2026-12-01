@@ -304,3 +304,208 @@
   border-color: #1A73E8;
   box-shadow: 1.5px 1.5px 0 #1A73E8;
 }
+
+/* ---------- Desk-POV Live Meeting Stage (meeting-stage.js) ---------- */
+.px-stage-wrap.is-meeting-pov #px-office-canvas {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.px-stage-wrap.is-meeting-pov #px-cam-compass,
+.px-stage-wrap.is-meeting-pov #px-tour-start,
+.px-stage-wrap.is-meeting-pov #px-tour-card,
+.px-stage-wrap.is-meeting-pov #px-tour-marker,
+.px-stage-wrap.is-meeting-pov #px-hover-tag {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.px-meet-pov {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: 100%;
+  aspect-ratio: 1180 / 678;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #F6EFE0;
+  box-shadow: 0 10px 28px rgba(24, 25, 28, 0.16);
+  opacity: 0;
+  transform: scale(0.975);
+  transition: opacity 0.26s ease, transform 0.3s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+.px-meet-pov.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+.px-meet-pov:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: #181F30;
+}
+
+.px-meet-pov-bg,
+.px-meet-pov-fg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.px-meet-pov-bg {
+  z-index: 1;
+}
+.px-meet-pov-fg {
+  z-index: 3;
+}
+
+.px-meet-screen-frame {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  border: 2.4px solid #18191C;
+  border-radius: 10px;
+  background: #0B0F19;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28), 4px 4px 0 rgba(24, 25, 28, 0.22);
+  overflow: hidden;
+  transform-origin: center center;
+  will-change: left, top, width, height, transform;
+  transition:
+    width 0.26s ease,
+    height 0.26s ease,
+    left 0.14s ease-out,
+    top 0.14s ease-out,
+    transform 0.16s ease-out;
+  cursor: pointer;
+}
+.px-meet-screen-bezel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  background: #FFFDF8;
+  border-bottom: 2px solid #18191C;
+  min-height: 24px;
+  flex-shrink: 0;
+}
+.px-meet-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+}
+.px-meet-dots > i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #18191C;
+}
+.px-meet-screen-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-meet-screen-surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: #0B0F19;
+}
+.px-meet-screen-surface video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0B0F19;
+}
+.px-meet-screen-surface video[hidden] {
+  display: none;
+}
+
+.px-meet-pov-hud {
+  position: absolute;
+  top: 10px;
+  left: 28px;
+  right: 28px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.px-meet-pov-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 2px solid #18191C;
+  border-radius: 999px;
+  background: rgba(255, 253, 245, 0.94);
+  box-shadow: 2px 2px 0 #18191C;
+  font-size: 12px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-meet-pov-actions {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.px-meet-pov-actions .px-md-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255, 253, 245, 0.96);
+  border: 2px solid #18191C;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #18191C;
+  color: #18191C;
+  cursor: pointer;
+}
+.px-meet-pov-actions .px-md-btn.px-md-yellow {
+  background: #FFE078;
+}
+.px-meet-pov-actions .px-md-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #18191C;
+}
+
+@media (max-width: 720px) {
+  .px-meet-pov-hud {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+  }
+  .px-meet-pov-pill {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+  .px-meet-pov-actions .px-md-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  .px-meet-screen-bezel {
+    padding: 2px 6px;
+    min-height: 20px;
+  }
+  .px-meet-screen-title {
+    font-size: 10px;
+  }
+}

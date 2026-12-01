@@ -356,7 +356,7 @@
     bindAdminRoomForm();
   }
 
-  // ---------- Screen viewer (opens from the logo board) ----------
+  // ---------- Screen viewer (real Desk-POV meeting view inside the Office stage) ----------
   function closeViewer() {
     if (!viewer) return;
     const v = viewer;
@@ -366,8 +366,12 @@
     try {
       v.video.srcObject = null;
     } catch (_e) {}
-    if (v.dialog.open) v.dialog.close();
-    v.dialog.remove();
+    if (v.stageHandle) {
+      v.stageHandle.close();
+    } else if (v.dialog) {
+      if (v.dialog.open) v.dialog.close();
+      v.dialog.remove();
+    }
   }
 
   function attachViewerStream() {
@@ -380,10 +384,14 @@
       viewer.video.hidden = true;
       return;
     }
-    if (viewer.tab !== share.tab) {
-      if (viewer.tab) c.watchScreen(viewer.tab, false);
+    if (viewer.tab !== share.tab || viewer.personId !== share.personId) {
+      if (viewer.tab && viewer.tab !== share.tab) c.watchScreen(viewer.tab, false);
       viewer.tab = share.tab;
-      viewer.title.textContent = share.isMe ? "Màn hình bạn đang chiếu" : `Màn hình của ${share.name}`;
+      viewer.personId = share.personId || "";
+      viewer.title.textContent = share.isMe ? "Màn hình bạn đang trình bày" : `${share.name} đang trình bày`;
+      if (viewer.stageHandle && typeof viewer.stageHandle.setPresenter === "function") {
+        viewer.stageHandle.setPresenter(share.personId || "", share.isMe ? "Bạn" : share.name);
+      }
       if (!share.isMe) c.watchScreen(share.tab, true);
     }
     const stream = c.getScreenStream(share.tab);
@@ -407,6 +415,32 @@
       return;
     }
     closeViewer();
+
+    // Primary experience: real Desk-POV meeting room view right inside `#px-stage-wrap` (no dark backdrop!).
+    if (window.GDG_MEETING_STAGE && document.getElementById("px-stage-wrap")) {
+      const handle = window.GDG_MEETING_STAGE.open({
+        presenterId: share.personId || "",
+        presenterName: share.isMe ? "Bạn" : share.name,
+        onClose: () => closeViewer(),
+      });
+      if (handle) {
+        viewer = {
+          stageHandle: handle,
+          video: handle.video,
+          title: handle.title,
+          status: handle.status,
+          tab: "",
+          personId: "",
+        };
+        viewer.video.onloadeddata = () => attachViewerStream();
+        viewer.video.onresize = () => attachViewerStream();
+        viewer.poll = setInterval(() => viewer && attachViewerStream(), 500);
+        attachViewerStream();
+        return;
+      }
+    }
+
+    // Fallback dialog if Office stage is not mounted
     const dialog = document.createElement("dialog");
     dialog.className = "px-screen-viewer";
     dialog.setAttribute("aria-label", "Màn hình đang chiếu");
@@ -428,6 +462,7 @@
       title: dialog.querySelector(".px-screen-title"),
       status: dialog.querySelector(".px-screen-status"),
       tab: "",
+      personId: "",
     };
     viewer.video.onloadeddata = () => attachViewerStream();
     viewer.video.onresize = () => attachViewerStream();
@@ -520,7 +555,17 @@
     let video = null;
     if (share.isMe && localPreview && localPreview.readyState >= 2) video = localPreview;
     else if (viewer && viewer.tab === share.tab && !viewer.video.hidden && viewer.video.readyState >= 2) video = viewer.video;
-    return { name: share.isMe ? "Bạn" : share.name, isMe: share.isMe, video };
+    return {
+      personId: share.personId || "",
+      tab: share.tab || "",
+      name: share.isMe ? "Bạn" : share.name,
+      isMe: Boolean(share.isMe),
+      video,
+    };
+  }
+
+  function isViewerOpen() {
+    return Boolean(viewer);
   }
 
   function setContext(ctx) {
@@ -534,6 +579,7 @@
     bindDock,
     openBoard,
     closeViewer,
+    isViewerOpen,
     onVoiceUpdate,
     getBoardState,
   };

@@ -5,19 +5,41 @@
   <base href="../public/" />
   <title>Office interaction test (local only)</title>
   <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/sheets.css" />
   <link rel="stylesheet" href="css/office-pinboard.css" />
   <link rel="stylesheet" href="css/meeting.css" />
 </head>
 <body>
   <!-- Local harness: renders the real Office with fake people, no cloud, nothing is sent. -->
+  <div id="fx-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#FFFDF5;border-bottom:2px solid #18191C;font:700 12px 'Google Sans',sans-serif;">
+    <span>🧪 Test local (không cloud):</span>
+    <button type="button" id="btn-fake-screen">🖥 Giả lập thuyết trình</button>
+    <button type="button" id="btn-stop-screen">⏹ Dừng chiếu</button>
+    <button type="button" id="btn-fake-cam">📷 Cam giả cho diễn giả</button>
+    <button type="button" id="btn-fake-chat">💬 Đồng nghiệp chat</button>
+    <label>Ngồi bàn:
+      <select id="sel-seat">
+        <option value="NS-19">HR-01 (Trái · nhìn chéo phải)</option>
+        <option value="NS-13">E-04 (Phải · nhìn chéo trái)</option>
+        <option value="NS-23">PR-01 (Góc xa phải)</option>
+        <option value="T-01" selected>G6-01 (Bàn dài Gen 6 · hàng sau)</option>
+        <option value="NS-01">L-01 (Bục Trưởng ban · gần trái)</option>
+        <option value="CLB-01">CLB-01 (Bục chính diện)</option>
+      </select>
+    </label>
+  </div>
   <div id="mount"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
-    // Fake cloud: lets the test play other people's presence (walk, wave, dance, fight) locally.
+    // Fake cloud: lets the test play other people's presence (walk, wave, dance, fight, screen share) locally.
     window.GDG_CLOUD = {
       CLIENT_ID: "tab-me",
       peers: {},
       sent: [],
+      activeSpeakers: [],
+      screenShare: null,
+      screenStream: null,
+      screenTimer: null,
       getRemotePeer(id) {
         const p = this.peers[id];
         return p && Date.now() - p.lastSeen < 90000 ? p : null;
@@ -25,7 +47,112 @@
       getLiveOnlineIds() { return Object.keys(this.peers); },
       publishPresence(p) { this.sent.push(p); },
       markOffline() {},
-      getVoiceState() { return null; },
+      getScreenShare() { return this.screenShare; },
+      getScreenStream(tab) {
+        return this.screenShare && this.screenShare.tab === tab ? this.screenStream : null;
+      },
+      watchScreen() {},
+      setSpeaking(ids) {
+        this.activeSpeakers = Array.isArray(ids) ? ids.slice() : [];
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyVoiceUpdate) window.GDG_OFFICE.notifyVoiceUpdate();
+      },
+      getVoiceState() {
+        return {
+          backend: "daily",
+          micOn: false,
+          camOn: false,
+          camAvailable: true,
+          micLevel: 0,
+          screenOn: Boolean(this.screenShare && this.screenShare.isMe),
+          screen: this.screenShare,
+          connectedPeers: Object.keys(this.peers).length,
+          connectingPeers: 0,
+          needsAudioUnlock: false,
+          speakerMuted: false,
+          activeSpeakers: this.activeSpeakers,
+        };
+      },
+      async toggleVoiceMic() { return { ok: true, active: false }; },
+      async toggleCamera() { return { ok: true, active: false }; },
+      async startScreenShare(pid, name) {
+        this.fakeScreen(pid, "Slide của " + name, true);
+        return { ok: true, active: true };
+      },
+      stopScreenShare() { this.stopFakeScreen(); },
+      fakeScreen(personId, title, isMe) {
+        this.stopFakeScreen();
+        const c = document.createElement("canvas");
+        c.width = 960; c.height = 540;
+        const g = c.getContext("2d");
+        let f = 0;
+        const drawSlide = () => {
+          f++;
+          g.fillStyle = "#FFFDF7";
+          g.fillRect(0, 0, 960, 540);
+          // Top GDG ribbon
+          const cols = ["#4285F4", "#EA4335", "#FBBC04", "#34A853"];
+          cols.forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 240, 0, 240, 14); });
+          // Header
+          g.fillStyle = "#18191C";
+          g.font = "900 34px 'Google Sans', sans-serif";
+          g.fillText(title || "GDG on Campus HUST · Kế hoạch HK1", 48, 86);
+          g.fillStyle = "#475569";
+          g.font = "700 20px 'Google Sans', sans-serif";
+          g.fillText("Tổng quan tiến độ Event · HR · PR · Demo trực tiếp trong Office", 48, 124);
+          // Animated bar chart card
+          g.fillStyle = "#F8FAFC";
+          g.strokeStyle = "#18191C";
+          g.lineWidth = 3;
+          g.fillRect(48, 160, 500, 320);
+          g.strokeRect(48, 160, 500, 320);
+          const labels = ["Event", "HR", "PR", "Tech"];
+          labels.forEach((lb, i) => {
+            const h = 95 + Math.round(65 * Math.abs(Math.sin(f * 0.04 + i * 1.1)));
+            g.fillStyle = cols[i];
+            g.fillRect(92 + i * 110, 420 - h, 64, h);
+            g.strokeRect(92 + i * 110, 420 - h, 64, h);
+            g.fillStyle = "#18191C";
+            g.font = "800 18px 'Google Sans', sans-serif";
+            g.fillText(lb, 98 + i * 110, 452);
+          });
+          // Right bullet points
+          g.fillStyle = "#FFF8DB";
+          g.fillRect(584, 160, 328, 320);
+          g.strokeRect(584, 160, 328, 320);
+          g.fillStyle = "#18191C";
+          g.font = "900 22px 'Google Sans', sans-serif";
+          g.fillText("Checklist hôm nay", 610, 206);
+          g.font = "700 18px 'Google Sans', sans-serif";
+          ["✓ Chốt timeline Kiện toàn", "✓ Phân công trực booth", "✓ Review bài đăng PR", "→ Q&A cùng toàn ban"].forEach((line, idx) => {
+            g.fillText(line, 610, 256 + idx * 48);
+          });
+        };
+        drawSlide();
+        this.screenTimer = setInterval(drawSlide, 100);
+        this.screenStream = c.captureStream(15);
+        const found = (window.__fxState && window.__fxState.people || []).find((p) => p.id === personId);
+        const parts = String((found && found.name) || personId).trim().split(/\s+/);
+        const shortName = parts.length > 1 ? parts.slice(-2).join(" ") : (found && found.name) || personId;
+        this.screenShare = {
+          tab: "fake-tab-" + personId,
+          personId,
+          name: shortName,
+          isMe: Boolean(isMe),
+        };
+        this.setSpeaking([personId]);
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyVoiceUpdate) window.GDG_OFFICE.notifyVoiceUpdate();
+        return this.screenShare;
+      },
+      stopFakeScreen() {
+        if (this.screenTimer) { clearInterval(this.screenTimer); this.screenTimer = null; }
+        if (this.screenStream) {
+          this.screenStream.getTracks().forEach((t) => t.stop());
+          this.screenStream = null;
+        }
+        this.screenShare = null;
+        this.activeSpeakers = [];
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyVoiceUpdate) window.GDG_OFFICE.notifyVoiceUpdate();
+      },
       cams: {},
       getCamVideo(id) { return this.cams[id] || null; },
       // Fake webcam for person `id`: an animated canvas face fed into a <video>.
@@ -60,7 +187,17 @@
   <script>
     // Load the app scripts in order, never from the browser cache (the page tests the code on disk).
     window.__scriptsReady = (async () => {
-      for (const src of ["js/core/members.js", "js/core/data.js", "js/ui/illustrations.js", "js/core/hub-features.js", "vendor/three_gsap_runtime.js", "js/office/office-world.js", "js/office/office.js"]) {
+      for (const src of [
+        "js/core/members.js",
+        "js/core/data.js",
+        "js/ui/illustrations.js",
+        "js/core/hub-features.js",
+        "vendor/three_gsap_runtime.js",
+        "js/office/office-world.js",
+        "js/meeting/meeting-stage.js",
+        "js/meeting/office-meeting.js",
+        "js/office/office.js",
+      ]) {
         await new Promise((ok, fail) => {
           const el = document.createElement("script");
           el.src = src + "?t=" + Date.now();
@@ -73,6 +210,14 @@
   </script>
   <script>
     const people = [
+      { id: "CLB-01", name: "GDG-HUST", role: "admin", team: "Event", active: true, isClubAccount: true, email: "club@test.local" },
+      { id: "NS-01", name: "Nguyễn Thùy Dương", role: "admin", team: "Event", active: true, email: "l1@test.local" },
+      { id: "NS-02", name: "Lê Tâm Thư", role: "admin", team: "Event", active: true, email: "l2@test.local" },
+      { id: "NS-19", name: "Phạm Minh HR", role: "member", team: "HR", active: true, email: "hr1@test.local" },
+      { id: "NS-20", name: "Đỗ Lan HR", role: "member", team: "HR", active: true, email: "hr2@test.local" },
+      { id: "NS-10", name: "Hoàng An Event", role: "member", team: "Event", active: true, email: "ev1@test.local" },
+      { id: "NS-13", name: "Vũ Bảo Event", role: "member", team: "Event", active: true, email: "ev4@test.local" },
+      { id: "NS-23", name: "Ngô Chi PR", role: "member", team: "PR", active: true, email: "pr1@test.local" },
       { id: "T-01", name: "Nguyễn Test Admin", role: "admin", team: "Event", active: true, email: "a@test.local" },
       { id: "T-02", name: "Trần Thử Hai", role: "member", team: "HR", active: true, email: "b@test.local" },
       { id: "T-03", name: "Lê Thử Ba", role: "member", team: "PR", active: true, email: "c@test.local" },
@@ -81,27 +226,52 @@
       people, tasks: [], events: [], eventWorkbooks: {}, hrTracker: [], prPartners: [], meetings: [],
       notifications: [], clubRoster: [], adminLinks: {}, officeNotes: {}, settings: {},
     };
-    const now = Date.now();
-    const presence = {};
-    people.forEach((p) => (presence[p.id] = { personId: p.id, ts: now + 3600e3 }));
     try {
       const keys = Object.keys(localStorage);
       keys.filter((k) => /presence/i.test(k)).forEach((k) => localStorage.removeItem(k));
     } catch (_e) {}
     window.__fxState = state;
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    function boot() {
-      window.GDG_CLOUD.remote("T-02", { atOwnDesk: true });
-      window.GDG_CLOUD.remote("T-03", { atOwnDesk: true });
+    let currentMe = people.find((p) => p.id === "T-01");
+    function mountAs(person) {
+      currentMe = person;
+      try { sessionStorage.setItem("gdg_work_desk_v1:" + person.id, "1"); } catch (_e) {}
+      people.forEach((p) => {
+        if (p.id !== person.id) window.GDG_CLOUD.remote(p.id, { atOwnDesk: true });
+      });
       window.GDG_OFFICE.renderVirtualOfficeSection(
         {
-          state, me: people[0], esc,
+          state, me: person, esc,
           formatShortDateVN: (d) => d, formatDateVN: (d) => d, badgeClass: () => "",
           saveState: () => {}, pushUndo: () => {}, showToast: (m) => console.log("toast:", m), renderApp: () => {},
           openEnvelopeMail: () => {}, openTaskForPerson: () => {}, openTaskEdit: () => {}, nudgeTaskById: () => {},
         },
         document.getElementById("mount")
       );
+    }
+    function boot() {
+      mountAs(currentMe);
+      document.getElementById("btn-fake-screen").onclick = () => {
+        const presenter = currentMe.id === "NS-02" ? "T-02" : "NS-02";
+        window.GDG_CLOUD.fakeScreen(presenter, "GDG-HUST · Review Kế hoạch Kiện toàn");
+      };
+      document.getElementById("btn-stop-screen").onclick = () => window.GDG_CLOUD.stopFakeScreen();
+      document.getElementById("btn-fake-cam").onclick = () => {
+        const sh = window.GDG_CLOUD.getScreenShare();
+        window.GDG_CLOUD.fakeCam((sh && sh.personId) || "NS-02", 205);
+      };
+      document.getElementById("btn-fake-chat").onclick = () => {
+        const sender = currentMe.id === "NS-19" ? "NS-10" : "NS-19";
+        window.GDG_CLOUD.remote(sender, {
+          chatId: "c_" + Date.now(),
+          chatFromName: sender === "NS-19" ? "Minh HR" : "An Event",
+          chatText: "Slide đẹp quá, rõ chữ luôn nè!",
+        });
+      };
+      document.getElementById("sel-seat").onchange = (ev) => {
+        const next = people.find((p) => p.id === ev.target.value);
+        if (next) mountAs(next);
+      };
     }
     window.addEventListener("load", () => window.__scriptsReady.then(boot));
   </script>
