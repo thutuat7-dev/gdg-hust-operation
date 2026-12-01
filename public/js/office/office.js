@@ -705,6 +705,18 @@
       } catch (_e) {}
     }
     pushMyCloudPresence(me, {}, true);
+    // Admin "Đổi TK" preview: this tab only watches, it never moves or speaks as that member.
+    if (
+      window.GDG_CLOUD &&
+      typeof window.GDG_CLOUD.isViewingAsOther === "function" &&
+      window.GDG_CLOUD.isViewingAsOther() &&
+      runtime.viewAsNoticeFor !== me.id &&
+      ctx &&
+      typeof ctx.showToast === "function"
+    ) {
+      runtime.viewAsNoticeFor = me.id;
+      ctx.showToast(`Đang xem Office dưới tên ${shortNameOf(me)}: chỉ xem thử, mọi người không thấy bạn di chuyển hay chat dưới tên này.`);
+    }
 
     const helloName = shortNameOf(me);
     const launchSlotAlreadyEmpty = !justTriggeredLaunch;
@@ -1199,7 +1211,48 @@
       return Boolean(vs && Array.isArray(vs.activeSpeakers) && vs.activeSpeakers.includes(personId));
     }
 
+    // Webcam on: paint the live video inside the character's white face. Every character sprite is
+    // drawn with its top at `topHatY` and its face centred ~28.5px below that (seated or standing).
+    function drawCamFace(personId, cx, topHatY) {
+      const cloud = window.GDG_CLOUD;
+      const video = cloud && typeof cloud.getCamVideo === "function" ? cloud.getCamVideo(personId) : null;
+      if (!video || !video.videoWidth) return;
+      const r = 8.5;
+      const fx = Math.round(cx);
+      const fy = Math.round(topHatY + 28.5);
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const side = Math.min(vw, vh);
+      const sx = (vw - side) / 2;
+      const sy = Math.max(0, (vh - side) / 2 - side * 0.06); // a touch higher: faces sit above centre
+      const mirror = personId === me.id;
+      g.save();
+      g.beginPath();
+      g.arc(fx, fy, r, 0, Math.PI * 2);
+      g.closePath();
+      g.fillStyle = "#FFFFFF";
+      g.fill();
+      g.clip();
+      g.imageSmoothingEnabled = true;
+      if (mirror) {
+        g.translate(fx * 2, 0);
+        g.scale(-1, 1);
+      }
+      try {
+        g.drawImage(video, sx, sy, side, side, fx - r, fy - r, r * 2, r * 2);
+      } catch (_e) {}
+      g.restore();
+      g.save();
+      g.beginPath();
+      g.arc(fx, fy, r, 0, Math.PI * 2);
+      g.lineWidth = 1.6;
+      g.strokeStyle = "#18191C";
+      g.stroke();
+      g.restore();
+    }
+
     function drawOnlineHeadNameTag(cx, topHatY, labelText, accentHex, isMe, personId, tick) {
+      drawCamFace(personId, cx, topHatY);
       g.save();
       g.font = "800 9.5px 'Google Sans', sans-serif";
       const speaking = isPersonSpeakingMic(personId);

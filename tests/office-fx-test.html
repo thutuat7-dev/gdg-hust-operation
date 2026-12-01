@@ -12,13 +12,65 @@
   <!-- Local harness: renders the real Office with fake people, no cloud, nothing is sent. -->
   <div id="mount"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="js/core/members.js"></script>
-  <script src="js/core/data.js"></script>
-  <script src="js/ui/illustrations.js"></script>
-  <script src="js/core/hub-features.js"></script>
-  <script src="vendor/three_gsap_runtime.js"></script>
-  <script src="js/office/office-world.js"></script>
-  <script src="js/office/office.js"></script>
+  <script>
+    // Fake cloud: lets the test play other people's presence (walk, wave, dance, fight) locally.
+    window.GDG_CLOUD = {
+      CLIENT_ID: "tab-me",
+      peers: {},
+      sent: [],
+      getRemotePeer(id) {
+        const p = this.peers[id];
+        return p && Date.now() - p.lastSeen < 90000 ? p : null;
+      },
+      getLiveOnlineIds() { return Object.keys(this.peers); },
+      publishPresence(p) { this.sent.push(p); },
+      markOffline() {},
+      getVoiceState() { return null; },
+      cams: {},
+      getCamVideo(id) { return this.cams[id] || null; },
+      // Fake webcam for person `id`: an animated canvas face fed into a <video>.
+      fakeCam(id, hue) {
+        const c = document.createElement("canvas");
+        c.width = 240; c.height = 240;
+        const g = c.getContext("2d");
+        let t = 0;
+        setInterval(() => {
+          t++;
+          g.fillStyle = `hsl(${hue},60%,70%)`; g.fillRect(0, 0, 240, 240);
+          g.fillStyle = "#F5C9A8"; g.beginPath(); g.arc(120, 110, 70, 0, 7); g.fill();
+          g.fillStyle = "#222"; g.beginPath(); g.arc(95, 100, 9, 0, 7); g.arc(145, 100, 9, 0, 7); g.fill();
+          g.strokeStyle = "#922"; g.lineWidth = 6; g.beginPath(); g.arc(120, 130, 24 + 6 * Math.sin(t / 3), 0.2, Math.PI - 0.2); g.stroke();
+        }, 66);
+        const v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.srcObject = c.captureStream(15); v.play();
+        this.cams[id] = v;
+        return v;
+      },
+      // Simulate a remote presence snapshot for person `id` (merges fields, like Firestore).
+      remote(id, fields) {
+        const prev = this.peers[id] || { personId: id, tabId: "tab-" + id, online: true, atOwnDesk: true, gx: 5, gy: 5, pose: "stand", chatId: "", chatText: "", chatFromName: "", chatToId: "" };
+        const next = Object.assign({}, prev, fields, { lastSeen: Date.now() });
+        const fresh = next.chatId && next.chatId !== prev.chatId && next.chatText ? [next] : [];
+        this.peers[id] = next;
+        if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) window.GDG_OFFICE.notifyCloudLiveUpdate(fresh);
+        return next;
+      },
+    };
+  </script>
+  <script>
+    // Load the app scripts in order, never from the browser cache (the page tests the code on disk).
+    window.__scriptsReady = (async () => {
+      for (const src of ["js/core/members.js", "js/core/data.js", "js/ui/illustrations.js", "js/core/hub-features.js", "vendor/three_gsap_runtime.js", "js/office/office-world.js", "js/office/office.js"]) {
+        await new Promise((ok, fail) => {
+          const el = document.createElement("script");
+          el.src = src + "?t=" + Date.now();
+          el.onload = ok;
+          el.onerror = fail;
+          document.head.appendChild(el);
+        });
+      }
+    })();
+  </script>
   <script>
     const people = [
       { id: "T-01", name: "Nguyễn Test Admin", role: "admin", team: "Event", active: true, email: "a@test.local" },
@@ -39,6 +91,8 @@
     window.__fxState = state;
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     function boot() {
+      window.GDG_CLOUD.remote("T-02", { atOwnDesk: true });
+      window.GDG_CLOUD.remote("T-03", { atOwnDesk: true });
       window.GDG_OFFICE.renderVirtualOfficeSection(
         {
           state, me: people[0], esc,
@@ -49,7 +103,7 @@
         document.getElementById("mount")
       );
     }
-    window.addEventListener("load", boot);
+    window.addEventListener("load", () => window.__scriptsReady.then(boot));
   </script>
 </body>
 </html>

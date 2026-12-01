@@ -42,7 +42,7 @@ rules_version = '2';
 //
 // Collection 2: /op_presence/{personId}
 //   Real-time online presence, 3D pixel-office coordinates, sofa/dance
-//   emotes, live mic indicator, and public/private speech-bubble signals.
+//   emotes, live mic + camera indicators, and public/private speech-bubble signals.
 //   Accessible ONLY to `isAuthorizedMember()`.
 //   Provider-switch / multi-device note: Updates do NOT lock personId to a
 //   stale `resource.data.uid` (so switching from password login to Google
@@ -242,6 +242,7 @@ service cloud.firestore {
                'chatFromName',
                'chatToId',
                'micOn',
+               'camOn',
                'lastSeen'
              ]) &&
              data.personId is string &&
@@ -265,6 +266,7 @@ service cloud.firestore {
              data.chatFromName.size() <= 60 &&
              (!('chatToId' in data) || (data.chatToId is string && data.chatToId.size() <= 40)) &&
              (!('micOn' in data) || (data.micOn is bool)) &&
+             (!('camOn' in data) || (data.camOn is bool)) &&
              isValidEpochMs(data.lastSeen);
     }
 

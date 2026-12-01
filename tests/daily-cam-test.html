@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Daily camera test (two tabs)</title>
+</head>
+<body>
+  <!--
+    Open twice: ?who=A&room=<daily room url> sends a fake camera, ?who=B&room=... receives it.
+    Uses the real Daily engine (public/js/meeting/daily-room.js); costs a few participant-minutes.
+  -->
+  <pre id="log">loading…</pre>
+  <script src="../public/vendor/daily-js-0.95.0.js"></script>
+  <script src="../public/js/meeting/daily-room.js"></script>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const who = q.get("who") || "A";
+    const room = q.get("room") || "";
+    const out = document.getElementById("log");
+    const log = (m) => (out.textContent += "\n" + m);
+    out.textContent = "who=" + who;
+    const engine = window.GDG_DAILY_ROOM.create({
+      getRoomUrl: () => room,
+      getIdentity: () => ({ personId: "TEST-" + who, name: "Test " + who }),
+      onChange: () => {},
+      onFatal: (m) => log("FATAL " + m),
+    });
+    window.__engine = engine;
+    async function run() {
+      if (who === "A") {
+        const c = document.createElement("canvas");
+        c.width = 240; c.height = 240;
+        const g = c.getContext("2d");
+        let t = 0;
+        setInterval(() => { t++; g.fillStyle = `hsl(${(t * 5) % 360},70%,60%)`; g.fillRect(0, 0, 240, 240); }, 66);
+        const track = c.captureStream(15).getVideoTracks()[0];
+        const res = await engine.setCam(track);
+        log("setCam " + JSON.stringify(res) + " state=" + JSON.stringify(engine.getState()));
+      } else {
+        await engine.join();
+        log("joined " + engine.isJoined());
+        for (let i = 0; i < 30; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          const v = engine.getCamVideo("TEST-A");
+          if (v) { log("RECEIVED video " + v.videoWidth + "x" + v.videoHeight); window.__ok = true; break; }
+        }
+        if (!window.__ok) log("NO VIDEO after 30s");
+      }
+    }
+    run();
+  </script>
+</body>
+</html>
