@@ -1,7 +1,7 @@
 // ============================================================================
 // GDG-HUST · Office Meeting UI — mic + screen-share controls for the Office dock
 // and the screen viewer that opens from the GDG logo board on the wall.
-// Media and connections live in GDG_CLOUD (src/core/firebase-sync.js + live-room.js).
+// Media and connections live in GDG_CLOUD (js/core/firebase-sync.js + js/meeting/live-room.js).
 // ============================================================================
 (function () {
   "use strict";

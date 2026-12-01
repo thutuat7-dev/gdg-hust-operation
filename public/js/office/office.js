@@ -1652,7 +1652,7 @@
 
     // Local-only preview (nothing is sent): GDG_OFFICE.previewFx("fight", "NS-01", "CLB-01")
     runtime.previewFx = (kind, fromId, toId) => startFx(kind, fromId || me.id, toId);
-    if (/\/integrations\/tests\//.test(location.pathname)) {
+    if (/\/tests\/office-fx-test/.test(location.pathname)) {
       window.__officeFxDebug = { runtime, fxStage, personAnchor, drawFxPair, isoProject }; // local test harness only
     }
 

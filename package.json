@@ -4,6 +4,10 @@
   "private": true,
   "description": "GDG on Campus HUST · Operation Hub",
   "scripts": {
+    "serve": "python3 -m http.server 4173 --bind 127.0.0.1 --directory public",
+    "serve:repo": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "deploy": "npx -y firebase-tools@latest deploy --only hosting:gdg-hust --project gdg-hust-operation",
+    "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules --project gdg-hust-operation",
     "fb": "npx -y firebase-tools@latest"
   }
 }

@@ -1,0 +1,299 @@
+/* ==========================================================================
+   GDG-HUST · Office meeting (js/meeting/office-meeting.js)
+   Shared mic dock, screen viewer, away pill, 📶 connection panel, Daily minute meter.
+   Loaded after office-pinboard.css.
+   ========================================================================== */
+
+/* ---------- Office meeting: shared mic + screen share (office-meeting.js) ---------- */
+.px-md-meet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.px-md-mic,
+.px-md-screen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.px-md-mic-meter {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  border: 1.4px solid currentColor;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.px-md-mic-meter > span {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 18%;
+  background: currentColor;
+  transition: height 0.1s linear;
+}
+.px-md-mic:not(.is-live) .px-md-mic-meter > span {
+  height: 0 !important;
+}
+.px-md-screen {
+  background: #EEF2FF;
+  color: #312E81;
+}
+.px-md-screen:hover {
+  background: #E0E7FF;
+}
+.px-md-screen.is-live {
+  background: #4285F4;
+  color: #FFFFFF;
+}
+.px-md-meet-status {
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.px-screen-viewer {
+  width: min(1280px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 2px solid #18191C;
+  border-radius: 12px;
+  background: #0B0F19;
+  box-shadow: 4px 4px 0 #18191C;
+  overflow: hidden;
+}
+.px-screen-viewer::backdrop {
+  background: rgba(15, 23, 42, 0.72);
+}
+.px-screen-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #FFFDF5;
+  border-bottom: 2px solid #18191C;
+}
+.px-screen-title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-screen-live {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #EA4335;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.px-screen-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  height: min(74dvh, 760px);
+  background: #0B0F19;
+}
+.px-screen-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0B0F19;
+}
+.px-screen-stage video[hidden] {
+  display: none;
+}
+.px-screen-status {
+  position: absolute;
+  margin: 0;
+  color: #E2E8F0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.px-screen-status:empty {
+  display: none;
+}
+.px-meet-away-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 2px solid #18191C;
+  border-radius: 10px;
+  background: #FFFDF5;
+  box-shadow: 2px 2px 0 #18191C;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-meet-away-pill[hidden] {
+  display: none;
+}
+.px-meet-away-pill button {
+  padding: 4px 8px;
+  border: 1.5px solid #18191C;
+  border-radius: 6px;
+  background: #FFFFFF;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.px-netdiag {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 70;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 60dvh;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 2px solid #18191C;
+  border-radius: 12px;
+  background: #FFFDF5;
+  box-shadow: 3px 3px 0 #18191C;
+  font-size: 12.5px;
+  color: #18191C;
+}
+.px-netdiag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.px-netdiag-head button {
+  border: 0;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+.px-netdiag-me,
+.px-netdiag-foot {
+  margin: 4px 0;
+  color: #334155;
+}
+.px-netdiag-foot {
+  font-size: 11px;
+}
+.px-netdiag-list {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.px-netdiag-row {
+  padding: 7px 9px;
+  border: 1.5px solid #CBD5E1;
+  border-left: 5px solid #34A853;
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+.px-netdiag-row.is-warn {
+  border-left-color: #FBBC04;
+}
+.px-netdiag-row.is-bad {
+  border-left-color: #EA4335;
+}
+.px-netdiag-meta {
+  color: #475569;
+  font-size: 11.5px;
+}
+.px-netdiag-mic {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #EA4335;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 900;
+}
+.px-netdiag-level {
+  height: 5px;
+  margin: 5px 0 3px;
+  border-radius: 3px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+.px-netdiag-level > span {
+  display: block;
+  height: 100%;
+  background: #34A853;
+  transition: width 0.3s linear;
+}
+.px-netdiag-verdict {
+  font-weight: 700;
+}
+.px-netdiag-admin {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #CBD5E1;
+}
+.px-netdiag-admin label {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.px-netdiag-admin input {
+  padding: 5px 7px;
+  border: 1.5px solid #18191C;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 500;
+}
+
+/* Daily free-minute meter in the 📶 panel */
+.px-netdiag-usage {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border: 1.5px solid #CBD5E1;
+  border-left: 5px solid #34A853;
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+.px-netdiag-usage.is-warn {
+  border-left-color: #FBBC04;
+}
+.px-netdiag-usage.is-bad {
+  border-left-color: #EA4335;
+}
+.px-netdiag-bar {
+  height: 6px;
+  margin: 5px 0 4px;
+  border-radius: 3px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+.px-netdiag-bar > span {
+  display: block;
+  height: 100%;
+  background: #34A853;
+}
+.px-netdiag-usage.is-warn .px-netdiag-bar > span {
+  background: #FBBC04;
+}
+.px-netdiag-usage.is-bad .px-netdiag-bar > span {
+  background: #EA4335;
+}
+.px-netdiag-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+

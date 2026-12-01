@@ -19,10 +19,11 @@
     rel="stylesheet"
   />
   <!-- Modular Feature Stylesheets -->
-  <link rel="stylesheet" href="styles/base.css?v=44" />
-  <link rel="stylesheet" href="styles/sheets.css?v=86" />
-  <link rel="stylesheet" href="styles/office-pinboard.css?v=81" />
-  <link rel="stylesheet" href="styles/workflow-night.css?v=44" />
+  <link rel="stylesheet" href="css/base.css?v=44" />
+  <link rel="stylesheet" href="css/sheets.css?v=86" />
+  <link rel="stylesheet" href="css/office-pinboard.css?v=82" />
+  <link rel="stylesheet" href="css/meeting.css?v=1" />
+  <link rel="stylesheet" href="css/workflow-night.css?v=44" />
 </head>
 <body>
   <div class="top-ribbon" aria-hidden="true">
@@ -141,30 +142,30 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- Core Data & Runtime Libraries -->
-  <script src="src/core/members.js"></script>
-  <script src="src/core/data.js"></script>
-  <script src="src/ui/illustrations.js"></script>
-  <script src="src/core/hub-features.js?v=59"></script>
+  <script src="js/core/members.js"></script>
+  <script src="js/core/data.js"></script>
+  <script src="js/ui/illustrations.js"></script>
+  <script src="js/core/hub-features.js?v=59"></script>
 
   <!-- Feature Modules -->
-  <script src="src/features/sheets-shared.js?v=87"></script>
-  <script src="src/core/event-plan.js?v=72"></script>
-  <script src="src/features/sheets-events.js?v=86"></script>
-  <script src="src/features/sheets-hr-pr-vault.js?v=71"></script>
+  <script src="js/sheets/sheets-shared.js?v=87"></script>
+  <script src="js/core/event-plan.js?v=72"></script>
+  <script src="js/sheets/sheets-events.js?v=86"></script>
+  <script src="js/sheets/sheets-hr-pr-vault.js?v=71"></script>
 
   <!-- Cloud Sync & Interactive Virtual Office -->
   <script src="vendor/three_gsap_runtime.js"></script>
   <script src="vendor/firebase_runtime.js"></script>
   <script src="vendor/daily-js-0.95.0.js"></script>
-  <script src="src/core/daily-room.js?v=3"></script>
-  <script src="src/core/live-room.js?v=3"></script>
-  <script src="src/core/firebase-sync.js?v=94"></script>
-  <script src="src/features/office-world.js?v=52"></script>
-  <script src="src/features/office-meeting.js?v=7"></script>
-  <script src="src/features/office.js?v=81"></script>
+  <script src="js/meeting/daily-room.js?v=3"></script>
+  <script src="js/meeting/live-room.js?v=3"></script>
+  <script src="js/core/firebase-sync.js?v=94"></script>
+  <script src="js/office/office-world.js?v=52"></script>
+  <script src="js/meeting/office-meeting.js?v=7"></script>
+  <script src="js/office/office.js?v=81"></script>
 
   <!-- Main Application Router & Controller -->
-  <script src="src/features/fund-admin.js?v=56"></script>
-  <script src="src/app.js?v=93"></script>
+  <script src="js/admin/fund-admin.js?v=56"></script>
+  <script src="js/app.js?v=93"></script>
 </body>
 </html>

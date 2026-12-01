@@ -17,24 +17,16 @@
     }
   },
   "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json",
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json",
     "database": "(default)",
     "location": "asia-southeast1"
   },
   "hosting": [
     {
       "site": "gdghust-ope",
-      "public": ".",
+      "public": "public",
       "ignore": [
-        "firebase.json",
-        "firestore.rules",
-        "firestore.indexes.json",
-        "package.json",
-        "README.md",
-        "integrations/**",
-        ".git/**",
-        ".firebase/**",
         "**/.*",
         "**/node_modules/**"
       ],
@@ -59,16 +51,8 @@
     },
     {
       "site": "gdg-hust",
-      "public": ".",
+      "public": "public",
       "ignore": [
-        "firebase.json",
-        "firestore.rules",
-        "firestore.indexes.json",
-        "package.json",
-        "README.md",
-        "integrations/**",
-        ".git/**",
-        ".firebase/**",
         "**/.*",
         "**/node_modules/**"
       ],
@@ -93,16 +77,8 @@
     },
     {
       "site": "gdg-hust-operation",
-      "public": ".",
+      "public": "public",
       "ignore": [
-        "firebase.json",
-        "firestore.rules",
-        "firestore.indexes.json",
-        "package.json",
-        "README.md",
-        "integrations/**",
-        ".git/**",
-        ".firebase/**",
         "**/.*",
         "**/node_modules/**"
       ],

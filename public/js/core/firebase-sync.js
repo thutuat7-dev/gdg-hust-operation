@@ -465,7 +465,7 @@
   }
 
   // ==========================================================================
-  // OFFICE LIVE ROOM — shared mic + screen sharing over WebRTC (src/core/live-room.js)
+  // OFFICE LIVE ROOM — shared mic + screen sharing over WebRTC (js/meeting/live-room.js)
   // Firestore `/op_rtc` carries signaling state (no rule change needed):
   //   sig_{from}_{to}  kind offer|answer · candidatesJson = {s: session, c: [ICE]}
   //   ctl_{from}_{to}  kind request      · candidatesJson = {w: watch screen, r: restartAt}
