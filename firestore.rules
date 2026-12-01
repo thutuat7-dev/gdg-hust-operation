@@ -51,8 +51,10 @@ rules_version = '2';
 //   Document ID: personId (string, length 1..40)
 //
 // Collection 3: /op_rtc/{signalId}
-//   Ephemeral WebRTC voice signaling & speaker beacon documents between
-//   authorized club tabs (`kind` in ['offer', 'answer', 'hangup', 'beacon', 'request']).
+//   Ephemeral Office meeting (mic + screen share) signaling between authorized tabs
+//   (`kind` in ['offer', 'answer', 'hangup', 'beacon', 'request']). Clients write
+//   `sig_{from}_{to}` (offer/answer), `ctl_{from}_{to}` (request: watch/restart) and
+//   `scr_{from}` (beacon, toTab "*": screen share live). Docs older than 2h are swept.
 //   Accessible ONLY to `isAuthorizedMember()`.
 //   Document ID: signalId (string, length 1..140)
 //

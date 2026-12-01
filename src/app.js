@@ -582,39 +582,12 @@
         mutated = true;
       }
 
-      // Send in-app Envelope notification ("Hộp thư Web") to newly assigned members & queue into today's Email Digest!
       if (notifyAdminUser) {
-        const targetTask = byRef.get(spec.sourceRef);
-        const newlyAdded = spec.assignees.filter((pid) => !prevIds.includes(pid) && pid !== notifyAdminUser.id);
-        if (newlyAdded.length > 0 && targetTask) {
-          if (window.GDG_FEATURES && window.GDG_FEATURES.markTaskAssignedToday) {
-            window.GDG_FEATURES.markTaskAssignedToday(targetTask, newlyAdded, notifyAdminUser.id);
-          }
-          const nowIso = new Date().toISOString();
-          const dueStr = spec.due ? formatDateVN(spec.due) : "Theo lịch sự kiện";
-          newlyAdded.forEach((pid) => {
-            const rec = st.people.find((p) => p && p.id === pid);
-            if (!rec) return;
-            st.notifications.unshift({
-              id: `nt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              recipientId: rec.id,
-              recipientEmail: rec.email || "",
-              recipientName: rec.name,
-              recipientTeam: "",
-              senderId: notifyAdminUser.id,
-              senderName: notifyAdminUser.name,
-              senderTitle: notifyAdminUser.title || "Admin Operation",
-              taskId: targetTask.id,
-              taskTitle: targetTask.title,
-              message: `${getShortName(notifyAdminUser.name)} vừa phân công bạn ở mục [${spec.sourceLabel} · ${spec.evName}]: "${spec.title}" · Hạn ${dueStr}`,
-              createdAt: nowIso,
-              read: false,
-              emailSentVia: "Hộp thư Web",
-            });
-          });
-          mutated = true;
-        }
+        const newlyAdded = spec.assignees.filter((pid) => !prevIds.includes(pid));
+        publishTaskAssignment(st, notifyAdminUser, byRef.get(spec.sourceRef), newlyAdded);
+        if (newlyAdded.length) mutated = true;
       }
+
     };
 
     st.events.forEach((ev) => {
@@ -649,7 +622,7 @@
             ? row.status
             : "Chưa bắt đầu",
           due: row.date || row.due || ev.date || "",
-          docUrl: row.docUrl || "",
+          docUrl: window.GDG_EVENT_PLAN.isPreviousSeasonLink(row.docUrl) ? "" : row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
           detail:
@@ -691,7 +664,7 @@
           priority: "Trung bình",
           status: mappedStatus,
           due: row.due || ev.date || "",
-          docUrl: row.docUrl || "",
+          docUrl: window.GDG_EVENT_PLAN.isPreviousSeasonLink(row.docUrl) ? "" : row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
           detail: bgParts.join(" · "),
@@ -727,50 +700,54 @@
           priority: row.level === "Cao" ? "Cao" : "Trung bình",
           status: mappedStatus,
           due: row.due || ev.date || "",
-          docUrl: row.docUrl || "",
+          docUrl: window.GDG_EVENT_PLAN.isPreviousSeasonLink(row.docUrl) ? "" : row.docUrl || "",
           outputUrl: row.outputUrl || "",
           assignees,
           detail: rkParts.join(" · "),
         });
       });
 
-      // (d) Checklist chuẩn bị
-      (wb.checklist || []).forEach((row, idx) => {
-        if (!row) return;
-        if (!row.id) row.id = `${ev.id}-ck-${idx}`;
-        const assignees = resolveWorkbookOwnerIds(st, row.owner);
-        const cleanTitle = String(row.title || "").trim();
-        if (assignees.length === 0 || !cleanTitle) return;
-        const mappedStatus = row.done
-          ? "Hoàn thành"
-          : ["Chưa bắt đầu", "Đang làm", "Bị chặn"].includes(row.taskStatus)
-          ? row.taskStatus
-          : "Chưa bắt đầu";
-        const ckParts = [];
-        if (row.phase) ckParts.push(`Giai đoạn: ${row.phase}`);
-        if (row.spec) ckParts.push(`Quy cách/SL: ${row.spec}`);
-        if (row.note) ckParts.push(row.note);
-        upsertProjectedTask({
-          sourceRef: `${ev.id}:checklist:${row.id}`,
-          sourceTab: "checklist",
-          sourceLabel: "Checklist",
-          evName: ev.name,
-          eventId: ev.id,
-          title: cleanTitle,
-          team: inferWorkbookRowTeam(st, row.team, assignees),
-          priority: ["Cao", "Trung bình", "Thấp"].includes(row.priority) ? row.priority : "Trung bình",
-          status: mappedStatus,
-          due: row.due || ev.date || "",
-          docUrl: row.docUrl || "",
-          outputUrl: row.outputUrl || "",
-          assignees,
-          detail: ckParts.join(" · "),
+      for (const section of ["checklist", "onsite"]) {
+        (wb[section] || []).forEach((row, idx) => {
+          if (!row) return;
+          if (!row.id) row.id = `${ev.id}-${section}-${idx}`;
+          const assignees = resolveWorkbookOwnerIds(st, row.owner);
+          const cleanTitle = String(row.title || "").trim();
+          if (assignees.length === 0 || !cleanTitle) return;
+          const mappedStatus = row.done
+            ? "Hoàn thành"
+            : ["Chưa bắt đầu", "Đang làm", "Bị chặn"].includes(row.taskStatus)
+            ? row.taskStatus
+            : "Chưa bắt đầu";
+          const ckParts = [];
+          if (row.phase) ckParts.push(`Giai đoạn: ${row.phase}`);
+          if (row.spec) ckParts.push(`Quy cách/SL: ${row.spec}`);
+          if (row.location) ckParts.push(`Khu vực: ${row.location}`);
+          if (row.time) ckParts.push(`Ca trực: ${row.time}`);
+          if (row.note) ckParts.push(row.note);
+          upsertProjectedTask({
+            sourceRef: `${ev.id}:${section}:${row.id}`,
+            sourceTab: section,
+            sourceLabel: section === "onsite" ? "Phân công on-site" : "Checklist",
+            evName: ev.name,
+            eventId: ev.id,
+            title: cleanTitle,
+            team: inferWorkbookRowTeam(st, row.team, assignees),
+            priority: ["Cao", "Trung bình", "Thấp"].includes(row.priority) ? row.priority : "Trung bình",
+            status: mappedStatus,
+            due: row.date || row.due || ev.date || "",
+            docUrl: window.GDG_EVENT_PLAN.isPreviousSeasonLink(row.docUrl) ? "" : row.docUrl || "",
+            outputUrl: row.outputUrl || "",
+            assignees,
+            detail: ckParts.join(" · "),
+          });
         });
-      });
+      }
 
       // (e) Tài liệu Drive (Docs)
       (wb.docs || []).forEach((doc, idx) => {
         if (!doc) return;
+        if (window.GDG_EVENT_PLAN.isPreviousSeasonDoc(doc)) return;
         if (!doc.id) doc.id = `${ev.id}-doc-${idx}`;
         const assignees = resolveWorkbookOwnerIds(st, doc.owner);
         const cleanTitle = String(doc.title || "").trim();
@@ -897,8 +874,8 @@
             ? "Đang xảy ra"
             : "Đang theo dõi";
       }
-    } else if (kind === "checklist") {
-      const row = (wb.checklist || []).find((r) => r && r.id === rowId);
+    } else if (kind === "checklist" || kind === "onsite") {
+      const row = (wb[kind] || []).find((r) => r && r.id === rowId);
       if (row) {
         if (task.outputUrl !== undefined) row.outputUrl = task.outputUrl;
         row.done = overallStatus === "Hoàn thành";
@@ -915,6 +892,7 @@
   }
 
   let state = loadState();
+  if (state.adminLinks) delete state.adminLinks.dailyChatLog;
   normalizeInnoProfiles(state);
   const undoStack = [];
   let syncTimer = null;
@@ -933,8 +911,11 @@
   }
 
   function saveState(toastMessage) {
+    const savedJson = JSON.stringify(state);
+    // Remember what the latest undoable action produced, so undo can revert only that action.
+    if (undoStack.length) undoStack[undoStack.length - 1].afterJson = savedJson;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, savedJson);
     } catch (_err) {
       // ignore storage quota
     }
@@ -951,13 +932,13 @@
   }
 
   // Heuristic #3: User Control & Freedom — 1-Click Undo Snapshot
-  function pushUndo(actionLabel) {
+  function pushUndo(actionLabel, undoLabel) {
     undoStack.push({
       label: actionLabel,
       snapshot: deepClone(state),
     });
     if (undoStack.length > 15) undoStack.shift();
-    showToast(actionLabel, true);
+    showToast(actionLabel, true, undoLabel);
   }
 
   function performUndo() {
@@ -966,7 +947,21 @@
       return;
     }
     const last = undoStack.pop();
-    state = last.snapshot;
+    const merge = window.GDG_CLOUD && window.GDG_CLOUD.mergeChange;
+    if (last.afterJson && merge) {
+      // 3-way: revert only what this action changed and keep edits other members made since.
+      const after = JSON.parse(last.afterJson);
+      const before = last.snapshot;
+      const current = state;
+      const next = {};
+      new Set([...Object.keys(before), ...Object.keys(after), ...Object.keys(current)]).forEach((key) => {
+        const value = merge(after[key], before[key], current[key]);
+        if (value !== undefined) next[key] = value;
+      });
+      state = next;
+    } else {
+      state = last.snapshot;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_err) {
@@ -974,7 +969,7 @@
     }
     if (window.GDG_CLOUD && window.GDG_CLOUD.pushState) {
       const cur = getCurrentUser();
-      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", true);
+      window.GDG_CLOUD.pushState(state, cur ? cur.id : "system", false);
     }
     flashSyncStatus("Đã hoàn tác");
     showToast(`Đã hoàn tác: ${last.label}`, false);
@@ -983,14 +978,14 @@
 
   // ---------- Toast (Supports Inline Undo Button!) ----------
   let toastTimer = null;
-  function showToast(message, withUndo) {
+  function showToast(message, withUndo, undoLabel = "Hoàn tác") {
     const el = document.getElementById("toast");
     if (!el) return;
     el.innerHTML = `
       <span>${esc(message)}</span>
       ${
         withUndo && undoStack.length > 0
-          ? `<button type="button" id="toast-undo-trigger" class="toast-undo-btn">${ICONS.undo}<span>Hoàn tác</span></button>`
+          ? `<button type="button" id="toast-undo-trigger" class="toast-undo-btn">${ICONS.undo}<span>${esc(undoLabel)}</span></button>`
           : ""
       }
     `;
@@ -1057,6 +1052,7 @@
     const cur = getCurrentUser();
     const prevId = cur && cur.id ? cur.id : null;
     if (prevId && prevId !== target.id) {
+      window.GDG_FEATURES.clearSessionChats();
       if (window.GDG_OFFICE && window.GDG_OFFICE.resetOfficeEntrance) {
         window.GDG_OFFICE.resetOfficeEntrance(prevId);
       }
@@ -1141,11 +1137,9 @@
   }
 
   function getVisibleTasks(me) {
-    if (me.role === "admin" || me.canViewAllTeams) return state.tasks;
-    return state.tasks.filter(
-      (t) =>
-        getTaskAssigneeIds(t).includes(me.id) ||
-        (t.audience === "team" && t.team === me.team)
+    return state.tasks.filter((task) =>
+      window.GDG_FEATURES.canSeeTaskEvent(state, task, me) &&
+      (me.role === "admin" || me.canViewAllTeams || isAssignedTo(task, me))
     );
   }
 
@@ -1211,6 +1205,8 @@
     const myName = (me.name || "").trim();
     return state.notifications.filter((n) => {
       if (!n || String(n.id || "").startsWith("nt-chat-")) return false;
+      const task = n.taskId && state.tasks.find((item) => item.id === n.taskId);
+      if (!window.GDG_FEATURES.canSeeTaskEvent(state, task || n, me)) return false;
       // NEVER show notifications triggered/sent by yourself!
       if (n.senderId && n.senderId === me.id) return false;
       if (n.senderName && myName && String(n.senderName).trim() === myName) return false;
@@ -1233,7 +1229,103 @@
     return `https://mail.google.com/mail/?${params.toString()}`;
   }
 
+  function getAssignmentRecipients(task) {
+    return task.audience === "team"
+      ? getTeamMembers(task.team, true).map((person) => person.id)
+      : getTaskAssigneeIds(task);
+  }
+
+  function syncTaskAssigneesToWorkbook(task) {
+    if (!task.sourceRef) return;
+    const [eventId, kind, ...rowParts] = task.sourceRef.split(":");
+    const rowId = rowParts.join(":");
+    const workbook = state.eventWorkbooks?.[eventId];
+    if (workbook) workbook.planDraft = true;
+    const names = getAssignmentRecipients(task).map((id) => getPersonById(id)?.name).filter(Boolean).join(", ");
+    if (kind === "guests") {
+      const guest = state.prPartners?.find((row) => row.id === rowId);
+      if (guest) guest.prOwner = names;
+      return;
+    }
+    const item = state.eventWorkbooks?.[eventId]?.[kind]?.find((row) => row.id === rowId);
+    if (!item) return;
+    item.owner = names;
+    if (kind === "timeline") item.supportOwner = "";
+  }
+
+  function publishTaskAssignment(st, sender, task, recipientIds, sendNow = false) {
+    const recipients = st.people.filter((p) => recipientIds.includes(p.id) && p.id !== sender.id);
+    if (!recipients.length) return;
+    if (task.eventId && !sendNow) {
+      task.pendingAssignments ||= {};
+      recipients.forEach((p) => { task.pendingAssignments[p.id] = sender.id; });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const event = st.events.find((item) => item.id === task.eventId);
+    const senderTitle = sender.title || "Ban Operation";
+    window.GDG_FEATURES.markTaskAssignedToday(task, recipients.map((p) => p.id), sender.id);
+    recipients.forEach((p) => {
+      st.notifications.unshift({
+        id: `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        recipientId: p.id,
+        recipientName: p.name,
+        recipientEmail: p.email || "",
+        senderId: sender.id,
+        senderName: sender.name,
+        senderTitle,
+        taskId: task.id,
+        eventId: task.eventId || "",
+        taskTitle: task.title,
+        kind: "assignment",
+        message: `${sender.name} vừa giao bạn việc "${task.title}"${event ? ` · ${event.name}` : ""}${task.due ? ` · Hạn ${formatDateVN(task.due)}` : ""}`,
+        createdAt: now,
+        read: false,
+        emailSentVia: "Hộp thư Web",
+      });
+    });
+  }
+
+  function releaseEventAssignments(me, eventId, approve = false) {
+    let sent = 0;
+    let held = 0;
+    state.tasks.forEach((task) => {
+      if (task.eventId !== eventId || !task.pendingAssignments) return;
+      const pending = task.pendingAssignments;
+      const recipients = isOpenTask(task) ? new Set(getAssignmentRecipients(task)) : new Set();
+      const locked = window.GDG_FEATURES.isTaskEventLocked(state, task);
+      for (const [personId, entry] of Object.entries(pending)) {
+        if (!recipients.has(personId)) {
+          delete pending[personId];
+          continue;
+        }
+        if (!approve && !entry?.approved) continue;
+        const senderId = typeof entry === "string" ? entry : entry.senderId;
+        if (locked) {
+          pending[personId] = { senderId, approved: true };
+          held++;
+          continue;
+        }
+        const sender = state.people.find((p) => p.id === senderId) || me;
+        publishTaskAssignment(state, sender, task, [personId], true);
+        delete pending[personId];
+        sent++;
+      }
+      if (!Object.keys(pending).length) delete task.pendingAssignments;
+    });
+    return { sent, held };
+  }
+
   function dispatchTaskNotification(me, task, isNudge) {
+    if (!isNudge) {
+      publishTaskAssignment(state, me, task, getAssignmentRecipients(task));
+      return null;
+    }
+    if (window.GDG_FEATURES.isTaskEventLocked(state, task) || Object.keys(task.pendingAssignments || {}).length > 0) {
+      showToast("Hãy gửi giao việc và mở khóa Event trước khi nhắc việc.");
+      return null;
+    }
     const senderTitle = me.title || (me.role === "admin" ? "Trưởng ban Operation" : "Ban Operation");
     const recipients = [];
 
@@ -1277,6 +1369,7 @@
         senderName: me.name,
         senderTitle,
         taskId: task.id,
+        eventId: task.eventId || "",
         taskTitle: task.title,
         message: `${senderTitle} (${me.name}) ${
           isNudge ? "nhắc công việc" : "vừa giao việc mới"
@@ -1444,7 +1537,7 @@
         tone: "yellow",
         icon: "assets/club/c7-yellow.png",
         title: "Mở đúng Sự kiện cần triển khai trong Hộp Hồ Sơ",
-        desc: "Vào mục <strong>Sự kiện</strong>, bấm mở sự kiện cần làm (VD: <em>Onboarding Gen 6, Chụp ảnh CLB, Secret Santa...</em>) và cất sẵn các link Google Docs / Sheets mẫu vào tab <strong>2. Tài liệu Drive</strong>.",
+        desc: "Vào mục <strong>Event</strong>, bấm mở sự kiện cần làm (VD: <em>Onboarding Gen 6, Chụp ảnh CLB, Secret Santa...</em>) và cất sẵn các link Google Docs / Sheets mẫu vào tab <strong>2. Tài liệu Drive</strong>.",
       },
       {
         num: "Bước 2",
@@ -1688,7 +1781,8 @@
     peopleTeam: "all",
     peopleTab: "operation",
     hrTab: "keeptrack",
-    prTab: "partners",
+    prTab: "production",
+    prShelf: "folder",
     eventTeamTab: "workspaces",
   };
 
@@ -1703,6 +1797,10 @@
     const sub = parts[1] || "";
     const sub2 = parts[2] || "";
 
+    if (base === "event" && sub && sub2 === "docs") {
+      filters.eventViewMode = "docs";
+      return { route: "events", sub: "docs" };
+    }
     if (base === "event" && sub) {
       return { route: "event", eventId: sub, eventTab: sub2 || "" };
     }
@@ -1727,13 +1825,14 @@
     if (base === "switch" || base === "accounts") {
       return isAdminMasterSession(me) ? { route: "switch", sub: "" } : { route: "home", sub: "" };
     }
+    if (base === "fund") return { route: me.role === "admin" ? "fund" : "home", sub: "" };
     if (base === "people") {
       return me.role === "admin" ? { route: "people", sub } : { route: "home", sub: "" };
     }
     if (["HR", "PR"].includes(base)) {
       if (me.role === "admin" || me.team === base || me.canViewAllTeams) {
         if (base === "HR") filters.hrTab = "keeptrack";
-        if (base === "PR" && (sub === "partners" || sub === "meetings")) filters.prTab = sub;
+        if (base === "PR") filters.prTab = ["partners", "meetings"].includes(sub) ? sub : "production";
         return { route: base, sub };
       }
       return { route: "home", sub: "" };
@@ -1760,10 +1859,11 @@
           : 0;
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
-        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
+        { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
         { route: "HR", href: "#HR", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "people", href: "#people", label: "Thành viên", badge: pendingMailPeople, colorKey: "people" },
+        { route: "fund", href: "#fund", label: "Quỹ CLB", colorKey: "home" },
       ];
     }
 
@@ -1773,9 +1873,9 @@
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
+        { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
-        { route: "PR", href: "#PR/partners", label: "PR", dot: "dot-red", colorKey: "PR" },
+        { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
       ];
     }
 
@@ -1784,7 +1884,7 @@
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
         { route: "HR", subMatch: "keeptrack", href: "#HR/keeptrack", label: "KeepTrack", dot: "dot-green", colorKey: "HR" },
-        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
+        { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
       ];
     }
 
@@ -1792,16 +1892,16 @@
       return [
         { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
         { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-        { route: "PR", subMatch: "partners", href: "#PR/partners", label: "BGK & Mentor", dot: "dot-red", colorKey: "PR" },
+        { route: "PR", subMatch: "production", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "PR", subMatch: "meetings", href: "#PR/meetings", label: "Biên bản họp", colorKey: "PR" },
-        { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
+        { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
       ];
     }
 
     return [
       { route: "home", href: "#home", label: "Tổng quan", colorKey: "home" },
       { route: "mine", href: "#mine", label: "Việc của tôi", badge: myOpenCount, colorKey: "tasks" },
-      { route: "events", href: "#events", label: "Sự kiện", dot: "dot-blue", colorKey: "events" },
+      { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
     ];
   }
 
@@ -2239,6 +2339,7 @@
 
     document.getElementById("menu-logout").addEventListener("click", async () => {
       const prevId = me && me.id ? me.id : null;
+      window.GDG_FEATURES.clearSessionChats();
       sessionStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(ADMIN_MASTER_KEY);
       sessionStorage.removeItem(ADMIN_SWITCH_ID_KEY);
@@ -2415,6 +2516,7 @@
     const googleLabel = document.getElementById("google-login-label");
 
     function completeSignedInUser(found) {
+      window.GDG_FEATURES.clearSessionChats();
       sessionStorage.setItem(STORAGE_KEY, found.id);
       if (found.role === "admin") {
         sessionStorage.setItem(ADMIN_MASTER_KEY, "1");
@@ -3461,8 +3563,12 @@
 
           pushUndo(`Đã giao việc "${title}"`);
           state.tasks.unshift(newTask);
+          const workbook = state.eventWorkbooks?.[newTask.eventId];
+          if (workbook) workbook.planDraft = true;
           dispatchTaskNotification(me, newTask, false);
-          saveState(`Đã giao việc "${title}"!`);
+          saveState(newTask.eventId
+            ? "Đã lưu phân công. Bấm Gửi thông báo giao việc khi bạn sẵn sàng."
+            : `Đã giao việc "${title}"!`);
           renderHeader(me, route);
           updateTaskResults();
           const refocused = document.getElementById("ts-new-title");
@@ -3537,6 +3643,7 @@
             );
             let tabNow = ["Event", "HR", "PR", "Inno"].includes(t.team) ? t.team : "Event";
             const pickedIds = new Set(getTaskAssigneeIds(t));
+            let pickedTeam = t.audience === "team" ? t.team : "";
 
             function drawWhoPop() {
               const inDept = (d) =>
@@ -3564,7 +3671,7 @@
                     .map(
                       (tm) => `
                       <button type="button" class="mp-choice-chip ${teamToneClassForSheet(tm)} ${
-                        t.audience === "team" && t.team === tm ? "is-picked" : ""
+                        pickedTeam === tm ? "is-picked" : ""
                       }" data-whole-team="${tm}">
                         <span>Cả mảng ${tm}</span>
                       </button>`
@@ -3586,7 +3693,7 @@
                   ${listPpl
                     .map((p) => {
                       const pTm = p.id === "NS-01" || p.id === "NS-02" ? "Inno" : p.team;
-                      const isChecked = t.audience !== "team" && pickedIds.has(p.id);
+                      const isChecked = !pickedTeam && pickedIds.has(p.id);
                       return `
                         <button type="button" class="mp-choice-chip ${teamToneClassForSheet(pTm)} ${
                         isChecked ? "is-picked" : ""
@@ -3599,7 +3706,7 @@
                 </div>
                 <div class="mp-pop-foot">
                   <button type="button" class="text-link-btn js-who-clear">Bỏ gán người</button>
-                  <button type="button" class="btn btn-primary btn-sm js-who-done" style="padding:3px 11px;">Xong ✓</button>
+                  <button type="button" class="btn btn-primary btn-sm js-who-done" style="padding:3px 11px;">${t.eventId ? "Lưu vào kế hoạch" : "Xác nhận giao việc"}</button>
                 </div>
               `;
 
@@ -3608,34 +3715,38 @@
                 updateTaskResults();
               };
               pop.querySelector(".js-who-done").onclick = () => {
+                const previous = getAssignmentRecipients(t);
+                const ids = pickedTeam ? [] : Array.from(pickedIds);
+                t.audience = pickedTeam ? "team" : "person";
+                t.assignees = ids;
+                t.owner = ids[0] || "";
+                t.support = ids[1] || "";
+                if (pickedTeam) t.team = pickedTeam;
+                else if (ids.length === 1) {
+                  const person = getPersonById(ids[0]);
+                  const team = ["NS-01", "NS-02"].includes(ids[0]) ? "Inno" : person?.team;
+                  if (["Event", "HR", "PR", "Inno"].includes(team)) t.team = team;
+                }
+                syncTaskAssigneesToWorkbook(t);
+                const added = getAssignmentRecipients(t).filter((id) => !previous.includes(id));
+                publishTaskAssignment(state, me, t, added);
                 closeTaskSheetPop();
-                dispatchTaskNotification(me, t, false);
-                saveState("Đã lưu người nhận việc!");
+                saveState(added.length && t.eventId
+                  ? "Đã lưu phân công. Bấm Gửi thông báo giao việc khi bạn sẵn sàng."
+                  : "Đã lưu người nhận việc.");
                 renderHeader(me, route);
                 updateTaskResults();
               };
               pop.querySelector(".js-who-clear").onclick = () => {
-                t.audience = "person";
-                t.assignees = [];
-                t.owner = "";
-                t.support = "";
+                pickedTeam = "";
                 pickedIds.clear();
-                saveState();
                 drawWhoPop();
               };
               pop.querySelectorAll("[data-whole-team]").forEach((wBtn) => {
                 wBtn.onclick = () => {
-                  t.team = wBtn.dataset.wholeTeam;
-                  t.audience = "team";
-                  t.assignees = [];
-                  t.owner = "";
-                  t.support = "";
+                  pickedTeam = wBtn.dataset.wholeTeam;
                   pickedIds.clear();
-                  dispatchTaskNotification(me, t, false);
-                  saveState(`Đã giao cho Cả mảng ${t.team}!`);
-                  closeTaskSheetPop();
-                  renderHeader(me, route);
-                  updateTaskResults();
+                  drawWhoPop();
                 };
               });
               pop.querySelectorAll(".mp-dept-tab").forEach((tBtn) => {
@@ -3647,19 +3758,9 @@
               pop.querySelectorAll("[data-pid]").forEach((pBtn) => {
                 pBtn.onclick = () => {
                   const pid = pBtn.dataset.pid;
-                  t.audience = "person";
+                  pickedTeam = "";
                   if (pickedIds.has(pid)) pickedIds.delete(pid);
                   else pickedIds.add(pid);
-                  const arr = Array.from(pickedIds);
-                  t.assignees = arr;
-                  t.owner = arr[0] || "";
-                  t.support = arr[1] || "";
-                  if (arr.length === 1) {
-                    const pObj = getPersonById(arr[0]);
-                    const pTm = pObj && (pObj.id === "NS-01" || pObj.id === "NS-02") ? "Inno" : pObj ? pObj.team : "";
-                    if (["Event", "HR", "PR", "Inno"].includes(pTm)) t.team = pTm;
-                  }
-                  saveState();
                   drawWhoPop();
                 };
               });
@@ -3996,6 +4097,203 @@
     updateTaskResults();
   }
 
+  function renderPrProduction(me, mount) {
+    const labels = ["Element CLB", "Nguồn in quanh Bách Khoa", "Tài liệu PR", "Slide Gen 5", "Slide Gen 6"];
+    const defaults = {
+      "default-2-0": { category: labels[1], title: "In Bách Khoa · In màu A5–A0", url: "https://inbachkhoa.com.vn/in-mau/" },
+      "default-2-1": { category: labels[1], title: "In Hoa Hồng · In tài liệu và đóng quyển", url: "https://inhoahong.com/in-photocopy-ma-chu-vang-tai-dai-hoc-bkhn/" },
+    };
+    const saved = { ...defaults, ...state.prResources };
+    const normalizeUrl = (value) => {
+      try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
+      } catch {
+        return "";
+      }
+    };
+    const resourceKey = (value) => value.split(/[?#]/)[0].replace(/\/(?:edit|view)\/?$/, "").replace(/\/$/, "");
+    const rows = Object.entries(saved).filter(([, row]) => normalizeUrl(row?.url) &&
+      labels.includes(row.category) &&
+      (!/^Design [12] · /.test(row.title) || row.title === "Design 1 · Bộ nhận diện CLB"));
+    const { renderMasterGdgFolderBook, detectDocMeta } = window.GDG_SHEETS_CORE;
+    const entries = rows.map(([id, row], index) => ({
+      ...row,
+      title: row.title === "Design 1 · Bộ nhận diện CLB" ? "Design CLB" : row.title,
+      sourceType: "pr_resource", origIdx: index, id, canDelete: true, canEdit: true,
+      meta: detectDocMeta(row.url),
+    }));
+    const groups = [
+      ["folder", "Design CLB", "Element CLB", "yellow", "#FBBC04", false],
+      ["printing", "Nhà in", "Nguồn in quanh Bách Khoa", "coral", "#EA4335", false],
+      ["other", "Tài liệu PR", "Tài liệu PR", "blue", "#4285F4", true],
+    ];
+    const slideGroups = ["Slide Gen 5", "Slide Gen 6"];
+    const groupId = (category) => slideGroups.includes(category) ? "slides" :
+      groups.find((group) => group[2] === category)?.[0] || "other";
+    const sections = groups.map(([id, label, category, color, dot, withShelf]) => {
+      const items = entries.filter((entry) => entry.category === category);
+      return {
+        id, label, count: items.length, cls: `mtag-${color}`, dot, wordBold: label, items,
+        shelfTitle: withShelf ? label : "",
+        shelfItems: items.filter((entry) => entry.meta.kind !== "folder"),
+      };
+    }).filter(({ id, count }) => id !== "other" || count);
+    const slideShelves = slideGroups.map((category) => ({
+      label: category.replace("Slide ", ""),
+      items: entries.filter((entry) => entry.category === category && entry.meta.kind !== "folder"),
+    }));
+    sections.splice(1, 0, {
+      id: "slides", label: "Giá sách slide", wordBold: "Giá sách slide", cls: "mtag-green", dot: "#34A853",
+      count: slideShelves.reduce((total, shelf) => total + shelf.items.length, 0),
+      items: [], shelves: slideShelves,
+    });
+    const shelf = filters.prShelf;
+    const savedKeys = new Set(rows.map(([, row]) => resourceKey(row.url)));
+    const canManage = me.role === "admin";
+    const redraw = () => renderPrProduction(me, mount);
+    function editResource(id) {
+      const current = saved[id];
+      const one = current ? { ...current, title: entries.find((entry) => entry.id === id)?.title || current.title } :
+        { category: labels[0], title: "", url: "", note: "" };
+      openModal(current ? "Sửa nguồn PR" : "Thêm nguồn PR", `
+        <div class="form-stack">
+          <label>Tên nguồn <input name="title" required maxlength="160" value="${esc(one.title)}"></label>
+          <label>Nhóm <select name="category">
+            ${labels.map((label) => `<option ${label === one.category ? "selected" : ""}>${esc(label)}</option>`).join("")}
+          </select></label>
+          <label>Đường dẫn <input name="url" type="url" required maxlength="2048" value="${esc(one.url)}"></label>
+          <label>Ghi chú <textarea name="note" maxlength="300">${esc(one.note || "")}</textarea></label>
+        </div>`, "Lưu nguồn", (form, dialog) => {
+        form.onsubmit = (event) => {
+          event.preventDefault();
+          const fields = new FormData(form);
+          const url = normalizeUrl(fields.get("url"));
+          const title = fields.get("title").trim();
+          if (!title || !url) return showToast("Nhập tên và đường dẫn HTTP hoặc HTTPS.");
+          if (rows.some(([other, row]) => other !== id && resourceKey(row.url) === resourceKey(url))) {
+            return showToast("Link này đã có trong kho PR.");
+          }
+          (state.prResources ||= {})[id || crypto.randomUUID()] = {
+            title, url, category: fields.get("category"), note: fields.get("note").trim(),
+          };
+          filters.prShelf = groupId(fields.get("category"));
+          saveState("Đã lưu nguồn PR");
+          dialog.close();
+          redraw();
+        };
+      });
+    }
+    function importResources() {
+      openModal("Thêm nhiều nguồn PR", `
+        <label>Danh sách nguồn
+          <textarea name="sources" rows="8" required maxlength="20000"
+            placeholder="Mỗi dòng: Nhóm [Tab] Tên nguồn [Tab] Đường dẫn"></textarea>
+        </label>
+        <p class="sheet-plain-meta">Dán 3 cột từ bảng tính theo thứ tự Nhóm, Tên nguồn, Link. Nhóm: ${labels.map(esc).join(", ")}.</p>
+      `, "Lưu danh sách", (form, dialog) => {
+        form.onsubmit = (event) => {
+          event.preventDefault();
+          const lines = form.elements.sources.value.trim().split(/\r?\n/).filter((line) => line.trim());
+          const pending = [];
+          const keys = new Set(savedKeys);
+          for (const [index, line] of lines.entries()) {
+            const [category, title, rawUrl] = line.split("\t").map((part) => part.trim());
+            const url = normalizeUrl(rawUrl);
+            if (!labels.includes(category) || !title || title.length > 160 || !url || url.length > 2048) {
+              return showToast(`Dòng ${index + 1} cần đúng nhóm, tên và link HTTP hoặc HTTPS.`);
+            }
+            const key = resourceKey(url);
+            if (keys.has(key)) continue;
+            keys.add(key);
+            pending.push({ category, title, url, note: "" });
+          }
+          if (!pending.length) return showToast("Các link này đã có trong kho PR.");
+          state.prResources ||= {};
+          pending.forEach((row) => { state.prResources[crypto.randomUUID()] = row; });
+          filters.prShelf = groupId(pending[0].category);
+          saveState(`Đã lưu ${pending.length} nguồn PR`);
+          dialog.close();
+          redraw();
+        };
+      });
+    }
+    const events = new Map(state.events.map((event) => [event.id, event]));
+    const deadlineDays = getVisibleTasks(me)
+      .filter((task) => isOpenTask(task) &&
+        getMemberEffectiveStatus(task, me) !== "Hoàn thành" &&
+        !events.get(task.eventId)?.lockedForMembers &&
+        (task.team === "PR" || getTaskAssigneeIds(task).some((id) => getPersonById(id)?.team === "PR")))
+      .map((task) => daysLeft(task.due))
+      .filter((days) => days !== null);
+    const nextDeadline = deadlineDays.filter((days) => days >= 0).sort((a, b) => a - b)[0];
+    const deadlineSummary = nextDeadline === undefined ? "Chưa có deadline sắp tới" :
+      nextDeadline === 0 ? "Deadline gần nhất là hôm nay" : `Còn ${nextDeadline} ngày đến deadline gần nhất`;
+    const deadlineCards = [
+      ["calendar", "Đến hạn hôm nay", deadlineDays.filter((days) => days === 0).length, "c7-yellow.png"],
+      ["upcoming", "Hạn trong 7 ngày tới", deadlineDays.filter((days) => days > 0 && days <= 7).length, "sandglass.png"],
+      ["late", "Quá hạn", deadlineDays.filter((days) => days < 0).length, "mail.png"],
+    ];
+    mount.innerHTML = `
+      <section class="dossier-hero dossier-coral pr-deadline-hero" aria-labelledby="pr-title">
+        <div class="dossier-hero-top">
+          <div class="pr-deadline-heading">
+            <img src="assets/club/library-red.png" alt="" class="px-art" />
+            <div><h1 id="pr-title" class="page-title">Mảng PR</h1>
+              <p class="dossier-sub">${deadlineSummary}</p></div>
+          </div>
+          <div class="pr-deadline-actions">
+            <a href="#mine" class="btn btn-subtle btn-sm">Việc của tôi →</a>
+            ${canManage ? '<button type="button" id="pr-create-production-task" class="btn btn-red btn-sm">+ Giao việc PR</button>' : ""}
+          </div>
+        </div>
+        <dl class="pr-deadline-cards">
+          ${deadlineCards.map(([tone, label, count, sticker]) => `
+            <div data-tone="${tone}">
+              <dt>${label}</dt>
+              <dd>${count}</dd>
+              <img src="assets/club/${sticker}" alt="" class="px-art" />
+            </div>`).join("")}
+        </dl>
+      </section>
+      <section class="sheet-card" aria-labelledby="pr-production-resources">
+        <h2 id="pr-production-resources" class="sheet-plain-meta">Kho tài liệu PR</h2>
+        ${canManage ? `<div class="gw-quick-add-bar">
+          <button type="button" id="pr-add-resource" class="btn btn-blue btn-sm">+ Thêm nguồn</button>
+          <button type="button" id="pr-import-resources" class="btn btn-subtle btn-sm">Thêm nhiều nguồn</button>
+        </div>` : ""}
+        ${renderMasterGdgFolderBook(esc, {
+          activeTab: shelf, sections, isAdmin: canManage, canDelete: canManage,
+          coverSubline: "Kho tài liệu PR",
+        })}
+      </section>
+    `;
+    mount.querySelector("#pr-create-production-task")?.addEventListener("click", () => showAdminTaskModal(me, null, "PR"));
+    mount.querySelectorAll(".js-mbk-tab").forEach((button) => {
+      button.onclick = () => {
+        filters.prShelf = button.dataset.tab;
+        redraw();
+      };
+    });
+    if (canManage) {
+      mount.querySelector("#pr-add-resource").onclick = () => editResource();
+      mount.querySelector("#pr-import-resources").onclick = importResources;
+      mount.querySelectorAll(".js-pocket-edit").forEach((button) => {
+        button.onclick = () => editResource(entries[Number(button.dataset.idx)].id);
+      });
+      mount.querySelectorAll(".js-pocket-del").forEach((button) => {
+        button.onclick = () => {
+          const { id } = entries[Number(button.dataset.idx)];
+          pushUndo("Đã bỏ liên kết khỏi kho PR");
+          (state.prResources ||= {})[id] = null;
+          saveState();
+          redraw();
+        };
+      });
+    }
+
+  }
+
   // ---------- Bespoke Department Studios (#HR, #PR, #Event) & Tasks (#tasks, #mine) ----------
   function renderTaskOrDeptPage(me, route) {
     const appEl = document.getElementById("app");
@@ -4076,170 +4374,27 @@
       return;
     }
 
-    // 2. #PR — Editorial Dream-Board Partners Showcase & Clipped Meeting Journals!
     if (route === "PR") {
-      const confirmed = state.prPartners.filter((p) => p.status === "Đã xác nhận").length;
       appEl.innerHTML = `
-        <section class="dossier-hero dossier-coral px-decorated-hero">
-          <div class="dossier-file-tab">CREATIVE PR · ĐỐI TÁC & BIÊN BẢN CLB</div>
-          <img src="assets/club/cloud1.png" alt="" class="px-art px-deco-float" style="top:12px;right:205px;height:22px;" aria-hidden="true" />
-          <div class="dossier-hero-top">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <img src="assets/club/library-red.png" alt="" class="px-art" style="height:40px;width:auto;" />
-              <h1 class="page-title">Mảng PR · Khách mời (${confirmed}/${state.prPartners.length}) & Biên bản CLB</h1>
-              <img src="assets/club/cat.png" alt="" class="px-art" style="height:30px;width:auto;" />
-            </div>
-            ${me.role === "admin" ? `<a href="#events" class="btn btn-red"><span>Phân việc theo Sự kiện →</span></a>` : ""}
-          </div>
-
-          <!-- VIP Guest Pass Spotlight Strip -->
-          <div class="pr-vip-strip">
-            ${state.prPartners
-              .slice(0, 4)
-              .map(
-                (p, idx) => `
-                <div class="vip-pass-card vip-c-${idx % 4}">
-                  <div class="vip-pass-head">
-                    <span>${esc(p.role || "KHÁCH MỜI")}</span>
-                    <span class="vip-hole"></span>
-                  </div>
-                  <div class="vip-pass-body">
-                    <div class="vip-name">${esc(p.name)}</div>
-                    <div class="vip-org">${esc(p.org || "Đối tác chuyên môn")}</div>
-                    <span class="badge ${badgeClass(p.status)}" style="margin-top:6px;">${esc(p.status)}</span>
-                  </div>
-                </div>`
-              )
-              .join("")}
-          </div>
-        </section>
-
-        <div class="folder-tab-strip">
-          <button type="button" class="diecut-tab tab-c-red js-pr-tab ${filters.prTab !== "meetings" ? "is-active" : ""}" data-tab="partners">Thẻ & Sheet Đối tác (${state.prPartners.length})</button>
-          <button type="button" class="diecut-tab tab-c-yellow js-pr-tab ${filters.prTab === "meetings" ? "is-active" : ""}" data-tab="meetings">Sổ Biên bản họp (${state.meetings.length})</button>
-        </div>
-
+        ${filters.prTab !== "production" ? `<section class="dossier-hero dossier-coral">
+          <div class="dossier-hero-top"><h1 class="page-title">Mảng PR</h1></div>
+        </section>` : ""}
         <div id="pr-tab-body" class="dossier-clean-body"></div>
       `;
-
-      appEl.querySelectorAll(".js-pr-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          filters.prTab = btn.dataset.tab;
-          renderTaskOrDeptPage(me, "PR");
-        });
-      });
-
       const body = document.getElementById("pr-tab-body");
       if (filters.prTab === "meetings") SHEETS.renderMeetingsPanel(ctx, body);
-      else SHEETS.renderPrPartnersPanel(ctx, body);
+      else if (filters.prTab === "partners") SHEETS.renderPrPartnersPanel(ctx, body);
+      else renderPrProduction(me, body);
       bindActionButtons(me);
       return;
     }
 
     // 3. #Event — Solo Centered Alternating Vertical Timeline
     if (route === "Event") {
-      const accessibleEvents = sortEventsChronologically(state.events).filter(
-        (ev) => me.role === "admin" || !ev.lockedForMembers
-      );
-
-      appEl.innerHTML = `
-        <section class="dossier-hero dossier-blue px-decorated-hero">
-          <div class="dossier-file-tab">EVENT STUDIO · TIMELINE SỰ KIỆN</div>
-          <img src="assets/club/cloud1.png" alt="" class="px-art px-deco-float" style="top:12px;right:215px;height:22px;" aria-hidden="true" />
-          <div class="dossier-hero-top">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <img src="assets/club/b1-blue.png" alt="" class="px-art" style="height:38px;width:auto;" />
-              <h1 class="page-title">Mảng Event · Timeline &amp; Hồ sơ Sự kiện</h1>
-              <img src="assets/club/map.png" alt="" class="px-art" style="height:28px;width:auto;" />
-              <img src="assets/club/disk.png" alt="" class="px-art" style="height:24px;width:auto;" />
-            </div>
-          </div>
-        </section>
-
-        <div id="event-tab-body" class="dossier-clean-body"></div>
-      `;
-
-      const body = document.getElementById("event-tab-body");
-      const nodeStickers = [
-        "assets/club/b1-blue.png",
-        "assets/club/c7-yellow.png",
-        "assets/club/library-green.png",
-        "assets/club/computer.png",
-        "assets/club/disk.png",
-        "assets/club/map.png",
-        "assets/club/mail.png",
-        "assets/club/sandglass2.png",
-        "assets/club/print.png",
-        "assets/club/files.png",
-      ];
-      const accentCycle = ["#1E5ED6", "#E03126", "#D99B00", "#168039"];
-
-      body.innerHTML = `
-        <div class="solo-vtimeline">
-          <div class="solo-vtl-spine" aria-hidden="true"></div>
-          ${accessibleEvents
-            .map((ev, idx) => {
-              const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
-              const wb = state.eventWorkbooks[ev.id] || createDefaultEventWorkbook(ev);
-              const est = wb.budget.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
-              const doneCk = wb.checklist.filter((c) => c.done).length;
-              const ckPct = wb.checklist.length ? Math.round((doneCk / wb.checklist.length) * 100) : 0;
-              const sticker = nodeStickers[idx % nodeStickers.length];
-              const col =
-                ev.status === "Hoàn thành"
-                  ? "#168039"
-                  : ev.status === "Chờ chốt ngày" || ev.status === "Dự kiến"
-                  ? "#C98A00"
-                  : accentCycle[idx % accentCycle.length];
-              const shortD = ev.date ? formatShortDateVN(ev.date) : "TBD";
-              const [dd, mm] = shortD.includes("/") ? shortD.split("/") : [shortD, ""];
-
-              return `
-                <article class="solo-vtl-item ${sideCls}" style="--vtl-col:${col};">
-                  <div class="solo-vtl-center-badge">
-                    <span class="solo-vtl-dd">${esc(dd)}</span>
-                    ${mm ? `<span class="solo-vtl-mm">T${esc(mm)}</span>` : ""}
-                  </div>
-
-                  <div class="solo-vtl-branch">
-                    <div class="solo-vtl-connector" aria-hidden="true">
-                      <span class="solo-vtl-dot"></span>
-                      <span class="solo-vtl-dash"></span>
-                      <span class="solo-vtl-icon-circle">
-                        <img src="${sticker}" alt="" class="px-art" />
-                      </span>
-                    </div>
-
-                    <div class="solo-vtl-card">
-                      <div class="solo-vtl-card-head">
-                        <span class="solo-vtl-step">MỐC ${idx + 1} · ${esc(formatRangeVN(ev.date, ev.endDate))}</span>
-                        <span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>
-                      </div>
-                      <h3 class="solo-vtl-title">
-                        <a href="#event/${esc(ev.id)}/overview">${esc(ev.name)}</a>
-                      </h3>
-                      ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
-                      ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
-
-                      <div class="solo-vtl-pills">
-                        <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${wb.timeline.length})</a>
-                        <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">Dự trù ${(est / 1000000).toFixed(2)}M đ</a>
-                        <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${wb.risks.length})</a>
-                        <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              `;
-            })
-            .join("")}
-        </div>
-      `;
-      bindActionButtons(me);
+      renderEventsPage(me);
       return;
     }
 
-    // 4. #mine — Event-Grouped Streamlined 3-Step Member Workflow Page
     if (route === "mine") {
       renderStreamlinedMyWorkflowPage(me, appEl);
       bindActionButtons(me);
@@ -4253,9 +4408,7 @@
   // ---------- Event-Grouped Streamlined Member Task Execution Hub (`#mine`) ----------
   function renderStreamlinedMyWorkflowPage(me, appEl) {
     const isTester = !!me.canViewAllTeams;
-    const baseTasks = isTester
-      ? (state.tasks || []).filter((t) => t.status !== "Hủy")
-      : getVisibleTasks(me).filter((t) => t.status !== "Hủy");
+    const baseTasks = getVisibleTasks(me).filter((t) => t.status !== "Hủy");
 
     const teamFiltered =
       isTester && filters.mineTeamFilter && filters.mineTeamFilter !== "all"
@@ -4370,6 +4523,7 @@
       if (task.eventId) {
         const ev = state.events.find((e) => e.id === task.eventId);
         const tabKey = task.sourceTab || "overview";
+        if (tabKey === "docs") return { href: "#events/docs", label: "Mở Kho Tài Liệu Drive →" };
         if (ev) {
           return {
             href: `#event/${ev.id}/${tabKey}`,
@@ -4776,7 +4930,7 @@
       if (me.role !== "admin" && (ev.lockedForMembers || me.canViewEvents === false)) return sum;
       const wb = state.eventWorkbooks && state.eventWorkbooks[ev.id];
       const arr = wb && Array.isArray(wb.docs) ? wb.docs : [];
-      return sum + arr.filter((d) => me.role === "admin" || d.visibility !== "admin").length;
+      return sum + arr.filter((d) => me.role === "admin" || (d.visibility !== "admin" && !window.GDG_EVENT_PLAN.isPreviousSeasonDoc(d))).length;
     }, 0);
     const totalDocsCnt = sharedCnt + evDocsCnt;
 
@@ -4871,9 +5025,7 @@
 
     function updateEventResults() {
       const q = normText(filters.eventQuery.trim());
-      let list = sortEventsChronologically(state.events).filter(
-        (ev) => me.role === "admin" || (!ev.lockedForMembers && me.canViewEvents !== false)
-      );
+      let list = sortEventsChronologically(state.events);
 
       if (filters.eventStatus === "upcoming") {
         list = list.filter((e) => e.status !== "Hoàn thành" && e.status !== "Hủy");
@@ -4884,7 +5036,10 @@
       }
 
       if (q) {
-        list = list.filter((e) => [e.name, e.phase, e.type, e.note].map(normText).join(" ").includes(q));
+        list = list.filter((e) => {
+          const canOpen = me.role === "admin" || (!e.lockedForMembers && me.canViewEvents !== false);
+          return [e.name, e.phase, e.type, canOpen ? e.note : ""].map(normText).join(" ").includes(q);
+        });
       }
 
       const resultsEl = document.getElementById("event-results");
@@ -4900,14 +5055,12 @@
             .map((ev, idx) => {
               const sideCls = idx % 2 === 0 ? "is-left" : "is-right";
               const locked = Boolean(ev.lockedForMembers);
+              const canOpen = me.role === "admin" || (!locked && me.canViewEvents !== false);
               const wb = (state.eventWorkbooks && state.eventWorkbooks[ev.id]) || createDefaultEventWorkbook(ev);
               const est = (wb.budget || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
               const ckArr = Array.isArray(wb.checklist) ? wb.checklist : [];
               const doneCk = ckArr.filter((c) => c.done || c.taskStatus === "Hoàn thành").length;
               const ckPct = ckArr.length ? Math.round((doneCk / ckArr.length) * 100) : 0;
-              const docCnt = Array.isArray(wb.docs)
-                ? wb.docs.filter((d) => me.role === "admin" || d.visibility !== "admin").length
-                : 0;
               const sticker = nodeStickers[idx % nodeStickers.length];
               const col =
                 ev.status === "Hoàn thành"
@@ -4950,18 +5103,17 @@
                         </div>
                       </div>
                       <h3 class="solo-vtl-title">
-                        <a href="#event/${esc(ev.id)}/timeline">${esc(ev.name)}</a>
+                        ${canOpen ? `<a href="#event/${esc(ev.id)}/timeline">${esc(ev.name)}</a>` : esc(ev.name)}
                       </h3>
                       ${ev.phase ? `<div class="solo-vtl-phase">${esc(ev.phase)}</div>` : ""}
-                      ${ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
+                      ${canOpen && ev.note ? `<p class="solo-vtl-desc">${esc(ev.note)}</p>` : ""}
 
-                      <div class="solo-vtl-pills">
+                      ${canOpen ? `<div class="solo-vtl-pills">
                         <a href="#event/${esc(ev.id)}/timeline" class="solo-mod-pill smp-blue">Timeline (${(wb.timeline || []).length})</a>
                         <a href="#event/${esc(ev.id)}/budget" class="solo-mod-pill smp-yellow">Dự trù ${(est / 1000000).toFixed(2)}M đ</a>
                         <a href="#event/${esc(ev.id)}/risks" class="solo-mod-pill smp-red">Rủi ro (${(wb.risks || []).length})</a>
                         <a href="#event/${esc(ev.id)}/checklist" class="solo-mod-pill smp-green">Checklist ${ckPct}%</a>
-                        <a href="#event/${esc(ev.id)}/docs" class="solo-mod-pill smp-green">Drive (${docCnt})</a>
-                      </div>
+                      </div>` : ""}
                     </div>
                   </div>
                 </article>
@@ -4978,6 +5130,7 @@
           if (!ev) return;
           pushUndo(ev.lockedForMembers ? `Đã mở khóa "${ev.name}"` : `Đã khóa "${ev.name}"`);
           ev.lockedForMembers = !ev.lockedForMembers;
+          if (!ev.lockedForMembers) releaseEventAssignments(me, ev.id);
           saveState();
           updateEventResults();
         });
@@ -5132,6 +5285,7 @@
         const F = window.GDG_FEATURES;
         const pendingPeopleCnt = F ? F.countPeopleWithPendingTodayEmail(state) : 0;
         const todayDisplay = F ? F.formatTodayDisplayVN() : "hôm nay";
+        const pendingPeople = state.people.filter((person) => F?.getPendingTodayTasksForPerson(state, person.id).length);
 
         resultsEl.innerHTML = `
           ${
@@ -5139,11 +5293,13 @@
               ? `<div class="ppl-daily-mail-summary">
                    <div>
                      <strong>📩 Hôm nay (${esc(todayDisplay)}) bạn vừa giao công việc mới cho ${pendingPeopleCnt} thành viên!</strong>
-                     <span>Mỗi việc lẻ đã tự động báo vào <em>Hộp thư Web</em>. Nếu muốn gửi <strong>1 Email tổng hợp trong ngày</strong>, bấm <strong>Xem &amp; Gửi Mail ✉</strong> trên thẻ thành viên bên dưới để đọc lại nội dung rồi mới gửi.</span>
+                     <span>Mỗi việc đã có thông báo riêng trong Hộp thư Web. Bạn có thể gửi một email nhắc chung cho cả nhóm.</span>
                    </div>
+                   <button type="button" class="btn btn-yellow js-bulk-task-mail">Soạn mail nhắc chung</button>
                  </div>`
               : ""
           }
+          <button type="button" class="btn btn-sm js-bulk-group-mail">Soạn email hàng loạt</button>
           <div class="id-badges-grid">
             ${list
               .map((p) => {
@@ -5237,6 +5393,18 @@
               .join("")}
           </div>`;
 
+        const emailCtx = { openModal, esc };
+        resultsEl.querySelector(".js-bulk-group-mail")?.addEventListener("click", () => {
+          F.openBulkEmailComposer(emailCtx, list);
+        });
+        resultsEl.querySelector(".js-bulk-task-mail")?.addEventListener("click", () => {
+          const taskUrl = new URL(location.href);
+          taskUrl.hash = "mine";
+          F.openBulkEmailComposer(emailCtx, pendingPeople, {
+            subject: "[GDG-HUST Operation] Nhắc việc mới · " + todayDisplay,
+            body: `Chào mọi người,\n\nMọi người kiểm tra các việc mới được giao trong mục Việc của tôi nhé.\n\n${taskUrl.href}`,
+          });
+        });
         resultsEl.querySelectorAll(".js-compose-person-mail").forEach((btn) => {
           btn.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -5666,6 +5834,7 @@
 
           pushUndo(existing ? `Đã sửa việc "${title}"` : `Đã giao việc "${title}"`);
 
+          const previousRecipients = existing ? getAssignmentRecipients(existing) : [];
           let savedTask = existing;
           if (existing) {
             const resetProgress = existing.audience !== audience || existing.team !== team;
@@ -5714,24 +5883,19 @@
             }
           }
 
-          if (!existing && window.GDG_FEATURES && window.GDG_FEATURES.markTaskAssignedToday) {
-            window.GDG_FEATURES.markTaskAssignedToday(savedTask, assignees, me.id);
-          }
-
-          // Always notify assignees in-web ("Hộp thư Web") automatically for new tasks!
-          if (!existing) {
-            dispatchTaskNotification(me, savedTask, false);
-          }
-
-          saveState(
-            existing
-              ? `Đã cập nhật công việc "${title}"`
-              : `Đã giao "${title}" vào Hộp thư Web! (Gửi Gmail tổng hợp ở mục Thành viên)`
-          );
+          if (existing) syncTaskAssigneesToWorkbook(savedTask);
+          const workbook = state.eventWorkbooks?.[savedTask.eventId];
+          if (workbook) workbook.planDraft = true;
+          const newRecipients = getAssignmentRecipients(savedTask).filter((id) => !previousRecipients.includes(id));
+          publishTaskAssignment(state, me, savedTask, newRecipients);
+          const waitingForUnlock = Boolean(savedTask.eventId);
+          saveState(waitingForUnlock && newRecipients.length
+            ? `Đã lưu phân công "${title}". Bấm Gửi thông báo giao việc khi bạn sẵn sàng.`
+            : `Đã lưu công việc "${title}"`);
           mDialog.close();
           renderApp();
 
-          if (sendNotify && assignees.length > 0 && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
+          if (!waitingForUnlock && sendNotify && assignees.length > 0 && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
             const firstPerson = getPersonById(assignees[0]);
             if (firstPerson) {
               window.GDG_FEATURES.openPersonEmailComposerModal(
@@ -5748,6 +5912,7 @@
 
   function showMemberTaskModal(me, taskId) {
     const task = state.tasks.find((t) => t.id === taskId);
+    if (!window.GDG_FEATURES.canSeeTaskEvent(state, task, me)) return;
     if (!task) return;
     const currentStatus = getMemberEffectiveStatus(task, me);
     const memberStatuses = TASK_STATUSES.slice(0, 4);
@@ -5912,11 +6077,26 @@
 
           pushUndo(existing ? `Đã cập nhật sự kiện "${name}"` : `Đã thêm sự kiện "${name}"`);
           if (existing) {
+            window.GDG_EVENT_PLAN.rescheduleAnniversaryTimeline(state.eventWorkbooks?.[existing.id], existing.id, existing.date, date);
+            const justUnlocked = existing.lockedForMembers && !lockedForMembers;
+            const workbook = state.eventWorkbooks?.[existing.id];
+            if (workbook && (existing.name !== name || existing.date !== date || existing.endDate !== endDate ||
+                existing.status !== status || existing.phase !== phase || existing.note !== note)) workbook.planDraft = true;
             Object.assign(existing, { name, date, endDate, status, phase, driveFolderUrl, url, note, lockedForMembers });
+            syncEventWorkbooksToTasks(state, null);
+            if (justUnlocked) releaseEventAssignments(getCurrentUser(), existing.id);
           } else {
             const newEv = { id: `ev-${Date.now()}`, name, date, endDate, status, type: "Key event", phase, driveFolderUrl, url, note, lockedForMembers };
             state.events.push(newEv);
-            state.eventWorkbooks[newEv.id] = createDefaultEventWorkbook(newEv);
+            const workbook = createDefaultEventWorkbook(newEv);
+            if (date && status !== "Hoàn thành") {
+              // New dated events start with the full draft instead of the short generic sample.
+              workbook.timeline = [];
+              workbook.budget = [];
+              workbook.checklist = [];
+              window.GDG_EVENT_PLAN.applyPlan(newEv, workbook);
+            }
+            state.eventWorkbooks[newEv.id] = workbook;
           }
           saveState();
           mDialog.close();
@@ -6226,6 +6406,39 @@
       openModal,
       renderApp,
       bindActionButtons,
+      confirmEventPlan: (eventId) => {
+        const event = state.events.find((item) => item.id === eventId);
+        const workbook = state.eventWorkbooks?.[eventId];
+        if (me.role !== "admin" || !event || !workbook || event.status === "Hủy") return;
+        syncEventWorkbooksToTasks(state, null);
+        workbook.planDraft = false;
+        workbook.planPublishedAt = new Date().toISOString();
+        saveState(event.lockedForMembers
+          ? "Đã xác nhận kế hoạch. Masterplan sẽ cập nhật khi Event mở khóa."
+          : "Đã xác nhận kế hoạch. Masterplan sẽ cập nhật ở lượt đồng bộ tiếp theo.");
+        renderApp();
+      },
+      sendEventAssignments: (eventId) => {
+        const event = state.events.find((item) => item.id === eventId);
+        if (me.role !== "admin" || !event || event.status === "Hủy") return;
+        syncEventWorkbooksToTasks(state, null);
+        const previouslyAssigned = new Map();
+        for (const note of state.notifications) {
+          if (!note.taskId || !note.recipientId || (note.kind && note.kind !== "assignment")) continue;
+          if (!previouslyAssigned.has(note.taskId)) previouslyAssigned.set(note.taskId, new Set());
+          previouslyAssigned.get(note.taskId).add(note.recipientId);
+        }
+        for (const task of state.tasks) {
+          if (task.eventId !== eventId || !isOpenTask(task)) continue;
+          const recipients = getAssignmentRecipients(task).filter((id) =>
+            !previouslyAssigned.get(task.id)?.has(id) && !task.assignedDateByPerson?.[id] && !task.pendingAssignments?.[id]);
+          publishTaskAssignment(state, me, task, recipients);
+        }
+        const { sent, held } = releaseEventAssignments(me, eventId, true);
+        saveState(held ? `Đã xếp ${held} lượt giao việc, sẽ gửi khi mở khóa Event.` :
+          sent ? `Đã gửi ${sent} thông báo giao việc.` : "Chưa có phân công mới cần gửi.");
+        renderApp();
+      },
       syncEventWorkbook: (notifyNewAssignees) => {
         syncEventWorkbooksToTasks(state, notifyNewAssignees ? me : null);
         renderNotificationsPopover(me);
@@ -6408,6 +6621,7 @@
     }
 
     const parsed = parseRoute(me);
+    if (parsed.route !== "home") window.GDG_OFFICE?.leaveOfficeForWork(me, state);
     if (parsed.route === "mine" && parsed.sub === "soon") {
       filters.route = "mine";
       filters.taskStatus = "soon";
@@ -6426,6 +6640,9 @@
     else if (parsed.route === "event") SHEETS.renderEventWorkspace(buildSheetContext(me), parsed.eventId, parsed.eventTab);
     else if (parsed.route === "events") renderEventsPage(me);
     else if (parsed.route === "people") renderPeoplePage(me);
+    else if (parsed.route === "fund") window.GDG_FUND_ADMIN.render({
+      state, me, esc, formatDate: formatDateVN, badgeClass, mount: document.getElementById("app"),
+    });
     else renderTaskOrDeptPage(me, parsed.route);
 
     // Auto-open Step-by-Step Onboarding Guide on the very first login of each account!
@@ -6436,7 +6653,7 @@
     } catch (_err) {
       hasSeenGuide = true;
     }
-    if (!hasSeenGuide) {
+    if (!hasSeenGuide && parsed.route !== "home") {
       try {
         localStorage.setItem(guideSeenKey, "1");
       } catch (_err) {
@@ -6468,16 +6685,6 @@
         showToast("Đã tắt tiếng thông báo");
       }
     });
-  }
-
-  if (window.GDG_FEATURES) {
-    window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
-    // Check every 60s so as soon as a new day begins (00:00), yesterday's chat log auto-purges cleanly!
-    setInterval(() => {
-      if (window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
-        window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
-      }
-    }, 60 * 1000);
   }
 
   document.getElementById("help-btn").innerHTML = `${ICONS.help}<span class="help-btn-lbl">Hướng dẫn</span>`;
@@ -6606,9 +6813,58 @@
 
   // ---------- Real-Time Cloud Sync Wiring (Google Firebase Firestore Vault) ----------
   let knownUnreadCount = -1;
+  // A press anywhere on the page blocks remote re-renders until its click has landed:
+  // re-rendering between pointerdown and click replaced the button under the cursor,
+  // so the first click was lost and people had to click twice.
+  let sheetPointerId = null;
+  let remoteRenderPending = false;
+  function isUserEditing() {
+    const activeEl = document.activeElement;
+    const tag = (activeEl && activeEl.tagName) || "";
+    return sheetPointerId !== null || Boolean(window.GDG_SHEETS_CORE?.isSheetPopoverOpen()) ||
+      tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+      Boolean(activeEl && activeEl.isContentEditable) || Boolean(modal && modal.open);
+  }
+  function renderPendingRemoteUpdate() {
+    if (!remoteRenderPending || isUserEditing()) return;
+    remoteRenderPending = false;
+    if (getCurrentUser()) renderApp();
+  }
+  function flushSheetUpdatesAfterInteraction() {
+    setTimeout(() => {
+      window.GDG_CLOUD?.flushDeferredSlices();
+      renderPendingRemoteUpdate();
+    }, 0);
+  }
+  const sheetApp = document.getElementById("app");
+  sheetApp.addEventListener("focusout", flushSheetUpdatesAfterInteraction);
+  window.addEventListener("pointerdown", (event) => {
+    if (event.isPrimary !== false) sheetPointerId = event.pointerId;
+  }, true);
+  function clearSheetPointer(event) {
+    if (event.pointerId !== sheetPointerId) return;
+    setTimeout(() => {
+      if (event.pointerId !== sheetPointerId) return;
+      sheetPointerId = null;
+      window.GDG_CLOUD?.flushDeferredSlices();
+      renderPendingRemoteUpdate();
+    }, 0);
+  }
+  window.addEventListener("pointerup", clearSheetPointer, true);
+  window.addEventListener("pointercancel", clearSheetPointer, true);
+  window.addEventListener("blur", () => {
+    sheetPointerId = null;
+    flushSheetUpdatesAfterInteraction();
+  });
+  document.addEventListener("gdg:sheet-popover-closed", flushSheetUpdatesAfterInteraction);
+  modal.addEventListener("close", flushSheetUpdatesAfterInteraction);
+
   if (window.GDG_CLOUD && window.GDG_CLOUD.registerAppHooks) {
     window.GDG_CLOUD.registerAppHooks({
       getState: () => state,
+      isEditingSheet: () => Boolean(sheetPointerId !== null || window.GDG_SHEETS_CORE?.isSheetPopoverOpen() ||
+        document.activeElement?.matches("#app input, #app textarea, #app select, #app [contenteditable=true]") || modal?.open),
+      onTableSyncError: () => flashSyncStatus("Chưa đồng bộ bảng. Bản nhập còn trên máy."),
       getCurrentUserId: () => {
         const u = getCurrentUser();
         return u ? u.id : "seed";
@@ -6621,7 +6877,11 @@
           if (parsed.officeMoods) state.officeMoods = parsed.officeMoods;
           if (parsed.userPrefs) state.userPrefs = parsed.userPrefs;
           if (parsed.gameLeaderboard) state.gameLeaderboard = parsed.gameLeaderboard;
-          if (parsed.adminLinks) state.adminLinks = parsed.adminLinks;
+          state.prResources = parsed.prResources || {};
+          if (parsed.adminLinks) {
+            state.adminLinks = { ...parsed.adminLinks };
+            delete state.adminLinks.dailyChatLog;
+          }
         } else if (sliceId === "people" && Array.isArray(parsed)) {
           state.people = parsed;
         } else if (sliceId === "clubRoster" && Array.isArray(parsed)) {
@@ -6661,7 +6921,11 @@
         }
       },
       onAfterRemoteBatch: (changedSlices) => {
-        syncEventWorkbooksToTasks(state, null);
+        const onlyNotifications = changedSlices.every((slice) => slice === "notifications");
+        if (!onlyNotifications && (changedSlices.includes("eventWorkbooks") || changedSlices.includes("prPartners") ||
+          changedSlices.includes("events") || changedSlices.includes("tasks") || changedSlices.includes("people"))) {
+          syncEventWorkbooksToTasks(state, null);
+        }
         const me = getCurrentUser();
         if (me) {
           try {
@@ -6673,10 +6937,6 @@
 
         const parsedRoute = parseRoute(me);
         renderHeader(me, parsedRoute.route);
-
-        if (changedSlices.includes("meta") && window.GDG_FEATURES && window.GDG_FEATURES.purgeExpiredDailyChat) {
-          window.GDG_FEATURES.purgeExpiredDailyChat(state, () => saveState());
-        }
 
         if (changedSlices.includes("notifications")) {
           const unreadList = getMyNotifications(me).filter((n) => !n.read);
@@ -6706,8 +6966,14 @@
           if (window.GDG_OFFICE && window.GDG_OFFICE.notifyCloudLiveUpdate) {
             window.GDG_OFFICE.notifyCloudLiveUpdate([]);
           }
-        } else if (!isTyping) {
-          renderApp();
+        } else if (!(onlyNotifications && parsedRoute.route === "event" && parsedRoute.eventTab && parsedRoute.eventTab !== "overview")) {
+          if (!isTyping && sheetPointerId === null && !window.GDG_SHEETS_CORE?.isSheetPopoverOpen()) {
+            remoteRenderPending = false;
+            renderApp();
+          } else {
+            // Show the new data as soon as the user finishes typing / clicking.
+            remoteRenderPending = true;
+          }
         }
       },
       onPresenceSnapshot: (_peers, freshChats) => {
@@ -6722,6 +6988,16 @@
               (!p.chatToId || p.chatToId === me.id)
           );
           if (incomingForMe.length > 0) {
+            for (const peer of incomingForMe) {
+              window.GDG_FEATURES.recordSessionChat(me.id, {
+                id: peer.chatId,
+                ts: peer.lastSeen,
+                fromId: peer.personId,
+                fromName: peer.chatFromName || getShortName(getPersonName(peer.personId)),
+                toId: peer.chatToId,
+                text: peer.chatText,
+              });
+            }
             playGentleTing("chat");
             const curRoute = parseRoute(me).route;
             const latest = incomingForMe[incomingForMe.length - 1];
@@ -6738,13 +7014,15 @@
           window.GDG_OFFICE.notifyCloudLiveUpdate(freshChats || []);
         }
       },
-      onVoiceStateChange: (voiceState, blockedSpeakerName) => {
+      onVoiceStateChange: (voiceState) => {
         if (window.GDG_OFFICE && window.GDG_OFFICE.notifyVoiceUpdate) {
-          window.GDG_OFFICE.notifyVoiceUpdate(voiceState, blockedSpeakerName);
+          window.GDG_OFFICE.notifyVoiceUpdate(voiceState);
         }
-        if (blockedSpeakerName) {
-          showToast(`${blockedSpeakerName} đang bật Mic nói — bấm nút Loa ở thanh dưới để nghe!`);
+        const blocked = Boolean(voiceState && voiceState.needsAudioUnlock);
+        if (blocked && !audioUnlockToastShown) {
+          showToast("Có người đang nói trong Office — bấm vào bất kỳ đâu trên trang để nghe.");
         }
+        audioUnlockToastShown = blocked;
       },
       onCloudConnected: () => {
         const me = getCurrentUser();
@@ -6756,6 +7034,7 @@
     });
   }
 
+  let audioUnlockToastShown = false;
   document.addEventListener(
     "pointerdown",
     () => {

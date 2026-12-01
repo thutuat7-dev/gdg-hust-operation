@@ -4688,3 +4688,339 @@ a.gw-badge:hover {
 }
 
 
+
+.px-tour-start,
+.px-tour-card {
+  position: absolute;
+  z-index: 8;
+  left: 12px;
+  top: 12px;
+  color: #18191c;
+  background: #fffdf3;
+  border: 2px solid #18191c;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 #18191c;
+}
+
+.px-tour-start {
+  padding: .45rem .65rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.px-tour-card {
+  width: min(235px, calc(100% - 74px));
+  padding: .65rem .75rem;
+}
+
+.px-tour-card small,
+.px-tour-card strong {
+  display: block;
+}
+
+.px-tour-card p {
+  margin: .25rem 0 .55rem;
+  font-size: .84rem;
+  line-height: 1.3;
+}
+
+.px-tour-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.px-tour-actions button {
+  color: inherit;
+  background: #f4ead0;
+  border: 1px solid #18191c;
+  padding: .25rem .5rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.px-tour-marker {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  color: #ffdb49;
+  font: 900 38px/1 system-ui, sans-serif;
+  -webkit-text-stroke: 1px #18191c;
+  transform: translate(-50%, -100%);
+  text-shadow: 1px 2px #18191c;
+}
+
+.px-tour-actions #px-tour-try {
+  background: #ffdf77;
+  font-weight: 700;
+  margin-inline-start: auto;
+}
+
+.px-tour-marker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 25px;
+  height: 25px;
+  border: 3px solid #ffdb49;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #18191c;
+  transform: translate(-50%, -35%);
+}
+
+.px-tour-marker {
+  font-size: 46px;
+}
+
+.px-computer-launch {
+  border: 1px solid #b9c8df;
+  border-radius: 7px;
+  background: #eaf2ff;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.px-computer-launch img { display: block; width: 25px; height: 25px; object-fit: contain; }
+.px-computer-desktop {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: min(660px, 100%);
+  min-height: min(400px, 80dvh);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #668ed2;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 80% 50%, #187eaa 0%, #224c82 48%, #142747 100%);
+  color: #f7faff;
+  box-shadow: 0 16px 56px #0b173c88;
+}
+.px-computer-titlebar, .px-computer-taskbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  background: #10223c;
+}
+.px-computer-titlebar { justify-content: space-between; }
+.px-computer-close {
+  border: 0;
+  border-radius: 5px;
+  padding: 5px 10px;
+  background: #e5efff;
+  color: #173659;
+  cursor: pointer;
+}
+.px-computer-apps {
+  background: #224c82 url("../assets/club/gdg-computer-wallpaper.png") center / cover no-repeat;
+  display: grid;
+  grid-template-columns: 86px;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 10px;
+}
+.px-computer-apps :is(a, button) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #142747, 0 0 4px #142747, 0 0 5px #142747;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+.px-computer-apps :is(a, button):is(:hover, :focus-visible) {
+  background: #173659a6;
+  border-color: #b8d8ff;
+}
+.px-computer-apps img, .px-computer-taskbar img {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.px-computer-taskbar {
+  position: sticky;
+  bottom: 0;
+  gap: 2px;
+  min-height: 35px;
+  padding: 0 5px 0 0;
+  border-top: 2px solid #9fc9ff;
+  background: #174e99;
+}
+.px-computer-taskbar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 0 8px;
+  color: #fff;
+  text-decoration: none;
+}
+.px-computer-taskbar a:is(:hover, :focus-visible) { background: #2468bd; }
+.px-computer-taskbar .px-computer-home { background: #247443; font-weight: 700; }
+.px-computer-taskbar .px-computer-home:is(:hover, :focus-visible) { background: #195b31; }
+.px-computer-clock {
+  margin-left: auto;
+  padding: 4px 7px;
+  border-left: 1px solid #9fc9ff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---------- Office meeting: shared mic + screen share (office-meeting.js) ---------- */
+.px-md-meet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.px-md-mic,
+.px-md-screen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.px-md-mic-meter {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  border: 1.4px solid currentColor;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.px-md-mic-meter > span {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 18%;
+  background: currentColor;
+  transition: height 0.1s linear;
+}
+.px-md-mic:not(.is-live) .px-md-mic-meter > span {
+  height: 0 !important;
+}
+.px-md-screen {
+  background: #EEF2FF;
+  color: #312E81;
+}
+.px-md-screen:hover {
+  background: #E0E7FF;
+}
+.px-md-screen.is-live {
+  background: #4285F4;
+  color: #FFFFFF;
+}
+.px-md-meet-status {
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.px-screen-viewer {
+  width: min(1280px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 2px solid #18191C;
+  border-radius: 12px;
+  background: #0B0F19;
+  box-shadow: 4px 4px 0 #18191C;
+  overflow: hidden;
+}
+.px-screen-viewer::backdrop {
+  background: rgba(15, 23, 42, 0.72);
+}
+.px-screen-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #FFFDF5;
+  border-bottom: 2px solid #18191C;
+}
+.px-screen-title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-screen-live {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #EA4335;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.px-screen-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  height: min(74dvh, 760px);
+  background: #0B0F19;
+}
+.px-screen-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0B0F19;
+}
+.px-screen-stage video[hidden] {
+  display: none;
+}
+.px-screen-status {
+  position: absolute;
+  margin: 0;
+  color: #E2E8F0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.px-screen-status:empty {
+  display: none;
+}
+.px-meet-away-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 2px solid #18191C;
+  border-radius: 10px;
+  background: #FFFDF5;
+  box-shadow: 2px 2px 0 #18191C;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #18191C;
+}
+.px-meet-away-pill[hidden] {
+  display: none;
+}
+.px-meet-away-pill button {
+  padding: 4px 8px;
+  border: 1.5px solid #18191C;
+  border-radius: 6px;
+  background: #FFFFFF;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}

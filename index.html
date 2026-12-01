@@ -6,6 +6,10 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
+  <!-- Office meeting relay (TURN). Without it, mic/screen share can fail between
+       members on 4G / strict campus Wi-Fi. Fill ONE of these, see README "Họp trong Office". -->
+  <meta name="gdg-turn-credentials-url" content="https://gdghust.metered.live/api/v1/turn/credentials?apiKey=0f1fca0214879df326c9c33ba3561eaa8acf" />
+  <meta name="gdg-ice-servers" content="" />
   <title>GDG-HUST · Operation</title>
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,10 +19,10 @@
     rel="stylesheet"
   />
   <!-- Modular Feature Stylesheets -->
-  <link rel="stylesheet" href="styles/base.css?v=43" />
-  <link rel="stylesheet" href="styles/sheets.css?v=43" />
-  <link rel="stylesheet" href="styles/office-pinboard.css?v=43" />
-  <link rel="stylesheet" href="styles/workflow-night.css?v=43" />
+  <link rel="stylesheet" href="styles/base.css?v=44" />
+  <link rel="stylesheet" href="styles/sheets.css?v=86" />
+  <link rel="stylesheet" href="styles/office-pinboard.css?v=76" />
+  <link rel="stylesheet" href="styles/workflow-night.css?v=44" />
 </head>
 <body>
   <div class="top-ribbon" aria-hidden="true">
@@ -140,21 +144,25 @@
   <script src="src/core/members.js"></script>
   <script src="src/core/data.js"></script>
   <script src="src/ui/illustrations.js"></script>
-  <script src="src/core/hub-features.js"></script>
+  <script src="src/core/hub-features.js?v=59"></script>
 
   <!-- Feature Modules -->
-  <script src="src/features/sheets-shared.js?v=43"></script>
-  <script src="src/features/sheets-events.js?v=43"></script>
-  <script src="src/features/sheets-hr-pr-vault.js?v=43"></script>
+  <script src="src/features/sheets-shared.js?v=87"></script>
+  <script src="src/core/event-plan.js?v=72"></script>
+  <script src="src/features/sheets-events.js?v=86"></script>
+  <script src="src/features/sheets-hr-pr-vault.js?v=71"></script>
 
   <!-- Cloud Sync & Interactive Virtual Office -->
   <script src="vendor/three_gsap_runtime.js"></script>
   <script src="vendor/firebase_runtime.js"></script>
-  <script src="src/core/firebase-sync.js?v=43"></script>
-  <script src="src/features/office-world.js?v=43"></script>
-  <script src="src/features/office.js?v=43"></script>
+  <script src="src/core/live-room.js?v=1"></script>
+  <script src="src/core/firebase-sync.js?v=89"></script>
+  <script src="src/features/office-world.js?v=52"></script>
+  <script src="src/features/office-meeting.js?v=1"></script>
+  <script src="src/features/office.js?v=76"></script>
 
   <!-- Main Application Router & Controller -->
-  <script src="src/app.js?v=43"></script>
+  <script src="src/features/fund-admin.js?v=56"></script>
+  <script src="src/app.js?v=89"></script>
 </body>
 </html>

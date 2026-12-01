@@ -93,15 +93,28 @@
   }
 
   // ---------- Auto-Growing Multi-Line Textarea Helper & Date/Time Picker Opener ----------
+  const textareaObservers = new WeakMap();
+
   function bindAutoGrowTextareas(rootEl) {
     if (!rootEl) return;
+    textareaObservers.get(rootEl)?.disconnect();
+    const widths = new WeakMap();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (!target.isConnected || widths.get(target) === contentRect.width) continue;
+        widths.set(target, contentRect.width);
+        adjust(target);
+      }
+    }) : null;
+    if (observer) textareaObservers.set(rootEl, observer);
     const adjust = (ta) => {
       ta.style.height = "auto";
-      ta.style.height = Math.max(30, ta.scrollHeight) + "px";
+      ta.style.height = Math.max(30, ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + "px";
     };
     rootEl.querySelectorAll("textarea.cell-textarea").forEach((ta) => {
       adjust(ta);
       ta.addEventListener("input", () => adjust(ta));
+      observer?.observe(ta);
     });
     rootEl.querySelectorAll('input[type="date"], input[type="time"]').forEach((inp) => {
       inp.addEventListener("click", () => {
@@ -140,6 +153,7 @@
     if (activeMemberPopover) {
       activeMemberPopover.remove();
       activeMemberPopover = null;
+      document.dispatchEvent(new Event("gdg:sheet-popover-closed"));
     }
   }
   document.addEventListener("click", (e) => {
@@ -175,7 +189,7 @@
           : matched.role === "admin" || matched.team === "Inno"
           ? "tone-tm-yellow"
           : teamSelectTone(matched.team);
-        return `<span class="mp-person-pill ${cls}">${esc(shortPersonName(nm))}</span>`;
+        return `<span class="mp-person-pill ${cls}" title="${esc(nm)}">${esc(nm)}</span>`;
       })
       .join("");
   }
@@ -185,7 +199,12 @@
     const opts = popOpts || {};
     const quickPresets = Array.isArray(opts.quickPresets) ? opts.quickPresets : [];
     const validDepts = ["Event", "HR", "PR", "Inno", "all"];
-    let activeDept = validDepts.includes(defaultDept) ? defaultDept : "Event";
+    let activeDept = validDepts.includes(defaultDept) ? defaultDept : "all";
+    let query = "";
+    const searchText = (value) => String(value || "").normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("vi").replace(/đ/g, "d");
+    const memberDept = (person) => /^(?:ban\s+)?(?:inno|innovation)$/i.test(String(person.team || "").trim()) ||
+      ["NS-01", "NS-02"].includes(person.id) ? "Inno" : person.team;
 
     const selectedSet = new Set(
       String(currentStr || "")
@@ -202,6 +221,7 @@
       }
     });
 
+    const initialNames = Array.from(selectedSet).join(", ");
     const pop = document.createElement("div");
     pop.className = "mp-floating-popover";
     document.body.appendChild(pop);
@@ -219,14 +239,9 @@
     }
 
     function getDeptPeople(dept) {
-      const basePool = state.people.filter(
-        (p) => p.active && !p.isTester && !p.isClubAccount && p.id !== "CLB-01"
-      );
-      if (dept === "all") return basePool;
-      if (dept === "Inno") {
-        return basePool.filter((p) => p.team === "Inno" || p.id === "NS-01" || p.id === "NS-02");
-      }
-      return basePool.filter((p) => p.team === dept);
+      const pool = state.people.filter((p) => p?.name && p.active && !p.isTester && !p.isClubAccount && p.id !== "CLB-01");
+      return (dept === "all" ? pool : pool.filter((p) => memberDept(p) === dept))
+        .sort((a, b) => a.name.localeCompare(b.name, "vi"));
     }
 
     function draw() {
@@ -251,7 +266,7 @@
                  ${quickPresets
                    .map((pr) => {
                      const picked = selectedSet.has(pr);
-                     return `<button type="button" class="mp-choice-chip tone-tm-green ${picked ? "is-picked" : ""}" data-name="${esc(pr)}">
+                     return `<button type="button" class="mp-choice-chip tone-tm-green ${picked ? "is-picked" : ""}" aria-pressed="${picked}" data-name="${esc(pr)}">
                        <span class="mp-check-mark">${picked ? "✓" : "+"}</span>
                        <span>${esc(pr)}</span>
                      </button>`;
@@ -271,26 +286,41 @@
             )
             .join("")}
         </div>
+        <label class="mp-member-search">
+          <input type="search" aria-label="Tìm thành viên" placeholder="Tìm theo họ tên hoặc ban" value="${esc(query)}" />
+        </label>
         <div class="mp-people-grid">
           ${list
             .map((p) => {
               const checked = selectedSet.has(p.name);
-              const tone = p.role === "admin" || p.team === "Inno" ? "tone-tm-yellow" : teamSelectTone(p.team);
+              const team = memberDept(p);
+              const tone = p.role === "admin" || team === "Inno" ? "tone-tm-yellow" : teamSelectTone(team);
               return `
-                <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" data-name="${esc(p.name)}">
+                <button type="button" class="mp-choice-chip ${tone} ${checked ? "is-picked" : ""}" aria-pressed="${checked}" data-name="${esc(p.name)}" data-member-search="${esc(searchText(p.name + " " + (team || "")))}">
                   <span class="mp-check-mark">${checked ? "✓" : "+"}</span>
-                  <span>${esc(p.name)}</span>
+                  <span>${esc(p.name)}${activeDept === "all" && team ? ` <small>· ${esc(team)}</small>` : ""}</span>
                 </button>
               `;
             })
             .join("")}
         </div>
         <div class="mp-pop-foot">
-          <button type="button" class="text-link-btn js-mp-pick-dept">+ Chọn cả mảng này</button>
+          ${activeDept !== "all" ? `<button type="button" class="text-link-btn js-mp-pick-dept">+ Chọn cả mảng này</button>` : ""}
           <button type="button" class="text-link-btn js-mp-clear">Xóa chọn</button>
+          <button type="button" class="btn btn-primary btn-sm js-mp-confirm">${opts.saveAsDraft ? "Xong" : "Xác nhận"}</button>
         </div>
       `;
 
+      const field = pop.querySelector(".mp-member-search input");
+      function filterNames() {
+        query = field.value;
+        const key = searchText(query.trim());
+        pop.querySelectorAll("[data-member-search]").forEach((chip) => {
+          chip.hidden = !chip.dataset.memberSearch.includes(key);
+        });
+      }
+      field.addEventListener("input", filterNames);
+      filterNames();
       pop.querySelector(".mp-close-x").addEventListener("click", closeMemberPopover);
       pop.querySelectorAll(".mp-dept-tab").forEach((btn) => {
         btn.addEventListener("click", (e) => {
@@ -300,29 +330,46 @@
         });
       });
 
-      pop.querySelectorAll(".mp-choice-chip").forEach((btn) => {
+      const confirm = pop.querySelector(".js-mp-confirm");
+      const choices = [...pop.querySelectorAll(".mp-choice-chip")];
+      function updateSelection(saveDraft) {
+        const names = [...selectedSet].join(", ");
+        for (const choice of choices) {
+          const picked = selectedSet.has(choice.dataset.name);
+          choice.classList.toggle("is-picked", picked);
+          choice.setAttribute("aria-pressed", String(picked));
+          choice.querySelector(".mp-check-mark").textContent = picked ? "✓" : "+";
+        }
+        confirm.disabled = !opts.saveAsDraft && names === initialNames;
+        if (saveDraft && opts.saveAsDraft) onChangeNames(names);
+      }
+      choices.forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          const nm = btn.dataset.name;
-          if (selectedSet.has(nm)) selectedSet.delete(nm);
-          else selectedSet.add(nm);
-          onChangeNames(Array.from(selectedSet).join(", "));
-          draw();
+          const name = btn.dataset.name;
+          if (selectedSet.has(name)) selectedSet.delete(name);
+          else selectedSet.add(name);
+          updateSelection(true);
         });
       });
 
-      pop.querySelector(".js-mp-pick-dept").addEventListener("click", (e) => {
+      pop.querySelector(".js-mp-pick-dept")?.addEventListener("click", (e) => {
         e.stopPropagation();
         list.forEach((p) => selectedSet.add(p.name));
-        onChangeNames(Array.from(selectedSet).join(", "));
-        draw();
+        updateSelection(true);
+      });
+
+      updateSelection(false);
+      confirm.addEventListener("click", () => {
+        const names = Array.from(selectedSet).join(", ");
+        closeMemberPopover();
+        if (!opts.saveAsDraft) onChangeNames(names);
       });
 
       pop.querySelector(".js-mp-clear").addEventListener("click", (e) => {
         e.stopPropagation();
         selectedSet.clear();
-        onChangeNames("");
-        draw();
+        updateSelection(true);
       });
     }
 
@@ -542,114 +589,126 @@
     });
   }
 
-  function renderRowDocAndOutputCell(esc, kind, idxOrId, docUrl, outputUrl, canEdit) {
-    const docMeta = docUrl ? detectDocMeta(docUrl) : null;
-    return `
-      <div class="ts-doc-badges-col">
-        ${
-          docUrl && docMeta
-            ? `<a href="${esc(docUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${docMeta.cls} ts-doc-wrap-badge" title="Tài liệu làm việc đính kèm">${esc(docMeta.short)} ↗</a>`
-            : ""
-        }
-        ${
-          outputUrl
-            ? `<a href="${esc(outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet ts-doc-wrap-badge" title="Mở file kết quả / chứng từ thành viên đã nộp">KQ nộp ↗</a>`
-            : ""
-        }
-        ${
-          canEdit
-            ? `<button type="button" class="ts-doc-edit-btn js-wb-doc-link" data-kind="${esc(kind)}" data-ref="${esc(String(idxOrId))}">
-                 ${docUrl ? "Sửa file" : "+ Đính file"}
-               </button>`
-            : !docUrl && !outputUrl
-            ? `<span style="font-size:11.5px;color:#94A3B8;">—</span>`
-            : ""
-        }
-      </div>
-    `;
+  function attachmentUrl(raw) {
+    try {
+      const url = new URL(String(raw || "").trim());
+      return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch {
+      return "";
+    }
   }
 
-  function openInlineDocLinkPopover(anchorBtn, ev, wb, state, esc, currentUrl, onSaveUrl) {
+  function getRowAttachments(row) {
+    const stored = Array.isArray(row.attachments) ? row.attachments : [];
+    const seen = new Set();
+    return [...stored, { id: "legacy", url: row.docUrl }].flatMap((file) => {
+      const url = attachmentUrl(file?.url);
+      if (!url || seen.has(url)) return [];
+      seen.add(url);
+      return [{ id: file.id || url, url, title: file.title || "" }];
+    });
+  }
+
+  function renderRowDocAndOutputCell(esc, kind, idxOrId, row, canEdit, canViewReferences) {
+    const files = getRowAttachments(row).filter((file) => canViewReferences || !window.GDG_EVENT_PLAN.isPreviousSeasonLink(file.url));
+    const outputUrl = canViewReferences || !window.GDG_EVENT_PLAN.isPreviousSeasonLink(row.outputUrl)
+      ? attachmentUrl(row.outputUrl) : "";
+    return `
+      <div class="ts-doc-badges-col">
+        ${files.map((file) => {
+          const meta = detectDocMeta(file.url);
+          const title = file.title || meta.short;
+          return `<a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer" class="gw-badge ${meta.cls} ts-doc-wrap-badge"
+            title="${esc(file.title || file.url)}">${esc(title)} ↗</a>`;
+        }).join("")}
+        ${outputUrl ? `<a href="${esc(outputUrl)}" target="_blank" rel="noopener noreferrer"
+          class="gw-badge gw-badge-sheet ts-doc-wrap-badge" title="Mở file kết quả">KQ nộp ↗</a>` : ""}
+        ${canEdit ? `<button type="button" class="ts-doc-edit-btn js-wb-doc-link"
+          data-kind="${esc(kind)}" data-ref="${esc(String(idxOrId))}">+ Thêm file</button>` :
+          !files.length && !outputUrl ? "<span>—</span>" : ""}
+      </div>`;
+  }
+
+  function openInlineDocLinkPopover(anchor, wb, state, esc, row, canViewAdminDocs, onSave) {
     closeMemberPopover();
     const pop = document.createElement("div");
-    pop.className = "mp-floating-popover";
+    pop.className = "mp-floating-popover wb-attachments-pop";
+    pop.addEventListener("click", (event) => event.stopPropagation());
     document.body.appendChild(pop);
     activeMemberPopover = pop;
+    const rect = anchor.getBoundingClientRect();
+    pop.style.top = `${rect.bottom + window.scrollY + 6}px`;
+    pop.style.left = `${window.scrollX + Math.max(12, Math.min(rect.left, window.innerWidth - 332))}px`;
+    const presets = [...(wb?.docs || []), ...(state.adminLinks?.sharedVault || []).slice(0, 6)]
+      .filter((file) => file?.url && (canViewAdminDocs ||
+        (file.visibility !== "admin" && !window.GDG_EVENT_PLAN.isPreviousSeasonDoc(file))));
 
-    const rect = anchorBtn.getBoundingClientRect();
-    const top = rect.bottom + window.scrollY + 6;
-    const left = Math.min(window.scrollX + window.innerWidth - 332, Math.max(12, rect.left + window.scrollX));
-    pop.style.top = `${top}px`;
-    pop.style.left = `${left}px`;
-
-    const evDocs = (wb && Array.isArray(wb.docs) ? wb.docs : []).filter((d) => d && d.url);
-    const sharedDocs =
-      state.adminLinks && Array.isArray(state.adminLinks.sharedVault)
-        ? state.adminLinks.sharedVault.filter((d) => d && d.url).slice(0, 6)
-        : [];
-
-    pop.innerHTML = `
-      <div class="mp-pop-head">
-        <span>ĐÍNH KÈM FILE LÀM VIỆC (DOCS / SHEETS)</span>
-        <button type="button" class="mp-close-x" aria-label="Đóng">✕</button>
-      </div>
-      <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
-        <input id="wb-pop-doc-inp" type="url" class="sheet-inp" value="${esc(currentUrl || "")}" placeholder="Dán link Google Docs / Sheets / Canva..." />
-        ${
-          evDocs.length > 0 || sharedDocs.length > 0
-            ? `<div style="font-size:10.5px;font-weight:800;color:#475569;">CHỌN NHANH TỪ KHO DRIVE SỰ KIỆN:</div>
-               <div style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
-                 ${evDocs
-                   .map(
-                     (d) =>
-                       `<button type="button" class="ts-ev-pop-opt js-pick-ev-doc" data-url="${esc(d.url)}"><strong>${esc(d.title || "Tài liệu")}</strong><span>Sự kiện</span></button>`
-                   )
-                   .join("")}
-                 ${sharedDocs
-                   .map(
-                     (d) =>
-                       `<button type="button" class="ts-ev-pop-opt js-pick-ev-doc" data-url="${esc(d.url)}"><strong>${esc(d.title || "Tài liệu")}</strong><span>Kho CLB</span></button>`
-                   )
-                   .join("")}
-               </div>`
-            : ""
-        }
-        <div style="display:flex;justify-content:space-between;gap:6px;">
-          <button type="button" class="btn btn-sm" id="wb-pop-doc-clear">Gỡ link</button>
-          <button type="button" class="btn btn-primary btn-sm" id="wb-pop-doc-save">Lưu link</button>
+    const allFiles = getRowAttachments(row);
+    const privateFiles = canViewAdminDocs ? [] : allFiles.filter((file) => window.GDG_EVENT_PLAN.isPreviousSeasonLink(file.url));
+    let files = allFiles.filter((file) => !privateFiles.includes(file));
+    function draw() {
+      pop.innerHTML = `
+        <div class="mp-pop-head">
+          <span>FILE ĐÍNH KÈM</span>
+          <button type="button" class="mp-close-x" aria-label="Đóng">✕</button>
         </div>
-      </div>
-    `;
+        <div class="wb-attachments-body">
+          ${files.map((file, index) => `<div class="wb-attachment-row">
+            <a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">${esc(file.title || detectDocMeta(file.url).short)} ↗</a>
+            <button type="button" class="btn btn-subtle btn-sm" data-remove-file="${index}">Xóa</button>
+          </div>`).join("")}
+          <label>Link file<input type="url" class="sheet-inp" placeholder="https://…"></label>
+          <label>Tên hiển thị <small>(không bắt buộc)</small><input type="text" class="sheet-inp" maxlength="100"></label>
+          <p class="wb-attachment-error" role="status" hidden></p>
+          <button type="button" class="btn btn-primary btn-sm js-attachment-add">Thêm file</button>
+          ${presets.length ? `<details><summary>Chọn từ kho tài liệu</summary>
+            <div class="wb-attachment-presets">${presets.map((file, i) =>
+              `<button type="button" class="ts-ev-pop-opt" data-add-preset="${i}">${esc(file.title || "Tài liệu")}</button>`
+            ).join("")}</div></details>` : ""}
+        </div>`;
+      const input = pop.querySelector('input[type="url"]');
+      const title = pop.querySelector('input[type="text"]');
+      const error = pop.querySelector('[role="status"]');
 
-    pop.querySelector(".mp-close-x").addEventListener("click", closeMemberPopover);
-    const inp = pop.querySelector("#wb-pop-doc-inp");
-    if (inp) inp.focus();
-    pop.querySelectorAll(".js-pick-ev-doc").forEach((b) => {
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onSaveUrl(b.dataset.url || "");
-        closeMemberPopover();
-      });
-    });
-    pop.querySelector("#wb-pop-doc-save").addEventListener("click", (e) => {
-      e.stopPropagation();
-      onSaveUrl(inp ? inp.value.trim() : "");
-      closeMemberPopover();
-    });
-    pop.querySelector("#wb-pop-doc-clear").addEventListener("click", (e) => {
-      e.stopPropagation();
-      onSaveUrl("");
-      closeMemberPopover();
-    });
-    if (inp) {
-      inp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          onSaveUrl(inp.value.trim());
-          closeMemberPopover();
+      function add(rawUrl, name) {
+        const url = attachmentUrl(rawUrl);
+        const problem = !url ? "Nhập link hợp lệ bắt đầu bằng https:// hoặc http://."
+          : files.some((file) => file.url === url) ? "File này đã được đính kèm." : "";
+        if (problem) {
+          error.textContent = problem;
+          error.hidden = false;
+          return;
         }
+        commit([...files, { id: crypto.randomUUID(), url, title: name.trim().slice(0, 100) }], "Đã thêm file");
+      }
+      pop.querySelector(".mp-close-x").onclick = closeMemberPopover;
+      pop.querySelector(".js-attachment-add").onclick = () => add(input.value, title.value);
+      [input, title].forEach((field) => {
+        field.onkeydown = (event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          add(input.value, title.value);
+        };
+      });
+      pop.querySelectorAll("[data-add-preset]").forEach((button) => {
+        button.onclick = () => {
+          const file = presets[Number(button.dataset.addPreset)];
+          add(file.url, String(file.title || ""));
+        };
+      });
+      pop.querySelectorAll("[data-remove-file]").forEach((button) => {
+        button.onclick = () => commit(files.filter((_, index) => index !== Number(button.dataset.removeFile)), "Đã gỡ file khỏi đầu việc");
       });
     }
+
+    function commit(next, message) {
+      onSave([...next, ...privateFiles], message);
+      files = next;
+      draw();
+      pop.querySelector('input[type="url"]').focus({ preventScroll: true });
+    }
+    draw();
+    pop.querySelector('input[type="url"]').focus({ preventScroll: true });
   }
 
   // ---------- 1. OPEN EVENT DOSSIER (#event/<id>/<tab>) — 7 Index Tabs (with Kho Tài Liệu Drive!) ----------
@@ -705,7 +764,7 @@
     }
 
     const sourceBadge = entry.evObj
-      ? `<a href="#event/${esc(entry.evObj.id)}/docs" class="fpk-ev-pill" title="Mở sổ sự kiện">${esc(entry.evObj.name)}</a>`
+      ? `<a href="#event/${esc(entry.evObj.id)}/overview" class="fpk-ev-pill" title="Mở sổ sự kiện">${esc(entry.evObj.name)}</a>`
       : `<span class="fpk-ev-pill is-club">Kho Chung CLB</span>`;
 
     return `
@@ -783,6 +842,8 @@
                    >${entry.owner ? `Phụ trách: ${esc(shortPersonName(entry.owner.split(",")[0]))}` : "+ Phân công"}</button>`
                 : ""
             }
+            ${isAdmin && entry.canEdit ? `<button type="button" class="fpk-act-open js-pocket-edit"
+              data-idx="${entry.origIdx}" title="Sửa nguồn">Sửa</button>` : ""}
             ${
               canDelete && entry.canDelete
                 ? `<button
@@ -802,8 +863,10 @@
   }
 
   // 2. Interactive "By The Books" Upright & Leaning Bookshelf Spine Rack!
-  function renderBookshelfSpineRackHtml(esc, items, shelfLabel) {
-    if (!items || items.length === 0) return "";
+  function renderBookshelfSpineRackHtml(esc, items, shelfLabel, options = {}) {
+    if (!items || items.length === 0) {
+      return options.allItems ? `<div class="mbk-empty-tab"><strong>${esc(shelfLabel)}</strong><span>Chưa có slide.</span></div>` : "";
+    }
     const spineColors = [
       { bg: "#1E8E3E", fg: "#FFFFFF", tilt: "-4deg", h: 144 },
       { bg: "#FBBC04", fg: "#18191C", tilt: "0deg", h: 154 },
@@ -824,12 +887,13 @@
             <div class="btb-bookend-art" aria-hidden="true">
               <img src="assets/club/library-green.png" alt="" class="px-art" style="height:38px;width:auto;" />
             </div>
-            ${items
-              .slice(0, 12)
+            ${(options.allItems ? items : items.slice(0, 12))
               .map((it, idx) => {
                 const sc = spineColors[idx % spineColors.length];
                 const shortTtl = it.title.length > 30 ? it.title.slice(0, 29) + "…" : it.title;
+                const canManage = options.manage && (it.canEdit || it.canDelete);
                 return `
+                  ${canManage ? '<div class="pr-book-entry">' : ""}
                   <a
                     href="${esc(it.url || "#")}"
                     ${it.url ? 'target="_blank" rel="noopener noreferrer"' : ""}
@@ -841,6 +905,10 @@
                     <span class="btb-spine-text">${esc(shortTtl)}</span>
                     <span class="btb-spine-dot">${it.visibility === "admin" ? "🔒" : "↗"}</span>
                   </a>
+                  ${canManage ? `<div class="pr-book-controls">
+                    ${it.canEdit ? `<button type="button" class="js-pocket-edit" data-idx="${it.origIdx}" aria-label="Sửa ${esc(it.title)}">Sửa</button>` : ""}
+                    ${it.canDelete ? `<button type="button" class="js-pocket-del" data-idx="${it.origIdx}" aria-label="Bỏ ${esc(it.title)} khỏi giá sách">×</button>` : ""}
+                  </div></div>` : ""}
                 `;
               })
               .join("")}
@@ -867,12 +935,12 @@
       isAdmin,
       canDelete,
       coverSubline,
+      sections,
     } = opts;
 
-    const totalCount = folders.length + sheets.length + docs.length + slides.length;
     const isCover = !activeTab || activeTab === "cover";
 
-    const sideTags = [
+    const sideTags = sections || [
       {
         id: "folder",
         label: "Drive Folder",
@@ -923,6 +991,7 @@
       },
     ];
 
+    const totalCount = sideTags.reduce((total, tag) => total + tag.count, 0);
     const currentTag = sideTags.find((t) => t.id === activeTab) || null;
     const coverThemeCls = currentTag ? `is-open-${currentTag.id}` : "is-cover-mode";
 
@@ -961,13 +1030,16 @@
           </header>
 
           ${
-            currentTag.items.length === 0
+            currentTag.shelves
+              ? currentTag.shelves.map(({ label, items }) =>
+                  renderBookshelfSpineRackHtml(esc, items, label, { allItems: true, manage: isAdmin && canDelete })).join("")
+              : currentTag.items.length === 0
               ? `<div class="mbk-empty-tab">
                    <img src="assets/club/files.png" alt="" class="px-art" style="height:34px;width:auto;" />
                    <strong>Chưa có tài liệu trong ngăn ${esc(currentTag.label)}</strong>
                  </div>`
               : `
-                 ${currentTag.shelfTitle ? renderBookshelfSpineRackHtml(esc, currentTag.items, currentTag.shelfTitle) : ""}
+                 ${currentTag.shelfTitle ? renderBookshelfSpineRackHtml(esc, currentTag.shelfItems || currentTag.items, currentTag.shelfTitle) : ""}
                  <div class="fpk-pockets-grid mbk-inside-pockets ${currentTag.id === "folder" ? "is-grid-paper" : ""}">
                    ${currentTag.items
                      .map((it, idx) => renderStuffedPocketCard(esc, it, idx, isAdmin, canDelete))
@@ -997,7 +1069,7 @@
           </button>
 
           <!-- 4 PROTRUDING RIGHT-SIDE INDEX TAGS ("mấy cái mác lòi ra ngoài") -->
-          <nav class="mbk-protruding-tags" aria-label="4 mác phân loại dữ liệu">
+          <nav class="mbk-protruding-tags" aria-label="Nhóm tài liệu">
             ${sideTags
               .map(
                 (tg) => `
@@ -1076,6 +1148,7 @@
     parseTimeSlotRange,
     shortPersonName,
     closeMemberPopover,
+    isSheetPopoverOpen: () => Boolean(activeMemberPopover?.isConnected),
     renderAssigneeTriggerChips,
     openInlineMemberPopover,
     ensureWorkbookCustomCols,
@@ -1085,6 +1158,7 @@
     renderCustomColCells,
     openAddCustomColumnModal,
     bindCustomColControls,
+    getRowAttachments,
     renderRowDocAndOutputCell,
     openInlineDocLinkPopover,
     classifyDocBucket,

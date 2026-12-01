@@ -385,7 +385,7 @@
   // ---------- 3. PR PARTNERS SHEET (With PR Multi-Member Picker & Color-Coded Statuses) ----------
   const prFilter = { eventId: "all", role: "all" };
 
-  function openPrPartnerModal(ctx, partnerId, defaultEventId) {
+  function openPrPartnerModal(ctx, partnerId, defaultEventId, insert = {}) {
     const { state, esc, formatDateVN, saveState, pushUndo, openModal, renderApp } = ctx;
     const { PR_ROLES, PR_STATUSES } = window.GDG_DATA;
     const existing = partnerId ? state.prPartners.find((p) => p.id === partnerId) : null;
@@ -512,7 +512,11 @@
             note: document.getElementById("f-pr-note").value.trim(),
           };
           if (existing) Object.assign(existing, payload);
-          else state.prPartners.unshift({ id: `pr-${Date.now()}`, ...payload });
+          else {
+            const anchor = insert.afterId && state.prPartners.findIndex((p) => p.id === insert.afterId && p.eventId === payload.eventId);
+            const position = Number.isInteger(anchor) && anchor >= 0 ? anchor + 1 : insert.append ? state.prPartners.length : 0;
+            state.prPartners.splice(position, 0, { id: `pr-${crypto.randomUUID()}`, ...payload });
+          }
           if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(true);
           saveState();
           mDialog.close();
@@ -590,7 +594,7 @@
                       <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="org" rows="1" placeholder="Đơn vị / Chức danh..." ${prReadOnly ? "disabled" : ""}>${esc(p.org || "")}</textarea></td>
                       <td><textarea class="cell-textarea js-pr-cell" data-id="${esc(p.id)}" data-field="contact" rows="1" placeholder="Email / SĐT..." ${prReadOnly ? "disabled" : ""}>${esc(p.contact || "")}</textarea></td>
                       <td>
-                        ${renderRowDocAndOutputCell(esc, "pr", p.id, p.docUrl, p.outputUrl, canEditPr)}
+                        ${renderRowDocAndOutputCell(esc, "pr", p.id, p, canEditPr, me.role === "admin")}
                       </td>
                       <td>
                         <select class="cell-select ${statusSelectTone(p.status)} js-pr-st" data-id="${esc(p.id)}" ${prReadOnly ? "disabled" : ""}>
@@ -655,10 +659,13 @@
         if (!item) return;
         const evObj = state.events.find((ev) => ev.id === item.eventId) || state.events[0];
         const wbObj = (evObj && state.eventWorkbooks && state.eventWorkbooks[evObj.id]) || { docs: [] };
-        openInlineDocLinkPopover(btn, evObj || { name: "PR" }, wbObj, state, esc, item.docUrl || "", (nextUrl) => {
-          item.docUrl = nextUrl;
+        openInlineDocLinkPopover(btn, wbObj, state, esc, item, me.role === "admin", (files, message) => {
+          pushUndo(message);
+          item.attachments = files;
+          item.docUrl = files[0]?.url || "";
+          if (evObj?.id === item.eventId && state.eventWorkbooks?.[evObj.id]) state.eventWorkbooks[evObj.id].planDraft = true;
           if (typeof ctx.syncEventWorkbook === "function") ctx.syncEventWorkbook(false);
-          saveState(nextUrl ? "Đã đính kèm link thư mời / deck!" : "Đã gỡ link thư mời");
+          saveState(message);
           renderPrPartnersPanel(ctx, mountEl);
         });
       });
@@ -975,7 +982,7 @@
 
       // 1. Club-wide & Historical Shared Vault
       state.adminLinks.sharedVault.forEach((item, origIdx) => {
-        if (me.role !== "admin" && item.visibility === "admin") return;
+        if (me.role !== "admin" && (item.visibility === "admin" || window.GDG_EVENT_PLAN.isPreviousSeasonDoc(item))) return;
         const meta = detectDocMeta(item.url);
         entries.push({
           sourceType: "shared",
@@ -1001,7 +1008,7 @@
         const rawDocs = Array.isArray(wb.docs) ? wb.docs : [];
         const hasFolderInDocs = rawDocs.some((d) => d && d.url && d.url === ev.driveFolderUrl);
 
-        if (ev.driveFolderUrl && !hasFolderInDocs) {
+        if (ev.driveFolderUrl && !hasFolderInDocs && (me.role === "admin" || !window.GDG_EVENT_PLAN.isPreviousSeasonLink(ev.driveFolderUrl))) {
           entries.push({
             sourceType: "ev_folder",
             evObj: ev,
@@ -1020,7 +1027,7 @@
         }
 
         rawDocs.forEach((d, origIdx) => {
-          if (me.role !== "admin" && d.visibility === "admin") return;
+          if (me.role !== "admin" && (d.visibility === "admin" || window.GDG_EVENT_PLAN.isPreviousSeasonDoc(d))) return;
           entries.push({
             sourceType: "ev_doc",
             evObj: ev,

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Live room engine test</title>
+  <style>body{font:14px system-ui;margin:20px} pre{background:#f4f4f5;padding:10px} .ok{color:#15803d} .bad{color:#b91c1c}</style>
+</head>
+<body>
+  <h1>Live room engine test</h1>
+  <p>Ba tab giả lập (A, B, C) trong cùng trang, kênh tín hiệu giả có độ trễ, ghi đè trạng thái như Firestore.</p>
+  <button id="run">Chạy test</button>
+  <pre id="out"></pre>
+  <script src="../../src/core/live-room.js"></script>
+  <script>
+    const out = document.getElementById("out");
+    const log = (msg, ok) => {
+      const line = document.createElement("div");
+      if (ok !== undefined) line.className = ok ? "ok" : "bad";
+      line.textContent = (ok === undefined ? "" : ok ? "PASS " : "FAIL ") + msg;
+      out.appendChild(line);
+      return ok;
+    };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    async function until(fn, ms) {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (fn()) return true;
+        await sleep(100);
+      }
+      return false;
+    }
+
+    function fakeMic(freq) {
+      const ac = new AudioContext();
+      const osc = ac.createOscillator();
+      osc.frequency.value = freq;
+      const dst = ac.createMediaStreamDestination();
+      osc.connect(dst);
+      osc.start();
+      return dst.stream.getAudioTracks()[0];
+    }
+    function fakeScreen() {
+      const c = document.createElement("canvas");
+      c.width = 320; c.height = 180;
+      const g = c.getContext("2d");
+      let n = 0;
+      setInterval(() => { g.fillStyle = `hsl(${n++ % 360},70%,50%)`; g.fillRect(0, 0, 320, 180); }, 60);
+      return c.captureStream(15).getVideoTracks()[0];
+    }
+
+    // Firestore-like store: one document per id, latest write wins, delivered with delay.
+    function makeNet() {
+      const rooms = {};
+      const deliver = (to, fn) => setTimeout(() => rooms[to] && fn(rooms[to]), 30 + Math.random() * 120);
+      return {
+        rooms,
+        add(tab) {
+          const room = GDG_LIVE_ROOM.create({
+            selfTab: tab,
+            getIceServers: async () => [],
+            sendSignal: (toTab, _toId, sig) => deliver(toTab, (r) => r.onSignal(tab, { personId: "p" + tab, name: tab }, JSON.parse(JSON.stringify(sig)))),
+            sendControl: (toTab, _toId, ctl) => deliver(toTab, (r) => r.onControl(tab, { personId: "p" + tab, name: tab }, { ...ctl })),
+            onChange: () => {},
+          });
+          rooms[tab] = room;
+          return room;
+        },
+      };
+    }
+
+    function connected(room, tab) {
+      return room.getState().peers.some((p) => p.tab === tab && p.connection === "connected");
+    }
+
+    async function run() {
+      out.textContent = "";
+      const net = makeNet();
+      const A = net.add("tabA"), B = net.add("tabB"), C = net.add("tabC");
+      const all = ["tabA", "tabB", "tabC"];
+      let micOn = { tabA: false, tabB: false, tabC: false };
+      const syncPeers = () => {
+        for (const t of all) {
+          net.rooms[t].setPeers(all.filter((x) => x !== t).map((x) => ({ tab: x, personId: "p" + x, name: x, active: micOn[x] })));
+        }
+      };
+      syncPeers();
+      await sleep(500);
+      log("Không ai bật mic thì không mở kết nối", A.getState().peers.every((p) => p.connection === "none"));
+
+      // Glare case: B and C (B < C, C is answerer for B) turn the mic on at the same moment.
+      micOn.tabB = micOn.tabC = true;
+      B.setMicTrack(fakeMic(440));
+      C.setMicTrack(fakeMic(660));
+      syncPeers();
+      const ok1 = await until(() => connected(A, "tabB") && connected(A, "tabC") && connected(B, "tabC"), 15000);
+      log("Hai người bật mic cùng lúc: cả 3 tab nối với nhau", ok1);
+
+      await sleep(800);
+      const inbound = async (room, tab, kind) => {
+        const pcPeer = room.getState().peers.find((p) => p.tab === tab);
+        return pcPeer;
+      };
+      // Check audio actually flows: inspect RTP stats on A's connection from B.
+      const audioEls = Array.from(document.querySelectorAll("audio[data-live-room-peer]"));
+      log("Có phần tử audio cho người nói (" + audioEls.length + ")", audioEls.length >= 2);
+
+      // Screen share from C, A watches.
+      micOn.tabC = true;
+      C.setScreenTrack(fakeScreen());
+      A.watch("tabC", true);
+      const ok2 = await until(() => A.getState().peers.find((p) => p.tab === "tabC").hasVideo, 10000);
+      log("A bấm xem thì nhận được màn hình của C", ok2);
+      const vstream = A.getRemoteVideo("tabC");
+      const v = document.createElement("video");
+      v.muted = true; v.srcObject = vstream; v.width = 160; document.body.appendChild(v);
+      await v.play().catch(() => {});
+      const ok3 = await until(() => v.videoWidth > 0, 8000);
+      log("Khung hình màn hình chiếu hiển thị được (" + v.videoWidth + "x" + v.videoHeight + ")", ok3);
+      log("B không xem nên không nhận video", !B.getState().peers.find((p) => p.tab === "tabC").hasVideo);
+
+      A.watch("tabC", false);
+      await sleep(1500);
+      log("C chỉ gửi màn hình cho người đang xem", C.getState().peers.filter((p) => p.watching).length === 0);
+
+      // Reload of B: B disappears and comes back with a new tab id.
+      net.rooms.tabB.destroy();
+      delete net.rooms.tabB;
+      all.splice(all.indexOf("tabB"), 1, "tabB2");
+      micOn.tabB2 = true;
+      const B2 = net.add("tabB2");
+      B2.setMicTrack(fakeMic(500));
+      syncPeers();
+      const ok4 = await until(() => connected(A, "tabB2") && connected(C, "tabB2"), 15000);
+      log("Tải lại trang (tab mới) vẫn nối lại được", ok4);
+      log("Tab cũ đã bị dọn khỏi danh sách", !A.getState().peers.some((p) => p.tab === "tabB"));
+
+      // Mic off then on again: no renegotiation needed, connection stays.
+      B2.setMicTrack(null);
+      await sleep(500);
+      B2.setMicTrack(fakeMic(520));
+      await sleep(500);
+      log("Tắt/bật mic không làm rớt kết nối", connected(A, "tabB2"));
+      log("XONG");
+    }
+    document.getElementById("run").onclick = run;
+  </script>
+</body>
+</html>

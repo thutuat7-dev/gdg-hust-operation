@@ -155,75 +155,37 @@
     return env.skyMode;
   }
 
-  // ---------- 3. Today-Only Ephemeral Chat Backlog (Auto-Deletes Next Day) ----------
-  function ensureChatBag(state) {
-    if (!state) return [];
-    if (!state.adminLinks || typeof state.adminLinks !== "object") {
-      state.adminLinks = {};
-    }
-    if (!Array.isArray(state.adminLinks.dailyChatLog)) {
-      state.adminLinks.dailyChatLog = [];
-    }
-    return state.adminLinks.dailyChatLog;
+  const CHAT_SESSION_KEY = "gdg-office-session-chat";
+  let chatSession = { personId: "", messages: [] };
+  try {
+    chatSession = JSON.parse(sessionStorage.getItem(CHAT_SESSION_KEY)) || chatSession;
+  } catch (_e) {}
+
+  function clearSessionChats() {
+    chatSession = { personId: "", messages: [] };
+    try {
+      sessionStorage.removeItem(CHAT_SESSION_KEY);
+    } catch (_e) {}
   }
 
-  function purgeExpiredDailyChat(state, saveFn) {
-    if (!state || !state.adminLinks || !Array.isArray(state.adminLinks.dailyChatLog)) {
-      return false;
-    }
-    const todayKey = getTodayKeyVN();
-    const before = state.adminLinks.dailyChatLog.length;
-    if (before === 0) return false;
-    state.adminLinks.dailyChatLog = state.adminLinks.dailyChatLog.filter(
-      (item) => item && item.dayKey === todayKey
-    );
-    if (state.adminLinks.dailyChatLog.length !== before) {
-      if (typeof saveFn === "function") saveFn();
-      return true;
-    }
-    return false;
-  }
-
-  function recordDailyChatMessage(state, entry, saveFn) {
-    if (!state || !entry || !entry.text) return;
-    const todayKey = getTodayKeyVN();
-    const bag = ensureChatBag(state);
-    // First purge any non-today messages strictly
-    for (let i = bag.length - 1; i >= 0; i--) {
-      if (!bag[i] || bag[i].dayKey !== todayKey) {
-        bag.splice(i, 1);
-      }
-    }
-    // Deduplicate by message id
-    if (entry.id && bag.some((m) => m && m.id === entry.id)) {
-      return;
-    }
-    bag.push({
-      id: entry.id || `dc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      dayKey: todayKey,
-      time: entry.time || formatTimeHM(),
-      fromId: entry.fromId || "",
-      fromName: entry.fromName || "Thành viên",
-      toId: entry.toId || "",
-      toName: entry.toName || "",
-      text: String(entry.text).trim().slice(0, 280),
+  function recordSessionChat(personId, entry) {
+    if (!personId || !entry.id || !entry.text) return;
+    if (chatSession.personId !== personId) clearSessionChats();
+    chatSession.personId = personId;
+    if (chatSession.messages.some((message) => message.id === entry.id)) return;
+    chatSession.messages.push({
+      ...entry,
+      time: formatTimeHM(entry.ts),
+      text: String(entry.text).slice(0, 240),
     });
-    // Keep compact max 60 messages within today
-    if (bag.length > 60) {
-      bag.splice(0, bag.length - 60);
-    }
-    if (typeof saveFn === "function") saveFn();
+    chatSession.messages = chatSession.messages.slice(-120);
+    try {
+      sessionStorage.setItem(CHAT_SESSION_KEY, JSON.stringify(chatSession));
+    } catch (_e) {}
   }
 
-  function getVisibleTodayChats(state, me) {
-    if (!state || !me) return [];
-    const todayKey = getTodayKeyVN();
-    const bag = ensureChatBag(state);
-    return bag.filter((m) => {
-      if (!m || m.dayKey !== todayKey || !m.text) return false;
-      if (!m.toId) return true; // Room-wide message
-      return m.fromId === me.id || m.toId === me.id; // Private DM only for sender & receiver
-    });
+  function getVisibleSessionChats(me) {
+    return me && chatSession.personId === me.id ? chatSession.messages.slice() : [];
   }
 
   // ---------- 4. Daily Per-Member Task Email Digest & Editable Composer ----------
@@ -252,11 +214,22 @@
     return [task.owner, task.support].filter(Boolean);
   }
 
+  function isTaskEventLocked(state, task) {
+    return Boolean(task?.eventId && state.events?.some((event) => event.id === task.eventId && event.lockedForMembers));
+  }
+
+  function canSeeTaskEvent(state, task, person) {
+    return person?.role === "admin" || !task?.eventId ||
+      (person?.canViewEvents !== false && !isTaskEventLocked(state, task) &&
+        !task.pendingAssignments?.[person?.id]);
+  }
+
   function getPendingTodayTasksForPerson(state, personId) {
     if (!state || !personId || !Array.isArray(state.tasks)) return [];
     const todayKey = getTodayKeyVN();
     return state.tasks.filter((t) => {
       if (!t || t.status === "Hoàn thành" || t.status === "Hủy") return false;
+      if (isTaskEventLocked(state, t) || t.pendingAssignments?.[personId]) return false;
       const pids = getTaskPersonIds(t);
       if (!pids.includes(personId)) return false;
       const assignedDay = t.assignedDateByPerson && t.assignedDateByPerson[personId];
@@ -269,7 +242,7 @@
     if (!state || !personId || !Array.isArray(state.tasks)) return [];
     return state.tasks.filter((t) => {
       if (!t || t.status === "Hoàn thành" || t.status === "Hủy") return false;
-      return getTaskPersonIds(t).includes(personId);
+      return !isTaskEventLocked(state, t) && !t.pendingAssignments?.[personId] && getTaskPersonIds(t).includes(personId);
     });
   }
 
@@ -305,6 +278,68 @@
       body: body || "",
     });
     return `https://mail.google.com/mail/?${params.toString()}`;
+  }
+
+  function openBulkEmailComposer({ openModal, esc }, people, draft = {}) {
+    const recipients = new Map();
+    people.forEach((person) => {
+      const email = String(person.email || "").trim().toLowerCase();
+      if (person.active === false || person.isClubAccount || person.isTester ||
+          !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) return;
+      if (!recipients.has(email)) recipients.set(email, person.name);
+    });
+
+    openModal("Soạn email hàng loạt", `
+      <div class="form-stack">
+        <fieldset class="gdg-bulk-recipients">
+          <legend>Người nhận (Bcc)</legend>
+          ${recipients.size
+            ? `<label class="check-line"><input name="selectAll" type="checkbox" checked /> Chọn tất cả (${recipients.size})</label>
+              <div class="gdg-bulk-recipient-list">
+                ${Array.from(recipients, ([email, name]) => `
+                  <label class="check-line">
+                    <input name="recipient" type="checkbox" value="${esc(email)}" checked />
+                    <span>${esc(name)} · ${esc(email)}</span>
+                  </label>`).join("")}
+              </div>`
+            : '<p>Nhóm này chưa có địa chỉ email hợp lệ.</p>'}
+        </fieldset>
+        <label>Tiêu đề <input name="subject" required maxlength="180" value="${esc(draft.subject || "")}" /></label>
+        <label>Nội dung <textarea name="body" rows="7" required>${esc(draft.body || "")}</textarea></label>
+        <p class="sheet-plain-meta">Kiểm tra bản soạn trong Gmail rồi bấm Gửi một lần cho cả nhóm.</p>
+        <div class="form-alert hidden" role="alert"></div>
+      </div>`, recipients.size ? "Mở bản soạn Gmail" : "", (form) => {
+      const selectAll = form.elements.selectAll;
+      const checkboxes = Array.from(form.querySelectorAll('[name="recipient"]'));
+      selectAll?.addEventListener("change", () => {
+        checkboxes.forEach((checkbox) => { checkbox.checked = selectAll.checked; });
+      });
+      checkboxes.forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+          const selected = checkboxes.filter((input) => input.checked).length;
+          selectAll.checked = selected === checkboxes.length;
+          selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
+        });
+      });
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const fields = new FormData(form);
+        const emails = fields.getAll("recipient");
+        const alert = form.querySelector(".form-alert");
+        const subject = fields.get("subject").trim();
+        const body = fields.get("body").trim();
+        const url = new URL(buildGmailComposeUrl("", subject, body));
+        url.searchParams.set("bcc", emails.join(","));
+        if (!emails.length || !subject || !body || url.href.length > 8000) {
+          alert.textContent = !emails.length ? "Chọn ít nhất một người nhận." : !subject || !body
+            ? "Nhập tiêu đề và nội dung." : "Bản soạn quá dài. Hãy rút gọn nội dung hoặc chọn ít người nhận hơn.";
+          alert.classList.remove("hidden");
+          return;
+        }
+        alert.classList.add("hidden");
+        window.open(url.href, "_blank", "noopener,noreferrer");
+      };
+    });
   }
 
   function buildDailyTaskEmailDraft(state, me, person, tasksList, formatDateVN) {
@@ -599,15 +634,18 @@
     toggleOfficeCurtains,
     toggleOfficeAc,
     cycleOfficeSkyMode,
-    purgeExpiredDailyChat,
-    recordDailyChatMessage,
-    getVisibleTodayChats,
+    clearSessionChats,
+    recordSessionChat,
+    getVisibleSessionChats,
+    isTaskEventLocked,
+    canSeeTaskEvent,
     markTaskAssignedToday,
     getPendingTodayTasksForPerson,
     getOpenTasksForPerson,
     countPeopleWithPendingTodayEmail,
     dismissPendingTodayEmailForPerson,
     buildGmailComposeUrl,
+    openBulkEmailComposer,
     buildDailyTaskEmailDraft,
     openPersonEmailComposerModal,
     openMemberBlockerModal,

@@ -816,6 +816,70 @@
     g.restore();
   }
 
+  // ---------- 3B. Sculpted Atmospheric Sky Clouds (White, Blue, Storm Dark, Night) ----------
+  function drawSculptedSkyCloud(g, cx, cy, scale, tone, tick) {
+    const sc = scale || 1;
+    const bob = Math.sin((tick || 0) * 0.025 + cx * 0.02) * 1.4;
+    g.save();
+    g.translate(cx, cy + bob);
+    g.scale(sc, sc);
+
+    let mainCol = "#FFFFFF";
+    let baseShade = "#E2E8F0";
+    let strokeCol = "rgba(38, 41, 48, 0.22)";
+    if (tone === "blue") {
+      mainCol = "#DBEAFE";
+      baseShade = "#93C5FD";
+      strokeCol = "rgba(37, 99, 235, 0.25)";
+    } else if (tone === "storm") {
+      mainCol = "#475569";
+      baseShade = "#1E293B";
+      strokeCol = "rgba(15, 23, 42, 0.55)";
+    } else if (tone === "night") {
+      mainCol = "rgba(51, 65, 85, 0.72)";
+      baseShade = "rgba(15, 23, 42, 0.78)";
+      strokeCol = "rgba(148, 163, 184, 0.24)";
+    } else if (tone === "warm") {
+      mainCol = "#FFFDF9";
+      baseShade = "#FDE68A";
+      strokeCol = "rgba(180, 83, 9, 0.2)";
+    }
+
+    // Soft flat belly shadow
+    g.fillStyle = baseShade;
+    g.beginPath();
+    g.roundRect(-34, -2, 68, 14, 7);
+    g.fill();
+
+    // Puffy cumulus domes
+    g.fillStyle = mainCol;
+    g.strokeStyle = strokeCol;
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.arc(-18, -3, 13, Math.PI * 0.85, Math.PI * 2.05);
+    g.arc(-2, -11, 17, Math.PI * 1.0, Math.PI * 2.02);
+    g.arc(17, -4, 13.5, Math.PI * 1.15, Math.PI * 0.18);
+    g.lineTo(26, 9);
+    g.lineTo(-26, 9);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Rain streaks tucked directly beneath dark storm clouds
+    if (tone === "storm") {
+      g.strokeStyle = "rgba(147, 197, 253, 0.72)";
+      g.lineWidth = 1.3;
+      for (let r = -22; r <= 22; r += 9) {
+        const dropOff = ((tick || 0) * 1.8 + Math.abs(r) * 3) % 18;
+        g.beginPath();
+        g.moveTo(r, 11 + dropOff);
+        g.lineTo(r - 4, 21 + dropOff);
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+
   // ---------- 4. Dynamic Real-Time Window, Sunbeams, Rain, Stars & Interactive Curtains ----------
   function renderInteriorWindowAndSky(api) {
     const {
@@ -905,23 +969,21 @@
         g.beginPath();
         g.arc(-28, -18, 6.5, 0, Math.PI * 2);
         g.fill();
+        const driftM = ((tick * 0.18) % 116) - 58;
+        drawSculptedSkyCloud(g, driftM + 12, -22, 0.45, "warm", tick);
       } else if (skyPhase === "noon") {
-        const drift = ((tick * 0.25) % 130) - 65;
-        if (imgBank.cloud1 && imgBank.cloud1.complete && imgBank.cloud1.naturalWidth) {
-          g.imageSmoothingEnabled = false;
-          g.drawImage(imgBank.cloud1, drift, -30, 38, 15);
-          g.drawImage(imgBank.cloud1, drift - 68, -22, 32, 13);
-        }
+        const drift = ((tick * 0.22) % 130) - 65;
+        drawSculptedSkyCloud(g, drift, -24, 0.48, "white", tick);
+        drawSculptedSkyCloud(g, drift - 54, -15, 0.42, "blue", tick);
       } else if (skyPhase === "afternoon") {
-        g.fillStyle = "#475569";
-        g.beginPath();
-        g.roundRect(-52, -36, 104, 14, 6);
-        g.fill();
+        const driftR = ((tick * 0.16) % 120) - 60;
+        drawSculptedSkyCloud(g, -22 + driftR * 0.3, -24, 0.56, "storm", tick);
+        drawSculptedSkyCloud(g, 20 + driftR * 0.3, -21, 0.50, "storm", tick);
         g.strokeStyle = "rgba(186, 230, 253, 0.82)";
         g.lineWidth = 1.25;
         for (let r = 0; r < 16; r++) {
           const rx = -50 + (((r * 11 - tick * 0.9) % 104 + 104) % 104);
-          const ry = -30 + ((r * 17 + tick * 2.6) % 62);
+          const ry = -18 + ((r * 17 + tick * 2.6) % 52);
           g.beginPath();
           g.moveTo(rx, ry);
           g.lineTo(rx - 4, ry + 9);
@@ -943,6 +1005,7 @@
         g.beginPath();
         g.arc(33.5, -22, 7.5, 0, Math.PI * 2);
         g.fill();
+        drawSculptedSkyCloud(g, -18, -22, 0.42, "night", tick);
       }
 
       if (imgBank.b1 && imgBank.b1.complete && imgBank.b1.naturalWidth) {
@@ -1421,19 +1484,19 @@
     const getDepth = typeof cameraDepth === "function" ? cameraDepth : (gx, gy) => gx + gy;
     const zm = camZoom || 1;
 
-    // 1. Ambient Sky Aura
+    // 1. Rich Atmospheric Sky + Weather-Specific Drifting Clouds
     g.save();
     if (skyPhase === "night") {
       const nightGrad = g.createLinearGradient(0, 0, 0, LOGICAL_H);
-      nightGrad.addColorStop(0, "rgba(15, 23, 42, 0.22)");
-      nightGrad.addColorStop(0.55, "rgba(30, 41, 59, 0.08)");
+      nightGrad.addColorStop(0, "rgba(15, 23, 42, 0.26)");
+      nightGrad.addColorStop(0.55, "rgba(30, 41, 59, 0.09)");
       nightGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
       g.fillStyle = nightGrad;
       g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      for (let s = 0; s < 26; s++) {
+      for (let s = 0; s < 28; s++) {
         const sx = 90 + ((s * 83 + 29) % (LOGICAL_W - 180));
-        const sy = 18 + ((s * 37 + 11) % 145);
+        const sy = 16 + ((s * 37 + 11) % 148);
         const alpha = 0.35 + 0.6 * Math.abs(Math.sin(tick * 0.06 + s));
         g.fillStyle = `rgba(251, 191, 36, ${alpha.toFixed(2)})`;
         g.beginPath();
@@ -1448,21 +1511,58 @@
       g.beginPath();
       g.arc(LOGICAL_W - 173, 57, 12, 0, Math.PI * 2);
       g.fill();
+
+      drawSculptedSkyCloud(g, 195 + Math.sin(tick * 0.008) * 28, 72, 1.0, "night", tick);
+      drawSculptedSkyCloud(g, LOGICAL_W - 260 + Math.cos(tick * 0.007) * 24, 96, 0.88, "night", tick);
+    } else if (skyPhase === "afternoon") {
+      // Rainy day: cool overcast slate gradient + dark storm clouds (`mây đen`)!
+      const stormGrad = g.createLinearGradient(0, 0, 0, LOGICAL_H * 0.65);
+      stormGrad.addColorStop(0, "rgba(71, 85, 105, 0.24)");
+      stormGrad.addColorStop(0.55, "rgba(100, 116, 139, 0.10)");
+      stormGrad.addColorStop(1, "rgba(148, 163, 184, 0)");
+      g.fillStyle = stormGrad;
+      g.fillRect(0, 0, LOGICAL_W, LOGICAL_H * 0.7);
+
+      const driftA = ((tick * 0.28) % (LOGICAL_W + 240)) - 120;
+      const driftB = ((tick * 0.21 + 480) % (LOGICAL_W + 240)) - 120;
+      drawSculptedSkyCloud(g, driftA, 62, 1.28, "storm", tick);
+      drawSculptedSkyCloud(g, driftA + 74, 74, 0.96, "storm", tick);
+      drawSculptedSkyCloud(g, driftB, 52, 1.18, "storm", tick);
+      drawSculptedSkyCloud(g, 175 + Math.sin(tick * 0.01) * 18, 86, 1.05, "storm", tick);
+      drawSculptedSkyCloud(g, LOGICAL_W - 210 + Math.cos(tick * 0.01) * 16, 78, 1.10, "storm", tick);
     } else if (skyPhase === "morning") {
-      const sunGrad = g.createRadialGradient(210, 68, 8, 210, 68, 220);
-      sunGrad.addColorStop(0, "rgba(253, 224, 71, 0.42)");
+      const sunGrad = g.createRadialGradient(205, 68, 8, 205, 68, 230);
+      sunGrad.addColorStop(0, "rgba(253, 224, 71, 0.44)");
       sunGrad.addColorStop(0.5, "rgba(254, 240, 138, 0.14)");
       sunGrad.addColorStop(1, "rgba(254, 240, 138, 0)");
       g.fillStyle = sunGrad;
       g.fillRect(0, 0, LOGICAL_W, 320);
       g.fillStyle = "#FACC15";
       g.beginPath();
-      g.arc(210, 68, 16, 0, Math.PI * 2);
+      g.arc(205, 68, 16, 0, Math.PI * 2);
       g.fill();
+
+      drawSculptedSkyCloud(g, 330 + Math.sin(tick * 0.012) * 26, 62, 0.96, "warm", tick);
+      drawSculptedSkyCloud(g, LOGICAL_W - 245 + Math.cos(tick * 0.01) * 24, 84, 1.05, "white", tick);
+    } else {
+      // Pleasant cool noon day: soft cerulean sky glow + fluffy WHITE and BLUE clouds (`mây trắng mây xanh`)!
+      const coolGrad = g.createLinearGradient(0, 0, 0, 260);
+      coolGrad.addColorStop(0, "rgba(186, 230, 253, 0.34)");
+      coolGrad.addColorStop(1, "rgba(224, 242, 254, 0)");
+      g.fillStyle = coolGrad;
+      g.fillRect(0, 0, LOGICAL_W, 260);
+
+      const d1 = ((tick * 0.22) % (LOGICAL_W + 220)) - 110;
+      const d2 = ((tick * 0.17 + 390) % (LOGICAL_W + 220)) - 110;
+      const d3 = ((tick * 0.26 + 760) % (LOGICAL_W + 220)) - 110;
+      drawSculptedSkyCloud(g, d1, 56, 1.08, "white", tick);
+      drawSculptedSkyCloud(g, d1 + 64, 72, 0.86, "blue", tick);
+      drawSculptedSkyCloud(g, d2, 80, 1.02, "blue", tick);
+      drawSculptedSkyCloud(g, d3, 52, 1.12, "white", tick);
     }
     g.restore();
 
-    // 2. WIDE ARCHITECTURAL GARDEN DIORAMA PLINTH (`gx: 0.5..17.7, gy: 0.6..13.9`)
+    // 2. LUXURY RESORT ESTATE DIORAMA PLINTH, PERIMETER STONE WALL, CAFÉ DECK
     const shPts = [
       isoProject(0.5, 0.6, -16),
       isoProject(17.9, 0.6, -16),
@@ -1486,13 +1586,11 @@
       }
     }
 
-    // 3A. River-Pebble Bed & Organic White Stepping Stones
-    drawIsoTilePoly(7.05, 10.15, 2.70, 3.32, "#6E7885", "rgba(51,65,85,0.45)", 0.3, 0.9);
-    drawIsoTilePoly(9.75, 10.45, 3.65, 1.35, "#6E7885", "rgba(51,65,85,0.4)", 0.3, 0.8);
-
+    // 3A. River-Pebble Courtyard & Organic White Stepping Stones
+    drawIsoTilePoly(7.05, 10.15, 2.55, 3.35, "#6E7885", "rgba(51,65,85,0.45)", 0.3, 0.9);
     g.fillStyle = "rgba(226, 232, 240, 0.28)";
-    for (let p = 0; p < 36; p++) {
-      const pgx = 7.2 + ((p * 0.43) % 2.4);
+    for (let p = 0; p < 28; p++) {
+      const pgx = 7.2 + ((p * 0.43) % 2.2);
       const pgy = 10.4 + ((p * 0.37) % 2.9);
       const ppt = isoProject(pgx, pgy, 0.35);
       g.beginPath();
@@ -1502,13 +1600,10 @@
 
     [
       { gx: 7.78, gy: 12.95, rx: 19, ry: 9, rot: -0.08 },
-      { gx: 8.95, gy: 12.55, rx: 18, ry: 8.5, rot: 0.12 },
+      { gx: 8.88, gy: 12.52, rx: 18, ry: 8.5, rot: 0.12 },
       { gx: 7.82, gy: 12.02, rx: 20, ry: 9.2, rot: 0.05 },
-      { gx: 8.88, gy: 11.55, rx: 19, ry: 8.8, rot: -0.1 },
-      { gx: 8.35, gy: 11.08, rx: 24, ry: 9.5, rot: 0 },
-      { gx: 10.35, gy: 11.12, rx: 16, ry: 7.8, rot: 0.14 },
-      { gx: 11.45, gy: 11.08, rx: 17, ry: 8.0, rot: -0.08 },
-      { gx: 12.55, gy: 11.02, rx: 16, ry: 7.8, rot: 0.1 },
+      { gx: 8.85, gy: 11.55, rx: 19, ry: 8.8, rot: -0.1 },
+      { gx: 8.35, gy: 11.05, rx: 24, ry: 9.5, rot: 0 },
     ].forEach((st) => {
       const sp = isoProject(st.gx, st.gy, 0.7);
       g.save();
@@ -1557,11 +1652,27 @@
     }
 
     // ========================================================================
-    // 4. 360°-AWARE 4-WALL ARCHITECTURAL CLUBHOUSE RENDERER (`gx: 3.6..13.2, gy: 2.2..10.2`)
+    // 4. LUXURY 2-STORY TROPICAL RESORT VILLA (`gx: 3.6..13.2, gy: 2.2..10.2`)
+    //    - Ashlar Stone Pier + Floor-to-Ceiling Panoramic Glass
+    //    - Single roof deck with the sculptural `< >` GDG emblem
     // ========================================================================
     const renderCompleteHouseAndRoof = () => {
-      drawIsoBox(3.60, 2.20, 9.60, 8.00, 4, 104, "#F6F3EC", "#FAF8F3", "#EAE4D7", DARK_EDGE);
+      // Ground Pavilion Body (`z = 4..88`) + Plinth
       drawIsoBox(3.52, 2.12, 9.76, 8.16, 0, 6.5, "#E2DDD2", "#D5CEC0", "#C2B9A8", DARK_EDGE);
+      drawIsoBox(3.60, 2.20, 9.60, 8.00, 4, 84, "#F6F3EC", "#FAF8F3", "#EAE4D7", DARK_EDGE);
+
+      // Hand-chiseled Ashlar Travertine Stone Feature Pier on Front-Left Corner (`3.56..5.02, 8.55..10.24`)
+      drawIsoBox(3.56, 8.55, 1.48, 1.69, 4, 86, "#D6D1C6", "#C2BCB0", "#AEA79B", DARK_EDGE);
+      for (let sz = 16; sz <= 76; sz += 15) {
+        const sA = isoProject(3.55, 10.25, sz);
+        const sB = isoProject(5.05, 10.25, sz);
+        g.strokeStyle = "rgba(68, 64, 60, 0.25)";
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(sA.x, sA.y);
+        g.lineTo(sB.x, sB.y);
+        g.stroke();
+      }
 
       const drawWallQuad = (pts3d, fillCol, strokeCol, lw) => {
         const p = pts3d.map(([x, y, z]) => isoProject(x, y, z));
@@ -1577,16 +1688,16 @@
         }
       };
 
-      const winUpperGlow = allInteriorOff ? "#1E293B" : "#FFF3C4";
+      const winUpperGlow = allInteriorOff ? "#1E293B" : "#FEF3C7";
       const winLowerGlow = allInteriorOff ? "#0F172A" : "#FDE68A";
 
-      // Check which of the 4 exterior walls face the current 3D camera!
-      const showFrontY = getDepth(8.4, 11.2) > getDepth(8.4, 10.2); // `gy = 10.21` (Main Entrance Facade)
-      const showRightX = getDepth(14.2, 6.2) > getDepth(13.2, 6.2); // `gx = 13.21` (Café Patio Facade)
-      const showLeftX = getDepth(2.6, 6.2) > getDepth(3.6, 6.2); // `gx = 3.59` (West Garden Facade)
-      const showBackY = getDepth(8.4, 1.2) > getDepth(8.4, 2.2); // `gy = 2.19` (North Rear Facade)
+      // Check which of the 4 exterior walls face the current 3D camera
+      const showFrontY = getDepth(8.4, 11.2) > getDepth(8.4, 10.2);
+      const showRightX = getDepth(14.2, 6.2) > getDepth(13.2, 6.2);
+      const showLeftX = getDepth(2.6, 6.2) > getDepth(3.6, 6.2);
+      const showBackY = getDepth(8.4, 1.2) > getDepth(8.4, 2.2);
 
-      // 4A. MAIN FRONT FACADE (`gy = 10.21`)
+      // 4A. GROUND-FLOOR FRONT RESORT FACADE (`gy = 10.21`)
       if (showFrontY) {
         const drawFL = (gx1, gx2, z1, z2, fc, sc, lw) =>
           drawWallQuad(
@@ -1601,49 +1712,47 @@
             lw
           );
 
-        drawFL(4.10, 6.95, 12, 72, winUpperGlow, "#262930", 1.8);
-        drawFL(4.18, 6.87, 13, 38, winLowerGlow, null);
-        drawFL(4.20, 4.48, 13, 71, "rgba(255,253,248,0.65)", null);
-        drawFL(4.65, 5.45, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
-        drawFL(5.80, 6.60, 13, 27, allInteriorOff ? "#334155" : "#E5B976", null);
-        drawFL(5.03, 5.10, 12, 72, "#262930", null);
-        drawFL(5.98, 6.05, 12, 72, "#262930", null);
-        drawFL(4.10, 6.95, 52, 55, "#262930", null);
+        // Sleek Floor-to-Ceiling Panoramic Living Glass (Left of Atrium & Right Conservatory Wing!)
+        drawFL(5.12, 7.05, 9, 73, winUpperGlow, "#1E293B", 1.7);
+        drawFL(5.18, 6.98, 10, 36, winLowerGlow, null);
+        drawFL(5.40, 6.50, 10, 26, allInteriorOff ? "#334155" : "#E5B976", null);
+        drawFL(6.05, 6.12, 9, 73, "#1E293B", null);
+        drawFL(5.12, 7.05, 50, 53, "#1E293B", null);
 
-        drawFL(9.85, 12.70, 12, 72, winUpperGlow, "#262930", 1.8);
-        drawFL(9.93, 12.62, 13, 38, winLowerGlow, null);
-        drawFL(12.32, 12.60, 13, 71, "rgba(255,253,248,0.65)", null);
-        drawFL(10.30, 11.25, 13, 27, allInteriorOff ? "#334155" : "#93C5FD", null);
-        drawFL(11.55, 12.25, 13, 27, allInteriorOff ? "#334155" : "#FCA5A5", null);
-        drawFL(10.78, 10.85, 12, 72, "#262930", null);
-        drawFL(11.73, 11.80, 12, 72, "#262930", null);
-        drawFL(9.85, 12.70, 52, 55, "#262930", null);
+        drawFL(9.75, 12.85, 9, 73, winUpperGlow, "#1E293B", 1.7);
+        drawFL(9.82, 12.78, 10, 36, winLowerGlow, null);
+        drawFL(10.20, 11.20, 10, 25, allInteriorOff ? "#334155" : "#93C5FD", null);
+        drawFL(11.55, 12.35, 10, 25, allInteriorOff ? "#334155" : "#FDBA74", null);
+        [10.75, 11.78].forEach((mx) => drawFL(mx, mx + 0.07, 9, 73, "#1E293B", null));
+        drawFL(9.75, 12.85, 50, 53, "#1E293B", null);
 
-        [7.12, 9.68].forEach((sx) => {
-          const sPt = isoProject(sx, 10.22, 58);
+        // Warm Resort Stone Pillar Wall Sconces
+        [4.30, 7.18, 9.60].forEach((sx) => {
+          const zS = sx < 5 ? 46 : 56;
+          const sPt = isoProject(sx, 10.24, zS);
           const sGlow = g.createRadialGradient(sPt.x, sPt.y, 1, sPt.x, sPt.y, 20 * zm);
-          sGlow.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+          sGlow.addColorStop(0, "rgba(253, 224, 71, 0.58)");
           sGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
           g.fillStyle = sGlow;
           g.beginPath();
           g.arc(sPt.x, sPt.y, 20 * zm, 0, Math.PI * 2);
           g.fill();
-          drawFL(sx - 0.08, sx + 0.08, 54, 63, "#FEF3C7", DARK_EDGE, 1.0);
+          drawFL(sx - 0.08, sx + 0.08, zS - 5, zS + 5, "#FEF3C7", DARK_EDGE, 1.0);
         });
 
-        // Main Entrance Double Door + Gleaming Golden Door Knob
-        drawFL(7.35, 9.45, 7, 81, "#EA4335", DARK_EDGE, 1.6);
-        drawFL(7.52, 9.28, 7, 77, "#FFF3C4", DARK_EDGE, 1.3);
+        // Grand Bronze & Glass Entrance Double Door + Gleaming Golden Door Handles
+        drawFL(7.38, 9.42, 7, 79, "#1E293B", DARK_EDGE, 1.5);
+        drawFL(7.52, 9.28, 7, 75, "#FFFBEB", DARK_EDGE, 1.2);
 
         const isOpening = extState.doorOpeningUntil > Date.now();
         const swingFrac = isOpening ? Math.min(1, 1 - (extState.doorOpeningUntil - Date.now()) / 420) : 0;
         const leafSpan = 0.86 * (1 - swingFrac * 0.65);
 
-        drawFL(7.54, 7.54 + leafSpan, 8, 76, "#2563EB", DARK_EDGE, 1.3);
-        drawFL(7.64, 7.54 + Math.max(0.18, leafSpan - 0.10), 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
-        drawFL(9.26 - leafSpan, 9.26, 8, 76, "#2563EB", DARK_EDGE, 1.3);
-        drawFL(9.26 - Math.max(0.18, leafSpan - 0.10), 9.16, 18, 69, "#DBEAFE", DARK_EDGE, 0.9);
-        if (!isOpening) drawFL(8.38, 8.42, 8, 76, "#1E293B", null);
+        drawFL(7.54, 7.54 + leafSpan, 8, 74, "#1E40AF", DARK_EDGE, 1.2);
+        drawFL(7.64, 7.54 + Math.max(0.18, leafSpan - 0.10), 14, 68, "#DBEAFE", DARK_EDGE, 0.9);
+        drawFL(9.26 - leafSpan, 9.26, 8, 74, "#1E40AF", DARK_EDGE, 1.2);
+        drawFL(9.26 - Math.max(0.18, leafSpan - 0.10), 9.16, 14, 68, "#DBEAFE", DARK_EDGE, 0.9);
+        if (!isOpening) drawFL(8.38, 8.42, 8, 74, "#0F172A", null);
 
         const knobPt = isoProject(8.40, 10.26, 39);
         const pulseR = (9.5 + Math.sin(tick * 0.1) * 2.2) * zm;
@@ -1670,49 +1779,29 @@
         });
         g.restore();
 
-        const drawFrontAwning = (gxStart, gxEnd, colA, colB) => {
-          const stripes = 6;
-          const step = (gxEnd - gxStart) / stripes;
-          for (let i = 0; i < stripes; i++) {
-            const sx1 = gxStart + i * step;
-            const sx2 = sx1 + step;
-            const c = i % 2 === 0 ? colA : colB;
-            drawWallQuad(
-              [
-                [sx1, 10.21, 82],
-                [sx2, 10.21, 82],
-                [sx2, 10.88, 69],
-                [sx1, 10.88, 69],
-              ],
-              c,
-              DARK_EDGE,
-              1.0
-            );
-            drawIsoBox(sx1, 10.82, step, 0.08, 64.5, 4.8, c, c, c, DARK_EDGE);
-          }
-        };
-        drawFrontAwning(4.02, 7.02, "#EA4335", "#FBBC04");
-        drawFrontAwning(9.78, 12.78, "#4285F4", "#34A853");
+        // Sleek Cantilevered Teak-Wood & Brushed-Bronze Entrance Canopy (NO striped grocery awnings!)
+        drawIsoBox(7.05, 10.18, 2.70, 0.85, 76, 4.2, "#EBC992", "#C88E55", "#A9713B", DARK_EDGE);
+        drawIsoBox(5.05, 10.18, 2.00, 0.42, 74, 3.2, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
+        drawIsoBox(9.75, 10.18, 3.25, 0.42, 74, 3.2, "#334155", "#1E293B", "#0F172A", DARK_EDGE);
 
-        // Wall Sign `GDG · HUST` aligned dynamically to the wall tangent!
-        const sL = isoProject(7.40, 10.24, 88);
-        const sR = isoProject(9.40, 10.24, 88);
-        const sMid = isoProject(8.40, 10.24, 88);
+        const sL = isoProject(7.40, 10.50, 82);
+        const sR = isoProject(9.40, 10.50, 82);
+        const sMid = isoProject(8.40, 10.50, 82);
         const ang = Math.atan2(sR.y - sL.y, sR.x - sL.x);
         g.save();
         g.translate(sMid.x, sMid.y);
         g.rotate(ang);
-        g.font = `900 ${(12.5 * zm).toFixed(1)}px 'Google Sans', sans-serif`;
+        g.font = `900 ${(10.5 * zm).toFixed(1)}px 'Google Sans', sans-serif`;
         g.textAlign = "center";
-        g.fillStyle = "#FFFFFF";
-        g.strokeStyle = "#334155";
-        g.lineWidth = 2.2;
-        g.strokeText("GDG · HUST", 0, 0);
-        g.fillText("GDG · HUST", 0, 0);
+        g.fillStyle = "#FEF08A";
+        g.strokeStyle = "#1E293B";
+        g.lineWidth = 2.0;
+        g.strokeText("GDG · HUST VILLA", 0, 0);
+        g.fillText("GDG · HUST VILLA", 0, 0);
         g.restore();
       }
 
-      // 4B. RIGHT CAFÉ PATIO FACADE (`gx = 13.21`)
+      // 4B. RIGHT CONSERVATORY PATIO FACADE (`gx = 13.21`)
       if (showRightX) {
         const drawFR = (gy1, gy2, z1, z2, fc, sc, lw) =>
           drawWallQuad(
@@ -1726,33 +1815,15 @@
             sc,
             lw
           );
-        drawFR(2.95, 9.35, 12, 72, winUpperGlow, "#262930", 1.8);
-        drawFR(3.03, 9.27, 13, 38, winLowerGlow, null);
-        drawFR(3.05, 3.42, 13, 71, "rgba(255,253,248,0.62)", null);
-        drawFR(8.90, 9.25, 13, 71, "rgba(255,253,248,0.62)", null);
-        drawFR(3.60, 5.20, 13, 28, allInteriorOff ? "#334155" : "#86EFAC", null);
-        drawFR(6.40, 8.30, 13, 28, allInteriorOff ? "#334155" : "#FDBA74", null);
-        [4.55, 6.15, 7.75].forEach((mGy) => drawFR(mGy, mGy + 0.08, 12, 72, "#262930", null));
-        drawFR(2.95, 9.35, 52, 55, "#262930", null);
-
-        const sA = isoProject(13.24, 7.25, 88);
-        const sB = isoProject(13.24, 5.05, 88);
-        const sM = isoProject(13.24, 6.15, 88);
-        const angR = Math.atan2(sB.y - sA.y, sB.x - sA.x);
-        g.save();
-        g.translate(sM.x, sM.y);
-        g.rotate(angR);
-        g.font = `900 ${(10.5 * zm).toFixed(1)}px 'Google Sans', sans-serif`;
-        g.textAlign = "center";
-        g.fillStyle = "#FFFFFF";
-        g.strokeStyle = "#334155";
-        g.lineWidth = 2.0;
-        g.strokeText("OPERATION", 0, 0);
-        g.fillText("OPERATION", 0, 0);
-        g.restore();
+        drawFR(2.85, 9.55, 9, 73, winUpperGlow, "#1E293B", 1.7);
+        drawFR(2.93, 9.47, 10, 36, winLowerGlow, null);
+        drawFR(3.55, 5.15, 10, 26, allInteriorOff ? "#334155" : "#86EFAC", null);
+        drawFR(6.35, 8.25, 10, 26, allInteriorOff ? "#334155" : "#FDBA74", null);
+        [4.50, 6.15, 7.80].forEach((mGy) => drawFR(mGy, mGy + 0.08, 9, 73, "#1E293B", null));
+        drawFR(2.85, 9.55, 50, 53, "#1E293B", null);
       }
 
-      // 4C. WEST GARDEN FACADE (`gx = 3.59`, visible when orbiting left/back!)
+      // 4C. WEST GARDEN FACADE (`gx = 3.59`)
       if (showLeftX) {
         const drawBL = (gy1, gy2, z1, z2, fc, sc, lw) =>
           drawWallQuad(
@@ -1766,16 +1837,15 @@
             sc,
             lw
           );
-        drawBL(3.40, 8.85, 22, 76, winUpperGlow, "#262930", 1.6);
-        drawBL(3.48, 8.77, 23, 45, winLowerGlow, null);
-        drawBL(5.20, 5.28, 22, 76, "#262930", null);
-        drawBL(7.05, 7.13, 22, 76, "#262930", null);
-        drawBL(3.40, 8.85, 56, 59, "#262930", null);
-        // Exterior Split-AC Condenser Box mounted on West Wall
-        drawIsoBox(3.12, 2.55, 0.46, 0.78, 52, 16, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
+        drawBL(3.20, 8.15, 12, 74, winUpperGlow, "#1E293B", 1.6);
+        drawBL(3.28, 8.07, 13, 38, winLowerGlow, null);
+        drawBL(4.85, 4.93, 12, 74, "#1E293B", null);
+        drawBL(6.55, 6.63, 12, 74, "#1E293B", null);
+        drawBL(3.20, 8.15, 52, 55, "#1E293B", null);
+        drawIsoBox(3.12, 2.45, 0.46, 0.72, 46, 15, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
       }
 
-      // 4D. NORTH REAR GARDEN FACADE (`gy = 2.19`, visible when orbiting 180° behind the house!)
+      // 4D. NORTH REAR GARDEN FACADE (`gy = 2.19`)
       if (showBackY) {
         const drawBR = (gx1, gx2, z1, z2, fc, sc, lw) =>
           drawWallQuad(
@@ -1789,64 +1859,45 @@
             sc,
             lw
           );
-        drawBR(4.45, 7.65, 24, 76, winUpperGlow, "#262930", 1.6);
-        drawBR(4.53, 7.57, 25, 46, winLowerGlow, null);
-        drawBR(6.02, 6.10, 24, 76, "#262930", null);
-        drawBR(9.20, 12.20, 24, 76, winUpperGlow, "#262930", 1.6);
-        drawBR(9.28, 12.12, 25, 46, winLowerGlow, null);
-        drawBR(10.68, 10.76, 24, 76, "#262930", null);
-        // Rear Garden Service Door
+        drawBR(4.45, 7.65, 12, 74, winUpperGlow, "#1E293B", 1.6);
+        drawBR(4.53, 7.57, 13, 38, winLowerGlow, null);
+        drawBR(6.02, 6.10, 12, 74, "#1E293B", null);
+        drawBR(9.20, 12.20, 12, 74, winUpperGlow, "#1E293B", 1.6);
+        drawBR(9.28, 12.12, 13, 38, winLowerGlow, null);
+        drawBR(10.68, 10.76, 12, 74, "#1E293B", null);
         drawBR(8.05, 8.88, 7, 68, "#475569", DARK_EDGE, 1.3);
         drawBR(8.18, 8.75, 38, 60, "#DBEAFE", DARK_EDGE, 0.9);
       }
 
-      // 4-Color Wrap-Around Google Cornice Band (All 4 Sides!)
-      drawIsoBox(3.52, 10.12, 2.44, 0.16, 95, 6.5, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
-      drawIsoBox(5.96, 10.12, 2.44, 0.16, 95, 6.5, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
-      drawIsoBox(8.40, 10.12, 2.44, 0.16, 95, 6.5, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
-      drawIsoBox(10.84, 10.12, 2.44, 0.16, 95, 6.5, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
+      // 5. LOWER CONSERVATORY ROOF DECK (z = 88..95) + CLEAN 4-COLOR GOOGLE ARCHITECTURAL ACCENT TRIM
+      drawIsoBox(3.48, 2.08, 9.84, 8.24, 86, 6.5, "#F6F2E8", "#E6DFD0", "#D5CCBA", DARK_EDGE);
+      drawIsoTilePoly(3.75, 2.35, 9.30, 7.70, "#EAE3D4", "#BDB39E", 92.6, 1.1);
 
-      drawIsoBox(13.12, 2.12, 0.16, 4.08, 95, 6.5, "#4ADE80", "#16A34A", "#34A853", DARK_EDGE);
-      drawIsoBox(13.12, 6.20, 0.16, 4.08, 95, 6.5, "#60A5FA", "#2563EB", "#4285F4", DARK_EDGE);
+      // Subtle sleek Google 4-color architectural ribbon along ground fascia
+      drawIsoBox(3.48, 10.22, 2.46, 0.14, 84, 3.2, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
+      drawIsoBox(5.94, 10.22, 2.46, 0.14, 84, 3.2, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
+      drawIsoBox(8.40, 10.22, 2.46, 0.14, 84, 3.2, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
+      drawIsoBox(10.86, 10.22, 2.46, 0.14, 84, 3.2, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
 
-      drawIsoBox(3.52, 2.12, 0.16, 4.08, 95, 6.5, "#F87171", "#EA4335", "#DC2626", DARK_EDGE);
-      drawIsoBox(3.52, 6.20, 0.16, 4.08, 95, 6.5, "#FACC15", "#FBBC04", "#D97706", DARK_EDGE);
-
-      drawIsoBox(3.52, 2.12, 4.88, 0.16, 95, 6.5, "#60A5FA", "#4285F4", "#2563EB", DARK_EDGE);
-      drawIsoBox(8.40, 2.12, 4.88, 0.16, 95, 6.5, "#4ADE80", "#34A853", "#16A34A", DARK_EDGE);
-
-      // 5. WARM BEIGE TRAVERTINE ROOF DECK + TRUE 3D PERSPECTIVE `< >` CLUB EMBLEM!
-      drawIsoBox(3.44, 2.04, 9.92, 8.32, 108, 11, "#FAF8F3", "#EDE8DC", "#DCD5C5", DARK_EDGE);
-      drawIsoTilePoly(3.82, 2.42, 9.16, 7.56, "#EAE3D4", "#BDB39E", 119.2, 1.4);
-      for (let rGy = 3.2; rGy <= 9.4; rGy += 0.85) {
-        const rl0 = isoProject(3.92, rGy, 119.3);
-        const rl1 = isoProject(12.88, rGy, 119.3);
-        g.strokeStyle = "rgba(148, 134, 112, 0.24)";
-        g.lineWidth = 0.9;
-        g.beginPath();
-        g.moveTo(rl0.x, rl0.y);
-        g.lineTo(rl1.x, rl1.y);
-        g.stroke();
-      }
-
+      // Sculptural `< >` GDG emblem on the single roof deck.
       const logoHop = extState.logoGlowUntil > Date.now() ? Math.abs(Math.sin(tick * 0.28)) * 6 : 0;
       const roofLocalTo3D = (ux, uy, zVal) => {
-        const gx = 8.40 + ux / 67 + uy / 32;
-        const gy = 6.20 - ux / 67 + uy / 32;
+        const gx = 8.4 + ux / 88 + uy / 42;
+        const gy = 6.2 - ux / 88 + uy / 42;
         return isoProject(gx, gy, zVal);
       };
 
       const draw3DRoofCapsule = (u1, v1, u2, v2, topHex, sideHex, highlightHex) => {
-        const thick = 23 * zm;
-        const zBaseLogo = 119.6 + logoHop;
-        const extrudeSteps = 10;
+        const thick = 18 * zm;
+        const zBaseLogo = 93.05 + logoHop;
+        const extrudeSteps = 8;
         g.save();
         g.lineCap = "round";
 
-        const shA = roofLocalTo3D(u1 + 3, v1 + 5, 119.4);
-        const shB = roofLocalTo3D(u2 + 3, v2 + 5, 119.4);
+        const shA = roofLocalTo3D(u1 + 3, v1 + 5, 92.9);
+        const shB = roofLocalTo3D(u2 + 3, v2 + 5, 92.9);
         g.strokeStyle = "rgba(78, 66, 48, 0.28)";
-        g.lineWidth = thick + 4 * zm;
+        g.lineWidth = thick + 3 * zm;
         g.beginPath();
         g.moveTo(shA.x, shA.y);
         g.lineTo(shB.x, shB.y);
@@ -1856,7 +1907,7 @@
           const pA = roofLocalTo3D(u1, v1, zBaseLogo + dz * 1.1);
           const pB = roofLocalTo3D(u2, v2, zBaseLogo + dz * 1.1);
           g.strokeStyle = DARK_EDGE;
-          g.lineWidth = thick + 3 * zm;
+          g.lineWidth = thick + 2.6 * zm;
           g.beginPath();
           g.moveTo(pA.x, pA.y);
           g.lineTo(pB.x, pB.y);
@@ -1871,20 +1922,20 @@
 
           if (dz === extrudeSteps) {
             g.strokeStyle = highlightHex;
-            g.lineWidth = 4.5 * zm;
+            g.lineWidth = 3.8 * zm;
             g.beginPath();
-            g.moveTo(pA.x, pA.y - 1.8 * zm);
-            g.lineTo(pB.x, pB.y - 1.8 * zm);
+            g.moveTo(pA.x, pA.y - 1.5 * zm);
+            g.lineTo(pB.x, pB.y - 1.5 * zm);
             g.stroke();
           }
         }
         g.restore();
       };
 
-      draw3DRoofCapsule(-28, -36, -104, 0, "#EA4335", "#B91C1C", "rgba(255,255,255,0.28)");
-      draw3DRoofCapsule(-104, 0, -28, 36, "#4285F4", "#1D4ED8", "rgba(255,255,255,0.28)");
-      draw3DRoofCapsule(28, -36, 104, 0, "#34A853", "#15803D", "rgba(255,255,255,0.28)");
-      draw3DRoofCapsule(104, 0, 28, 36, "#FBBC04", "#B45309", "rgba(255,255,255,0.42)");
+      draw3DRoofCapsule(-24, -30, -88, 0, "#EA4335", "#B91C1C", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(-88, 0, -24, 30, "#4285F4", "#1D4ED8", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(24, -30, 88, 0, "#34A853", "#15803D", "rgba(255,255,255,0.28)");
+      draw3DRoofCapsule(88, 0, 24, 30, "#FBBC04", "#B45309", "rgba(255,255,255,0.42)");
     };
 
     // ========================================================================
@@ -2337,7 +2388,7 @@
     }
 
     // 3. Giant 3D `< >` Rooftop Logo
-    const roofPt = isoProject(8.4, 6.2, 125);
+    const roofPt = isoProject(8.4, 6.2, 101);
     if (Math.abs(sx - roofPt.x) <= 110 * zm && Math.abs(sy - roofPt.y) <= 52 * zm) {
       return { type: "ext_roof_logo" };
     }

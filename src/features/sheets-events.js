@@ -6,7 +6,6 @@
 
   const {
     ICONS,
-    DOC_CATEGORIES,
     downloadCsv,
     formatVnd,
     statusSelectTone,
@@ -14,7 +13,6 @@
     applyLiveSelectTone,
     bindAutoGrowTextareas,
     parseTimeSlotRange,
-    shortPersonName,
     renderAssigneeTriggerChips,
     openInlineMemberPopover,
     ensureWorkbookCustomCols,
@@ -24,17 +22,501 @@
     renderCustomColCells,
     openAddCustomColumnModal,
     bindCustomColControls,
+    getRowAttachments,
     renderRowDocAndOutputCell,
     openInlineDocLinkPopover,
-    classifyDocBucket,
-    renderMasterGdgFolderBook,
     detectDocMeta,
   } = window.GDG_SHEETS_CORE;
 
-  const evBinderTabs = {};
+  const checklistTabs = new Map();
+  const CK_PHASES = ["Trước sự kiện", "Trong sự kiện", "Sau sự kiện"];
+  const GRID_COLUMNS = {
+    timeline: [
+      ["date", 140], ["time", 205], ["location", 150], ["item", 235], ["props", 180], ["team", 105],
+      ["owner", 175], ["supportOwner", 170], ["files", 145], ["status", 145], ["note", 175],
+    ],
+    budget: [
+      ["item", 215], ["category", 130], ["unit", 80], ["qty", 78], ["unitPrice", 120],
+      ["lineTotal", 125], ["actual", 120], ["vendor", 190], ["owner", 175], ["payer", 170],
+      ["due", 140], ["files", 140], ["status", 156], ["note", 175],
+    ],
+    risks: [
+      ["area", 170], ["risk", 220], ["likelihood", 115], ["level", 120], ["prevention", 195],
+      ["planB", 205], ["owner", 180], ["files", 145], ["due", 140], ["status", 150], ["note", 160],
+    ],
+    checklist: [
+      ["done", 70], ["title", 230], ["spec", 160], ["priority", 110], ["team", 110],
+      ["owner", 175], ["files", 145], ["due", 145], ["note", 175],
+    ],
+    guests: [
+      ["name", 180], ["role", 160], ["org", 165], ["contact", 170], ["files", 140],
+      ["status", 155], ["prOwner", 175], ["hospitality", 165], ["note", 160],
+    ],
+  };
+  const ONSITE_MASTERPLAN_COLUMNS = [
+    ["title", "Nhiệm vụ", 220], ["qty", "Số lượng", 100], ["owner", "PIC", 175], ["manager", "Quản lý", 140],
+  ];
+  const ONSITE_EXTRA_COLUMNS = [
+    ["location", "Khu vực", 150], ["time", "Ca trực", 140], ["date", "Ngày", 140], ["note", "Ghi chú bàn giao", 210],
+  ];
+
+  function onsiteValue(row, field) {
+    if (row[field] != null) return row[field];
+    const prefix = field === "qty" ? "Số lượng: " : field === "manager" ? "Quản lý: " : "";
+    if (!prefix) return "";
+    const part = (row.note || "").split(" · ").find((entry) => entry.startsWith(prefix));
+    return part ? part.slice(prefix.length) : "";
+  }
+  const gridScrollPositions = new Map();
+  const getChecklistPhase = (row) => CK_PHASES.includes(row.phase) ? row.phase : CK_PHASES[0];
+
+  function bindEventGrid(appEl, ctx, wb, { tab, event, columns, customCols, rows: records, canEdit, addLabel, addRow }) {
+    const table = appEl.querySelector(".dossier-clean-body .sheet-table");
+    if (!table?.tHead || !table.tBodies.length) return;
+    table.classList.add("event-edit-grid");
+    const header = table.tHead.rows[0];
+    const rows = [...table.tBodies[0].rows].filter((row) => row.cells.length > 1);
+    const renderedRecords = rows.map((row, i) => tab === "checklist" ? records[Number(row.dataset.checklistIndex)] : records[i]);
+    const byId = new Map(renderedRecords.filter(Boolean).map((record) => [record.id, record]));
+    rows.forEach((row, i) => { row.dataset.eventGridRow = renderedRecords[i]?.id || ""; });
+    const defs = new Map([...columns, ...customCols.map(({ id }) => [`custom:${id}`, 160])]);
+    const settings = (tab === "checklist" ? wb.checklistGrid : wb.eventGridLayouts?.[tab]) || {};
+    function setLayout(next) {
+      if (tab === "checklist") wb.checklistGrid = next;
+      else (wb.eventGridLayouts ||= {})[tab] = next;
+    }
+    const fullOrder = [...new Set([...(settings.order || []), ...defs.keys()])].filter((id) => defs.has(id));
+    const hiddenColumns = new Set((settings.hiddenColumns || []).filter((id) => defs.has(id)));
+    if (hiddenColumns.size === fullOrder.length) hiddenColumns.delete(fullOrder[0]);
+    const order = fullOrder.filter((id) => !hiddenColumns.has(id));
+    const widths = settings.widths || {};
+    const merges = settings.merges || [];
+    const nativeOrder = [...defs.keys()];
+    const scroll = table.closest(".sheet-scroll");
+    const scrollKey = `${event.id}/${tab}`;
+    const tool = document.createElement("div");
+    const action = document.createElement("button");
+    tool.hidden = true;
+    tool.className = "event-grid-selection";
+    action.type = "button";
+    action.className = "btn btn-subtle btn-sm";
+    tool.append(action);
+    const gridFrame = scroll.parentElement;
+    gridFrame.classList.add("event-grid-frame");
+    scroll.after(tool);
+
+    const footer = document.createElement("div");
+    footer.className = "event-grid-footer";
+    if (canEdit) {
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "event-grid-plus";
+      plus.textContent = "+";
+      plus.title = addLabel;
+      plus.setAttribute("aria-label", addLabel);
+      plus.onclick = () => addRow();
+      footer.append(plus);
+    }
+    const download = document.createElement("button");
+    download.type = "button";
+    download.id = "ev-export-csv";
+    download.className = "px-icon-btn";
+    download.title = "Tải CSV";
+    download.setAttribute("aria-label", download.title);
+    download.innerHTML = ICONS.download;
+    footer.append(download);
+    scroll.after(footer);
+    let selected = [];
+    let selectionAnchor;
+    let origin;
+    let pointer;
+    let stopClick = false;
+
+    function saveLayout(changes, message, updateRows, undoLabel) {
+      ctx.pushUndo(message, undoLabel);
+      setLayout({ ...settings, ...changes });
+      if (updateRows) {
+        updateRows();
+        ctx.syncEventWorkbook?.(false);
+        ctx.saveState(message);
+      } else {
+        ctx.saveGridLayout(undoLabel ? undefined : message);
+      }
+      ctx.renderApp();
+    }
+
+    if (header.cells.length < nativeOrder.length) return;
+    for (const row of [header, ...rows]) {
+      const original = [...row.cells];
+      const trailing = original.slice(nativeOrder.length);
+      for (const id of hiddenColumns) original[nativeOrder.indexOf(id)]?.remove();
+      for (const id of order) {
+        const cell = original[nativeOrder.indexOf(id)];
+        cell.dataset.ckColumn = id;
+        row.append(cell);
+      }
+      row.append(...trailing);
+      const gutter = document.createElement(row === header ? "th" : "td");
+      gutter.className = "event-grid-gutter";
+      if (row === header && tab === "onsite") gutter.textContent = "STT";
+      if (row !== header) {
+        const index = rows.indexOf(row);
+        if (canEdit && row.dataset.eventGridRow) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "event-grid-insert-row";
+          button.textContent = index + 1;
+          button.title = `Chèn dòng dưới hàng ${index + 1}`;
+          button.setAttribute("aria-label", button.title);
+          button.onclick = () => addRow(row.dataset.eventGridRow);
+          gutter.append(button);
+        } else {
+          gutter.textContent = index + 1;
+        }
+      }
+      row.prepend(gutter);
+    }
+
+    for (const body of table.tBodies) {
+      for (const row of body.rows) {
+        if (row.cells.length === 1 && row.cells[0].colSpan > 1) {
+          row.cells[0].colSpan = header.cells.length;
+        }
+      }
+    }
+
+    const colgroup = document.createElement("colgroup");
+    const sizeCols = new Map(order.map((id) => [id, document.createElement("col")]));
+    const gutterCol = document.createElement("col");
+    const gutterWidth = tab === "onsite" ? 48 : 38;
+    gutterCol.style.width = `${gutterWidth}px`;
+    colgroup.append(gutterCol, ...sizeCols.values());
+    if (canEdit) {
+      const tailCol = document.createElement("col");
+      tailCol.style.width = tab === "checklist" ? "86px" : "42px";
+      colgroup.append(tailCol);
+    }
+    table.prepend(colgroup);
+    const currentWidths = { ...widths };
+    const minimumWidth = (id) => tab === "timeline" && ["time", "date"].includes(id) ? 108 : 72;
+    function applyWidths() {
+      let sum = gutterWidth + (canEdit ? (tab === "checklist" ? 86 : 42) : 0);
+      for (const [id, col] of sizeCols) {
+        const width = Math.max(minimumWidth(id), currentWidths[id] || defs.get(id));
+        col.style.width = `${width}px`;
+        sum += width;
+      }
+      table.style.width = `${sum}px`;
+    }
+    applyWidths();
+    scroll.scrollLeft = gridScrollPositions.get(scrollKey) || 0;
+    scroll.addEventListener("scroll", () => gridScrollPositions.set(scrollKey, scroll.scrollLeft), { passive: true });
+
+    const rowIds = renderedRecords.map((row) => row?.id || "");
+    const activeMerges = new Map();
+    function valueAt(row, id) {
+      if (id.startsWith("custom:")) {
+        const col = customCols.find((entry) => entry.id === id.slice(7));
+        const value = row.custom?.[col.id];
+        return col.type === "checkbox" ? Boolean(value) : String(value ?? "").trim();
+      }
+      if (tab === "onsite" && (id === "qty" || id === "manager")) return String(onsiteValue(row, id)).trim();
+      if (id === "files") return [...getRowAttachments(row).map((file) => file.url), row.outputUrl || ""].join("\n").trim();
+      if (id === "location") return String(row.location ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
+      if (id === "done") return Boolean(row.done);
+      if (id === "lineTotal") return (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
+      if (tab === "timeline" && id === "date") return row.date || event.date || "";
+      return String(row[id] ?? "").trim();
+    }
+    function matchingColumns(ids, columnIds) {
+      const records = ids.map((id) => byId.get(id));
+      if (records.some((row) => !row)) return [];
+      return columnIds.filter((id) => {
+        return defs.has(id) && records.every((row) => valueAt(row, id) === valueAt(records[0], id));
+      });
+    }
+    function cellAt(rowIndex, id) {
+      return [...(rows[rowIndex]?.cells || [])].find((cell) => cell.dataset.ckColumn === id);
+    }
+    for (const merge of merges) {
+      const start = rowIds.indexOf(merge.rows[0]);
+      if (start < 0 || merge.rows.length < 2 || !merge.rows.every((id, i) => id === rowIds[start + i])) continue;
+      for (const id of matchingColumns(merge.rows, merge.columns)) {
+        const cells = merge.rows.map((_rowId, i) => cellAt(start + i, id));
+        if (cells.some((cell) => !cell || cell.hidden || activeMerges.has(cell))) continue;
+        const [first, ...covered] = cells;
+        first.rowSpan = cells.length;
+        first.classList.add("ck-merged-cell");
+        activeMerges.set(first, merge);
+        covered.forEach((cell) => { cell.hidden = true; });
+      }
+    }
+
+    if (!canEdit) return;
+    function addColumn(afterId) {
+      openAddCustomColumnModal(ctx, event.name, customCols, () => {
+        const newId = `custom:${customCols.at(-1).id}`;
+        const next = [...fullOrder];
+        next.splice(fullOrder.indexOf(afterId) + 1, 0, newId);
+        setLayout({ ...settings, order: next });
+        ctx.saveState();
+        ctx.renderApp();
+      });
+    }
+    function moveColumn(from, to) {
+      if (from === to) return;
+      const next = order.filter((id) => id !== from);
+      next.splice(order.indexOf(to), 0, from);
+      let visibleIndex = 0;
+      const reordered = fullOrder.map((id) => hiddenColumns.has(id) ? id : next[visibleIndex++]);
+      saveLayout({ order: reordered }, "Đã đổi thứ tự cột");
+    }
+    for (const th of header.querySelectorAll("[data-ck-column]")) {
+      const id = th.dataset.ckColumn;
+      th.tabIndex = 0;
+      th.title = "Kéo để đổi vị trí cột";
+      th.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.target.closest("button, .ck-col-edge")) return;
+        const startX = event.clientX;
+        let target;
+        th.setPointerCapture(event.pointerId);
+        const onMove = (move) => {
+          if (Math.abs(move.clientX - startX) < 8) return;
+          const next = document.elementFromPoint(move.clientX, move.clientY)?.closest("th[data-ck-column]");
+          target?.classList.remove("ck-col-drop");
+          target = next && header.contains(next) && next !== th ? next : null;
+          target?.classList.add("ck-col-drop");
+        };
+        th.addEventListener("pointermove", onMove);
+        th.addEventListener("lostpointercapture", (up) => {
+          th.removeEventListener("pointermove", onMove);
+          target?.classList.remove("ck-col-drop");
+          if (target && up.buttons === 0) moveColumn(id, target.dataset.ckColumn);
+        }, { once: true });
+      });
+      th.addEventListener("keydown", (event) => {
+        if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const to = order[order.indexOf(id) + (event.key === "ArrowLeft" ? -1 : 1)];
+        if (to) moveColumn(id, to);
+      });
+
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "ck-col-insert";
+      plus.textContent = "+";
+      plus.title = "Chèn cột bên phải";
+      plus.setAttribute("aria-label", plus.title);
+      plus.onclick = () => addColumn(id);
+      th.append(plus);
+
+      if (order.length > 1 && !id.startsWith("custom:")) {
+        const hide = document.createElement("button");
+        hide.type = "button";
+        hide.className = "ck-col-hide";
+        hide.textContent = "×";
+        const label = [...th.childNodes].filter((node) => node !== plus)
+          .map((node) => node.textContent).join("").trim();
+        hide.title = `Ẩn cột ${label}`;
+        hide.setAttribute("aria-label", hide.title);
+        hide.onclick = (event) => {
+          event.stopPropagation();
+          saveLayout({ hiddenColumns: [...hiddenColumns, id] }, `Đã ẩn cột ${label}`, undefined, "Hiện lại cột");
+        };
+        th.append(hide);
+      }
+
+      const edge = document.createElement("span");
+      edge.className = "ck-col-edge";
+      edge.title = "Kéo để đổi độ rộng cột";
+      edge.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        edge.setPointerCapture(event.pointerId);
+        const start = Math.max(minimumWidth(id), currentWidths[id] || defs.get(id));
+        const onMove = (e) => {
+          currentWidths[id] = Math.round(Math.max(minimumWidth(id), Math.min(540, start + e.clientX - event.clientX)));
+          applyWidths();
+        };
+        edge.addEventListener("pointermove", onMove);
+        edge.addEventListener("lostpointercapture", () => {
+          edge.removeEventListener("pointermove", onMove);
+          if (currentWidths[id] !== undefined && currentWidths[id] !== start) {
+            saveLayout({ widths: currentWidths }, "Đã đổi độ rộng cột");
+          }
+        }, { once: true });
+      });
+      th.append(edge);
+    }
+    const columnEnd = header.cells[header.cells.length - 1];
+    const columnPlus = document.createElement("button");
+    columnPlus.type = "button";
+    columnPlus.className = "ck-col-add-end";
+    columnPlus.textContent = "+";
+    columnPlus.title = "Thêm cột";
+    columnPlus.setAttribute("aria-label", columnPlus.title);
+    columnPlus.onclick = () => addColumn(order.at(-1));
+    columnEnd.replaceChildren(columnPlus);
+
+    function readCell(target) {
+      const cell = target?.closest("td[data-ck-column]");
+      const row = cell?.closest("tr[data-event-grid-row]");
+      if (!row || !table.contains(row) || !cell.dataset.ckColumn) return null;
+      return { r: rows.indexOf(row), c: order.indexOf(cell.dataset.ckColumn), cell };
+    }
+    function clearSelection() {
+      for (const cell of selected) cell.classList.remove("ck-cell-selected");
+      selected = [];
+      tool.hidden = true;
+    }
+    function positionSelectionTool() {
+      if (tool.hidden || !selectionAnchor) return;
+      const frame = gridFrame.getBoundingClientRect();
+      const clip = scroll.getBoundingClientRect();
+      const cell = selectionAnchor.getBoundingClientRect();
+      const left = Math.min(Math.max(cell.left, clip.left + 4), clip.right - tool.offsetWidth - 4);
+      tool.style.left = `${Math.max(4, left - frame.left)}px`;
+      tool.style.top = `${Math.min(cell.bottom, clip.bottom) - frame.top + 4}px`;
+    }
+
+    function selectRange(end) {
+      clearSelection();
+      const startRow = Math.min(origin.r, end.r), endRow = Math.max(origin.r, end.r);
+      const startCol = Math.min(origin.c, end.c), endCol = Math.max(origin.c, end.c);
+      const ids = rowIds.slice(startRow, endRow + 1);
+      const colIds = order.slice(startCol, endCol + 1);
+      const split = new Map();
+      for (let r = startRow; r <= endRow; r += 1) {
+        for (const col of colIds) {
+          const cell = cellAt(r, col);
+          if (!cell || cell.hidden) continue;
+          selected.push(cell);
+          cell.classList.add("ck-cell-selected");
+          const merge = activeMerges.get(cell);
+          if (merge) {
+            if (!split.has(merge.id)) split.set(merge.id, new Set());
+            split.get(merge.id).add(col);
+          }
+        }
+      }
+      const fills = [];
+      const matching = ids.length >= 2 ? colIds.filter((id) => {
+        const group = ids.map((rowId) => byId.get(rowId));
+        if (!group.every(Boolean) || !ids.every((_, index) => {
+          const cell = cellAt(startRow + index, id);
+          return cell && !cell.hidden && !activeMerges.has(cell);
+        })) return false;
+
+        const editor = cellAt(startRow, id)?.querySelector("textarea, input[type=date]");
+        if (editor?.dataset.field === id) {
+          const withValue = group.filter((row) => String(row[id] ?? "").trim());
+          if (withValue.length && withValue.length < group.length) {
+            const source = withValue[0];
+            if (!withValue.every((row) => valueAt(row, id) === valueAt(source, id))) return false;
+            fills.push({ id, value: source[id], rows: group.filter((row) => !String(row[id] ?? "").trim()) });
+            return true;
+          }
+        }
+        const value = valueAt(group[0], id);
+        return value !== false && String(value).trim() !== "" &&
+          group.every((row) => valueAt(row, id) === value);
+      }) : [];
+      tool.hidden = !split.size && !matching.length;
+      if (tool.hidden) return;
+      selectionAnchor = end.cell;
+      action.textContent = split.size ? "Tách ô" : fills.length ? "Điền và gộp ô" : "Gộp ô trùng";
+      action.onclick = () => {
+        if (split.size) {
+          const next = merges.flatMap((merge) => {
+            if (!split.has(merge.id)) return [merge];
+            const columns = merge.columns.filter((id) => !split.get(merge.id).has(id));
+            return columns.length ? [{ ...merge, columns }] : [];
+          });
+          saveLayout({ merges: next }, "Đã tách ô");
+        } else {
+          const merge = { id: crypto.randomUUID(), rows: ids, columns: matching };
+          saveLayout(
+            { merges: [...merges, merge] },
+            fills.length ? "Đã điền ô trống và gộp" : "Đã gộp các ô trùng theo hàng",
+            fills.length ? () => fills.forEach(({ id, value, rows }) => {
+              rows.forEach((row) => { row[id] = value; });
+            }) : null
+          );
+        }
+      };
+      positionSelectionTool();
+    }
+    scroll.addEventListener("scroll", positionSelectionTool, { passive: true });
+    scroll.addEventListener("pointerdown", (event) => {
+      const cell = readCell(event.target);
+      if (!cell || event.button !== 0) return;
+      stopClick = false;
+      if (event.shiftKey && origin) {
+        event.preventDefault();
+        stopClick = true;
+        selectRange(cell);
+        return;
+      }
+      clearSelection();
+      origin = cell;
+      if (activeMerges.has(cell.cell)) {
+        stopClick = true;
+        event.preventDefault();
+        selectRange(cell);
+      }
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      if (event.pointerType === "touch") pointer = null;
+    });
+    scroll.addEventListener("pointermove", (event) => {
+      if (!pointer || pointer.id !== event.pointerId || !event.buttons) return;
+      const end = readCell(document.elementFromPoint(event.clientX, event.clientY));
+      if (!end || Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 10) return;
+      if (end.cell === origin.cell && !stopClick) return;
+      stopClick = true;
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      selectRange(end);
+    });
+    scroll.addEventListener("click", (event) => {
+      pointer = null;
+      if (!stopClick) return;
+      stopClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    scroll.addEventListener("dragstart", (event) => {
+      if (pointer && readCell(event.target)) event.preventDefault();
+    });
+    scroll.addEventListener("pointerup", () => { pointer = null; });
+    scroll.addEventListener("pointercancel", () => { pointer = null; stopClick = false; });
+    table.addEventListener("change", () => {
+      if ([...activeMerges].some(([cell, merge]) =>
+        !matchingColumns(merge.rows, [cell.dataset.ckColumn]).length)) {
+        queueMicrotask(() => { if (table.isConnected) ctx.renderApp(); });
+      }
+    });
+    gridFrame.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") clearSelection();
+    });
+    gridFrame.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !gridFrame.contains(event.relatedTarget)) clearSelection();
+    });
+    for (const row of rows) {
+      const menu = row.querySelector(".ck-row-move");
+      if (!menu) continue;
+      menu.onchange = () => {
+        if (!menu.value) return;
+        ctx.pushUndo("Chuyển giai đoạn");
+        wb.checklist[Number(row.dataset.checklistIndex)].phase = menu.value;
+        ctx.syncEventWorkbook?.(false);
+        ctx.saveState("Đã chuyển giai đoạn");
+        ctx.renderApp();
+      };
+    }
+  }
 
   function renderEventWorkspace(ctx, eventId, activeTab) {
-    const { state, me, esc, formatRangeVN, badgeClass, saveState, pushUndo, showToast, renderApp } = ctx;
+    const { state, me, esc, formatRangeVN, badgeClass, pushUndo, showToast, renderApp } = ctx;
     const { EVENT_STATUSES, PR_STATUSES, createDefaultEventWorkbook } = window.GDG_DATA;
 
     const ev = state.events.find((e) => e.id === eventId);
@@ -42,6 +524,17 @@
       window.location.hash = "#events";
       return;
     }
+
+    const markDraft = () => {
+      const workbook = state.eventWorkbooks?.[eventId];
+      if (me.role !== "admin" || !workbook) return;
+      workbook.planDraft = true;
+    };
+    const saveState = (message) => {
+      markDraft();
+      ctx.saveState(message);
+    };
+    const editContext = { ...ctx, saveState, saveGridLayout: ctx.saveState };
 
     if (me.role !== "admin" && (ev.lockedForMembers || me.canViewEvents === false)) {
       document.getElementById("app").innerHTML = `
@@ -60,19 +553,38 @@
     if (!state.eventWorkbooks) state.eventWorkbooks = {};
     if (!state.eventWorkbooks[ev.id]) {
       state.eventWorkbooks[ev.id] = createDefaultEventWorkbook(ev);
-      saveState();
+      ctx.saveState();
     }
     const wb = state.eventWorkbooks[ev.id];
+    if (ev.status !== "Hoàn thành" && me.role === "admin" &&
+        window.GDG_EVENT_PLAN.applyAnniversaryTimeline(ev, wb)) {
+      ctx.syncEventWorkbook?.(false);
+      ctx.saveState();
+    }
     if (!Array.isArray(wb.docs)) wb.docs = [];
     const wbCustomCols = ensureWorkbookCustomCols(wb);
+    const onsiteColumns = ev.id === "hk1-40" && wb.masterplanId === "1DuoCpK5rWeEdKOt0PwccsLjWC1mlv2H9byIJl4EPOWc"
+      ? ONSITE_MASTERPLAN_COLUMNS : [...ONSITE_MASTERPLAN_COLUMNS, ...ONSITE_EXTRA_COLUMNS];
     const prCustomCols = ensurePrCustomCols(state);
 
-    const visibleDocs = wb.docs
-      .map((doc, origIdx) => ({ doc, origIdx }))
-      .filter(({ doc }) => me.role === "admin" || doc.visibility !== "admin");
-
-    const validTabs = ["overview", "docs", "timeline", "budget", "risks", "checklist", "guests"];
+    const eventPlan = window.GDG_EVENT_PLAN;
+    const isAdmin = me.role === "admin";
+    const referenceDocs = new Map();
+    if (isAdmin) {
+      wb.docs.filter(eventPlan.isPreviousSeasonDoc).forEach(({ title, url }) => {
+        if (url) referenceDocs.set(url, title || "Tài liệu mùa trước");
+      });
+      [ev.url, ev.driveFolderUrl].filter(eventPlan.isPreviousSeasonLink).forEach((url) => {
+        if (!referenceDocs.has(url)) referenceDocs.set(url, `Tài liệu mùa trước — ${ev.name}`);
+      });
+      eventPlan.getReferenceLinks(ev).forEach(([title, url]) => {
+        if (!referenceDocs.has(url)) referenceDocs.set(url, title);
+      });
+    }
+    const validTabs = ["overview", "timeline", "budget", "risks", "checklist", "guests", "onsite"];
+    if (isAdmin) validTabs.push("references");
     const tab = validTabs.includes(activeTab) ? activeTab : "overview";
+    const checklistPhase = checklistTabs.get(ev.id) || CK_PHASES[0];
 
     const totalBudget = wb.budget.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
     const totalActual = wb.budget.reduce((sum, r) => sum + (Number(r.actual) || 0), 0);
@@ -91,6 +603,7 @@
     });
 
     const addLabelMap = {
+      onsite: "Thêm ca trực",
       docs: "Thêm link Drive",
       timeline: "Thêm mốc",
       budget: "Thêm khoản chi",
@@ -98,15 +611,6 @@
       checklist: "Thêm đầu việc",
       guests: "Thêm khách mời",
     };
-    const addBtnColorMap = {
-      docs: "btn-green",
-      timeline: "btn-blue",
-      budget: "btn-yellow",
-      risks: "btn-red",
-      checklist: "btn-green",
-      guests: "btn-red",
-    };
-
     let tabBody = "";
 
     if (tab === "overview") {
@@ -135,40 +639,6 @@
                   <label for="dos-note">Mô tả & Ghi chú điều phối sự kiện</label>
                   <textarea id="dos-note" class="cell-textarea dossier-note-area js-dos-meta" data-field="note" rows="3" placeholder="Ghi chú địa điểm (B1, C7, Hội trường...), mục tiêu và lưu ý vận hành..." ${me.role === "admin" ? "" : "disabled"}>${esc(ev.note || "")}</textarea>
                 </div>
-              </div>
-
-              <div class="dossier-sub-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <span>TÀI LIỆU DRIVE (${visibleDocs.length})</span>
-                <a href="#event/${esc(ev.id)}/docs" class="text-link-btn" style="font-size:11.5px;">Mở sổ Drive →</a>
-              </div>
-              <div class="dossier-docs-mini-list">
-                ${
-                  ev.driveFolderUrl
-                    ? `<a href="${esc(ev.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="gw-doc-mini-row is-folder">
-                         <span class="gw-badge gw-badge-folder">Drive Folder</span>
-                         <strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Thư mục Google Drive gốc của sự kiện</strong>
-                         <span class="gw-open-cta">Mở Folder ↗</span>
-                       </a>`
-                    : ""
-                }
-                ${
-                  visibleDocs.length === 0 && !ev.driveFolderUrl
-                    ? `<div class="dossier-muted-empty">Chưa có tài liệu đính kèm.</div>`
-                    : visibleDocs
-                        .slice(0, 6)
-                        .map(({ doc }) => {
-                          const meta = detectDocMeta(doc.url);
-                          return `
-                            <a href="${esc(doc.url || `#event/${ev.id}/docs`)}" ${doc.url ? 'target="_blank" rel="noopener noreferrer"' : ""} class="gw-doc-mini-row">
-                              <span class="gw-badge ${meta.cls}">${esc(meta.short)}</span>
-                              <span class="gw-doc-mini-title">${esc(doc.title || "Tài liệu chưa đặt tên")}</span>
-                              ${doc.visibility === "admin" ? `<span class="badge badge-yellow" style="font-size:10px;">Chỉ Admin</span>` : ""}
-                              <span class="gw-open-cta">${doc.url ? "Mở ↗" : "Chưa có link"}</span>
-                            </a>
-                          `;
-                        })
-                        .join("")
-                }
               </div>
 
               <div class="dossier-sub-head">
@@ -216,7 +686,7 @@
                   <div>
                     <div class="dossier-sticky-title">TIẾN ĐỘ HỒ SƠ</div>
                     <div style="font-size:13px;font-weight:700;margin-top:3px;">
-                      Checklist <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong> · <strong>${visibleDocs.length}</strong> tài liệu Drive
+                      Checklist <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong>
                     </div>
                   </div>
                   <img src="assets/club/doc.png" alt="" class="px-art" style="height:34px;width:auto;" />
@@ -226,15 +696,6 @@
 
               <div class="dossier-sub-head" style="margin-top:4px;">PHÂN HỆ TRONG SỔ</div>
               <div class="dossier-summary-cards">
-                <a href="#event/${esc(ev.id)}/docs" class="dos-mod-card dmc-green" style="grid-column:1 / -1;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                    <div>
-                      <div class="dmc-num">${visibleDocs.length} tài liệu Drive</div>
-                      <div class="dmc-lbl">Sổ lưu trữ Folder, Sheets, Docs &amp; Slides →</div>
-                    </div>
-                    <img src="assets/club/docs.png" alt="" class="px-art" style="height:28px;width:auto;" />
-                  </div>
-                </a>
                 <a href="#event/${esc(ev.id)}/timeline" class="dos-mod-card dmc-blue">
                   <div class="dmc-num">${wb.timeline.length} mốc</div>
                   <div class="dmc-lbl">Timeline kịch bản →</div>
@@ -265,85 +726,15 @@
           </div>
         </div>
       `;
-    } else if (tab === "docs") {
-      const pocketEntries = [];
-      const hasFolderInDocs = visibleDocs.some(({ doc }) => doc && doc.url && doc.url === ev.driveFolderUrl);
-      if (ev.driveFolderUrl && !hasFolderInDocs) {
-        pocketEntries.push({
-          sourceType: "ev_folder",
-          evObj: ev,
-          origIdx: -1,
-          title: `Folder Drive Gốc — ${ev.name}`,
-          url: ev.driveFolderUrl,
-          category: "Kế hoạch & Hành chính",
-          team: "Chung",
-          visibility: "all",
-          note: "",
-          meta: detectDocMeta(ev.driveFolderUrl),
-          canToggleVis: false,
-          canAssign: false,
-          canDelete: false,
-        });
-      }
-      visibleDocs.forEach(({ doc, origIdx }) => {
-        pocketEntries.push({
-          sourceType: "ev_doc",
-          evObj: ev,
-          origIdx,
-          title: doc.title || "Tài liệu sự kiện",
-          url: doc.url || "",
-          category: doc.category || DOC_CATEGORIES[0],
-          team: doc.team || "Chung",
-          owner: doc.owner || "",
-          visibility: doc.visibility || "all",
-          note: doc.note || "",
-          meta: detectDocMeta(doc.url),
-          canToggleVis: true,
-          canAssign: true,
-          canDelete: true,
-        });
-      });
-
-      const evFolders = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "folder");
-      const evSheets = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "gsheet");
-      const evDocs = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "gdoc");
-      const evSlides = pocketEntries.filter((e) => classifyDocBucket(e.meta.kind) === "slides_other");
-
-      const curEvTab = evBinderTabs[ev.id] || "cover";
-
+    } else if (tab === "references") {
       tabBody = `
-        <div class="gw-clean-book-shell">
-          ${
-            canEdit
-              ? `<div class="gw-quick-add-bar gw-standalone-add-bar">
-                   <input id="gw-new-title" type="text" class="sheet-inp" placeholder="Tên tài liệu / folder (VD: Script MC, Đề án, MSP Tổng)..." />
-                   <input id="gw-new-url" type="url" class="sheet-inp" placeholder="Dán link Drive Folder, Google Docs, Sheets, Slides, Canva..." />
-                   <select id="gw-new-team" class="sheet-sel">
-                     ${["Chung", "Event", "HR", "PR", "Inno"].map((tm) => `<option value="${tm}">${tm === "Chung" ? "Cả ban" : tm}</option>`).join("")}
-                   </select>
-                   ${
-                     me.role === "admin"
-                       ? `<select id="gw-new-vis" class="sheet-sel" title="Phân quyền xem">
-                            <option value="all">🌐 Cả ban xem</option>
-                            <option value="admin">🔒 Chỉ Admin</option>
-                          </select>`
-                       : ""
-                   }
-                   <button type="button" id="gw-new-add-btn" class="btn btn-green btn-sm" style="white-space:nowrap;">+ Lưu link</button>
-                 </div>`
-              : ""
-          }
-
-          ${renderMasterGdgFolderBook(esc, {
-            activeTab: curEvTab,
-            folders: evFolders,
-            sheets: evSheets,
-            docs: evDocs,
-            slides: evSlides,
-            isAdmin: me.role === "admin",
-            canDelete: canEdit,
-            coverSubline: ev.name,
-          })}
+        <div class="dossier-docs-mini-list">
+          ${Array.from(referenceDocs, ([url, title]) => `
+            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="gw-doc-mini-row">
+              <strong style="flex:1;min-width:0;overflow-wrap:anywhere;">${esc(title)}</strong>
+              <span class="gw-open-cta">Mở ↗</span>
+            </a>
+          `).join("")}
         </div>
       `;
     } else if (tab === "timeline") {
@@ -381,9 +772,9 @@
                         </td>
                         <td>
                           <div class="time-slot-widget">
-                            <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="start" value="${esc(tr.start)}" title="Giờ bắt đầu" ${canEdit ? "" : "disabled"} />
+                            <input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="start" value="${esc(tr.start)}" title="Giờ bắt đầu" ${canEdit ? "" : "disabled"} />
                             <span class="time-sep">–</span>
-                            <input type="time" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="end" value="${esc(tr.end)}" title="Giờ kết thúc" ${canEdit ? "" : "disabled"} />
+                            <input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="time-pick-inp js-tl-time" data-idx="${idx}" data-part="end" value="${esc(tr.end)}" title="Giờ kết thúc" ${canEdit ? "" : "disabled"} />
                           </div>
                         </td>
                         <td><textarea class="cell-textarea js-tl-cell" data-idx="${idx}" data-field="location" rows="1" placeholder="VD: Hội trường / Sảnh..." ${canEdit ? "" : "disabled"}>${esc(row.location || "")}</textarea></td>
@@ -405,7 +796,7 @@
                           </button>
                         </td>
                         <td>
-                          ${renderRowDocAndOutputCell(esc, "tl", idx, row.docUrl, row.outputUrl, canEdit)}
+                          ${renderRowDocAndOutputCell(esc, "tl", idx, row, canEdit, me.role === "admin")}
                         </td>
                         <td>
                           <select class="cell-select ${statusSelectTone(row.status)} js-tl-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
@@ -499,7 +890,7 @@
                           <input type="date" class="cell-input date-pick-inp js-bg-cell" data-idx="${idx}" data-field="due" value="${esc(row.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
                         </td>
                         <td>
-                          ${renderRowDocAndOutputCell(esc, "bg", idx, row.docUrl, row.outputUrl, canEdit)}
+                          ${renderRowDocAndOutputCell(esc, "bg", idx, row, canEdit, me.role === "admin")}
                         </td>
                         <td>
                           <select class="cell-select ${statusSelectTone(row.status === "Đã mua / Chờ hoàn ứng" ? "Chờ duyệt" : row.status)} js-bg-cell" data-idx="${idx}" data-field="status" ${canEdit ? "" : "disabled"}>
@@ -540,6 +931,7 @@
                   <th style="min-width:185px;">Cách phòng ngừa</th>
                   <th style="min-width:190px;">Phương án dự phòng (Plan B)</th>
                   <th style="min-width:172px;">Người trực (Giao việc)</th>
+                  <th style="min-width:128px;">File / KQ</th>
                   <th style="width:136px;">Hạn rà soát</th>
                   <th style="width:146px;">Trạng thái</th>
                   <th style="min-width:145px;">Ghi chú</th>
@@ -574,8 +966,8 @@
                         <button type="button" class="mp-trigger-btn js-mp-trigger" data-kind="rk" data-idx="${idx}" data-dept="Event" ${canEdit ? "" : "disabled"}>
                           ${renderAssigneeTriggerChips(esc, state, row.owner, !canEdit)}
                         </button>
-                        ${row.outputUrl ? `<div style="margin-top:4px;"><a href="${esc(row.outputUrl)}" target="_blank" rel="noopener noreferrer" class="gw-badge gw-badge-sheet">KQ nộp ↗</a></div>` : ""}
                       </td>
+                      <td>${renderRowDocAndOutputCell(esc, "rk", idx, row, canEdit, me.role === "admin")}</td>
                       <td>
                         <input type="date" class="cell-input date-pick-inp js-rk-cell" data-idx="${idx}" data-field="due" value="${esc(row.due || ev.date || "")}" ${canEdit ? "" : "disabled"} />
                       </td>
@@ -595,17 +987,58 @@
           </div>
         </div>
       `;
-    } else if (tab === "checklist") {
-      const CK_PHASES = ["Trước sự kiện", "Trong sự kiện", "Sau sự kiện"];
+    } else if (tab === "onsite") {
+      const rows = wb.onsite || [];
+      const editable = isAdmin ? "" : "disabled";
+      const customCols = wbCustomCols.onsite || [];
+      const onsiteCell = (row, idx, field, label) => {
+        if (field === "owner") return `<td><button type="button" class="mp-trigger-btn js-mp-trigger"
+          data-kind="onsite" data-dept="Event" data-idx="${idx}" aria-label="Chọn PIC" ${editable}>
+          ${renderAssigneeTriggerChips(esc, state, row.owner, !isAdmin)}
+        </button></td>`;
+        if (field === "date") return `<td><input type="date" class="cell-input js-onsite-field" data-field="date"
+          value="${esc(row.date || "")}" aria-label="Ngày trực" ${editable} /></td>`;
+        return `<td><textarea class="cell-textarea js-onsite-field" data-field="${field}" aria-label="${label}"
+          rows="1" ${editable}>${esc(onsiteValue(row, field))}</textarea></td>`;
+      };
       tabBody = `
-        <div class="sheet-plain-meta">Tiến độ chuẩn bị · <strong>${ckDone}/${ckTotal} (${ckPct}%)</strong></div>
+        <div class="sheet-plain-meta">Phân công nhân sự on-site · <strong>${rows.length} vị trí / ca</strong></div>
         <div class="sheet-card">
           <div class="sheet-scroll">
-            <table class="sheet-table sheet-wrap-table">
+            <table class="sheet-table sheet-wrap-table" aria-label="Phân công nhân sự on-site">
+              <thead><tr>
+                ${onsiteColumns.map(([, label]) => `<th scope="col">${label}</th>`).join("")}
+                ${renderCustomColHeaders(esc, customCols, isAdmin)}
+                ${isAdmin ? '<th scope="col" aria-label="Thao tác"></th>' : ""}
+              </tr></thead>
+              <tbody>
+                ${rows.length ? rows.map((row, idx) => `<tr data-onsite-index="${idx}">
+                  ${onsiteColumns.map(([field, label]) => onsiteCell(row, idx, field, label)).join("")}
+                  ${renderCustomColCells(esc, state, customCols, row, idx, isAdmin)}
+                  ${isAdmin ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-onsite-delete"
+                    aria-label="Xóa ca trực">${ICONS.close}</button></td>` : ""}
+                </tr>`).join("") : `<tr><td colspan="${onsiteColumns.length + customCols.length + Number(isAdmin) + 1}" class="ck-phase-empty">Chưa có ca trực.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    } else if (tab === "checklist") {
+      const phaseRows = wb.checklist.map((row, idx) => ({ row, idx }))
+        .filter(({ row }) => getChecklistPhase(row) === checklistPhase);
+      const doneInPhase = phaseRows.filter(({ row }) => row.done).length;
+      tabBody = `
+        <nav class="ck-phase-tabs" aria-label="Giai đoạn checklist">
+          ${CK_PHASES.map((phase, index) =>
+            `<button type="button" class="ck-phase-tab" data-phase-color="${index}" data-checklist-phase="${index}" aria-pressed="${phase === checklistPhase}"><span>${phase}</span></button>`
+          ).join("")}
+        </nav>
+        <div class="sheet-plain-meta">Đã xong <strong>${doneInPhase}/${phaseRows.length}</strong></div>
+        <div class="sheet-card">
+          <div class="sheet-scroll">
+            <table id="event-checklist-table" class="sheet-table sheet-wrap-table">
               <thead>
                 <tr>
                   <th style="width:50px;text-align:center;">Xong</th>
-                  <th style="width:138px;">Giai đoạn</th>
                   <th style="min-width:210px;">Đầu việc chuẩn bị</th>
                   <th style="min-width:148px;">Số lượng / Quy cách</th>
                   <th style="width:108px;">Ưu tiên</th>
@@ -615,22 +1048,18 @@
                   <th style="width:138px;">Hạn chót</th>
                   <th style="min-width:150px;">Ghi chú</th>
                   ${renderCustomColHeaders(esc, wbCustomCols.checklist, canEdit)}
-                  ${canEdit ? `<th style="width:38px;"></th>` : ""}
+                  ${canEdit ? `<th class="ck-grid-end"><button type="button" class="ck-col-add-end" aria-label="Thêm cột" title="Thêm cột">+</button></th>` : ""}
                 </tr>
               </thead>
               <tbody>
-                ${wb.checklist
-                  .map((row, idx) => {
+                ${phaseRows.length ? "" : `<tr><td colspan="${GRID_COLUMNS.checklist.length + wbCustomCols.checklist.length + Number(canEdit) + 1}" class="ck-phase-empty">Chưa có đầu việc trong giai đoạn này.</td></tr>`}
+                ${phaseRows
+                  .map(({ row, idx }) => {
                     const deptDefault = ["Event", "HR", "PR", "Inno"].includes(row.team) ? row.team : "Event";
                     const curPrio = row.priority || "Trung bình";
                     return `
-                      <tr class="${row.done ? "row-is-done" : ""}">
+                      <tr data-checklist-index="${idx}" class="${row.done ? "row-is-done" : ""}">
                         <td class="tick-cell"><input type="checkbox" class="tick-box js-ck-toggle" data-idx="${idx}" ${row.done ? "checked" : ""} ${canEdit ? "" : "disabled"} /></td>
-                        <td>
-                          <select class="cell-select js-ck-cell" data-idx="${idx}" data-field="phase" ${canEdit ? "" : "disabled"}>
-                            ${CK_PHASES.map((ph) => `<option value="${ph}" ${(row.phase || CK_PHASES[0]) === ph ? "selected" : ""}>${ph}</option>`).join("")}
-                          </select>
-                        </td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="title" rows="1" style="${row.done ? "text-decoration:line-through;opacity:0.6;" : ""}" ${canEdit ? "" : "disabled"}>${esc(row.title)}</textarea></td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="spec" rows="1" placeholder="SL / Kích thước..." ${canEdit ? "" : "disabled"}>${esc(row.spec || "")}</textarea></td>
                         <td>
@@ -649,18 +1078,25 @@
                           </button>
                         </td>
                         <td>
-                          ${renderRowDocAndOutputCell(esc, "ck", idx, row.docUrl, row.outputUrl, canEdit)}
+                          ${renderRowDocAndOutputCell(esc, "ck", idx, row, canEdit, me.role === "admin")}
                         </td>
                         <td><input type="date" class="cell-input date-pick-inp js-ck-cell" data-idx="${idx}" data-field="due" value="${esc(row.due)}" ${canEdit ? "" : "disabled"} /></td>
                         <td><textarea class="cell-textarea js-ck-cell" data-idx="${idx}" data-field="note" rows="1" placeholder="—" ${canEdit ? "" : "disabled"}>${esc(row.note)}</textarea></td>
                         ${renderCustomColCells(esc, state, wbCustomCols.checklist, row, idx, canEdit)}
-                        ${canEdit ? `<td class="row-del-cell"><button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button></td>` : ""}
+                        ${canEdit ? `<td class="row-del-cell ck-row-actions">
+                          <select class="ck-row-move" aria-label="Chuyển giai đoạn" title="Chuyển giai đoạn">
+                            <option value="">↗</option>
+                            ${CK_PHASES.filter((phase) => phase !== checklistPhase).map((phase) => `<option value="${phase}">${phase}</option>`).join("")}
+                          </select>
+                          <button type="button" class="row-del-btn js-del-ck" data-idx="${idx}" title="Xóa mục" aria-label="Xóa">${ICONS.close}</button>
+                        </td>` : ""}
                       </tr>`;
                   })
                   .join("")}
               </tbody>
             </table>
           </div>
+
         </div>
       `;
     } else {
@@ -668,10 +1104,7 @@
       tabBody = `
         <div class="sheet-plain-meta">Khách mời · Diễn giả · BGK · Đối tác · <strong>${eventPartners.length} đơn vị / cá nhân</strong></div>
         <div class="sheet-card">
-          ${
-            eventPartners.length === 0
-              ? `<div class="empty-box">${window.GDG_ART.emptyStateArt()}<span>Chưa có khách mời hoặc đối tác cho sự kiện này.</span></div>`
-              : `<div class="sheet-scroll">
+          <div class="sheet-scroll">
                   <table class="sheet-table sheet-wrap-table">
                     <thead>
                       <tr>
@@ -689,6 +1122,7 @@
                       </tr>
                     </thead>
                     <tbody>
+                      ${eventPartners.length ? "" : `<tr><td colspan="${GRID_COLUMNS.guests.length + prCustomCols.length + Number(canEdit) + 1}">Chưa có khách mời.</td></tr>`}
                       ${eventPartners
                         .map(
                           (p) => `
@@ -702,7 +1136,7 @@
                             <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="org" rows="1" placeholder="Đơn vị / Chức danh..." ${canEdit ? "" : "disabled"}>${esc(p.org || "")}</textarea></td>
                             <td><textarea class="cell-textarea js-ev-pr-cell" data-id="${esc(p.id)}" data-field="contact" rows="1" placeholder="Email / SĐT / Link FB..." ${canEdit ? "" : "disabled"}>${esc(p.contact || "")}</textarea></td>
                             <td>
-                              ${renderRowDocAndOutputCell(esc, "pr", p.id, p.docUrl, p.outputUrl, canEdit)}
+                              ${renderRowDocAndOutputCell(esc, "pr", p.id, p, canEdit, me.role === "admin")}
                             </td>
                             <td>
                               <select class="cell-select ${statusSelectTone(p.status)} js-ev-partner-status" data-id="${esc(p.id)}" ${canEdit ? "" : "disabled"}>
@@ -723,15 +1157,14 @@
                         .join("")}
                     </tbody>
                   </table>
-                </div>`
-          }
+                </div>
         </div>
       `;
     }
 
     const appEl = document.getElementById("app");
     appEl.innerHTML = `
-      <section class="open-dossier-shell" aria-label="Sổ Hồ Sơ Sự Kiện">
+      <section class="open-dossier-shell ${GRID_COLUMNS[tab] || tab === "onsite" ? "event-wide-dossier" : ""}" aria-label="Sổ Hồ Sơ Sự Kiện">
         <div class="open-dossier-header">
           <div class="dossier-head-left">
             <a href="#events" class="btn btn-subtle btn-sm">
@@ -742,11 +1175,18 @@
                 <h1 class="page-title" style="margin:0;">${esc(ev.name)}</h1>
                 <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
                 ${ev.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đang khóa TV</span></span>` : ""}
+                ${me.role === "admin" && ev.status !== "Hủy" ? `<span class="badge badge-neutral">
+                  ${ev.lockedForMembers ? "Masterplan chờ mở khóa Event" : "Masterplan tự đồng bộ"}
+                </span>` : ""}
               </div>
             </div>
           </div>
 
           <div class="dossier-head-right">
+            ${me.role === "admin" && ev.status !== "Hủy" ? `<button type="button" id="ev-confirm-plan" class="btn btn-green btn-sm">Xác nhận kế hoạch</button>
+              <button type="button" id="ev-send-assignments" class="btn btn-subtle btn-sm">Gửi thông báo giao việc</button>` : ""}
+            ${me.role === "admin" && !wb.referencePlanAdded && ev.status !== "Hoàn thành" ? '<button type="button" id="ev-apply-reference-plan" class="btn btn-yellow btn-sm">Tạo kế hoạch từ mẫu mùa trước</button>' : ""}
+
             ${
               me.role === "admin"
                 ? `<select id="dossier-status-select" class="select-clean ${statusSelectTone(ev.status)}" aria-label="Đổi trạng thái sự kiện">
@@ -754,7 +1194,9 @@
                    </select>`
                 : `<span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>`
             }
-            ${me.role === "admin" && ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Sheet gốc ${ICONS.external}</a>` : ""}
+            ${me.role === "admin" && /^[A-Za-z0-9_-]{20,}$/.test(wb.masterplanId || "")
+              ? `<a href="https://docs.google.com/spreadsheets/d/${esc(wb.masterplanId)}/edit" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Masterplan ${ICONS.external}</a>`
+              : ""}
             ${
               me.role === "admin"
                 ? `<button type="button" class="btn btn-sm js-edit-event" data-event-id="${esc(ev.id)}">${ICONS.settings}<span>Sửa & Phân quyền</span></button>`
@@ -764,25 +1206,17 @@
         </div>
 
         <div class="dossier-index-bar">
-          <nav class="folder-tab-strip" style="margin-top:0;" aria-label="7 phân hệ trong Sổ Hồ Sơ">
+          <nav class="folder-tab-strip" style="margin-top:0;" aria-label="Phân hệ trong Sổ Hồ Sơ">
             <a href="#event/${esc(ev.id)}/overview" class="diecut-tab tab-c-yellow ${tab === "overview" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">1. Tổng quan</a>
-            <a href="#event/${esc(ev.id)}/docs" class="diecut-tab tab-c-green ${tab === "docs" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">2. Tài liệu Drive (${visibleDocs.length})</a>
-            <a href="#event/${esc(ev.id)}/timeline" class="diecut-tab tab-c-blue ${tab === "timeline" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">3. Timeline (${wb.timeline.length})</a>
-            <a href="#event/${esc(ev.id)}/budget" class="diecut-tab tab-c-yellow ${tab === "budget" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">4. Dự trù / Thu chi</a>
-            <a href="#event/${esc(ev.id)}/risks" class="diecut-tab tab-c-red ${tab === "risks" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">5. Rủi ro (${wb.risks.length})</a>
-            <a href="#event/${esc(ev.id)}/checklist" class="diecut-tab tab-c-green ${tab === "checklist" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">6. Checklist (${ckDone}/${ckTotal})</a>
-            <a href="#event/${esc(ev.id)}/guests" class="diecut-tab tab-c-red ${tab === "guests" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">7. Khách mời (${eventPartners.length})</a>
+            <a href="#event/${esc(ev.id)}/timeline" class="diecut-tab tab-c-blue ${tab === "timeline" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">2. Timeline (${wb.timeline.length})</a>
+            <a href="#event/${esc(ev.id)}/budget" class="diecut-tab tab-c-yellow ${tab === "budget" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">3. Dự trù / Thu chi</a>
+            <a href="#event/${esc(ev.id)}/risks" class="diecut-tab tab-c-red ${tab === "risks" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">4. Rủi ro (${wb.risks.length})</a>
+            <a href="#event/${esc(ev.id)}/checklist" class="diecut-tab tab-c-green ${tab === "checklist" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">5. Checklist (${ckDone}/${ckTotal})</a>
+            <a href="#event/${esc(ev.id)}/guests" class="diecut-tab tab-c-red ${tab === "guests" ? "is-active" : ""}" style="display:inline-flex;align-items:center;">6. Khách mời (${eventPartners.length})</a>
+            <a href="#event/${esc(ev.id)}/onsite" class="diecut-tab tab-c-blue ${tab === "onsite" ? "is-active" : ""}">Phân công on-site (${wb.onsite?.length || 0})</a>
+            ${isAdmin ? `<a href="#event/${esc(ev.id)}/references" class="diecut-tab tab-c-blue ${tab === "references" ? "is-active" : ""}">Tài liệu tham khảo (${referenceDocs.size})</a>` : ""}
           </nav>
 
-          ${
-            tab !== "overview" && tab !== "docs"
-              ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                   <button type="button" id="ev-export-csv" class="px-icon-btn" title="Tải xuống file CSV" aria-label="Tải CSV">${ICONS.download}</button>
-                   ${canEdit ? `<button type="button" id="ev-add-custom-col" class="btn btn-subtle btn-sm" title="Thêm cột tùy chỉnh mới vào bảng này">+ Thêm cột</button>` : ""}
-                   ${canEdit ? `<button type="button" id="ev-primary-add" class="btn ${addBtnColorMap[tab]} btn-sm">${ICONS.plus}<span>${addLabelMap[tab]}</span></button>` : ""}
-                 </div>`
-              : ""
-          }
         </div>
 
         <div class="dossier-clean-body">
@@ -791,13 +1225,62 @@
       </section>
     `;
 
+    if (tab === "checklist") {
+      appEl.querySelectorAll("[data-checklist-phase]").forEach((button) => {
+        button.onclick = () => {
+          checklistTabs.set(ev.id, CK_PHASES[Number(button.dataset.checklistPhase)] || CK_PHASES[0]);
+          renderApp();
+          appEl.querySelector('[data-checklist-phase][aria-pressed="true"]')?.focus();
+        };
+      });
+    }
+
     bindAutoGrowTextareas(appEl);
 
+    document.getElementById("ev-confirm-plan")?.addEventListener("click", () => {
+      ctx.confirmEventPlan(ev.id);
+    });
+    document.getElementById("ev-send-assignments")?.addEventListener("click", () => {
+      ctx.sendEventAssignments(ev.id);
+    });
+
     const triggerWorkbookSync = (notifyNewAssignees) => {
+      markDraft();
       if (typeof ctx.syncEventWorkbook === "function") {
         ctx.syncEventWorkbook(Boolean(notifyNewAssignees));
       }
     };
+
+    if (tab === "onsite" && isAdmin) {
+      appEl.querySelectorAll(".js-onsite-field").forEach((field) => {
+        field.addEventListener("change", () => {
+          wb.onsite[Number(field.closest("tr").dataset.onsiteIndex)][field.dataset.field] = field.value;
+          triggerWorkbookSync(false);
+          saveState("Đã lưu ca trực");
+        });
+      });
+      appEl.querySelectorAll(".js-onsite-delete").forEach((button) => {
+        button.addEventListener("click", () => {
+          pushUndo("Đã xóa ca trực");
+          wb.onsite.splice(Number(button.closest("tr").dataset.onsiteIndex), 1);
+          triggerWorkbookSync(false);
+          saveState();
+          renderApp();
+        });
+      });
+    }
+
+    document.getElementById("ev-apply-reference-plan")?.addEventListener("click", () => {
+      if (me.role !== "admin") return;
+      pushUndo("Tạo kế hoạch từ mẫu mùa trước");
+      const count = window.GDG_EVENT_PLAN.applyPlan(ev, wb);
+      triggerWorkbookSync(false);
+      saveState(`Đã thêm ${count} dòng kế hoạch và tài liệu tham khảo`);
+      renderApp();
+    });
+
+    const openDraftMemberPicker = (anchor, draftState, escape, dept, current, onChange, options) =>
+      openInlineMemberPopover(anchor, draftState, escape, dept, current, onChange, { ...options, saveAsDraft: true });
 
     // Bind Inline Multi-Member Picker Buttons across Docs, Timeline, Budget, Risks, Checklist & Guests!
     appEl.querySelectorAll(".js-mp-trigger").forEach((btn) => {
@@ -805,17 +1288,17 @@
         e.stopPropagation();
         const kind = btn.dataset.kind;
         const idx = Number(btn.dataset.idx);
-        const dept = btn.dataset.dept || "Event";
+        const dept = "all";
 
         if (kind === "tl") {
-          openInlineMemberPopover(btn, state, esc, dept, wb.timeline[idx].owner, (nextVal) => {
+          openDraftMemberPicker(btn, state, esc, dept, wb.timeline[idx].owner, (nextVal) => {
             wb.timeline[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
             triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã giao việc mốc Timeline cho ${nextVal}` : "Đã gỡ phân công Timeline");
+            saveState(nextVal ? `Đã chọn người cho mốc Timeline: ${nextVal}` : "Đã gỡ phân công Timeline");
           });
         } else if (kind === "tl_sup") {
-          openInlineMemberPopover(
+          openDraftMemberPicker(
             btn,
             state,
             esc,
@@ -830,14 +1313,14 @@
             { headTitle: "CHỌN NHÂN SỰ HỖ TRỢ (CHỌN NHIỀU)" }
           );
         } else if (kind === "bg") {
-          openInlineMemberPopover(btn, state, esc, dept, wb.budget[idx].owner, (nextVal) => {
+          openDraftMemberPicker(btn, state, esc, dept, wb.budget[idx].owner, (nextVal) => {
             wb.budget[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false, "+ Người đi mua");
             triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã giao khoản mục Dự trù cho ${nextVal}` : "Đã gỡ phân công Dự trù");
+            saveState(nextVal ? `Đã chọn người cho khoản dự trù: ${nextVal}` : "Đã gỡ phân công Dự trù");
           });
         } else if (kind === "bg_payer") {
-          openInlineMemberPopover(
+          openDraftMemberPicker(
             btn,
             state,
             esc,
@@ -852,34 +1335,35 @@
             { headTitle: "NGƯỜI TRẢ / ỨNG TIỀN TRƯỚC", quickPresets: ["Quỹ CLB"] }
           );
         } else if (kind === "rk") {
-          openInlineMemberPopover(btn, state, esc, dept, wb.risks[idx].owner, (nextVal) => {
+          openDraftMemberPicker(btn, state, esc, dept, wb.risks[idx].owner, (nextVal) => {
             wb.risks[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
             triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã giao trực Rủi ro cho ${nextVal}` : "Đã gỡ phân công Rủi ro");
+            saveState(nextVal ? `Đã chọn người trực rủi ro: ${nextVal}` : "Đã gỡ phân công Rủi ro");
+          });
+        } else if (kind === "onsite") {
+          const row = wb.onsite[idx];
+          openDraftMemberPicker(btn, state, esc, dept, row.owner, (nextVal) => {
+            row.owner = nextVal;
+            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
+            triggerWorkbookSync(false);
+            saveState("Đã lưu người trực");
           });
         } else if (kind === "ck") {
-          openInlineMemberPopover(btn, state, esc, dept, wb.checklist[idx].owner, (nextVal) => {
+          openDraftMemberPicker(btn, state, esc, dept, wb.checklist[idx].owner, (nextVal) => {
             wb.checklist[idx].owner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
             triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã giao đầu việc Checklist cho ${nextVal}` : "Đã gỡ phân công Checklist");
-          });
-        } else if (kind === "doc") {
-          openInlineMemberPopover(btn, state, esc, dept, wb.docs[idx].owner, (nextVal) => {
-            wb.docs[idx].owner = nextVal;
-            btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
-            triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã phân công tài liệu cho ${nextVal}` : "Đã gỡ phân công tài liệu");
+            saveState(nextVal ? `Đã chọn người cho checklist: ${nextVal}` : "Đã gỡ phân công Checklist");
           });
         } else if (kind === "pr") {
           const pObj = state.prPartners.find((p) => p.id === btn.dataset.pid);
           if (!pObj) return;
-          openInlineMemberPopover(btn, state, esc, "PR", pObj.prOwner, (nextVal) => {
+          openDraftMemberPicker(btn, state, esc, "all", pObj.prOwner, (nextVal) => {
             pObj.prOwner = nextVal;
             btn.innerHTML = renderAssigneeTriggerChips(esc, state, nextVal, false);
             triggerWorkbookSync(true);
-            saveState(nextVal ? `Đã giao PR phụ trách cho ${nextVal}` : "Đã gỡ PR phụ trách");
+            saveState(nextVal ? `Đã chọn PR phụ trách: ${nextVal}` : "Đã gỡ PR phụ trách");
           });
         }
       });
@@ -899,14 +1383,18 @@
             ? wb.budget[idx]
             : kind === "ck"
             ? wb.checklist[idx]
+            : kind === "rk"
+            ? wb.risks[idx]
             : kind === "pr"
             ? state.prPartners.find((p) => p.id === ref)
             : null;
         if (!targetRow) return;
-        openInlineDocLinkPopover(btn, ev, wb, state, esc, targetRow.docUrl || "", (nextUrl) => {
-          targetRow.docUrl = nextUrl;
+        openInlineDocLinkPopover(btn, wb, state, esc, targetRow, me.role === "admin", (files, message) => {
+          pushUndo(message);
+          targetRow.attachments = files;
+          targetRow.docUrl = files[0]?.url || "";
           triggerWorkbookSync(false);
-          saveState(nextUrl ? "Đã đính kèm link file làm việc!" : "Đã gỡ link file làm việc");
+          saveState(message);
           renderApp();
         });
       });
@@ -917,6 +1405,14 @@
       inp.addEventListener("change", () => {
         const idx = Number(inp.dataset.idx);
         const rowTr = inp.closest(".time-slot-widget");
+        const raw = inp.value.trim();
+        const match = /^(\d{1,2}):?(\d{2})$/.exec(raw);
+        if (raw && (!match || Number(match[1]) > 23 || Number(match[2]) > 59)) {
+          inp.value = parseTimeSlotRange(wb.timeline[idx].time)[inp.dataset.part];
+          showToast("Nhập giờ dạng 18:30 hoặc 1830.");
+          return;
+        }
+        inp.value = match ? `${match[1].padStart(2, "0")}:${match[2]}` : "";
         const sVal = rowTr.querySelector('[data-part="start"]').value;
         const eVal = rowTr.querySelector('[data-part="end"]').value;
         wb.timeline[idx].time = sVal && eVal ? `${sVal} – ${eVal}` : sVal || eVal || "";
@@ -950,6 +1446,7 @@
         const idx = Number(el.dataset.idx);
         const f = el.dataset.field;
         wb.timeline[idx][f] = el.value;
+        if (f === "date" || f === "location") queueMicrotask(() => { if (el.isConnected) renderApp(); });
         if (el.tagName === "SELECT") {
           applyLiveSelectTone(el, f === "team");
           if (f === "team") {
@@ -1111,7 +1608,7 @@
 
     // Bind Universal Custom Columns (`+ Thêm cột`) for the active Event tab!
     const tabCustomMap = {
-      docs: { title: "Tài liệu Drive", cols: wbCustomCols.docs, getRow: (k) => wb.docs[Number(k)] },
+      onsite: { title: "Phân công on-site", cols: wbCustomCols.onsite ||= [], getRow: (k) => wb.onsite?.[Number(k)] },
       timeline: { title: "Timeline kịch bản", cols: wbCustomCols.timeline, getRow: (k) => wb.timeline[Number(k)] },
       budget: { title: "Dự trù / Thu chi", cols: wbCustomCols.budget, getRow: (k) => wb.budget[Number(k)] },
       risks: { title: "Quản trị Rủi ro", cols: wbCustomCols.risks, getRow: (k) => wb.risks[Number(k)] },
@@ -1123,209 +1620,117 @@
       },
     };
     const activeCustomSpec = tabCustomMap[tab];
-    if (activeCustomSpec && tab !== "docs") {
-      bindCustomColControls(appEl, ctx, activeCustomSpec.cols, activeCustomSpec.getRow);
-      const addCustomColBtn = document.getElementById("ev-add-custom-col");
-      if (addCustomColBtn) {
-        addCustomColBtn.addEventListener("click", () => {
-          openAddCustomColumnModal(ctx, `${ev.name} · ${activeCustomSpec.title}`, activeCustomSpec.cols, () => {
-            renderApp();
-          });
-        });
-      }
+    if (activeCustomSpec) {
+      bindCustomColControls(appEl, editContext, activeCustomSpec.cols, activeCustomSpec.getRow);
+
     }
 
-    // Bind Kho Tài Liệu Drive (Google Docs / Sheets / Folder) in Event Dossier
-    appEl.querySelectorAll(".js-mbk-tab").forEach((tabBtn) => {
-      tabBtn.addEventListener("click", () => {
-        evBinderTabs[ev.id] = tabBtn.dataset.tab || "cover";
-        renderApp();
-      });
-    });
-
-    appEl.querySelectorAll(".js-pocket-vis").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (me.role !== "admin") return;
-        const idx = Number(btn.dataset.idx);
-        if (!wb.docs[idx]) return;
-        wb.docs[idx].visibility = wb.docs[idx].visibility === "admin" ? "all" : "admin";
-        saveState(wb.docs[idx].visibility === "admin" ? "Đã đổi sang Chỉ Admin" : "Đã mở cho Cả ban xem");
-        renderApp();
-      });
-    });
-
-    appEl.querySelectorAll(".js-pocket-assign").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const idx = Number(btn.dataset.idx);
-        const docItem = wb.docs[idx];
-        if (!docItem) return;
-        const dept = ["Event", "HR", "PR", "Inno"].includes(docItem.team) ? docItem.team : "Event";
-        openInlineMemberPopover(btn, state, esc, dept, docItem.owner || "", (nextVal) => {
-          docItem.owner = nextVal;
-          btn.textContent = nextVal ? `Phụ trách: ${shortPersonName(nextVal.split(",")[0])}` : "+ Phân công";
-          triggerWorkbookSync(true);
-          saveState(nextVal ? `Đã phân công tài liệu cho ${nextVal}` : "Đã gỡ phân công tài liệu");
-        });
-      });
-    });
-
-    appEl.querySelectorAll(".js-pocket-del").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        const idx = Number(btn.dataset.idx);
-        if (!wb.docs[idx]) return;
-        pushUndo(`Đã xóa tài liệu "${wb.docs[idx].title || ""}"`);
-        wb.docs.splice(idx, 1);
-        triggerWorkbookSync(false);
-        saveState("Đã xóa tài liệu");
-        renderApp();
-      });
-    });
-
-    const gwAddBtn = document.getElementById("gw-new-add-btn");
-    const gwTitleInp = document.getElementById("gw-new-title");
-    const gwUrlInp = document.getElementById("gw-new-url");
-    const submitNewEventDoc = () => {
-      const titleVal = gwTitleInp ? gwTitleInp.value.trim() : "";
-      const urlVal = gwUrlInp ? gwUrlInp.value.trim() : "";
-      if (!titleVal && !urlVal) {
-        if (gwTitleInp) gwTitleInp.focus();
+    function addRow(afterId) {
+      if (tab === "guests") {
+        openPrPartnerModal(ctx, null, ev.id, { afterId, append: true });
         return;
       }
-      const teamEl = document.getElementById("gw-new-team");
-      const visEl = document.getElementById("gw-new-vis");
-      const guessed = detectDocMeta(urlVal);
-      pushUndo("Đã thêm tài liệu Drive");
-      if (guessed.kind === "folder" && urlVal && !ev.driveFolderUrl) {
-        ev.driveFolderUrl = urlVal;
+      if (tab === "onsite") {
+        (wb.onsite ||= []).push({ id: crypto.randomUUID(), date: ev.date || "", title: "", qty: "", owner: "", manager: "" });
+      } else if (tab === "timeline") {
+        wb.timeline.push({
+          id: `tl-${Date.now()}`,
+          date: ev.date || "",
+          time: "08:00 – 08:30",
+          location: "",
+          item: "",
+          props: "",
+          team: "Event",
+          owner: "",
+          supportOwner: "",
+          docUrl: "",
+          status: "Chưa bắt đầu",
+          note: "",
+        });
+      } else if (tab === "budget") {
+        wb.budget.push({
+          id: `bg-${Date.now()}`,
+          item: "",
+          category: "Hậu cần",
+          unit: "Cái",
+          qty: 1,
+          unitPrice: 0,
+          actual: 0,
+          vendor: "",
+          owner: "",
+          payer: "Quỹ CLB",
+          due: ev.date || "",
+          docUrl: "",
+          status: "Chờ duyệt",
+          note: "",
+        });
+      } else if (tab === "risks") {
+        wb.risks.push({
+          id: `rk-${Date.now()}`,
+          area: "Kỹ thuật & Thiết bị",
+          risk: "",
+          likelihood: "Trung bình",
+          level: "Trung bình",
+          prevention: "",
+          planB: "",
+          owner: "",
+          due: ev.date || "",
+          status: "Đang theo dõi",
+          note: "",
+        });
+      } else if (tab === "checklist") {
+        wb.checklist.push({
+          id: `ck-${Date.now()}`,
+          done: false,
+          phase: checklistPhase || CK_PHASES[0],
+          title: "",
+          spec: "",
+          priority: "Trung bình",
+          team: "Event",
+          owner: "",
+          docUrl: "",
+          due: ev.date || "",
+          note: "",
+        });
       }
-      wb.docs.unshift({
-        id: `doc-${Date.now()}`,
-        title: titleVal || `${guessed.short} — ${ev.name}`,
-        category: DOC_CATEGORIES[0],
-        team: teamEl ? teamEl.value : "Chung",
-        owner: "",
-        due: ev.date || "",
-        visibility: visEl ? visEl.value : "all",
-        url: urlVal,
-        note: "",
-      });
-      evBinderTabs[ev.id] = classifyDocBucket(guessed.kind);
-      saveState("Đã lưu link tài liệu vào Sổ sự kiện!");
+      const list = wb[tab];
+      const row = list.at(-1);
+      const anchor = afterId ? list.findIndex((item) => item.id === afterId) : -1;
+      if (anchor >= 0) {
+        list.pop();
+        list.splice(anchor + 1, 0, row);
+      }
+      saveState("Đã thêm dòng mới");
       renderApp();
-    };
-    if (gwAddBtn) gwAddBtn.addEventListener("click", submitNewEventDoc);
-    [gwTitleInp, gwUrlInp].forEach((inp) => {
-      if (!inp) return;
-      inp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          submitNewEventDoc();
-        }
-      });
-    });
+      const newRow = [...appEl.querySelectorAll("[data-event-grid-row]")].find((element) => element.dataset.eventGridRow === row.id);
+      const titleField = tab === "checklist" ? newRow?.querySelector('[data-field="title"]') : newRow?.querySelector("textarea.cell-textarea");
+      titleField?.focus();
+    }
 
-    const addBtn = document.getElementById("ev-primary-add");
-    if (addBtn) {
-      addBtn.addEventListener("click", () => {
-        if (tab === "guests") {
-          openPrPartnerModal(ctx, null, ev.id);
-          return;
-        }
-        if (tab === "timeline") {
-          wb.timeline.push({
-            id: `tl-${Date.now()}`,
-            date: ev.date || "",
-            time: "08:00 – 08:30",
-            location: "",
-            item: "",
-            props: "",
-            team: "Event",
-            owner: "",
-            supportOwner: "",
-            docUrl: "",
-            status: "Chưa bắt đầu",
-            note: "",
-          });
-        } else if (tab === "budget") {
-          wb.budget.push({
-            id: `bg-${Date.now()}`,
-            item: "",
-            category: "Hậu cần",
-            unit: "Cái",
-            qty: 1,
-            unitPrice: 0,
-            actual: 0,
-            vendor: "",
-            owner: "",
-            payer: "Quỹ CLB",
-            due: ev.date || "",
-            docUrl: "",
-            status: "Chờ duyệt",
-            note: "",
-          });
-        } else if (tab === "risks") {
-          wb.risks.push({
-            id: `rk-${Date.now()}`,
-            area: "Kỹ thuật & Thiết bị",
-            risk: "",
-            likelihood: "Trung bình",
-            level: "Trung bình",
-            prevention: "",
-            planB: "",
-            owner: "",
-            due: ev.date || "",
-            status: "Đang theo dõi",
-            note: "",
-          });
-        } else if (tab === "checklist") {
-          wb.checklist.push({
-            id: `ck-${Date.now()}`,
-            done: false,
-            phase: "Trước sự kiện",
-            title: "",
-            spec: "",
-            priority: "Trung bình",
-            team: "Event",
-            owner: "",
-            docUrl: "",
-            due: ev.date || "",
-            note: "",
-          });
-        }
-        saveState("Đã thêm dòng mới");
-        renderApp();
-        const textareas = document.querySelectorAll("#app tbody tr:last-child textarea.cell-textarea");
-        if (textareas[0]) textareas[0].focus();
+    const gridColumns = tab === "onsite" ? onsiteColumns.map(([id, , width]) => [id, width]) : GRID_COLUMNS[tab];
+    if (gridColumns) {
+      bindEventGrid(appEl, editContext, wb, {
+        tab, event: ev, columns: gridColumns, customCols: activeCustomSpec.cols,
+        rows: tab === "guests" ? eventPartners : wb[tab] || [],
+        canEdit: tab === "onsite" ? isAdmin : canEdit, addLabel: addLabelMap[tab], addRow,
       });
     }
 
     const exportBtn = document.getElementById("ev-export-csv");
     if (exportBtn) {
       exportBtn.addEventListener("click", () => {
+        const visibleFile = (url) => me.role === "admin" || !window.GDG_EVENT_PLAN.isPreviousSeasonLink(url) ? url || "" : "";
         const ccHeaders = (cols) => (cols || []).map((c) => c.label);
         const ccVals = (cols, r) =>
           (cols || []).map((c) => {
             const v = r && r.custom && r.custom[c.id];
             return c.type === "checkbox" ? (v ? "TRUE" : "FALSE") : v != null ? v : "";
           });
-        if (tab === "docs") {
-          downloadCsv(`${ev.id}-tai-lieu-drive.csv`, [
-            ["Tên tài liệu", "Nhóm", "Mảng", "Phụ trách", "Hạn", "Quyền xem", "URL", "Ghi chú", ...ccHeaders(wbCustomCols.docs)],
-            ...visibleDocs.map(({ doc }) => [
-              doc.title,
-              doc.category,
-              doc.team,
-              doc.owner || "",
-              doc.due || "",
-              doc.visibility || "all",
-              doc.url,
-              doc.note,
-              ...ccVals(wbCustomCols.docs, doc),
+        if (tab === "onsite") {
+          downloadCsv(`${ev.id}-onsite.csv`, [
+            ["STT", ...onsiteColumns.map(([, label]) => label), ...ccHeaders(wbCustomCols.onsite)],
+            ...(wb.onsite || []).map((row, index) => [
+              index + 1, ...onsiteColumns.map(([field]) => onsiteValue(row, field)), ...ccVals(wbCustomCols.onsite, row),
             ]),
           ]);
         } else if (tab === "timeline") {
@@ -1353,7 +1758,7 @@
               r.team,
               r.owner,
               r.supportOwner || "",
-              r.docUrl || "",
+              visibleFile(r.docUrl),
               r.status,
               r.note,
               ...ccVals(wbCustomCols.timeline, r),
@@ -1390,7 +1795,7 @@
               r.owner || "",
               r.payer || "",
               r.due || "",
-              r.outputUrl || r.docUrl || "",
+              r.outputUrl || visibleFile(r.docUrl),
               r.status,
               r.note,
               ...ccVals(wbCustomCols.budget, r),
@@ -1471,7 +1876,7 @@
               p.role,
               p.org,
               p.contact,
-              p.docUrl || "",
+              visibleFile(p.docUrl),
               p.status,
               p.prOwner,
               p.hospitality || "",
