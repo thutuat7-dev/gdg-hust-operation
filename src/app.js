@@ -1199,6 +1199,68 @@
     );
   }
 
+  // Admin answers a member's "Cần hỗ trợ" letter: the member gets a reply letter in the web
+  // inbox, and every admin's copy of the request is marked answered.
+  function answerSupportRequest(req, answerText, me) {
+    if (!req || !me || me.role !== "admin" || !req.senderId) return null;
+    const asker = getPersonById(req.senderId);
+    const senderTitle = me.title || "Trưởng ban Operation";
+    const nowIso = new Date().toISOString();
+    const linkedTask = req.taskId ? state.tasks.find((t) => t.id === req.taskId) : null;
+    const taskName = linkedTask ? linkedTask.title : String(req.taskTitle || "").replace(/^\[CẦN HỖ TRỢ\]\s*/, "") || "yêu cầu hỗ trợ";
+    const question = (linkedTask && linkedTask.blockerNote) || "";
+    state.notifications.unshift({
+      id: `nt-reply-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: "support_reply",
+      recipientId: req.senderId,
+      recipientEmail: (asker && asker.email) || "",
+      recipientName: (asker && asker.name) || req.senderName || "",
+      recipientTeam: "",
+      senderId: me.id,
+      senderName: me.name,
+      senderTitle,
+      taskId: req.taskId || "",
+      eventId: (linkedTask && linkedTask.eventId) || "",
+      taskTitle: `[ĐÃ GIẢI ĐÁP] ${taskName}`,
+      message: `${senderTitle} (${me.name}) đã giải đáp hỗ trợ bạn ở "${taskName}".`,
+      questionText: question,
+      answerText,
+      createdAt: nowIso,
+      read: false,
+      emailSentVia: "Hộp thư Web",
+    });
+    // The same request was sent to every admin: mark all copies answered.
+    state.notifications.forEach((x) => {
+      if (
+        x &&
+        x.kind === "support_needed" &&
+        x.senderId === req.senderId &&
+        (x.taskId || "") === (req.taskId || "") &&
+        Math.abs(Date.parse(x.createdAt || 0) - Date.parse(req.createdAt || 0)) < 60000
+      ) {
+        x.answeredAt = nowIso;
+        x.answeredBy = me.name;
+        x.answerText = answerText;
+        if (x.recipientId === me.id) x.read = true;
+      }
+    });
+    req.answeredAt = nowIso;
+    req.answeredBy = me.name;
+    req.answerText = answerText;
+    saveState(`Đã gửi giải đáp cho ${getShortName((asker && asker.name) || req.senderName || "thành viên")}`);
+    let gmailUrl = "";
+    if (asker && asker.email) {
+      gmailUrl = buildGmailComposeUrl(
+        asker.email,
+        `[GDG-HUST Operation] ${senderTitle} đã giải đáp hỗ trợ bạn: ${taskName}`,
+        `Chào ${asker.name},\n\n${senderTitle} (${me.name}) đã giải đáp yêu cầu hỗ trợ của bạn ở "${taskName}":\n\n` +
+          (question ? `Bạn hỏi: "${question}"\n\n` : "") +
+          `${answerText}\n\nXem trong Hộp thư Web: ${window.location.origin}${window.location.pathname}#mine\n\nGDG on Campus · HUST Operation`
+      );
+    }
+    return { gmailUrl };
+  }
+
   function getMyNotifications(me) {
     if (!me) return [];
     const myEmail = (me.email || "").trim().toLowerCase();
@@ -1970,6 +2032,8 @@
           : "";
         const teamCode = linkedTask ? linkedTask.team : me.team || "Event";
         const isSupportReq = n.kind === "support_needed";
+        const isSupportReply = n.kind === "support_reply";
+        const canAnswer = isSupportReq && me.role === "admin" && Boolean(n.senderId);
         const targetHref =
           linkedTask && linkedTask.eventId
             ? `#event/${linkedTask.eventId}/${linkedTask.sourceTab || "overview"}`
@@ -2012,10 +2076,45 @@
 
               <h3 class="px-letter-subject">${esc(n.taskTitle || (linkedTask ? linkedTask.title : "Thông báo mới"))}</h3>
               <div class="px-letter-content">${esc(n.message)}</div>
+              ${
+                isSupportReply && n.answerText
+                  ? `<div class="px-letter-answer">
+                       ${n.questionText ? `<div class="px-letter-answer-q">Bạn hỏi: “${esc(n.questionText)}”</div>` : ""}
+                       <div class="px-letter-answer-a"><strong>Giải đáp:</strong> ${esc(n.answerText)}</div>
+                     </div>`
+                  : ""
+              }
+              ${
+                canAnswer && n.answeredAt
+                  ? `<div class="px-letter-answer">
+                       <div class="px-letter-answer-q">✓ ${esc(n.answeredBy || "Admin")} đã giải đáp lúc ${esc(formatShortDateVN(String(n.answeredAt).slice(0, 10)))}:</div>
+                       <div class="px-letter-answer-a">${esc(n.answerText || "")}</div>
+                     </div>`
+                  : ""
+              }
+              ${
+                canAnswer && !n.answeredAt
+                  ? `<form class="px-letter-reply" id="px-letter-reply">
+                       <label for="px-letter-reply-text">Giải đáp cho ${esc(getShortName(n.senderName || "bạn ấy"))}</label>
+                       <textarea id="px-letter-reply-text" rows="3" maxlength="1200" placeholder="Viết câu trả lời / hướng xử lý…" required></textarea>
+                       <div class="px-letter-reply-actions">
+                         <button type="submit" class="btn btn-sm btn-green" data-reply-mode="web">Gửi giải đáp</button>
+                         <button type="submit" class="btn btn-sm btn-blue" data-reply-mode="gmail">Gửi + báo qua Gmail</button>
+                       </div>
+                     </form>`
+                  : ""
+              }
 
               <div class="px-letter-foot">
                 ${
-                  me.role === "admin" && linkedTask
+                  isSupportReply
+                    ? `${
+                        linkedTask
+                          ? `<a href="${esc(targetHref)}" class="btn btn-sm btn-yellow" id="env-admin-jump"><span>Mở đầu việc →</span></a>`
+                          : ""
+                      }
+                      <button type="button" class="btn btn-primary btn-sm" id="px-letter-ok">Đã rõ, cảm ơn!</button>`
+                    : me.role === "admin" && linkedTask
                     ? `
                       <a href="${esc(targetHref)}" class="btn btn-sm btn-yellow" id="env-admin-jump">
                         <span>Mở Sự kiện / Đầu việc này →</span>
@@ -2062,6 +2161,22 @@
           openedLetterNotif = null;
           renderMailScreen();
         };
+        const replyForm = document.getElementById("px-letter-reply");
+        if (replyForm) {
+          let replyMode = "web";
+          replyForm.querySelectorAll("[data-reply-mode]").forEach((b) => {
+            b.addEventListener("click", () => (replyMode = b.dataset.replyMode));
+          });
+          replyForm.onsubmit = (e) => {
+            e.preventDefault();
+            const text = String(document.getElementById("px-letter-reply-text").value || "").trim();
+            if (!text) return;
+            const sent = answerSupportRequest(n, text, me);
+            if (!sent) return;
+            if (replyMode === "gmail" && sent.gmailUrl) window.open(sent.gmailUrl, "_blank", "noopener,noreferrer");
+            renderMailScreen();
+          };
+        }
         const okBtn = document.getElementById("px-letter-ok");
         if (okBtn) {
           okBtn.onclick = () => {
@@ -2127,7 +2242,8 @@
                           ? { bg: "#FFEBEA", head: "#DC2626", tilt: slipThemes[idx % slipThemes.length].tilt, dy: slipThemes[idx % slipThemes.length].dy }
                           : slipThemes[idx % slipThemes.length];
                         const linkedTask = n.taskId ? state.tasks.find((t) => t.id === n.taskId) : null;
-                        const team = isSupport ? "HỖ TRỢ!" : linkedTask ? linkedTask.team : me.team || "GDG";
+                        const isReply = n.kind === "support_reply";
+                        const team = isSupport ? (n.answeredAt ? "ĐÃ GIẢI ĐÁP" : "HỖ TRỢ!") : isReply ? "GIẢI ĐÁP" : linkedTask ? linkedTask.team : me.team || "GDG";
                         const title = n.taskTitle || (linkedTask ? linkedTask.title : n.message);
                         return `
                           <button
@@ -6946,6 +7062,8 @@
             const newest = unreadList[0];
             if (newest && newest.kind === "support_needed") {
               showToast(`⚠ ${newest.senderName || "Thành viên"} vừa gửi yêu cầu CẦN HỖ TRỢ trong Hộp thư Web!`);
+            } else if (newest && newest.kind === "support_reply") {
+              showToast(`💬 ${newest.senderTitle || "Admin"} đã giải đáp hỗ trợ bạn — mở Hộp thư Web để xem!`);
             } else {
               showToast("Bạn vừa nhận được thư mới trong Hộp thư Web!");
             }
@@ -7025,8 +7143,13 @@
         audioUnlockToastShown = blocked;
         announceDailyUsage(voiceState && voiceState.dailyUsage);
       },
-      onDailyLimit: () => {
-        showToast("Đã hết phút miễn phí Daily tháng này — mic đã tắt và web chuyển sang kết nối trực tiếp, không mất tiền. Bấm mic lại để nói tiếp.");
+      onDailyLimit: (_usage, hadMic) => {
+        const me = getCurrentUser();
+        if (me && me.role === "admin") {
+          showToast("Đã hết phút miễn phí Daily tháng này — mic đã tắt và web chuyển sang kết nối trực tiếp, không mất tiền. Bấm mic lại để nói tiếp.");
+        } else if (hadMic) {
+          showToast("Đường truyền họp vừa được đổi nên mic đã tắt — bấm Bật mic lại để nói tiếp nhé.");
+        }
       },
       onCloudConnected: () => {
         const me = getCurrentUser();

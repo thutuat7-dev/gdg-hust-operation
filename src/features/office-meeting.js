@@ -48,7 +48,11 @@
     const vs = voiceState();
     if (!vs) return "";
     const live = vs.micOn || vs.screenOn || vs.connectedPeers || vs.connectingPeers;
-    const status = `<button type="button" class="px-md-btn px-md-meet-status" id="md-btn-netdiag" title="Kiểm tra kết nối họp">📶${
+    // The connection/server panel is internal (Daily room, minutes): admins only.
+    const isAdmin = Boolean(ctxRef && ctxRef.me && ctxRef.me.role === "admin");
+    const status = !isAdmin
+      ? ""
+      : `<button type="button" class="px-md-btn px-md-meet-status" id="md-btn-netdiag" title="Kiểm tra kết nối họp">📶${
       live ? ` ${vs.connectedPeers}${vs.connectingPeers ? ` · đang nối ${vs.connectingPeers}` : ""}` : ""
     }</button>`;
     return `

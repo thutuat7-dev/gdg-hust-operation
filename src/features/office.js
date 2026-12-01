@@ -297,6 +297,7 @@
     calMonth: 11, // Dec 2026
     hiScore: 0,
     speechBubbles: [],
+    fxList: [], // character-to-character interactions (handshake / play fight)
     clickRipple: null,
   };
 
@@ -1532,7 +1533,7 @@
       };
     }
 
-    function emitMyActionOrChat(msgText, poseName, durationMs, targetPerson) {
+    function emitMyActionOrChat(msgText, poseName, durationMs, targetPerson, cidOverride) {
       const anchor = getMySpeechAnchor();
       const isExt = Boolean(runtime.exteriorMode);
       const baseReturnPose = isExt
@@ -1558,7 +1559,7 @@
         runtime.mePose = nextPose;
       }
 
-      const cid = "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const cid = cidOverride || "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
       const toId = targetPerson ? targetPerson.id : "";
       if (msgText) {
         window.GDG_FEATURES.recordSessionChat(me.id, { id: cid, ts: Date.now(), fromId: me.id, fromName: shortNameOf(me), toId, toName: targetPerson ? shortNameOf(targetPerson) : "", text: msgText });
@@ -1609,6 +1610,144 @@
         }
         pushMyCloudPresence(me, msgText ? { chatId: "", chatText: "", chatFromName: "", chatToId: "" } : {}, true);
       }, durationMs || 1350);
+    }
+
+    // ---------- Character interactions: everyone in the Office sees them ----------
+    // Sent as a public chat whose id carries the kind and target: fx_{kind}_{targetId}_{stamp}.
+    const FX_KINDS = { hand: 2600, fight: 2400 };
+    let lastFxAt = 0;
+
+    function personAnchor(pid) {
+      if (pid === me.id) return getMySpeechAnchor();
+      const rec = deskRecords.find((r) => r.person.id === pid);
+      if (!rec) return null;
+      if (rec.isOnline && !isRemotePeerAtDesk(pid)) {
+        const rem = runtime.remoteAnim[pid] || (window.GDG_CLOUD && window.GDG_CLOUD.getRemotePeer(pid));
+        if (rem && Number.isFinite(rem.gx) && Number.isFinite(rem.gy)) {
+          return { gx: rem.gx, gy: rem.gy, z: 110, isExterior: rem.gy >= 16 };
+        }
+      }
+      return { gx: rec.gx, gy: rec.gy, z: (rec.zBase || 0) + 100, isExterior: false };
+    }
+
+    function startFx(kind, fromId, toId) {
+      if (!FX_KINDS[kind] || !fromId || !toId) return;
+      runtime.fxList = runtime.fxList.filter((f) => !(f.fromId === fromId && f.toId === toId));
+      runtime.fxList.push({ kind, fromId, toId, start: Date.now(), dur: FX_KINDS[kind] });
+      if (runtime.fxList.length > 6) runtime.fxList.shift();
+    }
+
+    function parseFxChatId(chatId) {
+      const m = /^fx_(hand|fight)_(.+)_[a-z0-9]+$/.exec(String(chatId || ""));
+      return m ? { kind: m[1], toId: m[2] } : null;
+    }
+
+    function sendInteraction(kind, targetPerson) {
+      if (!targetPerson || targetPerson.id === me.id) return;
+      if (Date.now() - lastFxAt < 2500) return;
+      lastFxAt = Date.now();
+      const short = shortNameOf(targetPerson);
+      const text =
+        kind === "fight"
+          ? ["🥊 Oánh nhau với " + short + " nào!", "🥊 " + short + " ăn chưởng nè!", "🥊 Solo với " + short + " không?"][
+              Math.floor(Math.random() * 3)
+            ]
+          : ["🤝 Bắt tay " + short + " cái nè!", "🤝 Hợp tác vui vẻ nha " + short + "!", "🤝 Chốt kèo với " + short + "!"][
+              Math.floor(Math.random() * 3)
+            ];
+      const cid = ("fx_" + kind + "_" + targetPerson.id + "_" + Date.now().toString(36)).slice(0, 64);
+      startFx(kind, me.id, targetPerson.id);
+      // Public (no DM target) so the whole Office sees it.
+      emitMyActionOrChat(text, kind === "fight" ? "hooray" : "hello", FX_KINDS[kind], null, cid);
+    }
+
+    function drawFightCloud(x, y, t, now, spread) {
+      const fade = Math.min(1, t * 6, (1 - t) * 6);
+      const r = Math.max(30, spread * 0.55 + 26);
+      g.save();
+      g.globalAlpha = fade;
+      // Dust cloud puffs that boil around the two fighters
+      for (let i = 0; i < 9; i++) {
+        const ang = (i / 9) * Math.PI * 2 + now / 260;
+        const wob = Math.sin(now / 90 + i * 1.7) * 4;
+        const px = x + Math.cos(ang) * (r * 0.62 + wob);
+        const py = y + Math.sin(ang) * (r * 0.38 + wob * 0.6);
+        g.fillStyle = i % 2 ? "#F1F5F9" : "#FFFFFF";
+        g.strokeStyle = DARK_EDGE;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(px, py, r * 0.42 + Math.sin(now / 120 + i) * 2.5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = "#FFFFFF";
+      g.beginPath();
+      g.ellipse(x, y, r * 0.78, r * 0.5, 0, 0, Math.PI * 2);
+      g.fill();
+      // Fists, stars and bangs flying out of the cloud
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const bits = ["🥊", "⭐", "💥", "🦶", "💫", "🥊"];
+      bits.forEach((ch, i) => {
+        const ang = now / 180 + i * 1.05;
+        const d = r * (0.55 + 0.35 * Math.abs(Math.sin(now / 150 + i)));
+        g.font = 14 + (i % 3) * 3 + "px sans-serif";
+        g.fillText(ch, x + Math.cos(ang) * d, y + Math.sin(ang) * d * 0.6);
+      });
+      const words = ["BỐP!", "CHÁT!", "HỰ!", "ỐI!"];
+      const w = words[Math.floor(now / 380) % words.length];
+      g.font = "900 15px 'Google Sans', sans-serif";
+      g.lineWidth = 3;
+      g.strokeStyle = "#18191C";
+      g.fillStyle = ["#EA4335", "#FBBC04", "#4285F4", "#34A853"][Math.floor(now / 380) % 4];
+      const wx = x + Math.sin(now / 200) * 10;
+      const wy = y - r * 0.72;
+      g.strokeText(w, wx, wy);
+      g.fillText(w, wx, wy);
+      g.restore();
+    }
+
+    function drawHandshake(x, y, t, now) {
+      const fade = Math.min(1, t * 5, (1 - t) * 5);
+      const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.55 : 1.15 - Math.min(0.15, (t - 0.15) * 0.5);
+      const shake = Math.sin(now / 70) * 3; // the up-down pump of a handshake
+      g.save();
+      g.globalAlpha = fade;
+      g.fillStyle = "#FFF6CC";
+      g.strokeStyle = DARK_EDGE;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(x, y + shake, 20 * pop, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = Math.round(24 * pop) + "px sans-serif";
+      g.fillText("🤝", x, y + shake + 1);
+      ["✨", "💛", "✨", "💙", "💚", "❤️"].forEach((ch, i) => {
+        const k = (t * 1.6 + i / 6) % 1;
+        g.globalAlpha = fade * (1 - k);
+        g.font = "12px sans-serif";
+        g.fillText(ch, x + Math.cos(i * 1.9) * (16 + k * 18), y - 10 - k * 34);
+      });
+      g.restore();
+    }
+
+    function drawInteractionFx() {
+      const now = Date.now();
+      runtime.fxList = runtime.fxList.filter((f) => now < f.start + f.dur);
+      runtime.fxList.forEach((f) => {
+        const a = personAnchor(f.fromId);
+        const b = personAnchor(f.toId);
+        if (!a || !b || a.isExterior || b.isExterior) return;
+        const pa = isoProject(a.gx, a.gy, Math.max(30, (a.z || 100) - 45));
+        const pb = isoProject(b.gx, b.gy, Math.max(30, (b.z || 100) - 45));
+        const t = (now - f.start) / f.dur;
+        const mx = (pa.x + pb.x) / 2;
+        const my = (pa.y + pb.y) / 2;
+        if (f.kind === "fight") drawFightCloud(mx, my, t, now, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+        else drawHandshake(mx, my - 6, t, now);
+      });
     }
 
     function clearDockTarget() {
@@ -1711,6 +1850,16 @@
               <img src="assets/club/char_stand.png" alt="" class="px-art" style="height:14px;width:auto;" />
               <span>Nhảy</span>
             </button>
+            ${
+              targetRec
+                ? `<button type="button" class="px-md-btn px-md-act" id="md-act-hand" title="Bắt tay ${esc(targetShort)}">
+                     <span>🤝 Bắt tay</span>
+                   </button>
+                   <button type="button" class="px-md-btn px-md-act px-md-fight" id="md-act-fight" title="Oánh nhau vui với ${esc(targetShort)}">
+                     <span>🥊 Oánh nhau</span>
+                   </button>`
+                : ""
+            }
           </div>
 
           <form id="md-chat-form" class="px-md-chat-inline">
@@ -1772,6 +1921,11 @@
           emitMyActionOrChat(txt, "hooray", 1450, targetPerson);
         };
       }
+
+      const actHand = document.getElementById("md-act-hand");
+      if (actHand) actHand.onclick = () => sendInteraction("hand", targetPerson);
+      const actFight = document.getElementById("md-act-fight");
+      if (actFight) actFight.onclick = () => sendInteraction("fight", targetPerson);
 
       const actDance = document.getElementById("md-act-dance");
       if (actDance) {
@@ -5266,6 +5420,9 @@
           g.textAlign = "center";
           g.fillText(clipped, bx + tw / 2, by + 17.5);
         });
+
+      // 7. Handshakes / play fights between characters (drawn on top of everyone)
+      drawInteractionFx();
     }
 
     const onStorageSync = (ev) => {
@@ -5280,6 +5437,18 @@
       if (Array.isArray(freshChats) && freshChats.length > 0) {
         freshChats.forEach((peer) => {
           if (!peer || !peer.personId || peer.personId === me.id || !peer.chatText) return;
+          const fx = parseFxChatId(peer.chatId);
+          if (fx) {
+            startFx(fx.kind, peer.personId, fx.toId);
+            if (fx.toId === me.id && ctx && typeof ctx.showToast === "function") {
+              const who = peer.chatFromName || "Ai đó";
+              ctx.showToast(
+                fx.kind === "fight"
+                  ? `🥊 ${who} vừa rủ bạn oánh nhau! Bấm vào ${who} để đáp trả.`
+                  : `🤝 ${who} vừa bắt tay bạn!`
+              );
+            }
+          }
           if (peer.chatToId && peer.chatToId !== me.id) return;
           const senderRec = deskRecords.find((r) => r.person.id === peer.personId);
           if (!senderRec) return;

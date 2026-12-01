@@ -5172,3 +5172,48 @@ a.gw-badge:hover {
   font-size: 11.5px;
   font-weight: 700;
 }
+
+/* Support request reply (web inbox) */
+.px-letter-answer {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border: 2px solid #18191C;
+  border-left: 6px solid #34A853;
+  background: #EEFBF1;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #1F2937;
+  white-space: pre-wrap;
+}
+.px-letter-answer-q {
+  color: #475569;
+  font-style: italic;
+  margin-bottom: 4px;
+}
+.px-letter-reply {
+  display: grid;
+  gap: 6px;
+  margin: -6px 0 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.px-letter-reply textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  font: inherit;
+  font-weight: 500;
+  resize: vertical;
+}
+.px-letter-reply-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Character interactions in the Office dock */
+.px-md-fight {
+  background: #FFEBEA;
+}
