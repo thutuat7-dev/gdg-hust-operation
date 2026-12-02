@@ -4231,6 +4231,12 @@
         url: "https://drive.google.com/drive/folders/1x1Ccrz9TwVvVXIiOyaKTDSKBQYbzUcn2",
         note: "File Adobe Illustrator gốc của CLB",
       },
+      "default-design-4": {
+        category: labels[0],
+        title: "<GDG-HUST> Master Template Slide (96 trang chuẩn CLB)",
+        url: "https://docs.google.com/presentation/d/1PAunmjL2CuiIuq2UxCU0IJHVG2zJXFrFo6kPFB5Q0zw/edit",
+        note: "Bản sao mở quyền xem · Đầy đủ Title, Chapter, Stat, Chart, Sticker Library & Icons chuẩn GDG-HUST",
+      },
       // Nhà in quanh Bách Khoa
       "default-2-0": { category: labels[1], title: "In Bách Khoa · In màu A5–A0", url: "https://inbachkhoa.com.vn/in-mau/" },
       "default-2-1": { category: labels[1], title: "In Hoa Hồng · In tài liệu và đóng quyển", url: "https://inhoahong.com/in-photocopy-ma-chu-vang-tai-dai-hoc-bkhn/" },
@@ -4285,6 +4291,12 @@
         note: "Slide sự kiện Build with AI 26",
       },
       // Giá sách Slide Gen 6 (đầy đủ quyền xem cho thành viên PR)
+      "default-g6-master": {
+        category: labels[4],
+        title: "<GDG-HUST> Template Slide (96 trang gốc)",
+        url: "https://docs.google.com/presentation/d/1PAunmjL2CuiIuq2UxCU0IJHVG2zJXFrFo6kPFB5Q0zw/edit",
+        note: "Master Template Slide chính thức của CLB (Logo, Title, Chapter, Stat, Sticker Library)",
+      },
       "default-g6-0": {
         category: labels[4],
         title: "FM GDG-HUST Gen 06",

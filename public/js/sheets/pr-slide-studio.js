@@ -1,98 +1,161 @@
 // ============================================================================
-// GDG-HUST · PR Slide Studio (AI Script -> Club Template Deck -> PPTX -> Canva -> Submit)
-// - Runs inside `#PR` (Mảng PR)
-// - Generates structured GDG-HUST slide decks from MC scripts / event timelines
-//   using Gemini AI (when admin configures a key) or instant built-in Vietnamese parser.
-// - Live 16:9 interactive preview & quick editor.
-// - Exports real 16:9 editable `.pptx` (pure JS OpenXML ZIP) ready to import into Canva.
-// - Tracks Canva submissions, notifies admins in Web Inbox, and lets admins approve
-//   straight onto the Gen 6 Slide Bookshelf.
+// GDG-HUST · PR Slide Studio (Retro Printer + Official EP 1.0/2.0 Club DNA)
+// - Runs inside `#PR` (Mảng PR coral hero box)
+// - Uses real GDG-HUST frames, official lockup logo, doodles & Design CLB elements
+//   extracted directly from OPERATION TRAINING EP 1.0 & EP 2.0 + Design CLB folder.
+// - Multi-step AI Creative Pipeline (Gemini AI when configured, or smart local
+//   editorial director that structures chapters, 4-color pills, icon agendas,
+//   semantic club elements & concise slide copy).
+// - Direct inline on-slide editing (`contenteditable`) + 1-click `.pptx` export
+//   with embedded PNG club assets ready to import into Canva.
+// - Two-way Admin Review & Revision loop (Chờ đánh giá -> Cần chỉnh sửa -> v2 -> OK).
 // ============================================================================
 (function () {
   "use strict";
 
   const DESIGN_FOLDER_URL = "https://drive.google.com/drive/folders/1R17EX0CUI819TxS3r4-54jcf73_BMfD6";
+  const MASTER_TEMPLATE_URL = "https://docs.google.com/presentation/d/1PAunmjL2CuiIuq2UxCU0IJHVG2zJXFrFo6kPFB5Q0zw/edit";
   const CANVA_IMPORT_URL = "https://www.canva.com/create/presentations/";
 
-  const GDG_COLORS = {
-    blue: { name: "Xanh dương GDG", hex: "#4285F4", soft: "#E8F0FE", text: "#174EA6" },
-    red: { name: "Đỏ GDG", hex: "#EA4335", soft: "#FCE8E6", text: "#A50E0E" },
-    yellow: { name: "Vàng GDG", hex: "#FBBC04", soft: "#FEF7E0", text: "#8A5300" },
-    green: { name: "Xanh lá GDG", hex: "#34A853", soft: "#E6F4EA", text: "#0D652D" },
+  const LOGO_ASSET = "assets/pr-slides/gdg-hust-logo.png";
+
+  const FRAMES = {
+    red: "assets/pr-slides/frame-red.png",
+    blue: "assets/pr-slides/frame-blue.png",
+    green: "assets/pr-slides/frame-green.png",
+    yellow: "assets/pr-slides/frame-yellow.png",
+    green_alt: "assets/pr-slides/frame-green-alt.png",
   };
-  const ACCENT_ORDER = ["blue", "red", "yellow", "green"];
+
+  const AGENDA_ICONS = [
+    "assets/pr-slides/icon-checklist.png",
+    "assets/pr-slides/icon-team.png",
+    "assets/pr-slides/icon-map.png",
+    "assets/pr-slides/icon-paw.png",
+    "assets/club/sandglass.png",
+    "assets/club/computer.png",
+  ];
+
+  // Real visual elements from Master Template (96 slides), EP 1.0/2.0 & Drive Design CLB folder
+  const CLUB_ELEMENTS = {
+    sticker_highfive: { id: "sticker_highfive", label: "GDG Sticker · High-Five Team", src: "assets/pr-slides/gdg-sticker-highfive.png", aspect: 613 / 599 },
+    sticker_jumper: { id: "sticker_jumper", label: "GDG Sticker · Bứt phá", src: "assets/pr-slides/gdg-sticker-jumper.png", aspect: 365 / 404 },
+    sticker_coder: { id: "sticker_coder", label: "GDG Sticker · Dev chào đón", src: "assets/pr-slides/gdg-sticker-coder.png", aspect: 465 / 467 },
+    sticker_laptop: { id: "sticker_laptop", label: "GDG Sticker · Laptop </>", src: "assets/pr-slides/gdg-sticker-laptop.png", aspect: 412 / 199 },
+    sticker_idea: { id: "sticker_idea", label: "GDG Sticker · Bóng đèn Ý tưởng", src: "assets/pr-slides/gdg-sticker-idea.png", aspect: 184 / 244 },
+    sticker_growth: { id: "sticker_growth", label: "GDG Sticker · Mục tiêu & Tăng trưởng", src: "assets/pr-slides/gdg-sticker-growth.png", aspect: 269 / 242 },
+    sticker_presenter: { id: "sticker_presenter", label: "GDG Sticker · Thuyết trình số liệu", src: "assets/pr-slides/gdg-sticker-presenter.png", aspect: 384 / 423 },
+    doodle_thinker: { id: "doodle_thinker", label: "EP Doodle · Suy nghĩ", src: "assets/pr-slides/doodle-thinker.png", aspect: 509 / 443 },
+    doodle_happy: { id: "doodle_happy", label: "EP Doodle · Vui vẻ Q&A", src: "assets/pr-slides/doodle-happy.png", aspect: 432 / 362 },
+    b1_blue: { id: "b1_blue", label: "Tòa B1 Bách Khoa (Xanh)", src: "assets/club/b1-blue.png", aspect: 1.08 },
+    c7_yellow: { id: "c7_yellow", label: "Tòa C7 Bách Khoa (Vàng)", src: "assets/club/c7-yellow.png", aspect: 1.15 },
+    library_red: { id: "library_red", label: "Thư viện TQB (Đỏ)", src: "assets/club/library-red.png", aspect: 1.12 },
+    library_green: { id: "library_green", label: "Thư viện TQB (Xanh lá)", src: "assets/club/library-green.png", aspect: 1.12 },
+    cat: { id: "cat", label: "Mascot Mèo CLB", src: "assets/club/cat.png", aspect: 1.0 },
+    blackhat: { id: "blackhat", label: "Mascot Mũ Đen", src: "assets/club/blackHat.png", aspect: 1.0 },
+    hooray: { id: "hooray", label: "Pixel Hooray", src: "assets/club/hooray.png", aspect: 1.0 },
+    computer: { id: "computer", label: "Máy tính Pixel Tech", src: "assets/club/computer.png", aspect: 1.05 },
+    sandglass: { id: "sandglass", label: "Đồng hồ cát Timeline", src: "assets/club/sandglass.png", aspect: 1.0 },
+    mail: { id: "mail", label: "Thư mời / Đối tác", src: "assets/club/mail.png", aspect: 1.05 },
+  };
+
+  // Official colors from Master Template #06, EP 1.0/2.0 & Design CLB `colors.svg`
+  const GDG_COLORS = {
+    blue: { name: "Xanh dương GDG", hex: "#4285F4", vibrant: "#428EFF", soft: "#E8F0FE", text: "#174EA6" },
+    red: { name: "Đỏ GDG", hex: "#EA4335", vibrant: "#FF5145", soft: "#FCE8E6", text: "#A50E0E" },
+    yellow: { name: "Vàng GDG", hex: "#FBBC04", vibrant: "#FFBB00", soft: "#FEF7E0", text: "#8A5300" },
+    green: { name: "Xanh lá GDG", hex: "#34A853", vibrant: "#3EBC5C", soft: "#E6F4EA", text: "#0D652D" },
+  };
+  const ACCENT_ORDER = ["red", "blue", "yellow", "green"];
 
   const TEMPLATES = {
-    gdg_studio: {
-      id: "gdg_studio",
-      name: "GDG Studio Kem & 4 màu (Chuẩn CLB)",
-      desc: "Nền kem ấm, khung viền đen rõ nét, dải 4 màu Google — đúng phong cách Gen 6 & Operation Training.",
-      bg: "#FFFDF6",
-      surface: "#FFFFFF",
+    gdg_master_kit: {
+      id: "gdg_master_kit",
+      name: "GDG-HUST Master Template (96 trang + Die-Cut Stickers)",
+      desc: "Học trực tiếp từ <GDG-HUST> Template Slide: khung màu Google viền ngoài, Chapter toàn trang kèm đường cong bay, vòng tròn số liệu Stat & bộ Die-Cut Stickers chính chủ CLB.",
+      coverAccent: "red",
+      masterStyle: true,
+      pixelFont: false,
+      dotBackdrop: false,
+      ink: "#202124",
+      headInk: "#202124",
+      muted: "#5F6368",
+    },
+    gdg_official: {
+      id: "gdg_official",
+      name: "GDG Operation Training EP 1.0 & 2.0 (Khung bán nguyệt + Code Edge)",
+      desc: "Dùng đúng bộ khung bán nguyệt + chấm bi + khối code đen + Logo GDG-HUST + Doodle & thanh viên thuốc 4 màu từ Slide Operation Training EP 1.0 & 2.0.",
+      coverAccent: "blue",
+      masterStyle: false,
+      pixelFont: false,
+      dotBackdrop: false,
+      ink: "#000000",
+      headInk: "#535353",
+      muted: "#5F6368",
+    },
+    gdg_pixel_town: {
+      id: "gdg_pixel_town",
+      name: "GDG-HUST Pixel Town (Design Folder + Font CLB)",
+      desc: "Kết hợp khung chuẩn CLB với font pixel SVN-Determination Sans, bảng màu colors.svg (#428EFF/#FF5145/#FFBB00/#3EBC5C) và sticker B1 · C7 · Thư viện · Mascot.",
+      coverAccent: "yellow",
+      masterStyle: false,
+      pixelFont: true,
+      dotBackdrop: true,
       ink: "#18191C",
-      muted: "#475569",
-      border: "#18191C",
-      dark: false,
-    },
-    gdg_dark: {
-      id: "gdg_dark",
-      name: "GDG Dark Tech (Hackathon / Build with AI)",
-      desc: "Nền tối hiện đại, điểm nhấn 4 màu Google nổi bật — hợp Hackathon, Workshop kỹ thuật & Demo Day.",
-      bg: "#0F172A",
-      surface: "#1E293B",
-      ink: "#F8FAFC",
-      muted: "#CBD5E1",
-      border: "#38BDF8",
-      dark: true,
-    },
-    gdg_clean: {
-      id: "gdg_clean",
-      name: "GDG Minimalist Trắng Sạch (Sharing / Seminar)",
-      desc: "Nền trắng thoáng mắt, thẻ pastel nhẹ nhàng — hợp buổi chia sẻ, Onboarding & Training nội bộ.",
-      bg: "#FFFFFF",
-      surface: "#F8FAFC",
-      ink: "#1E293B",
-      muted: "#64748B",
-      border: "#CBD5E1",
-      dark: false,
+      headInk: "#434343",
+      muted: "#535353",
     },
   };
 
   const LAYOUTS = [
-    ["cover", "Bìa mở đầu"],
-    ["agenda", "Agenda / Timeline"],
-    ["content", "Nội dung chính"],
-    ["two_col", "2 cột song song"],
-    ["highlight", "Điểm nhấn / Key Point"],
-    ["closing", "Kết thúc & Q&A"],
+    ["cover", "Bìa khung CLB"],
+    ["section", "Chia phần (Chapter)"],
+    ["agenda", "Agenda lưới Icon"],
+    ["stat", "Số liệu nổi bật (Vòng tròn)"],
+    ["pills_split", "Viên thuốc 4 màu (2 cột)"],
+    ["pillars", "Khối ngang + Sticker"],
+    ["content", "Nội dung + Sticker CLB"],
+    ["question", "Điểm nhấn / Câu hỏi"],
+    ["closing", "Q&A & Kết thúc"],
   ];
 
   const SAMPLE_SCRIPT = `SỰ KIỆN: KIỆN TOÀN & SINH NHẬT GDG ON CAMPUS HUST GEN 6
 Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà Nội
+Host: Ban Tổ chức GDG on Campus · HUST
 
 18:00 - 18:30: Check-in & Đón khách mời
-- Đón tiếp đại diện Đoàn Thanh niên, cựu thành viên Gen 4–Gen 5 và toàn thể thành viên CLB
-- Chụp ảnh check-in tại photobooth cùng mascot GDG-HUST
+- Đón tiếp đại diện Đoàn Thanh niên, cựu thành viên Gen 4–Gen 5 và toàn thể thành viên CLB tại sảnh B1
+- Chụp ảnh check-in tại photobooth cùng mascot GDG-HUST và nhận bộ welcome kit
+- Giao lưu đầu giờ và quét mã QR nhận tài liệu chương trình
 
-18:30 - 18:55: Khai mạc & Báo cáo tổng kết nhiệm kỳ Gen 5
-- Nhìn lại 12+ sự kiện nổi bật: Internal Hackathon, Build with AI, Tech Talk & Workshop
-- Kết nối hơn 1.500+ sinh viên Bách Khoa yêu công nghệ
-- Tri ân những đóng góp của Ban Chủ nhiệm và các trưởng ban Gen 5
+18:30 - 18:55: Khai mạc & Tổng kết hành trình Gen 5
+- Nhìn lại 12+ sự kiện nổi bật: Internal Hackathon, Build with AI, Operation Training & Tech Talk
+- Kết nối hơn 1.500+ sinh viên Bách Khoa đam mê công nghệ trong năm học vừa qua
+- Vinh danh và tri ân những đóng góp bền bỉ của Ban Chủ nhiệm cùng các trưởng ban Gen 5
 
-18:55 - 19:20: Công bố quyết định Kiện toàn & Ra mắt Ban Chủ nhiệm Gen 6
-- Đọc quyết định chuẩn y nhân sự Ban Chủ nhiệm nhiệm kỳ mới
-- Ra mắt 4 mảng nòng cốt: Operation, Developer, Marcom, Innovation
-- Chủ nhiệm mới phát biểu định hướng hoạt động HK1 2026–2027
+18:55 - 19:20: Ra mắt Ban Chủ nhiệm & 4 mảng Gen 6
+- Công bố quyết định kiện toàn nhân sự Ban Chủ nhiệm nhiệm kỳ Gen 6
+- Developer: Xây dựng sản phẩm công nghệ, Workshop kỹ thuật & Hackathon
+- Operation: Điều phối sự kiện, Đối ngoại tài trợ & Phát triển nhân sự nội bộ
+- Marcom & PR: Truyền thông thương hiệu, thiết kế ấn phẩm & lan tỏa cộng đồng
 
-19:20 - 19:50: Cắt bánh sinh nhật & Giao lưu kết nối
-- Thổi nến chúc mừng sinh nhật GDG on Campus · HUST
-- Minigame tương tác nhanh & chụp ảnh tập thể toàn CLB`;
+19:20 - 19:50: Định hướng hoạt động & Sinh nhật CLB
+- Vì sao Gen 6 là cột mốc bứt phá mới của GDG on Campus · HUST?
+- Cắt bánh sinh nhật, thổi nến và minigame tương tác toàn hội trường
+- Chụp ảnh tập thể lưu niệm toàn CLB tại sân khấu chính`;
+
+  const THINKING_STEPS = [
+    "Đang đọc kỹ kịch bản & bóc tách thông điệp trọng tâm...",
+    "Đang chọn bố cục chuẩn Operation Training EP 1.0 & EP 2.0...",
+    "Đang chọn khung màu, Logo & Element thật từ Kho Design CLB...",
+    "Đang biên tập câu chữ gọn đẹp & xuất bản in 16:9...",
+  ];
 
   // Persistent UI state across redraws inside #PR
   const ui = {
     open: false,
     submitOpen: false,
-    templateId: "gdg_studio",
+    templateId: "gdg_master_kit",
     eventId: "",
     taskId: "",
     deckTitle: "",
@@ -100,11 +163,13 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     slides: [],
     selectedIdx: 0,
     generating: false,
+    thinkingStep: -1,
     printPulse: false,
     genNote: "",
     canvaUrl: "",
     submitNote: "",
     lastExportedFile: "",
+    exporting: false,
   };
 
   const esc = (s) =>
@@ -119,14 +184,69 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       .replace(/'/g, "&apos;")
       .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
 
-  // ---------- 1. Script -> Slides Engine (Local Smart Parser + Optional Gemini AI) ----------
-  function parseScriptLocally(rawScript, fallbackTitle) {
+  // ---------- 1. Semantic Element Picker & Smart Club Editorial Engine ----------
+  function pickClubElement(text, layout, idx, tpl) {
+    const t = String(text || "").toLowerCase();
+    const isPixel = !!(tpl && tpl.pixelFont);
+    const isMaster = !!(tpl && tpl.masterStyle);
+    if (layout === "cover") return isMaster ? "sticker_highfive" : isPixel ? "b1_blue" : "b1_blue";
+    if (layout === "stat") return "sticker_presenter";
+    if (layout === "closing") return isMaster ? "sticker_highfive" : isPixel ? "hooray" : "doodle_happy";
+    if (/\b(ý tưởng|định hướng|mục tiêu|chiến lược|brainstorm|kế hoạch|planning)\b/i.test(t)) return isMaster ? "sticker_idea" : "doodle_thinker";
+    if (/\b(tổng kết|tăng trưởng|thành tích|vinh danh|bứt phá|cột mốc|1\.500|12\+)\b/i.test(t)) return isMaster ? "sticker_growth" : "sticker_presenter";
+    if (/\b(code|dev|hackathon|ai|kỹ thuật|công nghệ|sản phẩm|app|web|build)\b/i.test(t)) return isMaster ? "sticker_laptop" : isPixel ? "computer" : "sticker_laptop";
+    if (/\b(sinh nhật|cắt bánh|tri ân|minigame|giao lưu|chúc mừng|ra mắt|kết nối|hội trường)\b/i.test(t)) return isMaster ? "sticker_jumper" : isPixel ? "hooray" : "doodle_happy";
+    if (/\b(check-?in|đón|chào|welcome|onboarding|nhân sự|thành viên|team|ban)\b/i.test(t)) return isMaster ? "sticker_coder" : isPixel ? "b1_blue" : "sticker_coder";
+    if (/\b(b1|bách khoa)\b/i.test(t)) return "b1_blue";
+    if (/\b(c7|phòng|workshop|seminar|training)\b/i.test(t)) return "c7_yellow";
+    if (/\b(thư viện|tài liệu|báo cáo)\b/i.test(t)) return "library_red";
+    if (/\b(đối tác|tài trợ|sponsor|mail|pr|truyền thông|thương hiệu|branding|marcom)\b/i.test(t)) return isPixel ? "mail" : "doodle_thinker";
+    if (/\b(lịch trình|timeline|thời gian)\b/i.test(t)) return "sandglass";
+    const fallbacks = isMaster
+      ? ["sticker_coder", "sticker_jumper", "sticker_idea", "sticker_laptop", "sticker_growth", "sticker_highfive"]
+      : isPixel
+        ? ["b1_blue", "cat", "computer", "c7_yellow", "hooray", "library_green"]
+        : ["doodle_thinker", "sticker_coder", "doodle_happy", "sticker_laptop", "b1_blue", "sticker_idea"];
+    return fallbacks[idx % fallbacks.length];
+  }
+
+  function condenseBullet(raw) {
+    let s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (s.length > 135) {
+      const cut = s.slice(0, 132);
+      const lastSpace = cut.lastIndexOf(" ");
+      s = (lastSpace > 85 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\-]+$/, "") + "…";
+    }
+    return s;
+  }
+
+  function formatBulletRichHtml(text) {
+    const s = String(text || "");
+    const colonIdx = s.indexOf(":");
+    if (colonIdx > 1 && colonIdx <= 42) {
+      return `<b>${esc(s.slice(0, colonIdx + 1))}</b>${esc(s.slice(colonIdx + 1))}`;
+    }
+    return esc(s);
+  }
+
+  function extractShortLabel(bullet) {
+    const clean = String(bullet || "").trim();
+    const colonIdx = clean.indexOf(":");
+    if (colonIdx > 1 && colonIdx <= 36) return clean.slice(0, colonIdx).trim();
+    const words = clean.split(/\s+/);
+    if (words.length <= 7) return clean;
+    return words.slice(0, 6).join(" ") + "…";
+  }
+
+  function parseScriptSmartly(rawScript, fallbackTitle, templateId) {
+    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
     const clean = String(rawScript || "").replace(/\r\n/g, "\n").trim();
     if (!clean) return [];
     const lines = clean.split("\n").map((l) => l.trim());
 
     let title = String(fallbackTitle || "").trim();
-    let subtitle = "GDG on Campus · Hanoi University of Science and Technology";
+    let subtitle = "";
+    let metaLine = "";
     const sections = [];
     let current = null;
 
@@ -134,7 +254,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       if (!line) return false;
       if (/^#{1,3}\s+/.test(line)) return true;
       if (/^\d{1,2}[:h]\d{2}\s*[-–—]/.test(line)) return true;
-      if (/^(phần|mục|slide|chương|bước|hoạt động|nội dung)\s*[\dIVX]+[:.\s-]/i.test(line)) return true;
+      if (/^(phần|mục|slide|chương|bước|hoạt động|nội dung|phase|module)\s*[\dIVX]+[:.\s-]/i.test(line)) return true;
       if (/^([IVX]+\.|\d+[.)])\s+\S+/.test(line) && line.length <= 120) return true;
       if (line.endsWith(":") && line.length <= 95 && !/^[-•*+]/.test(line)) return true;
       return false;
@@ -156,8 +276,12 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         if (!title && extracted) title = extracted;
         continue;
       }
-      if (/^(thời gian|địa điểm|ngày|host|mc)\s*[:\-]/i.test(line) && sections.length === 0 && !current) {
-        subtitle = subtitle.includes("Hanoi University") ? line : `${subtitle} · ${line}`;
+      if (/^(thời gian|địa điểm|ngày)\s*[:\-]/i.test(line) && sections.length === 0 && !current) {
+        subtitle = subtitle ? `${subtitle} · ${line}` : line;
+        continue;
+      }
+      if (/^(host|mc|diễn giả|speaker|trình bày|btc)\s*[:\-]/i.test(line) && sections.length === 0 && !current) {
+        metaLine = line.replace(/^(host|mc|diễn giả|speaker|trình bày|btc)\s*[:\-]\s*/i, "").trim();
         continue;
       }
       if (!title && i === 0 && !isHeaderLine(line)) {
@@ -176,104 +300,181 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         };
       } else {
         if (!current) {
-          current = { heading: title ? "Nội dung chính" : line.slice(0, 72), timeTag: "", bullets: [] };
+          current = { heading: title ? "Nội dung trọng tâm" : line.slice(0, 72), timeTag: "", bullets: [] };
           if (!title) {
             title = line.slice(0, 90);
             continue;
           }
         }
         const b = stripBullet(line);
-        if (b) current.bullets.push(b);
+        if (b) current.bullets.push(condenseBullet(b));
       }
     }
     if (current) sections.push(current);
     if (!title) title = (sections[0] && sections[0].heading) || "GDG on Campus · HUST";
+    if (!subtitle) subtitle = "GDG on Campus · Hanoi University of Science and Technology";
+    if (!metaLine) metaLine = "GDG on Campus · HUST — PR & Operation Team";
 
     const slides = [];
-    // Slide 1: Cover
+    const coverAccent = tpl.coverAccent || "red";
+
+    // Slide 1: Official Cover
     slides.push({
       layout: "cover",
-      accent: "blue",
-      kicker: "GDG ON CAMPUS · HUST",
-      title,
+      accent: coverAccent,
+      kicker: metaLine,
+      title: tpl.masterStyle ? title : title.toUpperCase(),
       subtitle,
       bullets: [],
-      elementHint: "Dùng logo GDG-HUST + nền chấm bi / tòa nhà B1 hoặc C7 trong thư mục Design CLB",
-      notes: "Slide mở màn khi ổn định hội trường và giới thiệu chương trình.",
+      elementId: pickClubElement(title + " " + subtitle, "cover", 0, tpl),
+      notes: "Slide bìa mở màn chuẩn khung GDG on Campus · HUST.",
     });
 
-    // Slide 2: Agenda if >= 3 sections
-    if (sections.length >= 3) {
+    // Slide 2: Official AGENDA Icon Grid
+    if (sections.length >= 2) {
       slides.push({
         layout: "agenda",
-        accent: "yellow",
-        kicker: "AGENDA · LỊCH TRÌNH",
-        title: "Nội dung chương trình",
+        accent: coverAccent === "red" ? "green" : "red",
+        kicker: "CHƯƠNG TRÌNH",
+        title: "AGENDA",
         subtitle: `${sections.length} phần chính`,
-        bullets: sections.slice(0, 7).map((sec, idx) =>
-          sec.timeTag ? `${sec.timeTag}  |  ${sec.heading}` : `0${idx + 1}. ${sec.heading}`
-        ),
-        elementHint: "Dùng icon đồng hồ cát (sandglass) / cột mốc 4 màu Google",
-        notes: "MC điểm qua nhanh các mốc chính của chương trình.",
+        bullets: sections.slice(0, 6).map((sec) => (sec.timeTag ? `${sec.timeTag} — ${sec.heading}` : sec.heading)),
+        elementId: "sandglass",
+        notes: "MC điểm nhanh các phần chính theo đúng phong cách Agenda 2 cột của CLB.",
       });
     }
 
-    // Content slides from each section (splitting long bullet lists automatically)
+    // Content & Section slides with Master Template + EP 1.0/2.0 visual rhythm
+    const chapterColors = coverAccent === "blue" ? ["green", "yellow", "red", "blue"] : ["blue", "yellow", "green", "red"];
+    let contentVariety = 0;
+
     sections.forEach((sec, idx) => {
-      const accent = ACCENT_ORDER[(idx + 1) % ACCENT_ORDER.length];
+      const secAccent = chapterColors[idx % chapterColors.length];
       const allBullets = sec.bullets.length ? sec.bullets : [sec.heading];
-      const chunks = [];
-      for (let k = 0; k < allBullets.length; k += 5) {
-        chunks.push(allBullets.slice(k, k + 5));
-      }
-      chunks.forEach((chunk, cIdx) => {
-        let layout = "content";
-        if (chunk.length >= 4) layout = "two_col";
-        else if (chunk.length <= 2 && /\d+[+%kK]|\b(ra mắt|chúc mừng|vinh danh|công bố|minigame|quán quân)\b/i.test(sec.heading + " " + chunk.join(" "))) {
-          layout = "highlight";
-        }
+      const combinedText = `${sec.heading} ${allBullets.join(" ")}`;
+      const chosenEl = pickClubElement(combinedText, "content", idx, tpl);
+
+      // Chapter Divider (Full-bleed vibrant Google slide in Master Kit, or Semicircle Frame in EP 1.0/2.0)
+      if (sections.length >= 3 && (idx === 0 || allBullets.length >= 3)) {
         slides.push({
-          layout,
-          accent,
-          kicker: sec.timeTag ? `MỐC ${sec.timeTag}` : `PHẦN ${String(idx + 1).padStart(2, "0")}`,
-          title: chunks.length > 1 ? `${sec.heading} (${cIdx + 1}/${chunks.length})` : sec.heading,
-          subtitle: "",
-          bullets: chunk,
-          elementHint:
-            layout === "highlight"
-              ? "Chèn khung nổi bật + ảnh hoạt động CLB hoặc sticker hooray/cat"
-              : layout === "two_col"
-                ? "Chia 2 thẻ song song kèm icon vector từ thư mục SVG trong Design CLB"
-                : "Đặt text bên trái, chừa 35% bên phải để chèn ảnh sự kiện trên Canva",
-          notes: sec.timeTag ? `Khung giờ dự kiến: ${sec.timeTag}` : "",
+          layout: "section",
+          accent: secAccent,
+          kicker: sec.timeTag ? `MỐC ${sec.timeTag}` : `PHẦN 0${idx + 1}`,
+          title: tpl.masterStyle ? sec.heading : sec.heading.toUpperCase(),
+          subtitle: sec.timeTag ? `Khung giờ: ${sec.timeTag}` : "",
+          bullets: [],
+          elementId: tpl.masterStyle ? chosenEl : idx % 2 === 1 ? chosenEl : "",
+          notes: `Slide chuyển phần chuẩn màu ${secAccent.toUpperCase()} của CLB.`,
+        });
+      }
+
+      // Check for striking statistic (e.g. "1.500+", "12+", "97%") -> Master Template #56 Circle Stat Slide!
+      const statMatch = combinedText.match(/\b(\d{1,3}(?:[.,]\d{3})*\+|\d{1,3}%|\d{2,4}\+)/);
+      let remaining = allBullets.slice();
+      if (statMatch && !slides.some((s) => s.layout === "stat")) {
+        const statBulletIdx = remaining.findIndex((b) => b.includes(statMatch[1]));
+        const statCaption = statBulletIdx >= 0 ? remaining[statBulletIdx] : sec.heading;
+        slides.push({
+          layout: "stat",
+          accent: secAccent === "yellow" ? "blue" : secAccent,
+          kicker: statMatch[1],
+          title: sec.heading,
+          subtitle: statCaption,
+          bullets: remaining.filter((_, bi) => bi !== statBulletIdx).slice(0, 2),
+          elementId: "sticker_presenter",
+          notes: "Slide thống kê vòng tròn nổi bật chuẩn Slide #43 / #56 trong Master Template.",
+        });
+        return;
+      }
+
+      // Check for thought-provoking question -> EP 2.0 page 15 / Master #58 Question Highlight!
+      const qIdx = remaining.findIndex((b) => /\?$/.test(b.trim()) && b.length <= 95);
+      if (qIdx >= 0 && remaining.length >= 2) {
+        const [qText] = remaining.splice(qIdx, 1);
+        slides.push({
+          layout: "question",
+          accent: "green",
+          kicker: "CÂU HỎI MỞ",
+          title: qText,
+          subtitle: sec.heading,
+          bullets: [],
+          elementId: "sticker_idea",
+          notes: "Slide điểm nhấn câu hỏi mở chuẩn CLB.",
+        });
+      }
+
+      const hasLabeledItems = remaining.length >= 3 && remaining.length <= 4 && remaining.filter((b) => b.includes(":")).length >= 2;
+      let layout = "content";
+      if (hasLabeledItems) {
+        layout = contentVariety % 2 === 0 ? "pills_split" : "pillars";
+        contentVariety++;
+      } else if (remaining.length >= 3 && remaining.length <= 4 && remaining.every((b) => b.length <= 78)) {
+        layout = contentVariety % 3 === 0 ? "pills_split" : contentVariety % 3 === 1 ? "content" : "pillars";
+        contentVariety++;
+      } else {
+        layout = "content";
+        contentVariety++;
+      }
+
+      const chunks = [];
+      const perSlide = layout === "pillars" ? 3 : 4;
+      for (let k = 0; k < remaining.length; k += perSlide) {
+        chunks.push(remaining.slice(k, k + perSlide));
+      }
+
+      chunks.forEach((chunk, cIdx) => {
+        const slideLayout = cIdx === 0 ? layout : "content";
+        const displayBullets = slideLayout === "pillars" ? chunk.map((b) => extractShortLabel(b)) : chunk;
+        slides.push({
+          layout: slideLayout,
+          accent: secAccent,
+          kicker: sec.timeTag ? `${sec.timeTag}` : `PHẦN 0${idx + 1}`,
+          title: chunks.length > 1 ? `${sec.heading} (${cIdx + 1}/${chunks.length})` : tpl.masterStyle ? sec.heading : sec.heading.toUpperCase(),
+          subtitle: slideLayout === "pillars" ? chunk.map((b) => b.replace(/^[^:]+:\s*/, "")).join(" · ").slice(0, 110) : "",
+          bullets: displayBullets,
+          elementId: chosenEl,
+          notes: sec.timeTag ? `Khung giờ: ${sec.timeTag}` : "",
         });
       });
     });
 
-    // Final slide: Closing & Q&A
+    // Final Slide: Closing & Q&A
     slides.push({
       layout: "closing",
       accent: "green",
-      kicker: "THANK YOU · Q&A",
-      title: "Cảm ơn mọi người đã tham gia!",
-      subtitle: "GDG on Campus · Hanoi University of Science and Technology",
-      bullets: ["Quét mã QR để check-out & gửi feedback", "Theo dõi Fanpage GDG on Campus · HUST"],
-      elementHint: "Đặt QR code góc phải + bộ sticker đám mây & logo GDG-HUST",
-      notes: "Mời khách mời & thành viên lên sân khấu chụp ảnh tập thể.",
+      kicker: "GDG ON CAMPUS · HUST",
+      title: "QNA & WRAP-UPS",
+      subtitle: "Cảm ơn mọi người đã đồng hành cùng GDG-HUST!",
+      bullets: [],
+      elementId: pickClubElement("closing", "closing", 0, tpl),
+      notes: "Slide kết thúc chuẩn GDG-HUST.",
     });
 
     return slides;
   }
 
-  async function generateSlidesWithGemini(apiKey, scriptText, deckTitle, templateName) {
+  async function generateSlidesWithGemini(apiKey, scriptText, deckTitle, templateId) {
+    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
+    const validElements = Object.keys(CLUB_ELEMENTS).join(", ");
     const prompt = [
-      "Bạn là chuyên gia thiết kế slide cho CLB Google Developer Groups on Campus · HUST (GDG-HUST).",
-      `Hãy chuyển kịch bản sau thành bộ slide thuyết trình tiếng Việt ngắn gọn, súc tích, chuẩn phong cách "${templateName}".`,
-      "Quy tắc bắt buộc:",
-      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```), gồm 5 đến 14 slide.",
-      "- Mỗi phần tử có đúng các trường: layout ('cover'|'agenda'|'content'|'two_col'|'highlight'|'closing'), accent ('blue'|'red'|'yellow'|'green'), kicker (string ngắn <=35 ký tự), title (string <=75 ký tự), subtitle (string <=90 ký tự), bullets (array 0..5 chuỗi ngắn gọn, mỗi ý <=110 ký tự), elementHint (gợi ý hình/sticker CLB ngắn gọn), notes (ghi chú MC ngắn).",
-      "- Slide đầu tiên là 'cover', slide cuối cùng là 'closing'.",
-      deckTitle ? `Tên dự kiến: ${deckTitle}` : "",
+      "Bạn là Giám đốc sáng tạo mảng PR của CLB Google Developer Groups on Campus · HUST (GDG-HUST).",
+      `Hãy thiết kế bộ slide thuyết trình tiếng Việt chuẩn bộ nhận diện "${tpl.name}" (dựa trên <GDG-HUST> Template Slide 96 trang & Operation Training EP 1.0 / EP 2.0 của CLB).`,
+      "Quy tắc biên tập & thiết kế BẮT BUỘC:",
+      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```), gồm 6 đến 14 slide.",
+      "- Viết câu chữ cô đọng, sắc sảo kiểu slide thuyết trình (KHÔNG copy nguyên đoạn văn dài). Mỗi ý chính <= 95 ký tự.",
+      "- Sử dụng nhịp điệu bố cục đa dạng chuẩn CLB:",
+      "  + 'cover': slide bìa mở đầu (tiêu đề chính ngắn gọn, phụ đề thời gian/địa điểm, kicker = tên Host/BTC).",
+      "  + 'agenda': lịch trình tổng quan 2..6 mục ngắn (bullets là tên từng phần).",
+      "  + 'section': trang chia chương lớn nổi bật (tiêu đề ngắn, không cần bullets).",
+      "  + 'stat': trang số liệu nổi bật có vòng tròn GDG (kicker = con số VD '1.500+' hoặc '12+', title = tiêu đề, subtitle = mô tả ngắn về con số đó, bullets = 1..2 ý phụ).",
+      "  + 'pills_split': tiêu đề bên trái + 3..4 viên thuốc 4 màu Google bên phải (mỗi bullet <= 65 ký tự).",
+      "  + 'pillars': 3 khối trụ ngang 4 màu Google (3 bullets cực ngắn 2..5 từ) + sticker phía dưới.",
+      "  + 'content': nội dung chính 2..4 ý súc tích bên trái (có thể dùng dạng 'Từ khóa: nội dung ngắn') + sticker CLB bên phải.",
+      "  + 'question': 1 câu hỏi mở hoặc thông điệp nhấn mạnh cực mạnh ở giữa màn hình.",
+      "  + 'closing': slide kết thúc Q&A & Cảm ơn.",
+      `- Mỗi phần tử có đúng các trường: layout, accent ('red'|'blue'|'yellow'|'green'), kicker (<=40 ký tự), title (<=75 ký tự), subtitle (<=100 ký tự), bullets (array 0..5 chuỗi), elementId (chọn 1 trong: ${validElements}), notes.`,
+      "- Slide đầu tiên là 'cover', slide cuối cùng là 'closing'. Đổi màu accent linh hoạt giữa 4 màu GDG.",
+      deckTitle ? `Tên bộ slide dự kiến: ${deckTitle}` : "",
       "Kịch bản gốc:",
       scriptText.slice(0, 12000),
     ].join("\n");
@@ -285,7 +486,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.4,
+          temperature: 0.45,
           responseMimeType: "application/json",
         },
       }),
@@ -299,16 +500,16 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     return parsed.slice(0, 18).map((s, idx) => ({
       layout: validLayouts.has(s.layout) ? s.layout : idx === 0 ? "cover" : "content",
       accent: GDG_COLORS[s.accent] ? s.accent : ACCENT_ORDER[idx % 4],
-      kicker: String(s.kicker || "GDG-HUST").slice(0, 50),
-      title: String(s.title || `Slide ${idx + 1}`).slice(0, 110),
-      subtitle: String(s.subtitle || "").slice(0, 140),
+      kicker: String(s.kicker || "GDG-HUST").slice(0, 60),
+      title: String(s.title || `Slide ${idx + 1}`).slice(0, 120),
+      subtitle: String(s.subtitle || "").slice(0, 150),
       bullets: Array.isArray(s.bullets) ? s.bullets.map((b) => String(b || "").trim()).filter(Boolean).slice(0, 6) : [],
-      elementHint: String(s.elementHint || "").slice(0, 160),
+      elementId: CLUB_ELEMENTS[s.elementId] ? s.elementId : pickClubElement(s.title, s.layout, idx, tpl),
       notes: String(s.notes || "").slice(0, 240),
     }));
   }
 
-  // ---------- 2. Pure-JS 16:9 Editable PPTX Exporter (Canva-ready OpenXML ZIP) ----------
+  // ---------- 2. Pure-JS 16:9 Editable PPTX Exporter WITH Real Embedded Club PNGs ----------
   const CRC_TABLE = (() => {
     const tbl = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -320,9 +521,9 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
   })();
 
   function crc32(bytes) {
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
   }
 
   function buildZipBlob(files) {
@@ -331,38 +532,41 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     const centralParts = [];
     let offset = 0;
 
-    files.forEach(({ name, content }) => {
-      const nameBytes = enc.encode(name);
-      const dataBytes = typeof content === "string" ? enc.encode(content) : content;
+    for (const file of files) {
+      const nameBytes = enc.encode(file.name);
+      const dataBytes = file.content instanceof Uint8Array ? file.content : enc.encode(file.content);
       const crc = crc32(dataBytes);
+      const size = dataBytes.length;
 
-      const lh = new ArrayBuffer(30);
-      const lv = new DataView(lh);
+      const local = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(local.buffer);
       lv.setUint32(0, 0x04034b50, true);
       lv.setUint16(4, 20, true);
-      lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-      lv.setUint16(8, 0, true); // STORE (no compression)
+      lv.setUint16(6, 0, true);
+      lv.setUint16(8, 0, true);
       lv.setUint16(10, 0, true);
-      lv.setUint16(12, 0x21, true);
+      lv.setUint16(12, 0, true);
       lv.setUint32(14, crc, true);
-      lv.setUint32(18, dataBytes.length, true);
-      lv.setUint32(22, dataBytes.length, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
       lv.setUint16(26, nameBytes.length, true);
       lv.setUint16(28, 0, true);
-      localParts.push(new Uint8Array(lh), nameBytes, dataBytes);
+      local.set(nameBytes, 30);
 
-      const ch = new ArrayBuffer(46);
-      const cv = new DataView(ch);
+      localParts.push(local, dataBytes);
+
+      const central = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(central.buffer);
       cv.setUint32(0, 0x02014b50, true);
       cv.setUint16(4, 20, true);
       cv.setUint16(6, 20, true);
-      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(8, 0, true);
       cv.setUint16(10, 0, true);
       cv.setUint16(12, 0, true);
-      cv.setUint16(14, 0x21, true);
+      cv.setUint16(14, 0, true);
       cv.setUint32(16, crc, true);
-      cv.setUint32(20, dataBytes.length, true);
-      cv.setUint32(24, dataBytes.length, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
       cv.setUint16(28, nameBytes.length, true);
       cv.setUint16(30, 0, true);
       cv.setUint16(32, 0, true);
@@ -370,14 +574,15 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       cv.setUint16(36, 0, true);
       cv.setUint32(38, 0, true);
       cv.setUint32(42, offset, true);
-      centralParts.push(new Uint8Array(ch), nameBytes);
+      central.set(nameBytes, 46);
+      centralParts.push(central);
 
-      offset += 30 + nameBytes.length + dataBytes.length;
-    });
+      offset += local.length + dataBytes.length;
+    }
 
-    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
-    const eocd = new ArrayBuffer(22);
-    const ev = new DataView(eocd);
+    const centralSize = centralParts.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
     ev.setUint32(0, 0x06054b50, true);
     ev.setUint16(4, 0, true);
     ev.setUint16(6, 0, true);
@@ -387,258 +592,550 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     ev.setUint32(16, offset, true);
     ev.setUint16(20, 0, true);
 
-    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+    return new Blob([...localParts, ...centralParts, eocd], {
       type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     });
   }
 
-  function hexNoHash(hex) {
-    return String(hex || "#18191C").replace(/^#/, "").toUpperCase();
+  const assetBytesCache = new Map();
+  async function loadAssetBytes(relPath) {
+    if (!relPath) return null;
+    if (assetBytesCache.has(relPath)) return assetBytesCache.get(relPath);
+    try {
+      const res = await fetch(relPath);
+      if (!res.ok) return null;
+      const buf = new Uint8Array(await res.arrayBuffer());
+      assetBytesCache.set(relPath, buf);
+      return buf;
+    } catch {
+      return null;
+    }
   }
 
-  function pptRect(id, name, x, y, cx, cy, fillHex, lineHex, lineW, radius) {
-    const geom = radius ? 'prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6500"/></a:avLst>' : 'prst="rect"><a:avLst/>';
-    const fill = fillHex ? `<a:solidFill><a:srgbClr val="${hexNoHash(fillHex)}"/></a:solidFill>` : "<a:noFill/>";
+  const hexClean = (h) => String(h || "#000000").replace(/^#/, "").toUpperCase();
+
+  function pptxRect(id, name, x, y, cx, cy, fillHex, lineHex, lineW, prst) {
+    const fill = fillHex ? `<a:solidFill><a:srgbClr val="${hexClean(fillHex)}"/></a:solidFill>` : `<a:noFill/>`;
     const ln = lineHex
-      ? `<a:ln w="${lineW || 19050}"><a:solidFill><a:srgbClr val="${hexNoHash(lineHex)}"/></a:solidFill></a:ln>`
-      : "<a:ln><a:noFill/></a:ln>";
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm><a:prstGeom ${geom}</a:prstGeom>${fill}${ln}</p:spPr></p:sp>`;
+      ? `<a:ln w="${lineW || 19050}"><a:solidFill><a:srgbClr val="${hexClean(lineHex)}"/></a:solidFill></a:ln>`
+      : `<a:ln><a:noFill/></a:ln>`;
+    return `<p:sp>
+      <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+      <p:spPr>
+        <a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>
+        <a:prstGeom prst="${prst || "rect"}"><a:avLst/></a:prstGeom>
+        ${fill}${ln}
+      </p:spPr>
+      <p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody>
+    </p:sp>`;
   }
 
-  function pptTextBox(id, name, x, y, cx, cy, paragraphs, opts = {}) {
-    const algn = opts.align || "l";
-    const anchor = opts.vAlign || "t";
+  function pptxTextBox(id, name, x, y, cx, cy, paragraphs, opts = {}) {
+    const align = opts.align || "l";
+    const anchor = opts.anchor || "t";
+    const fill = opts.fill ? `<a:solidFill><a:srgbClr val="${hexClean(opts.fill)}"/></a:solidFill>` : `<a:noFill/>`;
+    const ln = opts.line
+      ? `<a:ln w="${opts.lineW || 19050}"><a:solidFill><a:srgbClr val="${hexClean(opts.line)}"/></a:solidFill></a:ln>`
+      : `<a:ln><a:noFill/></a:ln>`;
+    const prst = opts.prst || "rect";
+    const avLst = opts.roundRadius ? `<a:gd name="adj" fmla="val ${opts.roundRadius}"/>` : "";
     const pXml = paragraphs
       .map((p) => {
         const sz = Math.round((p.size || 18) * 100);
         const bold = p.bold ? ' b="1"' : "";
-        const col = hexNoHash(p.color || "#18191C");
+        const color = hexClean(p.color || "#000000");
+        const font = xmlEsc(p.font || "Google Sans");
+        const bullet = p.bullet ? `<a:buChar char="•"/>` : `<a:buNone/>`;
         const spcAfter = p.spaceAfter != null ? `<a:spcAft><a:spcPts val="${Math.round(p.spaceAfter * 100)}"/></a:spcAft>` : "";
-        const text = p.prefix ? `${p.prefix}${p.text}` : p.text;
-        return `<a:p><a:pPr algn="${p.align || algn}">${spcAfter}</a:pPr><a:r><a:rPr lang="vi-VN" sz="${sz}"${bold} dirty="0"><a:solidFill><a:srgbClr val="${col}"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/></a:rPr><a:t>${xmlEsc(text)}</a:t></a:r></a:p>`;
+        const marL = p.bullet ? ' marL="240000" indent="-240000"' : "";
+        return `<a:p>
+          <a:pPr algn="${p.align || align}"${marL}>${spcAfter}${bullet}</a:pPr>
+          <a:r>
+            <a:rPr lang="vi-VN" sz="${sz}"${bold} dirty="0">
+              <a:solidFill><a:srgbClr val="${color}"/></a:solidFill>
+              <a:latin typeface="${font}"/>
+              <a:cs typeface="${font}"/>
+            </a:rPr>
+            <a:t>${xmlEsc(p.text || "")}</a:t>
+          </a:r>
+        </a:p>`;
       })
       .join("");
-    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${anchor}"/><a:lstStyle/>${pXml}</p:txBody></p:sp>`;
+    return `<p:sp>
+      <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+      <p:spPr>
+        <a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>
+        <a:prstGeom prst="${prst}"><a:avLst>${avLst}</a:avLst></a:prstGeom>
+        ${fill}${ln}
+      </p:spPr>
+      <p:txBody>
+        <a:bodyPr wrap="square" anchor="${anchor}" lIns="${opts.padX ?? 91440}" rIns="${opts.padX ?? 91440}" tIns="${opts.padY ?? 45720}" bIns="${opts.padY ?? 45720}"/>
+        <a:lstStyle/>
+        ${pXml || "<a:p/>"}
+      </p:txBody>
+    </p:sp>`;
   }
 
-  function buildSlideXml(slide, idx, total, tpl) {
-    const W = 12192000; // 13.333 in (16:9 widescreen)
-    const H = 6858000;  // 7.5 in
+  function pptxPic(id, name, rId, x, y, cx, cy) {
+    return `<p:pic>
+      <p:nvPicPr>
+        <p:cNvPr id="${id}" name="${xmlEsc(name)}"/>
+        <p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>
+        <p:nvPr/>
+      </p:nvPicPr>
+      <p:blipFill>
+        <a:blip r:embed="${rId}"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </p:blipFill>
+      <p:spPr>
+        <a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </p:spPr>
+    </p:pic>`;
+  }
+
+  function buildClubSlideXml(slide, idx, total, tpl, mediaMap) {
+    // Widescreen 16:9: 12192000 x 6858000 EMU (13.333" x 7.5")
+    const W = 12192000;
+    const H = 6858000;
     const acc = GDG_COLORS[slide.accent] || GDG_COLORS.blue;
+    const bullets = Array.isArray(slide.bullets) ? slide.bullets.filter(Boolean) : [];
     const shapes = [];
-    let sid = 2;
+    const rels = [];
+    let nextId = 2;
+    let nextRel = 2;
 
-    // 4-color GDG ribbon at top
-    const segW = Math.round(W / 4);
-    ["#4285F4", "#EA4335", "#FBBC04", "#34A853"].forEach((c, i) => {
-      shapes.push(pptRect(sid++, `Ribbon${i}`, i * segW, 0, segW, 130000, c, null, 0, false));
-    });
+    const addImage = (assetPath, name, x, y, cx, cy) => {
+      const target = mediaMap.get(assetPath);
+      if (!target) return false;
+      const rId = `rId${nextRel++}`;
+      rels.push({ rId, target });
+      shapes.push(pptxPic(nextId++, name, rId, x, y, cx, cy));
+      return true;
+    };
 
-    if (slide.layout === "cover" || slide.layout === "closing") {
-      // Main card container
-      shapes.push(pptRect(sid++, "HeroCard", 680000, 820000, W - 1360000, H - 1780000, tpl.surface, tpl.border, 25400, true));
-      // Accent bar inside left of card
-      shapes.push(pptRect(sid++, "HeroBar", 680000, 820000, 180000, H - 1780000, acc.hex, null, 0, false));
-      // Kicker pill
-      shapes.push(pptRect(sid++, "KickerBg", 1180000, 1250000, 3400000, 440000, tpl.dark ? acc.hex : acc.soft, acc.hex, 12700, true));
+    const elObj = CLUB_ELEMENTS[slide.elementId] || null;
+    const frameKey = slide.layout === "question" ? "green_alt" : slide.layout === "closing" ? "green" : slide.accent || "red";
+    const framePath = FRAMES[frameKey] || FRAMES.red;
+    let slideBgHex = "FFFFFF";
+
+    if (slide.layout === "cover") {
+      if (tpl.masterStyle) {
+        // Master Template #12-#19: Bold Google Color Outer Border + Crisp White Inner Stage + Die-Cut Corner Sticker
+        slideBgHex = hexClean(acc.hex);
+        shapes.push(pptxRect(nextId++, "Inner White Stage", 460000, 420000, W - 920000, H - 840000, "#FFFFFF"));
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 900000, 860000, 3800000, 486000);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Cover Title",
+            900000,
+            1880000,
+            7600000,
+            2150000,
+            [{ text: slide.title, size: 40, bold: true, color: "#202124", spaceAfter: 8 }],
+            { anchor: "ctr" }
+          )
+        );
+        if (slide.subtitle) {
+          shapes.push(
+            pptxTextBox(nextId++, "Cover Subtitle", 900000, 4080000, 7200000, 760000, [
+              { text: slide.subtitle, size: 18, bold: true, color: "#5F6368" },
+            ])
+          );
+        }
+        if (slide.kicker) {
+          shapes.push(
+            pptxTextBox(nextId++, "Cover Meta", 900000, 4920000, 6800000, 600000, [
+              { text: slide.kicker, size: 14, color: "#5F6368", font: "Consolas" },
+            ])
+          );
+        }
+        const coverSticker = elObj || CLUB_ELEMENTS.sticker_highfive;
+        addImage(coverSticker.src, coverSticker.label, 8350000, 3150000, 3250000, 3200000);
+      } else {
+        addImage(framePath, "GDG Frame", 0, 0, W, H);
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 920000, 1220000, 3960000, 506000);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Cover Title",
+            760000,
+            2320000,
+            9100000,
+            1750000,
+            [{ text: slide.title, size: 38, bold: true, color: "#000000", spaceAfter: 8 }],
+            { anchor: "ctr" }
+          )
+        );
+        if (slide.subtitle) {
+          shapes.push(
+            pptxTextBox(nextId++, "Cover Subtitle", 760000, 4050000, 8400000, 820000, [
+              { text: slide.subtitle, size: 20, bold: true, color: "#202124" },
+            ])
+          );
+        }
+        if (slide.kicker) {
+          shapes.push(
+            pptxTextBox(nextId++, "Cover Meta", 760000, 4980000, 7200000, 680000, [
+              { text: slide.kicker, size: 14, color: "#5F6368", font: "Consolas" },
+            ])
+          );
+        }
+      }
+    } else if (slide.layout === "section") {
+      if (tpl.masterStyle) {
+        // Master Template #27-#30: Full-bleed vibrant Google color Chapter slide + white title + die-cut sticker
+        slideBgHex = hexClean(acc.hex);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Chapter Title",
+            860000,
+            1850000,
+            6300000,
+            2900000,
+            [
+              { text: slide.title, size: 42, bold: true, color: "#FFFFFF", spaceAfter: 12 },
+              ...(slide.subtitle ? [{ text: slide.subtitle, size: 18, color: "#F8FAFC" }] : []),
+            ],
+            { anchor: "ctr" }
+          )
+        );
+        const chapSticker = elObj || CLUB_ELEMENTS.sticker_jumper;
+        const sw = 3200000;
+        const sh = Math.min(3400000, Math.round(sw / (chapSticker.aspect || 1)));
+        addImage(chapSticker.src, chapSticker.label, 7750000, 1750000, sw, sh);
+        shapes.push(pptxRect(nextId++, "Logo Pill", 720000, 5880000, 3950000, 610000, "#FFFFFF", null, 0, "roundRect"));
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 860000, 5970000, 3650000, 466000);
+      } else {
+        addImage(framePath, "GDG Section Frame", 0, 0, W, H);
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 920000, 1220000, 3960000, 506000);
+        const titleW = elObj ? 6600000 : 9000000;
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Section Title",
+            760000,
+            2550000,
+            titleW,
+            2150000,
+            [
+              { text: slide.title, size: 40, bold: true, color: "#000000", spaceAfter: 10 },
+              ...(slide.subtitle ? [{ text: slide.subtitle, size: 17, color: "#5F6368" }] : []),
+            ],
+            { anchor: "ctr" }
+          )
+        );
+        if (elObj) {
+          const ew = 2650000;
+          const eh = Math.round(ew / (elObj.aspect || 1.1));
+          addImage(elObj.src, elObj.label, 7450000, 1780000, ew, Math.min(eh, 2700000));
+        }
+      }
+    } else if (slide.layout === "stat") {
+      // Master Template #43 / #56: Headline + explanation left, giant Google Blue/Green Stat Circle + Presenter sticker right!
       shapes.push(
-        pptTextBox(sid++, "KickerTxt", 1240000, 1290000, 3280000, 360000, [
-          { text: slide.kicker || "GDG ON CAMPUS · HUST", size: 13, bold: true, color: tpl.dark ? "#FFFFFF" : acc.text },
+        pptxTextBox(nextId++, "Stat Title", 760000, 1150000, 5300000, 950000, [
+          { text: slide.title, size: 30, bold: true, color: "#202124" },
         ])
       );
-      // Big Title
       shapes.push(
-        pptTextBox(sid++, "CoverTitle", 1180000, 1920000, W - 2360000, 1750000, [
-          { text: slide.title, size: 38, bold: true, color: tpl.ink },
-        ])
+        pptxTextBox(
+          nextId++,
+          "Stat Copy",
+          760000,
+          2250000,
+          5000000,
+          3100000,
+          [
+            ...(slide.subtitle ? [{ text: slide.subtitle, size: 18, bold: true, color: "#3C4043", spaceAfter: 14 }] : []),
+            ...bullets.map((b) => ({ text: b, size: 15, color: "#5F6368", bullet: true, spaceAfter: 10 })),
+          ]
+        )
       );
-      // Subtitle
+      shapes.push(
+        pptxTextBox(
+          nextId++,
+          "Stat Circle",
+          7350000,
+          1280000,
+          3850000,
+          3850000,
+          [
+            { text: slide.kicker || "100%", size: 48, bold: true, color: "#FFFFFF", align: "ctr", spaceAfter: 4 },
+            { text: "GDG-HUST IMPACT", size: 12, bold: true, color: "#E8F0FE", align: "ctr" },
+          ],
+          { fill: acc.hex, prst: "ellipse", align: "ctr", anchor: "ctr" }
+        )
+      );
+      const pres = elObj || CLUB_ELEMENTS.sticker_presenter;
+      addImage(pres.src, pres.label, 5450000, 3250000, 2350000, 2580000);
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
+    } else if (slide.layout === "question") {
+      addImage(FRAMES.green_alt, "GDG Question Frame", 0, 0, W, H);
+      shapes.push(
+        pptxTextBox(
+          nextId++,
+          "Question Highlight",
+          1650000,
+          2250000,
+          8900000,
+          2150000,
+          [
+            { text: slide.title, size: 36, bold: true, color: "#000000", align: "ctr", spaceAfter: 10 },
+            ...(slide.subtitle ? [{ text: slide.subtitle, size: 16, color: acc.hex, bold: true, align: "ctr" }] : []),
+          ],
+          { align: "ctr", anchor: "ctr" }
+        )
+      );
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 7250000, 5460000, 3850000, 492000);
+    } else if (slide.layout === "closing") {
+      if (tpl.masterStyle) {
+        slideBgHex = hexClean(GDG_COLORS.green.hex);
+        shapes.push(pptxRect(nextId++, "Inner White Stage", 460000, 420000, W - 920000, H - 840000, "#FFFFFF"));
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 900000, 860000, 3800000, 486000);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Closing Title",
+            900000,
+            2150000,
+            6600000,
+            2450000,
+            [
+              { text: slide.title, size: 44, bold: true, color: "#202124", spaceAfter: 12 },
+              ...(slide.subtitle ? [{ text: slide.subtitle, size: 18, color: "#5F6368" }] : []),
+            ],
+            { anchor: "ctr" }
+          )
+        );
+        const closeSticker = elObj || CLUB_ELEMENTS.sticker_highfive;
+        addImage(closeSticker.src, closeSticker.label, 8150000, 2450000, 3300000, 3250000);
+      } else {
+        addImage(FRAMES.green, "GDG Closing Frame", 0, 0, W, H);
+        addImage(LOGO_ASSET, "GDG-HUST Logo", 920000, 1220000, 3960000, 506000);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            "Closing Title",
+            760000,
+            2450000,
+            5000000,
+            2300000,
+            [
+              { text: slide.title, size: 42, bold: true, color: "#000000", spaceAfter: 12 },
+              ...(slide.subtitle ? [{ text: slide.subtitle, size: 16, color: "#5F6368" }] : []),
+            ],
+            { anchor: "ctr" }
+          )
+        );
+        const closeAsset = elObj ? elObj.src : CLUB_ELEMENTS.doodle_happy.src;
+        addImage(closeAsset, "Closing Doodle", 5750000, 2120000, 2950000, 2480000);
+      }
+    } else if (slide.layout === "agenda") {
+      // Exact EP 1.0 / EP 2.0 Agenda Icon Grid
+      shapes.push(pptxTextBox(nextId++, "Agenda Head", 480000, 450000, 10800000, 620000, [{ text: slide.title, size: 28, bold: true, color: "#535353" }]));
+      shapes.push(pptxRect(nextId++, "Header Rule", 380000, 1180000, 11200000, 16000, "#5F6368"));
+      const items = bullets.slice(0, 6);
+      items.forEach((item, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const ix = 760000 + col * 5550000;
+        const iy = 1850000 + row * 1850000;
+        addImage(AGENDA_ICONS[i % AGENDA_ICONS.length], `Icon ${i + 1}`, ix, iy, 1180000, 1280000);
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            `Agenda Item ${i + 1}`,
+            ix + 1420000,
+            iy + 100000,
+            3750000,
+            1150000,
+            [{ text: item, size: 20, bold: true, color: "#434343" }],
+            { anchor: "ctr" }
+          )
+        );
+      });
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
+    } else if (slide.layout === "pills_split") {
+      // Exact EP 2.0 page 6 (Job Description + 4 Google colored rounded capsules)
+      shapes.push(
+        pptxTextBox(
+          nextId++,
+          "Split Title",
+          560000,
+          1700000,
+          4600000,
+          2900000,
+          [{ text: slide.title, size: 34, bold: true, color: "#535353", align: "ctr" }],
+          { align: "ctr", anchor: "ctr" }
+        )
+      );
+      shapes.push(pptxRect(nextId++, "Vertical Divider", 5760000, 760000, 18000, 4750000, "#757575"));
+      const pillColors = ["#FBBC04", "#EA4335", "#4285F4", "#34A853"];
+      const items = bullets.slice(0, 4);
+      const pillH = items.length <= 3 ? 1220000 : 1040000;
+      const gap = 240000;
+      const startY = Math.round((H - 800000 - (items.length * pillH + (items.length - 1) * gap)) / 2) + 220000;
+      items.forEach((b, i) => {
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            `Pill ${i + 1}`,
+            6400000,
+            startY + i * (pillH + gap),
+            4850000,
+            pillH,
+            [{ text: b, size: 17, bold: true, color: "#FFFFFF", align: "ctr" }],
+            { fill: pillColors[i % 4], prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr", padX: 220000 }
+          )
+        );
+      });
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
+    } else if (slide.layout === "pillars") {
+      // Exact EP 2.0 page 9 (Header + 3 horizontal pills + centered doodle)
+      shapes.push(pptxTextBox(nextId++, "Pillars Head", 480000, 450000, 10800000, 620000, [{ text: slide.title, size: 28, bold: true, color: "#535353" }]));
+      shapes.push(pptxRect(nextId++, "Header Rule", 380000, 1180000, 11200000, 16000, "#5F6368"));
+      const pillColors = ["#34A853", "#EA4335", "#4285F4", "#FBBC04"];
+      const items = bullets.slice(0, 4);
+      const count = Math.max(1, items.length);
+      const totalSpan = 10400000;
+      const gap = 420000;
+      const pillW = Math.round((totalSpan - gap * (count - 1)) / count);
+      items.forEach((b, i) => {
+        shapes.push(
+          pptxTextBox(
+            nextId++,
+            `Pillar ${i + 1}`,
+            900000 + i * (pillW + gap),
+            1680000,
+            pillW,
+            1320000,
+            [{ text: b, size: 18, bold: true, color: "#FFFFFF", align: "ctr" }],
+            { fill: pillColors[i % 4], prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr", padX: 160000 }
+          )
+        );
+      });
       if (slide.subtitle) {
         shapes.push(
-          pptTextBox(sid++, "CoverSub", 1180000, 3780000, W - 2360000, 700000, [
-            { text: slide.subtitle, size: 18, color: tpl.muted },
-          ])
+          pptxTextBox(nextId++, "Pillars Sub", 900000, 3200000, 10400000, 620000, [
+            { text: slide.subtitle, size: 14, color: "#5F6368", align: "ctr" },
+          ], { align: "ctr" })
         );
       }
-      if (slide.bullets && slide.bullets.length) {
-        shapes.push(
-          pptTextBox(
-            sid++,
-            "ClosingBullets",
-            1180000,
-            4580000,
-            W - 2360000,
-            1100000,
-            slide.bullets.map((b) => ({ prefix: "•  ", text: b, size: 15, color: tpl.ink, spaceAfter: 6 }))
-          )
-        );
-      }
-    } else if (slide.layout === "two_col") {
-      // Header kicker + title
-      shapes.push(pptRect(sid++, "TagBg", 640000, 420000, 2600000, 360000, tpl.dark ? acc.hex : acc.soft, acc.hex, 12700, true));
+      const dAsset = elObj ? elObj.src : CLUB_ELEMENTS.doodle_thinker.src;
+      addImage(dAsset, "Center Doodle", 4950000, 4200000, 2300000, 2000000);
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
+    } else {
+      // Exact EP 2.0 page 11 (Clean header + rule + spacious bullets left + real club element right)
+      shapes.push(pptxTextBox(nextId++, "Content Head", 480000, 450000, 10800000, 620000, [{ text: slide.title, size: 28, bold: true, color: "#535353" }]));
+      shapes.push(pptxRect(nextId++, "Header Rule", 380000, 1180000, 11200000, 16000, "#5F6368"));
       shapes.push(
-        pptTextBox(sid++, "TagTxt", 700000, 455000, 2480000, 300000, [
-          { text: slide.kicker || "NỘI DUNG", size: 12, bold: true, color: tpl.dark ? "#FFFFFF" : acc.text },
-        ])
-      );
-      shapes.push(
-        pptTextBox(sid++, "SlideTitle", 640000, 860000, W - 1280000, 760000, [
-          { text: slide.title, size: 28, bold: true, color: tpl.ink },
-        ])
-      );
-      const mid = Math.ceil((slide.bullets || []).length / 2);
-      const leftB = (slide.bullets || []).slice(0, mid);
-      const rightB = (slide.bullets || []).slice(mid);
-      const colW = Math.round((W - 1580000) / 2);
-      shapes.push(pptRect(sid++, "LeftCard", 640000, 1780000, colW, 4220000, tpl.surface, tpl.border, 19050, true));
-      shapes.push(pptRect(sid++, "RightCard", 640000 + colW + 300000, 1780000, colW, 4220000, tpl.surface, acc.hex, 19050, true));
-      shapes.push(
-        pptTextBox(
-          sid++,
-          "LeftTxt",
-          840000,
-          2020000,
-          colW - 400000,
-          3760000,
-          leftB.map((b) => ({ prefix: "▪  ", text: b, size: 17, color: tpl.ink, spaceAfter: 14 }))
-        )
-      );
-      shapes.push(
-        pptTextBox(
-          sid++,
-          "RightTxt",
-          840000 + colW + 300000,
-          2020000,
-          colW - 400000,
-          3760000,
-          (rightB.length ? rightB : ["Chèn hình ảnh / biểu đồ / element CLB tại đây trên Canva"]).map((b) => ({
-            prefix: "▪  ",
+        pptxTextBox(
+          nextId++,
+          "Content Bullets",
+          860000,
+          1850000,
+          6400000,
+          3900000,
+          (bullets.length ? bullets : ["Nhấn trực tiếp để bổ sung nội dung..."]).map((b) => ({
             text: b,
             size: 17,
-            color: rightB.length ? tpl.ink : tpl.muted,
+            color: "#434343",
+            bullet: true,
             spaceAfter: 14,
           }))
         )
       );
-    } else if (slide.layout === "highlight") {
-      shapes.push(pptRect(sid++, "HighCard", 640000, 560000, W - 1280000, 5440000, tpl.dark ? "#1E293B" : acc.soft, acc.hex, 28575, true));
-      shapes.push(
-        pptTextBox(sid++, "HighKicker", 1040000, 920000, W - 2080000, 420000, [
-          { text: slide.kicker || "ĐIỂM NHẤN", size: 14, bold: true, color: tpl.dark ? acc.hex : acc.text, align: "ctr" },
-        ])
-      );
-      shapes.push(
-        pptTextBox(sid++, "HighTitle", 1040000, 1520000, W - 2080000, 1400000, [
-          { text: slide.title, size: 34, bold: true, color: tpl.ink, align: "ctr" },
-        ])
-      );
-      if (slide.bullets && slide.bullets.length) {
-        shapes.push(
-          pptTextBox(
-            sid++,
-            "HighBody",
-            1440000,
-            3180000,
-            W - 2880000,
-            2400000,
-            slide.bullets.map((b) => ({ prefix: "★  ", text: b, size: 20, color: tpl.ink, align: "ctr", spaceAfter: 16 }))
-          )
-        );
-      }
-    } else {
-      // Standard content or agenda: 65% left content card + 35% right visual placeholder for Canva elements
-      shapes.push(pptRect(sid++, "TagBg", 640000, 420000, 2800000, 360000, tpl.dark ? acc.hex : acc.soft, acc.hex, 12700, true));
-      shapes.push(
-        pptTextBox(sid++, "TagTxt", 700000, 455000, 2680000, 300000, [
-          { text: slide.kicker || "GDG-HUST", size: 12, bold: true, color: tpl.dark ? "#FFFFFF" : acc.text },
-        ])
-      );
-      shapes.push(
-        pptTextBox(sid++, "SlideTitle", 640000, 860000, W - 1280000, 760000, [
-          { text: slide.title, size: 28, bold: true, color: tpl.ink },
-        ])
-      );
-      const isAgenda = slide.layout === "agenda";
-      const mainW = isAgenda ? W - 1280000 : 7200000;
-      shapes.push(pptRect(sid++, "BodyCard", 640000, 1780000, mainW, 4220000, tpl.surface, tpl.border, 19050, true));
-      shapes.push(
-        pptTextBox(
-          sid++,
-          "BodyTxt",
-          860000,
-          2020000,
-          mainW - 440000,
-          3760000,
-          (slide.bullets || []).map((b, bIdx) => ({
-            prefix: isAgenda ? "" : `${bIdx + 1}.  `,
-            text: b,
-            size: isAgenda ? 17 : 18,
-            color: tpl.ink,
-            spaceAfter: 14,
-          }))
-        )
-      );
-      if (!isAgenda) {
-        const rightX = 640000 + mainW + 280000;
-        const rightW = W - rightX - 640000;
-        shapes.push(pptRect(sid++, "MediaBox", rightX, 1780000, rightW, 4220000, tpl.dark ? "#172033" : acc.soft, acc.hex, 19050, true));
-        shapes.push(
-          pptTextBox(
-            sid++,
-            "MediaHint",
-            rightX + 200000,
-            2900000,
-            rightW - 400000,
-            1800000,
-            [
-              { text: "KHU VỰC HÌNH / ELEMENT CLB", size: 12, bold: true, color: tpl.dark ? acc.hex : acc.text, align: "ctr", spaceAfter: 10 },
-              { text: slide.elementHint || "Kéo ảnh sự kiện hoặc sticker từ kho Design CLB khi chỉnh trên Canva", size: 13, color: tpl.muted, align: "ctr" },
-            ],
-            { vAlign: "ctr" }
-          )
-        );
-      }
+      const art = elObj || CLUB_ELEMENTS.doodle_thinker;
+      const aw = 3400000;
+      const ah = Math.min(3400000, Math.round(aw / (art.aspect || 1.1)));
+      addImage(art.src, art.label, 7750000, 2050000, aw, ah);
+      addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
     }
 
-    // Footer bar
-    shapes.push(
-      pptTextBox(sid++, "FooterLeft", 640000, H - 560000, 8200000, 340000, [
-        { text: "GDG on Campus · HUST  |  PR Slide Studio", size: 11, color: tpl.muted },
-      ])
-    );
-    shapes.push(
-      pptTextBox(sid++, "FooterRight", W - 2000000, H - 560000, 1360000, 340000, [
-        { text: `${idx + 1} / ${total}`, size: 11, bold: true, color: tpl.muted, align: "r" },
-      ])
-    );
-
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
-    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hexNoHash(tpl.bg)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slideBgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
     <p:spTree>
       <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
       <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-      ${shapes.join("\n      ")}
+      ${shapes.join("\n")}
     </p:spTree>
   </p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sld>`;
+
+    const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  ${rels
+    .map(
+      (r) =>
+        `<Relationship Id="${r.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${r.target}"/>`
+    )
+    .join("\n  ")}
+</Relationships>`;
+
+    return { slideXml, relsXml };
   }
 
-  function createPptxBlob(slides, templateId) {
-    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_studio;
-    const files = [];
+  async function createPptxBlob(slides, templateId) {
+    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_official;
 
+    // Collect all unique real PNG assets referenced across slides
+    const neededAssets = new Set([LOGO_ASSET]);
+    slides.forEach((sl) => {
+      if (sl.layout === "cover") {
+        if (tpl.masterStyle) neededAssets.add(CLUB_ELEMENTS.sticker_highfive.src);
+        else neededAssets.add(FRAMES[sl.accent] || FRAMES.red);
+      }
+      if (sl.layout === "section") {
+        if (tpl.masterStyle) neededAssets.add(CLUB_ELEMENTS.sticker_jumper.src);
+        else neededAssets.add(FRAMES[sl.accent] || FRAMES.blue);
+      }
+      if (sl.layout === "stat") neededAssets.add(CLUB_ELEMENTS.sticker_presenter.src);
+      if (sl.layout === "question") neededAssets.add(FRAMES.green_alt);
+      if (sl.layout === "closing") {
+        if (tpl.masterStyle) neededAssets.add(CLUB_ELEMENTS.sticker_highfive.src);
+        else {
+          neededAssets.add(FRAMES.green);
+          neededAssets.add(CLUB_ELEMENTS.doodle_happy.src);
+        }
+      }
+      if (sl.layout === "agenda") AGENDA_ICONS.forEach((p) => neededAssets.add(p));
+      if (sl.layout === "content" || sl.layout === "pillars") neededAssets.add(CLUB_ELEMENTS.doodle_thinker.src);
+      if (sl.elementId && CLUB_ELEMENTS[sl.elementId]) neededAssets.add(CLUB_ELEMENTS[sl.elementId].src);
+    });
+
+    const mediaMap = new Map();
+    const mediaFiles = [];
+    let imgCounter = 1;
+    await Promise.all(
+      Array.from(neededAssets).map(async (relPath) => {
+        const bytes = await loadAssetBytes(relPath);
+        if (bytes && bytes.length > 0) {
+          const mediaName = `img${imgCounter++}.png`;
+          mediaMap.set(relPath, mediaName);
+          mediaFiles.push({ name: `ppt/media/${mediaName}`, content: bytes });
+        }
+      })
+    );
+
+    const files = [];
     const slideOverrides = slides
       .map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`)
       .join("");
+
     files.push({
       name: "[Content_Types].xml",
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
   <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
   <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
@@ -655,19 +1152,19 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 </Relationships>`,
     });
 
-    const sldIdList = slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join("");
+    const sldIdLst = slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join("");
     files.push({
       name: "ppt/presentation.xml",
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
-  <p:sldIdLst>${sldIdList}</p:sldIdLst>
-  <p:sldSz cx="12192000" cy="6858000"/>
+  <p:sldIdLst>${sldIdLst}</p:sldIdLst>
+  <p:sldSz cx="12192000" cy="6858000" type="screen16x9"/>
   <p:notesSz cx="6858000" cy="9144000"/>
 </p:presentation>`,
     });
 
-    const presRels = slides
+    const slideRels = slides
       .map((_, i) => `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`)
       .join("");
     files.push({
@@ -675,7 +1172,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
-  ${presRels}
+  ${slideRels}
 </Relationships>`,
     });
 
@@ -683,7 +1180,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       name: "ppt/slideMasters/slideMaster1.xml",
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
   <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
   <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
 </p:sldMaster>`,
@@ -702,7 +1199,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       name: "ppt/slideLayouts/slideLayout1.xml",
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1">
-  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
+  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
 </p:sldLayout>`,
     });
@@ -721,16 +1218,16 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="GDG-HUST">
   <a:themeElements>
     <a:clrScheme name="GDG-HUST">
-      <a:dk1><a:srgbClr val="18191C"/></a:dk1><a:lt1><a:srgbClr val="FFFDF6"/></a:lt1>
-      <a:dk2><a:srgbClr val="334155"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2>
+      <a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="535353"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2>
       <a:accent1><a:srgbClr val="4285F4"/></a:accent1><a:accent2><a:srgbClr val="EA4335"/></a:accent2>
       <a:accent3><a:srgbClr val="FBBC04"/></a:accent3><a:accent4><a:srgbClr val="34A853"/></a:accent4>
-      <a:accent5><a:srgbClr val="6366F1"/></a:accent5><a:accent6><a:srgbClr val="0EA5E9"/></a:accent6>
+      <a:accent5><a:srgbClr val="428EFF"/></a:accent5><a:accent6><a:srgbClr val="FF5145"/></a:accent6>
       <a:hlink><a:srgbClr val="1A73E8"/></a:hlink><a:folHlink><a:srgbClr val="5F6368"/></a:folHlink>
     </a:clrScheme>
     <a:fontScheme name="GDG-HUST">
-      <a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
-      <a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+      <a:majorFont><a:latin typeface="Google Sans"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Google Sans"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
     </a:fontScheme>
     <a:fmtScheme name="GDG-HUST">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
@@ -742,113 +1239,290 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 </a:theme>`,
     });
 
+    mediaFiles.forEach((m) => files.push(m));
+
     slides.forEach((slide, i) => {
-      files.push({
-        name: `ppt/slides/slide${i + 1}.xml`,
-        content: buildSlideXml(slide, i, slides.length, tpl),
-      });
-      files.push({
-        name: `ppt/slides/_rels/slide${i + 1}.xml.rels`,
-        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
-</Relationships>`,
-      });
+      const { slideXml, relsXml } = buildClubSlideXml(slide, i, slides.length, tpl, mediaMap);
+      files.push({ name: `ppt/slides/slide${i + 1}.xml`, content: slideXml });
+      files.push({ name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, content: relsXml });
     });
 
     return buildZipBlob(files);
   }
 
-  // ---------- 3. Live 16:9 Direct-Editable HTML Slide Renderer ----------
-  function renderEditableBullets(bullets, startIdx, tplInk, extraClass) {
-    const items = bullets
-      .map(
-        (b, offset) =>
-          `<li class="prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${startIdx + offset}" data-placeholder="Nhập nội dung ý...">${esc(b)}</li>`
-      )
-      .join("");
-    return `
-      <ul class="prs-prev-list ${extraClass || ""}" style="color:${tplInk};">
-        ${items}
-      </ul>
-      <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false" title="Thêm 1 gạch đầu dòng mới">+ Thêm ý</button>`;
-  }
-
+  // ---------- 3. Live 16:9 Direct-Editable Official Club Slide Renderer ----------
   function renderSlidePreviewHtml(slide, idx, total, templateId) {
-    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_studio;
+    const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
     const acc = GDG_COLORS[slide.accent] || GDG_COLORS.blue;
     const bullets = Array.isArray(slide.bullets) ? slide.bullets : [];
-    let inner = "";
+    const elObj = CLUB_ELEMENTS[slide.elementId] || null;
+    const pixelCls = tpl.pixelFont ? "is-pixel-theme" : "";
+    const dotBgCls = tpl.dotBackdrop ? "has-dot-bg" : "";
 
-    if (slide.layout === "cover" || slide.layout === "closing") {
-      inner = `
-        <div class="prs-prev-hero" style="background:${tpl.surface};border-color:${tpl.border};border-left:10px solid ${acc.hex};">
-          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="GDG ON CAMPUS · HUST" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG ON CAMPUS · HUST")}</span>
-          <h3 class="prs-prev-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
-          <p class="prs-prev-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn để thêm thời gian / địa điểm / phụ đề..." style="color:${tpl.muted};">${esc(slide.subtitle || "")}</p>
-          ${bullets.length || slide.layout === "closing" ? renderEditableBullets(bullets, 0, tpl.ink) : ""}
-        </div>`;
-    } else if (slide.layout === "two_col") {
-      const mid = Math.max(1, Math.ceil(bullets.length / 2));
-      const leftB = bullets.slice(0, mid);
-      const rightB = bullets.slice(mid);
-      inner = `
-        <div class="prs-prev-head">
-          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="NỘI DUNG" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "NỘI DUNG")}</span>
-          <h3 class="prs-prev-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
-        </div>
-        <div class="prs-prev-2col">
-          <div class="prs-prev-box" style="background:${tpl.surface};border-color:${tpl.border};">
-            ${renderEditableBullets(leftB, 0, tpl.ink)}
+    // 1. COVER SLIDE (Master Template #12-#19 Colored Border + Corner Sticker, OR EP 1.0/2.0 Semicircle Frame)
+    if (slide.layout === "cover") {
+      if (tpl.masterStyle) {
+        const coverEl = elObj || CLUB_ELEMENTS.sticker_highfive;
+        return `
+          <div class="prs-canvas-16x9 prs-master-frame ${pixelCls}" style="background:${acc.hex};">
+            <div class="prs-master-inner">
+              <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo" />
+              <div class="prs-master-cover-body">
+                <div class="prs-master-cover-copy">
+                  <h3 class="prs-ep-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề sự kiện...">${esc(slide.title)}</h3>
+                  <p class="prs-ep-hero-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn nhập phụ đề / thời gian / địa điểm...">${esc(slide.subtitle || "")}</p>
+                  <div class="prs-cover-mono prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="Host / Ban Tổ chức GDG-HUST">${esc(slide.kicker || "GDG on Campus · HUST")}</div>
+                </div>
+                <img src="${coverEl.src}" alt="" class="prs-master-corner-sticker" />
+              </div>
+            </div>
+          </div>`;
+      }
+      const frameSrc = FRAMES[slide.accent] || FRAMES.red;
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-framed ${pixelCls}" style="background-image:url('${frameSrc}');">
+          <div class="prs-framed-stage">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo" />
+            <div class="prs-cover-main">
+              <h3 class="prs-ep-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="NHẬP TIÊU ĐỀ SỰ KIỆN...">${esc(slide.title)}</h3>
+              <p class="prs-ep-hero-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn để nhập phụ đề / thời gian / địa điểm...">${esc(slide.subtitle || "")}</p>
+            </div>
+            <div class="prs-cover-speaker">
+              ${elObj ? `<img src="${elObj.src}" alt="" class="prs-cover-badge-art" />` : ""}
+              <div class="prs-cover-mono prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="Host / Ban Tổ chức GDG-HUST">${esc(slide.kicker || "GDG on Campus · HUST")}</div>
+            </div>
           </div>
-          <div class="prs-prev-box" style="background:${tpl.surface};border-color:${acc.hex};">
-            ${
-              rightB.length
-                ? renderEditableBullets(rightB, mid, tpl.ink)
-                : `<p class="prs-prev-empty-hint" style="color:${tpl.muted};">Chèn hình ảnh / element CLB trên Canva hoặc bấm bên dưới để thêm ý cột phải</p>
-                   <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm ý cột phải</button>`
-            }
-          </div>
-        </div>`;
-    } else if (slide.layout === "highlight") {
-      inner = `
-        <div class="prs-prev-highlight" style="background:${tpl.dark ? "#1E293B" : acc.soft};border-color:${acc.hex};">
-          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="ĐIỂM NHẤN" style="background:${acc.hex};color:#FFFFFF;border-color:${acc.hex};">${esc(slide.kicker || "ĐIỂM NHẤN")}</span>
-          <h3 class="prs-prev-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập thông điệp nổi bật..." style="color:${tpl.ink};text-align:center;">${esc(slide.title)}</h3>
-          ${renderEditableBullets(bullets, 0, tpl.ink, "is-center")}
-        </div>`;
-    } else {
-      const isAgenda = slide.layout === "agenda";
-      inner = `
-        <div class="prs-prev-head">
-          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="GDG-HUST" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG-HUST")}</span>
-          <h3 class="prs-prev-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
-        </div>
-        <div class="prs-prev-content-grid ${isAgenda ? "is-full" : ""}">
-          <div class="prs-prev-box" style="background:${tpl.surface};border-color:${tpl.border};">
-            ${renderEditableBullets(bullets, 0, tpl.ink)}
-          </div>
-          ${
-            isAgenda
-              ? ""
-              : `<div class="prs-prev-media-slot" style="background:${tpl.dark ? "#172033" : acc.soft};border-color:${acc.hex};color:${tpl.muted};">
-                   <strong style="color:${tpl.dark ? acc.hex : acc.text};">🖼 Element / Ảnh CLB</strong>
-                   <span class="prs-editable" contenteditable="true" spellcheck="false" data-edit="hint" data-placeholder="Ghi chú ảnh / sticker chèn trên Canva...">${esc(slide.elementHint || "Kéo ảnh hoặc sticker từ kho Design CLB trên Canva")}</span>
-                 </div>`
-          }
         </div>`;
     }
 
+    // 2. SECTION / CHAPTER DIVIDER (Master #27-#30 Solid Vibrant Color + Flight Path + Die-Cut Sticker, OR EP Frame)
+    if (slide.layout === "section") {
+      if (tpl.masterStyle) {
+        const chapEl = elObj || CLUB_ELEMENTS.sticker_jumper;
+        return `
+          <div class="prs-canvas-16x9 prs-master-chapter ${pixelCls}" style="background:${acc.hex};">
+            <svg class="prs-master-curve" viewBox="0 0 800 450" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M-20,380 C180,310 380,370 590,220 C700,145 770,155 830,130" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2.2" />
+              <circle cx="590" cy="220" r="5" fill="#FFFFFF" opacity="0.85" />
+            </svg>
+            <div class="prs-master-chap-row">
+              <div class="prs-master-chap-copy">
+                <h3 class="prs-master-chap-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Tiêu đề chương...">${esc(slide.title)}</h3>
+                <p class="prs-master-chap-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn thêm mô tả ngắn...">${esc(slide.subtitle || "")}</p>
+              </div>
+              <img src="${chapEl.src}" alt="" class="prs-master-chap-art" />
+            </div>
+            <div class="prs-master-logo-pill">
+              <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            </div>
+          </div>`;
+      }
+      const frameSrc = FRAMES[slide.accent] || FRAMES.blue;
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-framed ${pixelCls}" style="background-image:url('${frameSrc}');">
+          <div class="prs-framed-stage prs-section-stage">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo" />
+            <div class="prs-section-row">
+              <div class="prs-section-copy">
+                <h3 class="prs-ep-section-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="TIÊU ĐỀ PHẦN...">${esc(slide.title)}</h3>
+                <p class="prs-ep-section-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn thêm mô tả ngắn (tùy chọn)...">${esc(slide.subtitle || "")}</p>
+              </div>
+              ${elObj ? `<img src="${elObj.src}" alt="" class="prs-section-art" />` : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // 3. BIG STAT CIRCLE SLIDE (Master Template #43 & #56: Big Google Circle + Presenter Sticker!)
+    if (slide.layout === "stat") {
+      const presEl = elObj || CLUB_ELEMENTS.sticker_presenter;
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean ${pixelCls} ${dotBgCls}">
+          <div class="prs-stat-row">
+            <div class="prs-stat-left">
+              <h3 class="prs-stat-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Tiêu đề thành tích...">${esc(slide.title)}</h3>
+              <p class="prs-stat-lead prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Mô tả ý nghĩa con số nổi bật...">${esc(slide.subtitle || "")}</p>
+              ${
+                bullets.length
+                  ? `<ul class="prs-ep-bullets is-compact">
+                       ${bullets.map((b, i) => `<li class="prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}">${formatBulletRichHtml(b)}</li>`).join("")}
+                     </ul>`
+                  : ""
+              }
+            </div>
+            <div class="prs-stat-right">
+              <img src="${presEl.src}" alt="" class="prs-stat-presenter" />
+              <div class="prs-stat-circle" style="background:${acc.hex};">
+                <span class="prs-stat-num prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="97%">${esc(slide.kicker || "100%")}</span>
+                <span class="prs-stat-cap">GDG-HUST IMPACT</span>
+              </div>
+            </div>
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 4. QUESTION / KEY HIGHLIGHT (EP 2.0 page 15 / Master #58)
+    if (slide.layout === "question") {
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-framed ${pixelCls}" style="background-image:url('${FRAMES.green_alt}');">
+          <div class="prs-question-stage">
+            <h3 class="prs-ep-question-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập câu hỏi mở hoặc thông điệp trọng tâm...">${esc(slide.title)}</h3>
+            <p class="prs-ep-question-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn thêm nhãn chủ đề..." style="color:${acc.hex};">${esc(slide.subtitle || "")}</p>
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo prs-logo-br" />
+          </div>
+        </div>`;
+    }
+
+    // 5. CLOSING / Q&A (Master Green Frame + High-Five Sticker, OR EP Green Semicircle Frame + Happy Doodle)
+    if (slide.layout === "closing") {
+      if (tpl.masterStyle) {
+        const closeEl = elObj || CLUB_ELEMENTS.sticker_highfive;
+        return `
+          <div class="prs-canvas-16x9 prs-master-frame ${pixelCls}" style="background:${GDG_COLORS.green.hex};">
+            <div class="prs-master-inner">
+              <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo" />
+              <div class="prs-master-cover-body">
+                <div class="prs-master-cover-copy">
+                  <h3 class="prs-ep-section-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="QNA & WRAP-UPS">${esc(slide.title)}</h3>
+                  <p class="prs-ep-section-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Cảm ơn mọi người đã tham gia!">${esc(slide.subtitle || "")}</p>
+                </div>
+                <img src="${closeEl.src}" alt="" class="prs-master-corner-sticker" />
+              </div>
+            </div>
+          </div>`;
+      }
+      const closeEl = elObj || CLUB_ELEMENTS.doodle_happy;
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-framed ${pixelCls}" style="background-image:url('${FRAMES.green}');">
+          <div class="prs-framed-stage">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo" />
+            <div class="prs-closing-row">
+              <div class="prs-closing-copy">
+                <h3 class="prs-ep-section-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="QNA & WRAP-UPS">${esc(slide.title)}</h3>
+                <p class="prs-ep-section-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Cảm ơn mọi người đã tham gia!">${esc(slide.subtitle || "")}</p>
+              </div>
+              <img src="${closeEl.src}" alt="" class="prs-closing-art" />
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // 5. AGENDA ICON GRID (Exact EP 1.0 page 3 & EP 2.0 page 3)
+    if (slide.layout === "agenda") {
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-header">
+            <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="AGENDA">${esc(slide.title || "AGENDA")}</h3>
+          </div>
+          <div class="prs-ep-agenda-grid">
+            ${bullets
+              .slice(0, 6)
+              .map(
+                (b, i) => `
+              <div class="prs-ep-agenda-item">
+                <img src="${AGENDA_ICONS[i % AGENDA_ICONS.length]}" alt="" class="prs-ep-agenda-icon" />
+                <div class="prs-ep-agenda-txt prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}" data-placeholder="Nhập mục chương trình...">${esc(b)}</div>
+              </div>`
+              )
+              .join("")}
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm mục</button>
+          </div>
+        </div>`;
+    }
+
+    // 6. PILLS SPLIT (Exact EP 2.0 page 6: Left Title | Vertical Rule | 4 Google Color Capsules)
+    if (slide.layout === "pills_split") {
+      const pillColors = tpl.pixelFont
+        ? ["#FFBB00", "#FF5145", "#428EFF", "#3EBC5C"]
+        : ["#FBBC04", "#EA4335", "#4285F4", "#34A853"];
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-split-wrap">
+            <div class="prs-ep-split-left">
+              <h3 class="prs-ep-split-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề...">${esc(slide.title)}</h3>
+            </div>
+            <div class="prs-ep-split-line" aria-hidden="true"></div>
+            <div class="prs-ep-split-pills">
+              ${bullets
+                .slice(0, 4)
+                .map(
+                  (b, i) => `
+                <div class="prs-ep-pill prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}" data-placeholder="Nhập ý chính..." style="background:${pillColors[i % 4]};">${esc(b)}</div>`
+                )
+                .join("")}
+              <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm viên thuốc</button>
+            </div>
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+          </div>
+        </div>`;
+    }
+
+    // 7. HORIZONTAL PILLARS + CENTER DOODLE (Exact EP 2.0 page 9: WHAT IS SPONSORSHIP?)
+    if (slide.layout === "pillars") {
+      const pillColors = tpl.pixelFont
+        ? ["#3EBC5C", "#FF5145", "#428EFF", "#FFBB00"]
+        : ["#34A853", "#EA4335", "#4285F4", "#FBBC04"];
+      const art = elObj || CLUB_ELEMENTS.doodle_thinker;
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-header">
+            <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="TIÊU ĐỀ...">${esc(slide.title)}</h3>
+          </div>
+          <div class="prs-ep-pillars-body">
+            <div class="prs-ep-pillars-row">
+              ${bullets
+                .slice(0, 4)
+                .map(
+                  (b, i) => `
+                <div class="prs-ep-pillar-pill prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}" data-placeholder="Từ khóa..." style="background:${pillColors[i % 4]};">${esc(b)}</div>`
+                )
+                .join("")}
+            </div>
+            <p class="prs-ep-pillars-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn để thêm chú thích ngắn...">${esc(slide.subtitle || "")}</p>
+            <img src="${art.src}" alt="" class="prs-ep-pillars-doodle" />
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm khối</button>
+          </div>
+        </div>`;
+    }
+
+    // 8. DEFAULT CONTENT SLIDE (Exact EP 2.0 page 11: Header + Rule + Spacious Bullets + Real Club Artwork Right)
+    const art = elObj || CLUB_ELEMENTS.doodle_thinker;
     return `
-      <div class="prs-canvas-16x9" style="background:${tpl.bg};border-color:${tpl.border};">
-        <div class="prs-ribbon" aria-hidden="true">
-          <span style="background:#4285F4"></span><span style="background:#EA4335"></span>
-          <span style="background:#FBBC04"></span><span style="background:#34A853"></span>
+      <div class="prs-canvas-16x9 prs-tpl-clean ${pixelCls} ${dotBgCls}">
+        <div class="prs-ep-header">
+          <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="TIÊU ĐỀ SLIDE...">${esc(slide.title)}</h3>
         </div>
-        <div class="prs-canvas-body">${inner}</div>
-        <div class="prs-canvas-foot" style="color:${tpl.muted};">
-          <span>GDG on Campus · HUST</span>
-          <strong>${idx + 1} / ${total}</strong>
+        <div class="prs-ep-content-row">
+          <div class="prs-ep-content-left">
+            <ul class="prs-ep-bullets">
+              ${bullets
+                .map(
+                  (b, i) =>
+                    `<li class="prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}" data-placeholder="Nhập nội dung ý...">${formatBulletRichHtml(b)}</li>`
+                )
+                .join("")}
+            </ul>
+            <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm ý</button>
+          </div>
+          <div class="prs-ep-content-right">
+            <img src="${art.src}" alt="${esc(art.label)}" class="prs-ep-content-art" />
+          </div>
+        </div>
+        <div class="prs-ep-clean-foot">
+          <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+          <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
         </div>
       </div>`;
   }
@@ -861,16 +1535,17 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     const timeline = Array.isArray(wb.timeline) ? wb.timeline.filter((r) => String(r.item || "").trim()) : [];
     const lines = [`SỰ KIỆN: ${ev.name}`];
     if (ev.date) lines.push(`Thời gian: ${ev.date}${ev.location ? " | Địa điểm: " + ev.location : ""}`);
+    lines.push("Host: GDG on Campus · HUST");
     lines.push("");
     if (timeline.length) {
       timeline.forEach((row) => {
         lines.push(`${row.time ? row.time + ": " : ""}${row.item}`);
-        if (row.props) lines.push(`- Đạo cụ / Kỹ thuật: ${row.props}`);
-        if (row.note) lines.push(`- Lưu ý: ${row.note}`);
+        if (row.props) lines.push(`- Hậu cần / Đạo cụ: ${row.props}`);
+        if (row.note) lines.push(`- Điểm nhấn: ${row.note}`);
         lines.push("");
       });
     } else {
-      lines.push("1. Khai mạc & Giới thiệu chương trình\n- Đón tiếp đại biểu & thành viên CLB\n");
+      lines.push("1. Khai mạc & Giới thiệu chương trình\n- Đón tiếp đại biểu, khách mời và toàn thể thành viên CLB\n");
       lines.push("2. Nội dung chính sự kiện\n- Cập nhật từ bảng Timeline của sự kiện\n");
     }
     return lines.join("\n").trim();
@@ -890,7 +1565,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     return Array.isArray(arr) ? arr : [];
   }
 
-  // ---------- 5. Main Mount inside `#PR` ----------
+  // ---------- 5. Main Mount inside `#PR` Coral Hero ----------
   function render(ctx, hostEl) {
     if (!hostEl) return;
     const { state, me, saveState, showToast, openModal, onResourcesUpdated } = ctx;
@@ -915,7 +1590,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     const hasPrintedDeck = ui.slides.length > 0;
     const showPaperFull = hasPrintedDeck || ui.submitOpen || submissions.length > 0;
     const lcdText = ui.generating
-      ? "{ PRINTING SLIDES... }"
+      ? `{ THINKING ${Math.min(4, Math.max(1, ui.thinkingStep + 1))}/4... }`
       : hasPrintedDeck
         ? `{ ${ui.slides.length} SLIDES READY }`
         : "{ Slide Printer }";
@@ -939,7 +1614,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
           <div class="prs-front-panel">
             <div class="prs-brand-mark">
               <span class="prs-led-row" aria-hidden="true">
-                <i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i>
+                <i style="background:#428EFF"></i><i style="background:#FF5145"></i><i style="background:#FFBB00"></i><i style="background:#3EBC5C"></i>
               </span>
               <span class="prs-model-name">GDG-PR 6000</span>
             </div>
@@ -961,7 +1636,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
             <div class="prs-card-slot" aria-hidden="true"><span></span></div>
           </div>
 
-          <!-- ON-BODY CONSOLE: Script Input, Template Selector & PRINT Button -->
+          <!-- ON-BODY CONSOLE: Script Input, Template Selector, AI Thinking Progress & PRINT Button -->
           ${
             ui.open
               ? `
@@ -972,6 +1647,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                   ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
                 </select>
                 <button type="button" class="prs-key-btn js-prs-sample">📋 Dùng kịch bản mẫu</button>
+                <a href="${MASTER_TEMPLATE_URL}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">📐 Master Template 96 trang ↗</a>
                 <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">🎨 Kho Design CLB ↗</a>
                 ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">📐 Template Canva ↗</a>` : ""}
               </div>
@@ -979,10 +1655,10 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
               <div class="prs-step1-grid">
                 <div class="field">
                   <label for="prs-deck-title">Tên bộ Slide</label>
-                  <input id="prs-deck-title" type="text" value="${esc(ui.deckTitle)}" placeholder="VD: Slide Kiện toàn & Sinh nhật GDG-HUST Gen 6" />
+                  <input id="prs-deck-title" type="text" value="${esc(ui.deckTitle)}" placeholder="VD: Kiện toàn & Sinh nhật GDG on Campus HUST Gen 6" />
                 </div>
                 <div class="field">
-                  <label for="prs-template-sel">Template thiết kế GDG-HUST</label>
+                  <label for="prs-template-sel">Phong cách Slide chuẩn CLB</label>
                   <select id="prs-template-sel">
                     ${Object.values(TEMPLATES)
                       .map((t) => `<option value="${t.id}" ${ui.templateId === t.id ? "selected" : ""}>${esc(t.name)}</option>`)
@@ -990,18 +1666,36 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                   </select>
                 </div>
               </div>
-              <p class="prs-tpl-desc">${esc((TEMPLATES[ui.templateId] || TEMPLATES.gdg_studio).desc)}</p>
+              <p class="prs-tpl-desc">${esc((TEMPLATES[ui.templateId] || TEMPLATES.gdg_official).desc)}</p>
 
               <div class="field">
                 <label for="prs-script">Kịch bản / Dàn ý chương trình (mỗi phần hoặc khung giờ cách dòng)</label>
                 <textarea id="prs-script" rows="6" placeholder="Dán kịch bản MC, agenda sự kiện hoặc dàn ý từng mục vào đây rồi bấm IN SLIDE...">${esc(ui.scriptText)}</textarea>
               </div>
 
+              ${
+                ui.generating
+                  ? `<div class="prs-thinking-box" role="status" aria-live="polite">
+                       <div class="prs-thinking-head">
+                         <span class="prs-thinking-dot"></span>
+                         <strong>AI PR đang phân tích &amp; dựng thiết kế chuẩn GDG-HUST...</strong>
+                       </div>
+                       <ol class="prs-thinking-steps">
+                         ${THINKING_STEPS.map((st, sIdx) => {
+                           const done = sIdx < ui.thinkingStep;
+                           const active = sIdx === ui.thinkingStep;
+                           return `<li class="${done ? "is-done" : active ? "is-active" : ""}"><span>${done ? "✓" : active ? "▸" : "·"}</span> ${esc(st)}</li>`;
+                         }).join("")}
+                       </ol>
+                     </div>`
+                  : ""
+              }
+
               <div class="prs-print-action-bar">
                 <button type="button" class="prs-print-trigger js-prs-generate" ${ui.generating ? "disabled" : ""}>
-                  ${ui.generating ? "⏳ ĐANG IN SLIDE..." : geminiKey ? "🖨 IN SLIDE BẰNG GEMINI AI" : "🖨 IN BỘ SLIDE THEO TEMPLATE CLB"}
+                  ${ui.generating ? "🧠 AI ĐANG DỰNG BỘ SLIDE CLB..." : geminiKey ? "🖨 IN SLIDE BẰNG GEMINI AI" : "🖨 IN BỘ SLIDE CHUẨN CLB"}
                 </button>
-                ${ui.genNote ? `<span class="prs-gen-note">${esc(ui.genNote)}</span>` : ""}
+                ${ui.genNote && !ui.generating ? `<span class="prs-gen-note">${esc(ui.genNote)}</span>` : ""}
               </div>
             </div>`
               : ""
@@ -1018,7 +1712,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                 ? `
               <div class="prs-paper-peek-row">
                 <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;</span>
-                <span class="prs-peek-copy">Đưa kịch bản lên thân máy <b>GDG-PR 6000</b> rồi bấm <b>IN SLIDE</b> — bản thiết kế chuẩn CLB sẽ in trượt ra tại đây!</span>
+                <span class="prs-peek-copy">Đưa kịch bản lên thân máy <b>GDG-PR 6000</b> rồi bấm <b>IN SLIDE</b> — bản thiết kế chuẩn <b>Operation Training EP 1.0 &amp; 2.0</b> sẽ in trượt ra tại đây!</span>
                 <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;</span>
               </div>`
                 : `
@@ -1026,13 +1720,13 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
               <div class="prs-paper-header">
                 <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;&gt;</span>
                 <div class="prs-paper-title-block">
-                  <span class="prs-paper-tag">#GDG-HUST · PR SLIDE OUTPUT</span>
-                  <h3>${esc(hasPrintedDeck ? ui.deckTitle || "Bản in Slide GDG-HUST" : "Phiếu nộp & Lưu trữ Slide PR")}</h3>
+                  <span class="prs-paper-tag">#GDG-HUST · OFFICIAL CLUB SLIDE OUTPUT</span>
+                  <h3>${esc(hasPrintedDeck ? ui.deckTitle || "Bản in Slide GDG-HUST" : "Phiếu nộp & Đánh giá Slide PR")}</h3>
                 </div>
                 <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;&lt;</span>
               </div>
 
-              <!-- PRINTED DECK PREVIEW & CANVA HANDOFF -->
+              <!-- PRINTED DECK DIRECT-EDIT & CANVA HANDOFF -->
               ${
                 hasPrintedDeck
                   ? `
@@ -1042,16 +1736,16 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                     <strong>📄 Bản thảo đã in (${ui.slides.length} slide · 16:9 · ${esc(todayVN)})</strong>
                     <div class="prs-inline-tools">
                       <button type="button" class="btn btn-subtle btn-sm js-prs-add-slide">+ Thêm trang</button>
-                      <button type="button" class="btn btn-subtle btn-sm js-prs-export-pptx">⬇ Chỉ tải .pptx</button>
-                      <button type="button" class="btn btn-yellow btn-sm js-prs-export-canva">🎨 Xuất .pptx &amp; Mở Canva chỉnh sửa ↗</button>
+                      <button type="button" class="btn btn-subtle btn-sm js-prs-export-pptx" ${ui.exporting ? "disabled" : ""}>${ui.exporting ? "⏳ Đang đóng gói..." : "⬇ Chỉ tải .pptx"}</button>
+                      <button type="button" class="btn btn-yellow btn-sm js-prs-export-canva" ${ui.exporting ? "disabled" : ""}>🎨 Xuất .pptx (có sẵn Element CLB) &amp; Mở Canva ↗</button>
                     </div>
                   </div>
 
                   ${
                     ui.lastExportedFile
                       ? `<div class="prs-canva-guide">
-                           <strong>✓ Đã xuất file "${esc(ui.lastExportedFile)}" và mở Canva!</strong>
-                           Trên Canva, chọn <b>Tải lên (Upload)</b> → thả file <code>.pptx</code> vừa tải để kéo thêm element từ <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer">Design CLB</a>. Sửa ưng ý rồi bấm <b>Chia sẻ → Sao chép liên kết</b> dán vào phiếu nộp bên dưới để Lead đánh giá!
+                           <strong>✓ Đã xuất file "${esc(ui.lastExportedFile)}" kèm sẵn khung màu, Logo GDG-HUST &amp; Element CLB!</strong>
+                           Trên Canva, chọn <b>Tải lên (Upload)</b> → thả file <code>.pptx</code> vừa tải để tinh chỉnh thêm. Sửa ưng ý rồi bấm <b>Chia sẻ → Sao chép liên kết</b> dán vào phiếu nộp bên dưới để Lead đánh giá!
                          </div>`
                       : ""
                   }
@@ -1075,9 +1769,9 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                         activeSlide
                           ? `
                         <div class="prs-canvas-bar" aria-label="Thanh chỉnh nhanh trên slide">
-                          <span class="prs-canvas-tip">✎ Nhấn trực tiếp vào chữ trên slide để sửa</span>
+                          <span class="prs-canvas-tip">✎ Chạm trực tiếp vào chữ trên slide để sửa</span>
                           <div class="prs-canvas-mini-tools">
-                            <div class="prs-dot-picker" role="group" aria-label="Đổi màu điểm nhấn GDG">
+                            <div class="prs-dot-picker" role="group" aria-label="Đổi màu khung GDG">
                               ${Object.entries(GDG_COLORS)
                                 .map(
                                   ([k, v]) =>
@@ -1088,6 +1782,12 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                             <select class="prs-mini-sel js-sl-layout" aria-label="Đổi bố cục slide" title="Đổi bố cục slide">
                               ${LAYOUTS.map(([id, lb]) => `<option value="${id}" ${activeSlide.layout === id ? "selected" : ""}>${esc(lb)}</option>`).join("")}
                             </select>
+                            <select class="prs-mini-sel js-sl-element" aria-label="Đổi Element CLB trên slide" title="Đổi Element CLB trên slide">
+                              <option value="">🎨 Không chèn Element</option>
+                              ${Object.values(CLUB_ELEMENTS)
+                                .map((el) => `<option value="${el.id}" ${activeSlide.elementId === el.id ? "selected" : ""}>🎨 ${esc(el.label)}</option>`)
+                                .join("")}
+                            </select>
                             <button type="button" class="prs-mini-icon js-sl-up" title="Đưa trang lên trên" ${ui.selectedIdx === 0 ? "disabled" : ""}>↑</button>
                             <button type="button" class="prs-mini-icon js-sl-down" title="Đưa trang xuống dưới" ${ui.selectedIdx === ui.slides.length - 1 ? "disabled" : ""}>↓</button>
                             <button type="button" class="prs-mini-icon is-danger js-sl-del" title="Xóa trang này" ${ui.slides.length <= 1 ? "disabled" : ""}>✕</button>
@@ -1095,7 +1795,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                         </div>
                         ${renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId)}
                         <div class="prs-canva-handoff-strip">
-                          <span>Chỉnh chữ trực tiếp ngay trên slide → Bấm <b>Xuất .pptx &amp; Mở Canva chỉnh sửa</b> để tinh chỉnh hình ảnh, rồi dán link Canva xác nhận nộp bên dưới.</span>
+                          <span>Chỉnh chữ, đổi màu khung hoặc đổi Element CLB ngay trên slide → Bấm <b>Xuất .pptx &amp; Mở Canva</b> để tinh chỉnh tiếp, rồi dán link nộp bên dưới.</span>
                           ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-strip-link">Mở Template Canva CLB ↗</a>` : ""}
                         </div>`
                           : ""
@@ -1252,7 +1952,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       </div>
     `;
 
-    // Bind events
+    // ---------- Event Bindings ----------
     hostEl.querySelectorAll(".js-prs-toggle").forEach((btn) => {
       btn.addEventListener("click", () => {
         ui.open = !ui.open;
@@ -1275,12 +1975,12 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
             <div class="field">
               <label for="prs-cfg-canva">Link Template Canva gốc của CLB (tùy chọn)</label>
               <input id="prs-cfg-canva" type="url" value="${esc(canvaTemplateUrl)}" placeholder="https://www.canva.com/design/..." />
-              <p class="sheet-plain-meta">Nếu điền, các bạn PR sẽ có thêm nút mở nhanh Template Canva gốc ngay trong Studio.</p>
+              <p class="sheet-plain-meta">Nếu điền, nút Mở Canva sẽ ưu tiên mở thẳng Template Canva gốc này.</p>
             </div>
             <div class="field">
-              <label for="prs-cfg-gemini">Gemini API Key (tùy chọn — để AI viết lại nội dung sâu hơn)</label>
-              <input id="prs-cfg-gemini" type="password" value="${esc(geminiKey)}" placeholder="Để trống vẫn dùng tốt bộ tách kịch bản tự động miễn phí" />
-              <p class="sheet-plain-meta">Nếu không điền, Studio vẫn tự tách kịch bản tiếng Việt và xuất .pptx chuẩn template CLB hoàn toàn miễn phí.</p>
+              <label for="prs-cfg-gemini">Gemini API Key (tùy chọn — để AI biên tập sâu hơn từ kịch bản dài)</label>
+              <input id="prs-cfg-gemini" type="password" value="${esc(geminiKey)}" placeholder="Để trống vẫn dùng bộ dựng slide thông minh chuẩn EP 1.0/2.0 miễn phí" />
+              <p class="sheet-plain-meta">Khi có Gemini API Key, AI sẽ biên tập lại câu chữ sắc nét hơn và tự chọn bố cục + Element CLB cho từng trang.</p>
             </div>
           </div>
         `,
@@ -1318,9 +2018,9 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       if (!evId) return;
       const found = events.find((e) => e.id === evId);
       if (found) {
-        ui.deckTitle = `Slide ${found.name}`;
+        ui.deckTitle = found.name;
         ui.scriptText = buildScriptFromEvent(state, evId);
-        ui.genNote = `Đã nạp timeline từ "${found.name}". Bấm Tạo bộ Slide để xem ngay!`;
+        ui.genNote = `Đã nạp timeline từ "${found.name}". Bấm IN BỘ SLIDE để dựng thiết kế CLB!`;
         redraw();
       }
     });
@@ -1328,35 +2028,54 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     hostEl.querySelector(".js-prs-sample")?.addEventListener("click", () => {
       ui.deckTitle = "Kiện toàn & Sinh nhật GDG on Campus HUST Gen 6";
       ui.scriptText = SAMPLE_SCRIPT;
-      ui.genNote = "Đã điền kịch bản mẫu — bấm Tạo bộ Slide để xem thử!";
+      ui.genNote = "Đã điền kịch bản mẫu — bấm IN BỘ SLIDE để xem thiết kế chuẩn EP 1.0/2.0!";
       redraw();
     });
 
+    // Multi-step AI Creative Thinking & Deck Printing
     hostEl.querySelector(".js-prs-generate")?.addEventListener("click", async () => {
       const text = String(ui.scriptText || "").trim();
       if (!text) {
-        showToast("Hãy dán kịch bản hoặc chọn Timeline sự kiện trước khi tạo slide.");
+        showToast("Hãy dán kịch bản hoặc chọn Timeline sự kiện trước khi in slide.");
         scriptTa?.focus();
         return;
       }
       ui.generating = true;
+      ui.thinkingStep = 0;
       ui.genNote = "";
       redraw();
+
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       try {
         let slides = null;
         if (geminiKey) {
+          const stepTimer = setInterval(() => {
+            if (ui.generating && ui.thinkingStep < 3) {
+              ui.thinkingStep++;
+              redraw();
+            }
+          }, 700);
           try {
-            const tplName = (TEMPLATES[ui.templateId] || TEMPLATES.gdg_studio).name;
-            slides = await generateSlidesWithGemini(geminiKey, text, ui.deckTitle, tplName);
-            ui.genNote = `Gemini AI đã tạo ${slides.length} slide theo template CLB.`;
+            slides = await generateSlidesWithGemini(geminiKey, text, ui.deckTitle, ui.templateId);
+            ui.thinkingStep = 3;
+            redraw();
+            await wait(300);
+            ui.genNote = `Gemini AI đã thiết kế xong ${slides.length} slide theo bộ nhận diện EP 1.0 & 2.0 + Element CLB.`;
           } catch (_err) {
-            slides = parseScriptLocally(text, ui.deckTitle);
-            ui.genNote = `Đã tạo ${slides.length} slide bằng bộ dàn trang tự động (Gemini tạm bận).`;
+            slides = parseScriptSmartly(text, ui.deckTitle, ui.templateId);
+            ui.genNote = `Đã dựng ${slides.length} slide chuẩn Operation Training EP 1.0 & 2.0 (Gemini tạm bận).`;
+          } finally {
+            clearInterval(stepTimer);
           }
         } else {
-          await new Promise((r) => setTimeout(r, 260));
-          slides = parseScriptLocally(text, ui.deckTitle);
-          ui.genNote = `Đã in xong ${slides.length} slide chuẩn template CLB — xem bản in ngay bên dưới!`;
+          // Deliberate 4-step visible creative pipeline so user sees analysis -> layout -> club assets -> print
+          for (let step = 0; step < THINKING_STEPS.length; step++) {
+            ui.thinkingStep = step;
+            redraw();
+            await wait(step === 0 ? 520 : step === 1 ? 620 : step === 2 ? 620 : 480);
+          }
+          slides = parseScriptSmartly(text, ui.deckTitle, ui.templateId);
+          ui.genNote = `Đã dựng & in xong ${slides.length} slide chuẩn Operation Training EP 1.0/2.0 kèm Element CLB!`;
         }
         ui.slides = slides;
         ui.selectedIdx = 0;
@@ -1364,6 +2083,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         if (!ui.deckTitle && slides[0]?.title) ui.deckTitle = slides[0].title;
       } finally {
         ui.generating = false;
+        ui.thinkingStep = -1;
         redraw();
       }
     });
@@ -1380,42 +2100,48 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         layout: "content",
         accent: ACCENT_ORDER[ui.slides.length % 4],
         kicker: "NỘI DUNG MỚI",
-        title: "Tiêu đề trang mới",
+        title: "TIÊU ĐỀ TRANG MỚI",
         subtitle: "",
-        bullets: ["Ý chính 1", "Ý chính 2"],
-        elementHint: "Chèn hình ảnh hoặc sticker từ kho Design CLB trên Canva",
+        bullets: ["Ý chính 1: Nhấn trực tiếp để chỉnh sửa nội dung", "Ý chính 2: Đổi Element CLB ở thanh trên cùng"],
+        elementId: "doodle_thinker",
         notes: "",
       });
       ui.selectedIdx = ui.selectedIdx + 1;
       redraw();
     });
 
-    const exportPptx = (openCanvaAfter) => {
-      if (!ui.slides.length) return;
-      const blob = createPptxBlob(ui.slides, ui.templateId);
-      const safeName = (ui.deckTitle || "GDG-HUST-Slide")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-zA-Z0-9_-]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 52) || "GDG-HUST-Slide";
-      const fileName = `${safeName}.pptx`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      ui.lastExportedFile = fileName;
-      if (openCanvaAfter) {
-        window.open(canvaTemplateUrl || CANVA_IMPORT_URL, "_blank", "noopener,noreferrer");
-        showToast(`Đã xuất ${fileName} & mở Canva — tải file lên Canva để tinh chỉnh rồi dán link nộp!`);
-      } else {
-        showToast(`Đã tải ${fileName} — có thể đưa lên Canva chỉnh sửa bất cứ lúc nào!`);
-      }
+    const exportPptx = async (openCanvaAfter) => {
+      if (!ui.slides.length || ui.exporting) return;
+      ui.exporting = true;
       redraw();
+      try {
+        const blob = await createPptxBlob(ui.slides, ui.templateId);
+        const safeName = (ui.deckTitle || "GDG-HUST-Slide")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9_-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 52) || "GDG-HUST-Slide";
+        const fileName = `${safeName}.pptx`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        ui.lastExportedFile = fileName;
+        if (openCanvaAfter) {
+          window.open(canvaTemplateUrl || CANVA_IMPORT_URL, "_blank", "noopener,noreferrer");
+          showToast(`Đã xuất ${fileName} (kèm khung & Element CLB) và mở Canva!`);
+        } else {
+          showToast(`Đã tải ${fileName} (kèm khung & Element CLB) — sẵn sàng đưa lên Canva!`);
+        }
+      } finally {
+        ui.exporting = false;
+        redraw();
+      }
     };
     hostEl.querySelector(".js-prs-export-pptx")?.addEventListener("click", () => exportPptx(false));
     hostEl.querySelector(".js-prs-export-canva")?.addEventListener("click", () => exportPptx(true));
@@ -1444,6 +2170,13 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     if (activeSlide) {
       hostEl.querySelector(".js-sl-layout")?.addEventListener("change", (e) => {
         activeSlide.layout = e.target.value;
+        if ((activeSlide.layout === "agenda" || activeSlide.layout === "pills_split" || activeSlide.layout === "pillars" || activeSlide.layout === "content") && (!activeSlide.bullets || !activeSlide.bullets.length)) {
+          activeSlide.bullets = ["Ý chính 1", "Ý chính 2", "Ý chính 3"];
+        }
+        redraw();
+      });
+      hostEl.querySelector(".js-sl-element")?.addEventListener("change", (e) => {
+        activeSlide.elementId = e.target.value;
         redraw();
       });
       hostEl.querySelectorAll(".prs-dot-btn").forEach((btn) => {
@@ -1465,13 +2198,12 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         el.addEventListener("input", () => {
           const field = el.dataset.edit;
           const val = String(el.textContent || "").replace(/\s+/g, " ").trim();
-          if (field === "kicker") activeSlide.kicker = val.slice(0, 60);
+          if (field === "kicker") activeSlide.kicker = val.slice(0, 80);
           else if (field === "title") {
             activeSlide.title = val.slice(0, 140);
             const curThumb = hostEl.querySelector(`.prs-thumb[data-idx="${ui.selectedIdx}"] .prs-thumb-txt`);
             if (curThumb) curThumb.textContent = activeSlide.title || `Slide ${ui.selectedIdx + 1}`;
           } else if (field === "subtitle") activeSlide.subtitle = val.slice(0, 180);
-          else if (field === "hint") activeSlide.elementHint = val.slice(0, 180);
           else if (field === "bullet") {
             const bIdx = Number(el.dataset.bidx);
             if (!Number.isNaN(bIdx) && bIdx >= 0) {
@@ -1588,7 +2320,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       state.adminLinks ||= {};
       state.adminLinks.prSlideSubmissions = [entry, ...getSubmissions(state)].slice(0, 60);
 
-      // Attach Canva outputUrl to linked task and set to "Chờ duyệt" (ONLY Admin approval marks Hoàn thành)
       if (ui.taskId) {
         const task = (state.tasks || []).find((t) => t.id === ui.taskId);
         if (task) {
@@ -1599,7 +2330,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         }
       }
 
-      // Notify admins in Web Inbox
       const admins = (state.people || []).filter((p) => p && p.active && p.role === "admin" && p.id !== me.id);
       admins.forEach((adm) => {
         pushInboxNotif(
@@ -1618,7 +2348,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       redraw();
     });
 
-    // Admin approves: marks OK, moves linked task to Hoàn thành, publishes to Gen 6 bookshelf & notifies author
     hostEl.querySelectorAll(".js-prs-approve").forEach((btn) => {
       btn.onclick = () => {
         const id = btn.dataset.id;
@@ -1637,7 +2366,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
           text: "Đánh giá ổn — chốt OK & đưa lên Giá sách Slide Gen 6",
         });
 
-        // Mark linked task as Hoàn thành only when Admin approves
         if (sub.taskId) {
           const task = (state.tasks || []).find((t) => t.id === sub.taskId);
           if (task) {
@@ -1655,7 +2383,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
           }
         }
 
-        // Auto-add to Gen 6 Slide Bookshelf in state.prResources
         state.prResources ||= {};
         const key = "prs-approved-" + sub.id;
         state.prResources[key] = {
@@ -1665,7 +2392,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
           note: `Nộp bởi ${sub.authorName}${sub.note ? " · " + sub.note : ""}`,
         };
 
-        // Notify author in Web Inbox
         const author = (state.people || []).find((p) => p && p.id === sub.authorId) || { id: sub.authorId, name: sub.authorName };
         pushInboxNotif(
           author,
@@ -1681,7 +2407,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       };
     });
 
-    // Admin rejects / requests fix: sets "Cần chỉnh sửa", moves task back to "Đang làm", sends feedback to author
     hostEl.querySelectorAll(".js-prs-request-fix").forEach((btn) => {
       btn.onclick = () => {
         if (typeof openModal !== "function") return;
@@ -1721,7 +2446,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                 text: feedback,
               });
 
-              // Re-open linked task so it doesn't stay completed or waiting
               if (sub.taskId) {
                 const task = (state.tasks || []).find((t) => t.id === sub.taskId);
                 if (task) {
@@ -1738,7 +2462,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
                 }
               }
 
-              // Notify author in Web Inbox
               const author = (state.people || []).find((p) => p && p.id === sub.authorId) || { id: sub.authorId, name: sub.authorName };
               pushInboxNotif(
                 author,
@@ -1757,7 +2480,6 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       };
     });
 
-    // Member submits fixed revision (v2, v3...) -> status returns to "Chờ đánh giá" & notifies Admins
     hostEl.querySelectorAll(".js-prs-resubmit").forEach((btn) => {
       btn.onclick = () => {
         if (typeof openModal !== "function") return;
@@ -1855,7 +2577,8 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 
   window.GDG_PR_SLIDE_STUDIO = {
     render,
-    parseScriptLocally,
+    parseScriptSmartly,
     createPptxBlob,
+    CLUB_ELEMENTS,
   };
 })();

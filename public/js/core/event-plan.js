@@ -150,10 +150,11 @@
   }
 
   const sharedClubRefs = [
+    ["<GDG-HUST> Master Template Slide (96 trang)", "https://docs.google.com/presentation/d/1PAunmjL2CuiIuq2UxCU0IJHVG2zJXFrFo6kPFB5Q0zw/edit"],
     ["Kho Element Thiết kế CLB (SVG, Font, Logo)", "https://drive.google.com/drive/folders/1R17EX0CUI819TxS3r4-54jcf73_BMfD6"],
     ["Kho Slide tham khảo Gen 5 & Gen 6 (PR)", "https://drive.google.com/drive/folders/1zKBe2BLA1eElEynAe4t_QpXiV69kk0V6"],
-    ["Template Thuyết trình Dự án GDG-HUST", "https://docs.google.com/presentation/d/1InMcZD2MNpHCqo6YyjI8S9gQznhKYas-pl6rkdKk_o8/edit"],
-    ["Slide mẫu FM GDG-HUST Gen 06", "https://docs.google.com/presentation/d/1m3p6VS-YAohumIp0Pm_O0GbqO0V9eUmmk-8EyircgNY/edit"],
+    ["OPERATION TRAINING EP 1.0 (Mẫu Slide CLB)", "https://docs.google.com/presentation/d/1xGNIvJeFQP6_eD4IeNUPLdlBs6iEo--7x9Crzfs-HAI/edit"],
+    ["OPERATION TRAINING EP 2.0 (Mẫu Slide CLB)", "https://docs.google.com/presentation/d/189lodTbM0N_f0H1uK2VcDe-uBPboOhzKa8z5oZN21HI/edit"],
   ];
 
   function getReferenceLinks(ev) {
