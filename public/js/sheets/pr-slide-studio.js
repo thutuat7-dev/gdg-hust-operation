@@ -634,7 +634,13 @@ Host: Ban Tổ chức GDG on Campus · HUST
       // Never allow two slides with the exact same title (eliminates redundant Section + Content pairs!)
       if (tKey && seenTitleLayout.has(tKey) && sl.layout !== "cover" && sl.layout !== "closing") {
         const prev = out.find((x) => normalizeKey(x.title) === tKey);
-        if (prev && cleanBullets.length && (!prev.bullets || !prev.bullets.length)) {
+        if (
+          prev &&
+          prev.layout !== "cover" &&
+          prev.layout !== "closing" &&
+          cleanBullets.length &&
+          (!prev.bullets || !prev.bullets.length)
+        ) {
           prev.layout = sl.layout;
           prev.bullets = cleanBullets;
           prev.elementId = sl.elementId || prev.elementId;
