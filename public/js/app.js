@@ -4915,39 +4915,27 @@
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:32px;width:auto;" />
           <h1 class="page-title">Việc Của Tôi</h1>
         </div>
-
-        <div class="wf-head-kpis" role="group" aria-label="Tóm tắt tiến độ">
-          <button type="button" class="wf-kpi-pill is-blue ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">
-            <b>${todoTasks.length}</b><span>Cần làm</span>
-          </button>
-          ${
-            urgentTasks.length > 0
-              ? `<button type="button" class="wf-kpi-pill is-red ${curFilter === "urgent" ? "is-active" : ""}" data-wf-filter="urgent">
-                   <b>${urgentTasks.length}</b><span>Gấp / Sắp hạn</span>
-                 </button>`
-              : ""
-          }
-          <button type="button" class="wf-kpi-pill is-green ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">
-            <b>${doneTasks.length}</b><span>Đã xong</span>
-          </button>
-        </div>
+        ${
+          sortedAll.length > 0
+            ? `<div class="wf-head-progress" aria-label="Tiến độ hoàn thành ${progressPct}%">
+                 <div class="wf-progress-track">
+                   <div class="wf-progress-fill" style="width:${progressPct}%;"></div>
+                 </div>
+                 <span class="wf-progress-pct">${doneTasks.length}/${sortedAll.length} xong</span>
+               </div>`
+            : ""
+        }
       </div>
-
-      ${
-        sortedAll.length > 0
-          ? `<div class="wf-progress-wrap" aria-label="Tiến độ hoàn thành ${progressPct}%">
-               <div class="wf-progress-track">
-                 <div class="wf-progress-fill" style="width:${progressPct}%;"></div>
-               </div>
-               <span class="wf-progress-pct">${doneTasks.length}/${sortedAll.length} xong (${progressPct}%)</span>
-             </div>`
-          : ""
-      }
 
       <!-- Unified 1-Line KeepTrack Toolbar -->
       <div class="wf-toolbar">
         <div class="segmented" role="tablist">
           <button type="button" class="seg-btn ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">Cần làm (${todoTasks.length})</button>
+          ${
+            urgentTasks.length > 0
+              ? `<button type="button" class="seg-btn wf-seg-urgent ${curFilter === "urgent" ? "is-active" : ""}" data-wf-filter="urgent">Gấp (${urgentTasks.length})</button>`
+              : ""
+          }
           <button type="button" class="seg-btn ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">Đã xong (${doneTasks.length})</button>
           <button type="button" class="seg-btn ${curFilter === "all" ? "is-active" : ""}" data-wf-filter="all">Tất cả (${sortedAll.length})</button>
         </div>
