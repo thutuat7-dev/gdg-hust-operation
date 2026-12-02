@@ -152,9 +152,9 @@ Host: Ban Tổ chức GDG on Campus · HUST
 - Chụp ảnh tập thể lưu niệm toàn CLB tại sân khấu chính`;
 
   const THINKING_STEPS = [
-    "Phân tích kịch bản",
-    "Dàn bố cục CLB",
-    "Ghép sticker & logo",
+    "Phân tích & tách ý",
+    "Phối bố cục đa dạng",
+    "Ghép màu & sticker CLB",
     "Hoàn thiện bản in",
   ];
 
@@ -591,7 +591,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
         isRoster: uniqueRoster.length >= 3,
         isPeople: personCandidates.length >= 2,
         isCelebrationBanner,
-        bullets: finalBullets.slice(0, 6),
+        bullets: finalBullets.slice(0, 12),
         rawNotes: sec.rawLines.slice(0, 2).join(" ").slice(0, 180),
       });
     });
@@ -603,7 +603,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       const existing = merged.find((m) => normalizeKey(m.heading) === k);
       if (existing) {
         sec.bullets.forEach((b) => {
-          if (!existing.bullets.some((eb) => normalizeKey(eb) === normalizeKey(b)) && existing.bullets.length < 6) {
+          if (!existing.bullets.some((eb) => normalizeKey(eb) === normalizeKey(b)) && existing.bullets.length < 12) {
             existing.bullets.push(b);
           }
         });
@@ -619,7 +619,243 @@ Host: Ban Tổ chức GDG on Campus · HUST
     return { title, subtitle, metaLine, sections: merged, agendaItems: agendaItems.slice(0, 6) };
   }
 
-  // Strict final deduplication & polish guard (runs on BOTH local engine AND Gemini output!)
+  // Deeply break dense paragraphs/bullets into bite-sized focused sub-slides (2-4 concise points per slide)
+  function splitDenseSections(sections) {
+    const out = [];
+    sections.forEach((sec) => {
+      if (!sec) return;
+      if (sec.isCelebrationBanner || sec.isRoster || sec.isPeople) {
+        out.push({ ...sec, bullets: (sec.bullets || []).slice(0, 6) });
+        return;
+      }
+
+      // Break long prose lines (> 135 chars) into crisp individual points
+      const expandedBullets = [];
+      (sec.bullets || []).forEach((raw) => {
+        const clean = String(raw || "").trim();
+        if (!clean) return;
+        if (clean.length > 135 && /[.;]\s+/.test(clean)) {
+          clean
+            .split(/(?<=[.;])\s+/)
+            .map((p) => p.replace(/[.;]\s*$/, "").trim())
+            .filter((p) => p.length >= 12)
+            .forEach((p) => expandedBullets.push(p));
+        } else {
+          expandedBullets.push(clean);
+        }
+      });
+
+      // Split dense sections (>= 5 points, or 4 long points) into 2 focused slides with distinct titles
+      const avgLen = expandedBullets.length
+        ? expandedBullets.reduce((a, b) => a + b.length, 0) / expandedBullets.length
+        : 0;
+      if (expandedBullets.length >= 5 || (expandedBullets.length === 4 && avgLen > 78)) {
+        const mid = Math.ceil(expandedBullets.length / 2);
+        const firstHalf = expandedBullets.slice(0, mid);
+        const secondHalf = expandedBullets.slice(mid, mid + 4);
+        out.push({
+          ...sec,
+          bullets: firstHalf.slice(0, 4),
+          subIndex: 0,
+        });
+        if (secondHalf.length) {
+          const secondTopic = extractShortLabel(secondHalf[0]);
+          const cleanTopic = secondTopic && !/[…\.]{2}|^\d+\s*phút/i.test(secondTopic) ? secondTopic : "";
+          const suffix =
+            cleanTopic &&
+            cleanTopic.length >= 4 &&
+            cleanTopic.length <= 28 &&
+            normalizeKey(cleanTopic) !== normalizeKey(sec.heading)
+              ? cleanTopic
+              : "Chi tiết & Lưu ý";
+          out.push({
+            ...sec,
+            heading: `${sec.heading} · ${suffix}`,
+            bullets: secondHalf,
+            subIndex: 1,
+          });
+        }
+      } else {
+        out.push({ ...sec, bullets: expandedBullets.slice(0, 4) });
+      }
+    });
+    return out;
+  }
+
+  // Deep prompt analyzer: expands short 1-5 line user prompts into a rich, structured multi-layout club deck
+  function expandShortPromptToSections(rawScript, title, subtitle, existingSections) {
+    const raw = String(rawScript || "").trim();
+    const strippedRaw = String(title || raw.split("\n")[0] || "")
+      .replace(/^(hãy\s+|giúp\s+tôi\s+|mình\s+muốn\s+)?(làm|tạo|viết|thiết kế|dựng)\s+(giúp\s+)?(một\s+|1\s+)?(bộ\s+)?slide(\s+(cho|về|giới thiệu))?\s*/i, "")
+      .trim();
+    // Extract concise cover title & optional date/place metadata from a single-sentence prompt
+    const datePlaceMatch = strippedRaw.match(/\b((?:ngày|hôm|lúc)\s+\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?(?:\s+(?:tại|ở)\s+[^,;.\n]+)?)/i);
+    const extractedSubtitle =
+      subtitle && !/Hanoi University of Science/i.test(subtitle)
+        ? subtitle
+        : datePlaceMatch
+        ? datePlaceMatch[1].replace(/\s+(?:gồm|bao gồm|với các).*$/i, "").trim()
+        : "";
+    const cleanedTitle =
+      strippedRaw
+        .replace(/\s+(?:ngày|hôm|lúc)\s+\d{1,2}[\/.-]\d{1,2}.*$/i, "")
+        .replace(/\s+(?:gồm|bao gồm|với các nội dung|với nội dung|về các|cho sinh viên).*$/i, "")
+        .replace(/[.,;:\-]+$/, "")
+        .trim()
+        .slice(0, 68) || "GDG on Campus · HUST";
+    const lower = `${cleanedTitle} ${raw}`.toLowerCase();
+
+    // Extract concrete topic phrases mentioned in the user's prompt
+    const seedPoints = [];
+    const seen = new Set();
+    const pushPoint = (txt) => {
+      const clean = String(txt || "")
+        .replace(/^[-•*▪︎+\d.)\s]+/, "")
+        .replace(/^(làm|tạo|viết|thiết kế|dựng)\s+(bộ\s+)?slide(\s+(cho|về|giới thiệu))?\s*/i, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const k = normalizeKey(clean);
+      if (clean.length < 6 || clean.length > 130 || !k || seen.has(k) || k === normalizeKey(cleanedTitle)) return;
+      seen.add(k);
+      seedPoints.push(clean.charAt(0).toUpperCase() + clean.slice(1));
+    };
+
+    existingSections.forEach((s) => {
+      pushPoint(s.heading);
+      (s.bullets || []).forEach(pushPoint);
+    });
+    raw
+      .split(/[\n.!?;]+/)
+      .forEach((seg) => {
+        if (/(?:gồm|bao gồm|với các nội dung|chủ đề|phần chính)\s*[:\-]?/i.test(seg)) {
+          const after = seg.replace(/^.*?(?:gồm|bao gồm|với các nội dung|chủ đề|phần chính)\s*[:\-]?\s*/i, "");
+          after.split(/\s*(?:,|\/|\bvà\b)\s*/i).forEach(pushPoint);
+        } else if (seg.includes(",") && seg.split(",").length >= 3) {
+          seg.split(/\s*(?:,|\bvà\b)\s*/i).forEach(pushPoint);
+        } else {
+          pushPoint(seg);
+        }
+      });
+
+    const isTech = /ai|gemini|cloud|code|dev|workshop|codelab|hackathon|agent|web|app|android|flutter|kỹ thuật|công nghệ|product/i.test(lower);
+    const isRecruit = /tuyển|member|thành viên|gen\s*\d|ứng tuyển|phỏng vấn|clb|mảng/i.test(lower);
+    const isHackathon = /hackathon|demo day|cuộc thi|đội thi|vòng|pitching|giải thưởng/i.test(lower);
+
+    const topics = seedPoints.slice(0, 6);
+    const t0 = topics[0] || `Giới thiệu toàn cảnh & mục tiêu của ${cleanedTitle}`;
+    const t1 = topics[1] || (isTech ? "Thực hành trực tiếp cùng công nghệ mới từ Google Developers" : "Hoạt động tương tác, thảo luận và kết nối thực tế");
+    const t2 = topics[2] || (isRecruit ? "Lộ trình phát triển kỹ năng & dự án thật tại GDG-HUST" : "Chia sẻ kinh nghiệm thực chiến từ mentor & diễn giả");
+    const t3 = topics[3] || "Mở rộng mạng lưới cộng đồng sinh viên công nghệ Bách Khoa";
+
+    const expanded = [
+      {
+        heading: "Bối cảnh & Mục tiêu chương trình",
+        timeTag: "MỞ ĐẦU",
+        preferredLayout: "split_color",
+        callout: cleanedTitle,
+        bullets: [
+          t0,
+          subtitle && !/Hanoi University of Science/i.test(subtitle) ? `Thông tin chính: ${subtitle}` : "Dành cho cộng đồng sinh viên ĐHBK Hà Nội yêu thích công nghệ",
+          "Tạo không gian học hỏi cởi mở, ứng dụng nhanh vào thực tế",
+        ],
+      },
+      {
+        heading: "3 Trọng tâm nổi bật",
+        timeTag: "NỘI DUNG",
+        preferredLayout: "columns",
+        bullets: [
+          `Trọng tâm 1: ${t0}`,
+          `Trọng tâm 2: ${t1}`,
+          `Trọng tâm 3: ${t2}`,
+        ],
+      },
+      {
+        heading: isHackathon ? "Lộ trình các vòng thi" : isRecruit ? "Quy trình gia nhập CLB" : "Lộ trình trải nghiệm sự kiện",
+        timeTag: "TIMELINE",
+        preferredLayout: "timeline",
+        bullets: isHackathon
+          ? ["Check-in & Khai mạc", "Thuyết trình & Demo sản phẩm", "Ban Giám khảo phản biện", "Công bố kết quả & Trao giải"]
+          : isRecruit
+          ? ["Mở đơn đăng ký trực tuyến", "Đánh giá hồ sơ & Bài test nhỏ", "Phỏng vấn trực tiếp cùng Lead", "Chào đón Tân thành viên Gen mới"]
+          : ["Check-in & Kết nối cộng đồng", "Keynote chia sẻ kiến thức nền tảng", "Thực hành chuyên sâu & Case study", "Q&A, Minigame & Chụp ảnh kỷ niệm"],
+      },
+      {
+        heading: isTech ? "Điểm nhấn Công nghệ & Thực hành" : "Hoạt động chuyên sâu & Tương tác",
+        timeTag: isTech ? "TECH STACK" : "HIGHLIGHT",
+        preferredLayout: isTech ? "dark_tech" : "framed_card",
+        callout: isTech ? "HANDS-ON · LIVE" : "GDG-HUST",
+        bullets: [
+          t1,
+          t2,
+          t3,
+          isTech ? "Hỗ trợ trực tiếp 1-1 từ đội ngũ Developer & Mentor CLB" : "Trao đổi trực tiếp, giải đáp mọi thắc mắc ngay tại hội trường",
+        ],
+      },
+      {
+        heading: isRecruit ? "Các mảng hoạt động tại GDG-HUST" : "Giá trị & Quyền lợi người tham gia",
+        timeTag: "QUYỀN LỢI",
+        preferredLayout: "pills_split",
+        bullets: isRecruit
+          ? [
+              "Developer: Web, Mobile, AI/ML & Workshop kỹ thuật",
+              "Operation: Tổ chức sự kiện, Đối ngoại & Nhân sự",
+              "Marcom & PR: Truyền thông, Design & Media CLB",
+              "Cơ hội kết nối trực tiếp hệ sinh thái Google Developers",
+            ]
+          : [
+              "Nắm vững tư duy & kiến thức cập nhật ngay trong buổi học",
+              "Nhận tài liệu độc quyền và bộ tài nguyên thực hành từ CLB",
+              "Kết nối cùng mentor, diễn giả và cộng đồng sinh viên HUST",
+              "Cơ hội nhận quà tặng swag & chứng nhận tham gia từ GDG-HUST",
+            ],
+      },
+      {
+        heading: "Quy mô & Dấu ấn cộng đồng",
+        timeTag: "IMPACT",
+        preferredLayout: "stat",
+        statValue: isHackathon ? "100%" : "500+",
+        bullets: [
+          isHackathon ? "100% sản phẩm demo chạy thực tế ngay trên sân khấu" : "500+ sinh viên Bách Khoa kết nối cùng mạng lưới GDG on Campus HUST",
+          "Lan tỏa tinh thần học hỏi, sáng tạo và sẻ chia công nghệ bền vững",
+        ],
+      },
+      {
+        heading: "Thông điệp đồng hành",
+        timeTag: "KEY MESSAGE",
+        preferredLayout: "quote",
+        quoteText: `Cùng nhau học hỏi, kiến tạo và bứt phá tại ${cleanedTitle}!`,
+        bullets: [],
+      },
+    ];
+
+    return {
+      cleanedTitle,
+      extractedSubtitle,
+      sections: expanded,
+      agendaItems: expanded.slice(0, 5).map((s) => s.heading),
+    };
+  }
+
+  // Strict final deduplication & diversity guard (runs on BOTH local engine AND Gemini output!)
+  const LAYOUT_SURFACE = {
+    cover: "framed",
+    closing: "framed",
+    section: "color",
+    split_color: "color",
+    framed_card: "framed",
+    dark_tech: "dark",
+    agenda: "light",
+    columns: "light",
+    timeline: "light",
+    roster_grid: "light",
+    stat: "light",
+    pills_split: "light",
+    pillars: "light",
+    quote: "light",
+    question: "framed",
+    content: "light",
+  };
+
   function dedupeAndPolishDeck(rawSlides) {
     const out = [];
     const seenTitleLayout = new Set();
@@ -656,14 +892,47 @@ Host: Ban Tổ chức GDG on Campus · HUST
       if (tKey) seenTitleLayout.add(tKey);
       out.push({ ...sl, title: cleanTitle, bullets: cleanBullets });
     });
+
+    // Post-pass visual rhythm polish: never let two adjacent body slides repeat the exact same layout or accent!
+    const swapPool = ["split_color", "columns", "framed_card", "timeline", "dark_tech", "pills_split", "content"];
+    for (let i = 1; i < out.length - 1; i++) {
+      const prev = out[i - 1];
+      const cur = out[i];
+      if (cur.layout !== "cover" && cur.layout !== "closing" && cur.layout === prev.layout) {
+        if (!cur.bullets || !cur.bullets.length) {
+          cur.layout = prev.layout === "quote" ? "question" : "quote";
+        } else {
+          const alt = swapPool.find((l) => l !== prev.layout && l !== out[i + 1]?.layout && (l !== "columns" || cur.bullets.length >= 2));
+          if (alt) cur.layout = alt;
+        }
+      }
+      if (cur.accent === prev.accent) {
+        const nextAcc = ACCENT_ORDER[(ACCENT_ORDER.indexOf(prev.accent) + 1) % 4];
+        cur.accent = nextAcc;
+      }
+    }
     return out;
   }
 
   function parseScriptSmartly(rawScript, fallbackTitle, templateId) {
     const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
     const extracted = extractStructuredScript(rawScript, fallbackTitle);
-    const { title, subtitle, metaLine, sections, agendaItems } = extracted;
+    let { title, subtitle, metaLine, sections, agendaItems } = extracted;
     if (!sections.length && !title) return [];
+
+    // 1. Deeply analyze short prompts / briefs (< 3 sections and short raw text) -> rich structured deck!
+    const totalBullets = sections.reduce((sum, s) => sum + (s.bullets ? s.bullets.length : 0), 0);
+    const isShortPrompt = sections.length <= 2 && totalBullets <= 6 && String(rawScript || "").trim().length < 950;
+    if (isShortPrompt) {
+      const expanded = expandShortPromptToSections(rawScript, fallbackTitle || title, subtitle, sections);
+      title = fallbackTitle ? String(fallbackTitle).trim() : expanded.cleanedTitle;
+      if (expanded.extractedSubtitle) subtitle = expanded.extractedSubtitle;
+      sections = expanded.sections;
+      if (agendaItems.length < 2) agendaItems = expanded.agendaItems;
+    } else {
+      // 2. Split dense sections into crisp, focused 2-4 bullet sub-slides so nothing is cramped or truncated!
+      sections = splitDenseSections(sections);
+    }
 
     const slides = [];
     const coverAccent = tpl.coverAccent || "red";
@@ -694,33 +963,80 @@ Host: Ban Tổ chức GDG on Campus · HUST
       });
     }
 
-    // Slides 3..N-1: EXACTLY ONE bespoke, polished slide per curated section (ZERO duplicate Section+Content!)
+    // Slides 3..N-1: Multi-surface visual rhythm director across all 16 GDG-HUST Master Template layouts!
     const paletteCycle = coverAccent === "blue" ? ["green", "yellow", "red", "blue"] : ["blue", "yellow", "green", "red"];
     const fallbackStickers = tpl.masterStyle
       ? ["sticker_coder", "sticker_jumper", "sticker_idea", "sticker_laptop", "sticker_growth", "sticker_highfive"]
       : ["doodle_thinker", "sticker_coder", "doodle_happy", "sticker_laptop", "b1_blue", "sticker_idea"];
-    let lastLayout = "agenda";
-    let lastElementId = "";
+    const recentLayouts = [agendaItems.length >= 2 ? "agenda" : "cover"];
+    let lastAccent = slides[slides.length - 1].accent;
+    let lastElementId = slides[0].elementId;
+    let consecutiveLight = agendaItems.length >= 2 ? 1 : 0;
     let usedStat = false;
     let usedQuestion = false;
+    let usedDark = false;
+    let usedQuote = false;
 
-    sections.slice(0, 8).forEach((sec, idx) => {
-      const secAccent = paletteCycle[idx % paletteCycle.length];
+    const pickAccent = (idx, avoidYellow) => {
+      for (let shift = 0; shift < 4; shift++) {
+        const cand = paletteCycle[(idx + shift) % 4];
+        if (cand !== lastAccent && (!avoidYellow || cand !== "yellow")) return cand;
+      }
+      return paletteCycle[idx % 4];
+    };
+
+    const pickFromCandidates = (candidates) => {
+      // Prefer a layout NOT used in the last 3 slides, and break up >2 light slides with a high-contrast surface!
+      const needContrast = consecutiveLight >= 2;
+      if (needContrast) {
+        const contrastFirst = candidates.find((c) => LAYOUT_SURFACE[c] !== "light" && !recentLayouts.slice(-3).includes(c));
+        if (contrastFirst) return contrastFirst;
+      }
+      const fresh = candidates.find((c) => !recentLayouts.slice(-3).includes(c));
+      if (fresh) return fresh;
+      const nonAdj = candidates.find((c) => c !== recentLayouts[recentLayouts.length - 1]);
+      return nonAdj || candidates[0];
+    };
+
+    const recordSlide = (slideObj) => {
+      slides.push(slideObj);
+      recentLayouts.push(slideObj.layout);
+      lastAccent = slideObj.accent;
+      if (slideObj.elementId) lastElementId = slideObj.elementId;
+      consecutiveLight = LAYOUT_SURFACE[slideObj.layout] === "light" ? consecutiveLight + 1 : 0;
+    };
+
+    sections.slice(0, 14).forEach((sec, idx) => {
+      const secAccent = pickAccent(idx, false);
       const allBullets = sec.bullets || [];
       const combinedText = `${sec.heading} ${allBullets.join(" ")}`;
-      // Pick element based on section HEADING first so every slide gets a distinct, relevant club sticker!
       let chosenEl = pickClubElement(sec.heading, "content", idx, tpl);
       if (chosenEl === lastElementId) {
         chosenEl = fallbackStickers.find((id) => id !== lastElementId) || fallbackStickers[idx % fallbackStickers.length];
       }
-      lastElementId = chosenEl;
       const displayTitle = tpl.masterStyle ? sec.heading : sec.heading.toUpperCase();
 
-      // 0. Celebratory announcement / climax banner (Kết quả / Trao giải) -> Full-bleed vibrant Chapter slide!
+      // 0. Explicit quote / key message section
+      if (sec.preferredLayout === "quote" || (sec.quoteText && !usedQuote)) {
+        usedQuote = true;
+        recordSlide({
+          layout: "quote",
+          accent: pickAccent(idx, true),
+          kicker: sec.timeTag || "THÔNG ĐIỆP",
+          title: sec.quoteText || sec.heading,
+          subtitle: `${title} · GDG on Campus HUST`,
+          bullets: [],
+          elementId: "sticker_idea",
+          notes: sec.rawNotes || "",
+        });
+        return;
+      }
+
+      // 0b. Celebratory announcement / climax banner (Kết quả / Trao giải) -> Full-bleed vibrant Chapter slide!
       if (sec.isCelebrationBanner) {
-        slides.push({
+        recordSlide({
           layout: "section",
-          accent: /trao giải/i.test(sec.heading) ? "yellow" : secAccent,
+          accent: /trao giải/i.test(sec.heading) && lastAccent !== "yellow" ? "yellow" : secAccent,
           kicker: sec.timeTag || "CHÚC MỪNG",
           title: displayTitle,
           subtitle: sec.timeTag ? `Khung giờ: ${sec.timeTag} · ${title}` : title,
@@ -728,14 +1044,13 @@ Host: Ban Tổ chức GDG on Campus · HUST
           elementId: /trao giải/i.test(sec.heading) ? "sticker_highfive" : "sticker_jumper",
           notes: sec.rawNotes || "",
         });
-        lastLayout = "section";
         return;
       }
 
-      // 0b. Judges / Speakers / Ban Chủ nhiệm list -> Crisp 4-color `pills_split` (<=4) or `roster_grid` (5-6)!
+      // 0c. Judges / Speakers / Ban Chủ nhiệm list -> Crisp 4-color `pills_split` (<=4) or `roster_grid` (5-6)!
       if (sec.isPeople) {
         const peopleLayout = allBullets.length <= 4 ? "pills_split" : "roster_grid";
-        slides.push({
+        recordSlide({
           layout: peopleLayout,
           accent: secAccent,
           kicker: sec.timeTag || `${allBullets.length} THÀNH VIÊN`,
@@ -745,13 +1060,12 @@ Host: Ban Tổ chức GDG on Campus · HUST
           elementId: chosenEl,
           notes: sec.rawNotes || "",
         });
-        lastLayout = peopleLayout;
         return;
       }
 
       // 1. Roster of 4-6 Teams / Contestants -> Crisp 2x3 Google Card Grid (`roster_grid`)!
-      if (sec.isRoster || (allBullets.length >= 4 && allBullets.length <= 6 && allBullets.every((b) => b.length <= 55))) {
-        slides.push({
+      if (sec.isRoster || (allBullets.length >= 4 && allBullets.length <= 6 && allBullets.every((b) => b.length <= 55) && !sec.preferredLayout)) {
+        recordSlide({
           layout: "roster_grid",
           accent: secAccent,
           kicker: sec.timeTag || `${allBullets.length} ĐẠI DIỆN`,
@@ -761,19 +1075,20 @@ Host: Ban Tổ chức GDG on Campus · HUST
           elementId: chosenEl,
           notes: sec.rawNotes || "",
         });
-        lastLayout = "roster_grid";
         return;
       }
 
       // 2. Striking impact statistic (12+, 1.500+, 97%) -> Big Google Circle Stat Slide!
-      const statMatch = combinedText.match(/\b(\d{1,3}(?:[.,]\d{3})*\+|\d{1,3}%|\d{2,4}\+)/);
+      const statMatch = sec.statValue
+        ? [sec.statValue, sec.statValue]
+        : combinedText.match(/\b(\d{1,3}(?:[.,]\d{3})*\+|\d{1,3}%|\d{2,4}\+)/);
       if (statMatch && !usedStat) {
         usedStat = true;
         const statBulletIdx = allBullets.findIndex((b) => b.includes(statMatch[1]));
         const statCaption = statBulletIdx >= 0 ? allBullets[statBulletIdx] : sec.heading;
-        slides.push({
+        recordSlide({
           layout: "stat",
-          accent: secAccent === "yellow" ? "blue" : secAccent,
+          accent: pickAccent(idx, true),
           kicker: statMatch[1],
           title: displayTitle,
           subtitle: statCaption,
@@ -781,7 +1096,6 @@ Host: Ban Tổ chức GDG on Campus · HUST
           elementId: "sticker_presenter",
           notes: sec.rawNotes || "",
         });
-        lastLayout = "stat";
         return;
       }
 
@@ -789,7 +1103,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       const qIdx = allBullets.findIndex((b) => /\?$/.test(b.trim()) && b.length <= 95);
       if (qIdx >= 0 && allBullets.length <= 3 && !usedQuestion) {
         usedQuestion = true;
-        slides.push({
+        recordSlide({
           layout: "question",
           accent: "green",
           kicker: sec.heading,
@@ -799,33 +1113,60 @@ Host: Ban Tổ chức GDG on Campus · HUST
           elementId: "sticker_idea",
           notes: sec.rawNotes || "",
         });
-        lastLayout = "question";
         return;
       }
 
-      // 4. Judges / Roles / Rules / Pillars (3-4 crisp items) -> Alternate `pills_split`, `pillars`, `content`!
-      const isJudgesOrRoles = /giám khảo|bgk|ban chủ nhiệm|mảng|thể lệ|vòng\s*[12]|vai trò|tiêu chí/i.test(sec.heading);
-      let chosenLayout = "content";
-      if ((isJudgesOrRoles || allBullets.every((b) => b.length <= 82)) && allBullets.length >= 3 && allBullets.length <= 4) {
-        chosenLayout = lastLayout === "pills_split" ? "content" : "pills_split";
-      } else if (allBullets.length === 3 && allBullets.every((b) => b.length <= 68) && lastLayout !== "pillars") {
-        chosenLayout = "pillars";
+      // 4. Semantic + Visual-Rhythm Layout Selection across ALL Master Template styles!
+      const isTechSec = /ai|gemini|cloud|code|dev|tech|kỹ thuật|công nghệ|workshop|demo|sản phẩm|kiến trúc|hands-on|coding/i.test(combinedText);
+      const isTimelineSec = /lộ trình|quy trình|vòng|bước|giai đoạn|timeline|triển khai|thể lệ|kế hoạch|hành trình/i.test(sec.heading);
+      const isJudgesOrRoles = /giám khảo|bgk|ban chủ nhiệm|mảng|vai trò|tiêu chí|quyền lợi|nhiệm vụ/i.test(sec.heading);
+
+      let candidates = [];
+      if (sec.preferredLayout) candidates.push(sec.preferredLayout);
+      if (isTechSec && !usedDark) candidates.push("dark_tech", "split_color", "framed_card");
+      if (isTimelineSec && allBullets.length >= 2) candidates.push("timeline", "framed_card", "columns");
+      if (isJudgesOrRoles && allBullets.length >= 3) candidates.push("pills_split", "columns", "pillars");
+
+      // General rich rotation mixing high-contrast surfaces (split_color, framed_card, dark_tech) with editorial layouts (columns, timeline, pills_split, pillars, content)
+      if (allBullets.length === 3) {
+        candidates.push("columns", "split_color", "framed_card", "pillars", "timeline", "dark_tech", "pills_split", "content");
+      } else if (allBullets.length >= 4) {
+        candidates.push("framed_card", "timeline", "pills_split", "split_color", "dark_tech", "content");
       } else {
-        chosenLayout = "content";
+        candidates.push("split_color", "framed_card", "columns", "dark_tech", "content");
       }
 
-      const finalBullets = chosenLayout === "pillars" ? allBullets.slice(0, 3).map((b) => extractShortLabel(b)) : allBullets.slice(0, 4);
-      slides.push({
+      // Deduplicate candidate list while preserving semantic priority
+      const uniqueCands = Array.from(new Set(candidates));
+      const chosenLayout = pickFromCandidates(uniqueCands);
+      if (chosenLayout === "dark_tech") usedDark = true;
+
+      const finalBullets =
+        chosenLayout === "pillars"
+          ? allBullets.slice(0, 3).map((b) => extractShortLabel(b))
+          : chosenLayout === "columns"
+          ? allBullets.slice(0, 3)
+          : allBullets.slice(0, 4);
+
+      const layoutSubtitle =
+        chosenLayout === "pillars"
+          ? allBullets.slice(0, 3).map((b) => b.replace(/^[^:]+:\s*/, "")).join(" · ").slice(0, 110)
+          : chosenLayout === "split_color"
+          ? sec.callout || extractShortLabel(allBullets[0] || sec.heading)
+          : chosenLayout === "dark_tech"
+          ? sec.callout || (sec.timeTag || "GDG · HANDS-ON")
+          : "";
+
+      recordSlide({
         layout: chosenLayout,
-        accent: secAccent,
+        accent: chosenLayout === "split_color" ? pickAccent(idx, false) : secAccent,
         kicker: sec.timeTag || `PHẦN 0${idx + 1}`,
         title: displayTitle,
-        subtitle: chosenLayout === "pillars" ? allBullets.slice(0, 3).map((b) => b.replace(/^[^:]+:\s*/, "")).join(" · ").slice(0, 110) : "",
+        subtitle: layoutSubtitle,
         bullets: finalBullets,
         elementId: chosenEl,
         notes: sec.rawNotes || "",
       });
-      lastLayout = chosenLayout;
     });
 
     // Final Slide: Complete Closing & Q&A
@@ -848,25 +1189,33 @@ Host: Ban Tổ chức GDG on Campus · HUST
     const validElements = Object.keys(CLUB_ELEMENTS).join(", ");
     const prompt = [
       "Bạn là Giám đốc sáng tạo mảng PR của CLB Google Developer Groups on Campus · HUST (GDG-HUST).",
-      `Hãy chuyển kịch bản sau thành bộ slide HOÀN THIỆN NGAY LẬP TỨC theo bộ nhận diện "${tpl.name}" (<GDG-HUST> Template Slide & Operation Training EP 1.0/2.0).`,
+      `Hãy PHÂN TÍCH THẬT KỸ nội dung/prompt sau và thiết kế thành bộ slide ĐẦY ĐỦ, CHIA NHỎ Ý SÂU SẮC, ĐA DẠNG BỐ CỤC theo bộ nhận diện "${tpl.name}" (<GDG-HUST> Template Slide 96 trang & Operation Training EP 1.0/2.0).`,
       "Quy tắc BẮT BUỘC (KHÔNG ĐƯỢC VI PHẠM):",
-      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```), gồm đúng 6 đến 10 slide hoàn chỉnh.",
-      "- TUYỆT ĐỐI KHÔNG tạo 2 slide trùng tiêu đề hoặc trùng nội dung (KHÔNG tạo trang Chapter rồi ngay sau lại lặp trang Content cùng tiêu đề!).",
-      "- LỌC SẠCH lời dẫn MC thừa ('Các bạn thân mến', 'Xin mời lên sân khấu'), ký tự chấm '……..', và đạo cụ hậu cần ('micro, bàn ghế, bánh nến'). CHỈ đưa thông tin đáng chiếu lên màn hình hội trường.",
-      "- Viết câu chữ cô đọng, sắc sảo kiểu slide chuyên nghiệp (mỗi ý <= 85 ký tự).",
-      "- Đa dạng hóa các bố cục chuẩn CLB:",
+      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```), gồm 10 đến 15 slide hoàn chỉnh (nếu người dùng chỉ nhập prompt ngắn 1–3 câu, hãy tự mở rộng đầy đủ bối cảnh, trọng tâm chia nhỏ, lộ trình, điểm nhấn chuyên môn, quyền lợi/giá trị, số liệu/thông điệp — tuyệt đối không làm bộ slide cụt 3-4 trang!).",
+      "- CHIA NHỎ NỘI DUNG: Mỗi slide chỉ tập trung 1 ý rõ ràng (tối đa 2–4 gạch đầu dòng súc tích, mỗi ý <= 85 ký tự). Nếu một phần có nhiều ý, hãy tách thành 2 slide riêng với tiêu đề con khác nhau.",
+      "- TUYỆT ĐỐI KHÔNG lặp cùng một layout ở 2 slide liên tiếp, KHÔNG lặp cùng 1 màu accent liên tiếp, và KHÔNG để quá 2 slide nền trắng liền nhau — hãy xen kẽ linh hoạt nền trắng, chia nửa màu, khung viền màu, nền tối Tech (#202124), và trang chương full màu!",
+      "- TUYỆT ĐỐI KHÔNG tạo 2 slide trùng tiêu đề hoặc trùng nội dung.",
+      "- LỌC SẠCH lời dẫn MC thừa ('Các bạn thân mến', 'Xin mời lên sân khấu'), ký tự chấm '……..', và đạo cụ hậu cần ('micro, bàn ghế'). CHỈ đưa thông tin đáng chiếu lên màn hình hội trường.",
+      "- Khai thác ĐA DẠNG tối thiểu 6–8 loại bố cục chuẩn trong <GDG-HUST> Template Slide:",
       "  + 'cover': slide bìa mở đầu.",
       "  + 'agenda': lịch trình tổng quan 3..6 mốc (bullets = tên từng phần).",
-      "  + 'roster_grid': lưới thẻ 2×3 dành cho danh sách 4..6 đội thi / BGK / ban chuyên môn.",
-      "  + 'stat': trang số liệu nổi bật có vòng tròn GDG (kicker = con số VD '1.500+' hoặc '12+').",
-      "  + 'pills_split': tiêu đề bên trái + 3..4 viên thuốc 4 màu Google bên phải (rất hợp BGK, thể lệ, nhiệm vụ).",
-      "  + 'pillars': 3 khối ngang 4 màu Google + sticker phía dưới.",
-      "  + 'content': nội dung chính 2..4 ý súc tích bên trái + sticker CLB bên phải.",
-      "  + 'question': 1 câu hỏi mở hoặc thông điệp lớn ở giữa.",
+      "  + 'split_color': nửa trái nền trắng + nửa phải khối màu đặc Google nổi bật (subtitle = câu nhấn ngắn ở khối màu).",
+      "  + 'framed_card': khung viền 4 màu Google bọc thẻ trắng 2 cột gọn gàng (rất hợp 3–4 điểm chính/quyền lợi).",
+      "  + 'columns': chia 2 hoặc 3 cột editorial có thanh màu Google trên đầu.",
+      "  + 'timeline': lộ trình 3–4 bước ngang nối mũi tên 4 màu Google (rất hợp quy trình, vòng thi, lịch trình chi tiết).",
+      "  + 'dark_tech': slide nền tối Google Carbon #202124 cực chất cho chủ đề công nghệ/AI/Demo/Chuyên môn (subtitle = badge ngắn VD 'LIVE DEMO').",
+      "  + 'stat': vòng tròn số liệu lớn nổi bật (kicker = con số VD '1.500+' hoặc '12+').",
+      "  + 'quote': câu thông điệp / trích dẫn lớn căn giữa.",
+      "  + 'section': trang chương full-bleed màu nổi bật (hợp mốc cao trào / Trao giải).",
+      "  + 'roster_grid': lưới thẻ 2×3 dành cho 4..6 đội thi / BGK / ban chuyên môn.",
+      "  + 'pills_split': tiêu đề bên trái + 3..4 viên thuốc 4 màu Google bên phải.",
+      "  + 'pillars': 3 khối màu ngang + sticker phía dưới.",
+      "  + 'content': nội dung trái + sticker CLB phải (chỉ dùng xen kẽ, không lạm dụng).",
+      "  + 'question': 1 câu hỏi mở nổi bật ở giữa.",
       "  + 'closing': slide kết thúc Q&A & Cảm ơn.",
       `- Mỗi phần tử có đúng các trường: layout, accent ('red'|'blue'|'yellow'|'green'), kicker, title, subtitle, bullets (array 0..6), elementId (chọn 1 trong: ${validElements}), notes.`,
       deckTitle ? `Tên bộ slide dự kiến: ${deckTitle}` : "",
-      "Kịch bản gốc:",
+      "Prompt / Kịch bản gốc:",
       scriptText.slice(0, 14000),
     ].join("\n");
 
@@ -877,7 +1226,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.4,
+          temperature: 0.55,
           responseMimeType: "application/json",
         },
       }),
@@ -888,7 +1237,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
     const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
     if (!Array.isArray(parsed) || parsed.length < 2) throw new Error("Dữ liệu slide không hợp lệ");
     const validLayouts = new Set(LAYOUTS.map(([id]) => id));
-    const mapped = parsed.slice(0, 14).map((s, idx) => ({
+    const mapped = parsed.slice(0, 18).map((s, idx) => ({
       layout: validLayouts.has(s.layout) ? s.layout : idx === 0 ? "cover" : "content",
       accent: GDG_COLORS[s.accent] ? s.accent : ACCENT_ORDER[idx % 4],
       kicker: String(s.kicker || "GDG-HUST").slice(0, 60),
@@ -2997,22 +3346,25 @@ Host: Ban Tổ chức GDG on Campus · HUST
             ui.thinkingStep = 3;
             redraw();
             await wait(300);
-            ui.genNote = `Gemini AI đã thiết kế xong ${slides.length} slide theo bộ nhận diện EP 1.0 & 2.0 + Element CLB.`;
+            const uniqueLayouts = new Set(slides.map((s) => s.layout)).size;
+            ui.genNote = `Gemini AI · ${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
           } catch (_err) {
             slides = parseScriptSmartly(text, ui.deckTitle, ui.templateId);
-            ui.genNote = `Đã dựng ${slides.length} slide chuẩn Operation Training EP 1.0 & 2.0 (Gemini tạm bận).`;
+            const uniqueLayouts = new Set(slides.map((s) => s.layout)).size;
+            ui.genNote = `${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
           } finally {
             clearInterval(stepTimer);
           }
         } else {
-          // Deliberate 4-step visible creative pipeline so user sees analysis -> layout -> club assets -> print
+          // Deliberate 4-step visible creative pipeline so user sees deep analysis -> diverse layout -> club assets -> print
           for (let step = 0; step < THINKING_STEPS.length; step++) {
             ui.thinkingStep = step;
             redraw();
             await wait(step === 0 ? 520 : step === 1 ? 620 : step === 2 ? 620 : 480);
           }
           slides = parseScriptSmartly(text, ui.deckTitle, ui.templateId);
-          ui.genNote = `Đã dựng & in xong ${slides.length} slide chuẩn Operation Training EP 1.0/2.0 kèm Element CLB!`;
+          const uniqueLayouts = new Set(slides.map((s) => s.layout)).size;
+          ui.genNote = `${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
         }
         ui.slides = slides;
         ui.selectedIdx = 0;
