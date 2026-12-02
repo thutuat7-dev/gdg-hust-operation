@@ -4751,11 +4751,27 @@
       if (typeof optionalOutputUrl === "string" && optionalOutputUrl.trim() !== (task.outputUrl || "")) {
         task.outputUrl = optionalOutputUrl.trim();
       }
-      if (task.audience === "team" || getTaskAssigneeIds(task).length > 1) {
+      const assigneeIds = getTaskAssigneeIds(task);
+      const isShared = task.audience === "team" || assigneeIds.length > 1;
+      if (isShared) {
         if (!task.progress) task.progress = {};
         task.progress[me.id] = nextStatus;
+        if (nextStatus === "Hoàn thành") {
+          assigneeIds.forEach((pid) => {
+            task.progress[pid] = "Hoàn thành";
+          });
+        } else if (task.status === "Hoàn thành") {
+          assigneeIds.forEach((pid) => {
+            if (task.progress[pid] === "Hoàn thành") task.progress[pid] = nextStatus;
+          });
+        }
+      }
+      task.status = nextStatus;
+      if (nextStatus === "Hoàn thành") {
+        task.completedAt = new Date().toISOString();
+        task.completedBy = me.id;
       } else {
-        task.status = nextStatus;
+        delete task.completedAt;
       }
       reverseSyncTaskToWorkbook(state, task);
     }
@@ -4851,6 +4867,7 @@
             <div class="wf-row-body">
               <div class="wf-row-title-line">
                 <h3 class="wf-row-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h3>
+                ${isDone ? `<span class="wf-flag is-done-flag">Đã hoàn thành</span>` : ""}
                 ${!isDone && t.priority === "Cao" ? `<span class="wf-flag is-urgent">Gấp</span>` : ""}
                 ${isBlocked ? `<span class="wf-flag is-blocked">Bị chặn</span>` : ""}
                 ${isDoing ? `<span class="wf-flag is-doing">Đang làm</span>` : ""}
@@ -4887,7 +4904,8 @@
                         ? `<button type="button" class="wf-act-btn is-ghost js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">Làm ngay</button>`
                         : ""
                     }
-                     <button type="button" class="wf-act-btn is-warn ${isBlocked ? "is-on" : ""} js-wf-set-status" data-tid="${esc(t.id)}" data-st="Bị chặn">Báo vướng</button>`
+                     <button type="button" class="wf-act-btn is-warn ${isBlocked ? "is-on" : ""} js-wf-set-status" data-tid="${esc(t.id)}" data-st="Bị chặn">Báo vướng</button>
+                     <button type="button" class="wf-act-btn is-done-cta js-wf-set-status" data-tid="${esc(t.id)}" data-st="Hoàn thành">Hoàn thành</button>`
               }
             </div>
           </div>
@@ -4901,7 +4919,7 @@
               value="${esc(t.outputUrl || "")}"
               placeholder="Dán link Docs / Sheets / Canva / Drive kết quả..."
             />
-            <button type="button" class="wf-act-btn is-save js-wf-save-out" data-tid="${esc(t.id)}">Lưu</button>
+            <button type="button" class="wf-act-btn is-save js-wf-save-out" data-tid="${esc(t.id)}">${isDone ? "Lưu link" : "Nộp & Hoàn thành"}</button>
           </div>
         </article>
       `;
@@ -5084,23 +5102,28 @@
       });
     });
 
-    // Inline save output URL + reverse sync back to Event Workbook!
+    // Inline save output URL -> auto-mark "Hoàn thành" & immediately reverse-sync to Event Workbook + Admin!
     const saveOutputFromInput = (tid) => {
       const task = state.tasks.find((item) => item.id === tid);
       const inp = appEl.querySelector(`.js-wf-out-inp[data-tid="${tid}"]`);
       if (!task || !inp) return;
       const val = (inp.value || "").trim();
-      pushUndo(`Đã lưu link kết quả "${task.title}"`);
-      task.outputUrl = val;
-      if (val && getMemberEffectiveStatus(task, me) === "Chưa bắt đầu") {
-        applyMemberStatusUpdate(task, "Đang làm", val);
+      const wasDone = getMemberEffectiveStatus(task, me) === "Hoàn thành";
+      if (val && !wasDone) {
+        applyMemberStatusUpdate(task, "Hoàn thành", val);
+        if (window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
+          window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, task, "done");
+        }
+        saveState(`Đã nộp link & tự cập nhật Hoàn thành "${task.title}"!`);
       } else {
+        pushUndo(`Đã lưu link kết quả "${task.title}"`);
+        task.outputUrl = val;
         reverseSyncTaskToWorkbook(state, task);
+        if (val && window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
+          window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, task, "output");
+        }
+        saveState(val ? "Đã cập nhật link kết quả!" : "Đã xóa link kết quả");
       }
-      if (val && window.GDG_FEATURES && window.GDG_FEATURES.notifyAdminsInWebProgress) {
-        window.GDG_FEATURES.notifyAdminsInWebProgress(state, me, task, "output");
-      }
-      saveState(val ? "Đã lưu link kết quả bàn giao (tự báo cho Admin & cập nhật Sự kiện)!" : "Đã xóa link kết quả");
       renderApp();
     };
 
