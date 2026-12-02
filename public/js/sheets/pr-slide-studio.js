@@ -71,8 +71,8 @@
   const TEMPLATES = {
     gdg_master_kit: {
       id: "gdg_master_kit",
-      name: "GDG-HUST Master Template (96 trang + Die-Cut Stickers)",
-      desc: "Học trực tiếp từ <GDG-HUST> Template Slide: khung màu Google viền ngoài, Chapter toàn trang kèm đường cong bay, vòng tròn số liệu Stat & bộ Die-Cut Stickers chính chủ CLB.",
+      name: "Master Template CLB",
+      desc: "",
       coverAccent: "red",
       masterStyle: true,
       pixelFont: false,
@@ -83,8 +83,8 @@
     },
     gdg_official: {
       id: "gdg_official",
-      name: "GDG Operation Training EP 1.0 & 2.0 (Khung bán nguyệt + Code Edge)",
-      desc: "Dùng đúng bộ khung bán nguyệt + chấm bi + khối code đen + Logo GDG-HUST + Doodle & thanh viên thuốc 4 màu từ Slide Operation Training EP 1.0 & 2.0.",
+      name: "Operation Training",
+      desc: "",
       coverAccent: "blue",
       masterStyle: false,
       pixelFont: false,
@@ -95,8 +95,8 @@
     },
     gdg_pixel_town: {
       id: "gdg_pixel_town",
-      name: "GDG-HUST Pixel Town (Design Folder + Font CLB)",
-      desc: "Kết hợp khung chuẩn CLB với font pixel SVN-Determination Sans, bảng màu colors.svg (#428EFF/#FF5145/#FFBB00/#3EBC5C) và sticker B1 · C7 · Thư viện · Mascot.",
+      name: "Pixel Town CLB",
+      desc: "",
       coverAccent: "yellow",
       masterStyle: false,
       pixelFont: true,
@@ -108,16 +108,16 @@
   };
 
   const LAYOUTS = [
-    ["cover", "Bìa khung CLB"],
-    ["agenda", "Agenda lưới Icon"],
-    ["section", "Chia phần (Chapter)"],
-    ["roster_grid", "Lưới thẻ 2×3 (Đội thi / Nhân sự)"],
-    ["stat", "Số liệu nổi bật (Vòng tròn)"],
-    ["pills_split", "Viên thuốc 4 màu (2 cột)"],
-    ["pillars", "Khối ngang + Sticker"],
-    ["content", "Nội dung + Sticker CLB"],
-    ["question", "Điểm nhấn / Câu hỏi"],
-    ["closing", "Q&A & Kết thúc"],
+    ["cover", "Bìa"],
+    ["agenda", "Agenda"],
+    ["section", "Chương"],
+    ["roster_grid", "Lưới thẻ"],
+    ["stat", "Số liệu"],
+    ["pills_split", "Viên thuốc"],
+    ["pillars", "Khối ngang"],
+    ["content", "Nội dung"],
+    ["question", "Điểm nhấn"],
+    ["closing", "Kết thúc"],
   ];
 
   const SAMPLE_SCRIPT = `SỰ KIỆN: KIỆN TOÀN & SINH NHẬT GDG ON CAMPUS HUST GEN 6
@@ -146,10 +146,10 @@ Host: Ban Tổ chức GDG on Campus · HUST
 - Chụp ảnh tập thể lưu niệm toàn CLB tại sân khấu chính`;
 
   const THINKING_STEPS = [
-    "Đang đọc kỹ kịch bản & bóc tách thông điệp trọng tâm...",
-    "Đang chọn bố cục chuẩn Operation Training EP 1.0 & EP 2.0...",
-    "Đang chọn khung màu, Logo & Element thật từ Kho Design CLB...",
-    "Đang biên tập câu chữ gọn đẹp & xuất bản in 16:9...",
+    "Phân tích kịch bản",
+    "Dàn bố cục CLB",
+    "Ghép sticker & logo",
+    "Hoàn thiện bản in",
   ];
 
   // Persistent UI state across redraws inside #PR
@@ -2090,27 +2090,29 @@ Host: Ban Tổ chức GDG on Campus · HUST
     const hasPrintedDeck = ui.slides.length > 0;
     const showPaperFull = hasPrintedDeck || ui.submitOpen || submissions.length > 0;
     const lcdText = ui.generating
-      ? `{ THINKING ${Math.min(4, Math.max(1, ui.thinkingStep + 1))}/4... }`
+      ? `{ ${THINKING_STEPS[Math.min(3, Math.max(0, ui.thinkingStep))]}... }`
       : hasPrintedDeck
-        ? `{ ${ui.slides.length} SLIDES READY }`
+        ? `{ ${ui.slides.length} Slides }`
         : "{ Slide Printer }";
     const animateFeed = ui.printPulse;
     if (ui.printPulse) ui.printPulse = false;
 
+    const pxIcon = (name) => `<img src="assets/club/${name}" alt="" class="prs-px-ico px-art" />`;
+
     hostEl.innerHTML = `
       <div class="prs-printer-wrap ${ui.generating ? "is-printing" : ""}" aria-labelledby="prs-studio-title">
-        <!-- RETRO PRINTER CHASSIS (Mounted right inside PR Coral Hero) -->
+        <!-- RETRO PRINTER CHASSIS (Matches GDG-HUST Design System) -->
         <div class="prs-printer-chassis">
           <div class="prs-printer-top-bevel" aria-hidden="true"></div>
 
-          <!-- LCD Display Bezel -->
+          <!-- LCD Display -->
           <div class="prs-lcd-row">
-            <button type="button" class="prs-lcd-bezel js-prs-toggle" title="Bấm để mở hoặc thu gọn bảng điều khiển máy in Slide">
+            <button type="button" class="prs-lcd-bezel js-prs-toggle" title="Mở hoặc thu gọn máy in Slide">
               <span id="prs-studio-title" class="prs-lcd-screen">${esc(lcdText)}</span>
             </button>
           </div>
 
-          <!-- Brand Emblem, Card Slot, 4-Color LEDs & Physical Action Keys -->
+          <!-- Front Strip: 4-Color LEDs, Brand, 2 Clean Pixel Keys & Card Slot -->
           <div class="prs-front-panel">
             <div class="prs-brand-mark">
               <span class="prs-led-row" aria-hidden="true">
@@ -2121,14 +2123,14 @@ Host: Ban Tổ chức GDG on Campus · HUST
 
             <div class="prs-front-keys">
               <button type="button" class="prs-key-btn ${ui.open ? "is-pressed" : ""} js-prs-toggle">
-                ${ui.open ? "▲ Thu gọn bàn phím" : "⌨ Nhập kịch bản & In Slide"}
+                ${pxIcon("print.png")}<span>${ui.open ? "Thu gọn" : "Tạo Slide"}</span>
               </button>
               <button type="button" class="prs-key-btn is-mint ${ui.submitOpen ? "is-pressed" : ""} js-prs-toggle-submit">
-                📤 Nộp link Canva
+                ${pxIcon("mail.png")}<span>Nộp Canva</span>
               </button>
               ${
                 isAdmin
-                  ? `<button type="button" class="prs-key-btn js-prs-config" title="Cài đặt AI & Template Canva CLB">⚙</button>`
+                  ? `<button type="button" class="prs-key-btn is-icon js-prs-config" title="Cài đặt">${pxIcon("computer.png")}</button>`
                   : ""
               }
             </div>
@@ -2136,29 +2138,25 @@ Host: Ban Tổ chức GDG on Campus · HUST
             <div class="prs-card-slot" aria-hidden="true"><span></span></div>
           </div>
 
-          <!-- ON-BODY CONSOLE: Script Input, Template Selector, AI Thinking Progress & PRINT Button -->
+          <!-- CLEAN MINIMAL CONSOLE -->
           ${
             ui.open
               ? `
             <div class="prs-chassis-deck">
-              <div class="prs-deck-toolbar">
-                <select class="select-clean js-prs-event-import" aria-label="Nạp nhanh kịch bản từ Timeline Event">
-                  <option value="">📥 Nạp kịch bản từ Timeline Event…</option>
-                  ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
-                </select>
-                <button type="button" class="prs-key-btn js-prs-sample">📋 Dùng kịch bản mẫu</button>
-                <a href="${MASTER_TEMPLATE_URL}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">📐 Master Template 96 trang ↗</a>
-                <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">🎨 Kho Design CLB ↗</a>
-                ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">📐 Template Canva ↗</a>` : ""}
-              </div>
-
-              <div class="prs-step1-grid">
+              <div class="prs-step1-grid is-three">
                 <div class="field">
-                  <label for="prs-deck-title">Tên bộ Slide</label>
-                  <input id="prs-deck-title" type="text" value="${esc(ui.deckTitle)}" placeholder="VD: Kiện toàn & Sinh nhật GDG on Campus HUST Gen 6" />
+                  <label for="prs-deck-title">Tên slide</label>
+                  <input id="prs-deck-title" type="text" value="${esc(ui.deckTitle)}" placeholder="VD: Kiện toàn GDG-HUST Gen 6" />
                 </div>
                 <div class="field">
-                  <label for="prs-template-sel">Phong cách Slide chuẩn CLB</label>
+                  <label for="prs-event-import">Sự kiện</label>
+                  <select id="prs-event-import" class="js-prs-event-import">
+                    <option value="">Chọn sự kiện…</option>
+                    ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="prs-template-sel">Mẫu CLB</label>
                   <select id="prs-template-sel">
                     ${Object.values(TEMPLATES)
                       .map((t) => `<option value="${t.id}" ${ui.templateId === t.id ? "selected" : ""}>${esc(t.name)}</option>`)
@@ -2166,51 +2164,43 @@ Host: Ban Tổ chức GDG on Campus · HUST
                   </select>
                 </div>
               </div>
-              <p class="prs-tpl-desc">${esc((TEMPLATES[ui.templateId] || TEMPLATES.gdg_master_kit).desc)}</p>
 
               <div class="field">
-                <label for="prs-script-url">Link kịch bản gốc (Google Docs / Google Sheets — tùy chọn)</label>
+                <label for="prs-script-url">Link kịch bản (Google Docs / Sheets)</label>
                 <div class="prs-script-link-row">
-                  <input id="prs-script-url" type="url" value="${esc(ui.scriptUrl)}" placeholder="https://docs.google.com/document/d/... hoặc https://docs.google.com/spreadsheets/d/..." />
-                  <button type="button" class="prs-key-btn js-prs-fetch-script" ${ui.fetchingScript ? "disabled" : ""}>${ui.fetchingScript ? "⏳ Đang đọc..." : "📥 Lấy nội dung từ Link"}</button>
+                  <input id="prs-script-url" type="url" value="${esc(ui.scriptUrl)}" placeholder="https://docs.google.com/document/d/..." />
+                  <button type="button" class="prs-key-btn js-prs-fetch-script" ${ui.fetchingScript ? "disabled" : ""}>
+                    ${pxIcon("doc.png")}<span>${ui.fetchingScript ? "Đang đọc…" : "Đọc link"}</span>
+                  </button>
                 </div>
               </div>
 
               <div class="field">
-                <label for="prs-script">Nội dung kịch bản MC / Dàn ý sự kiện (dán trực tiếp từ Google Docs, Sheets hoặc gõ tay — máy tự lọc lời dẫn MC &amp; chống trùng trang)</label>
-                <textarea id="prs-script" rows="6" placeholder="Dán kịch bản MC (kể cả bảng 3 cột STT / NỘI DUNG / NOTE từ Google Docs) hoặc dàn ý từng phần vào đây rồi bấm IN SLIDE...">${esc(ui.scriptText)}</textarea>
+                <div class="prs-label-row">
+                  <label for="prs-script">Kịch bản</label>
+                  <button type="button" class="prs-text-link js-prs-sample">Dùng mẫu</button>
+                </div>
+                <textarea id="prs-script" rows="5" placeholder="Dán kịch bản MC hoặc dàn ý chương trình vào đây...">${esc(ui.scriptText)}</textarea>
               </div>
-
-              ${
-                ui.generating
-                  ? `<div class="prs-thinking-box" role="status" aria-live="polite">
-                       <div class="prs-thinking-head">
-                         <span class="prs-thinking-dot"></span>
-                         <strong>AI PR đang phân tích &amp; dựng thiết kế chuẩn GDG-HUST...</strong>
-                       </div>
-                       <ol class="prs-thinking-steps">
-                         ${THINKING_STEPS.map((st, sIdx) => {
-                           const done = sIdx < ui.thinkingStep;
-                           const active = sIdx === ui.thinkingStep;
-                           return `<li class="${done ? "is-done" : active ? "is-active" : ""}"><span>${done ? "✓" : active ? "▸" : "·"}</span> ${esc(st)}</li>`;
-                         }).join("")}
-                       </ol>
-                     </div>`
-                  : ""
-              }
 
               <div class="prs-print-action-bar">
                 <button type="button" class="prs-print-trigger js-prs-generate" ${ui.generating ? "disabled" : ""}>
-                  ${ui.generating ? "🧠 AI ĐANG DỰNG BỘ SLIDE CLB..." : geminiKey ? "🖨 IN SLIDE BẰNG GEMINI AI" : "🖨 IN BỘ SLIDE CHUẨN CLB"}
+                  ${pxIcon("print.png")}<span>${ui.generating ? THINKING_STEPS[Math.min(3, Math.max(0, ui.thinkingStep))] + "…" : "In Slide"}</span>
                 </button>
-                ${ui.genNote && !ui.generating ? `<span class="prs-gen-note">${esc(ui.genNote)}</span>` : ""}
+                ${
+                  ui.generating
+                    ? `<div class="prs-step-dots" role="status" aria-live="polite">
+                         ${THINKING_STEPS.map((st, sIdx) => `<span class="${sIdx < ui.thinkingStep ? "is-done" : sIdx === ui.thinkingStep ? "is-active" : ""}">${esc(st)}</span>`).join("")}
+                       </div>`
+                    : ""
+                }
               </div>
             </div>`
               : ""
           }
         </div>
 
-        <!-- DARK PAPER EXIT SLOT & SLIDING PRINTED RECEIPT PAPER -->
+        <!-- PAPER EXIT SLOT & RECEIPT PAPER -->
         <div class="prs-paper-bay">
           <div class="prs-paper-slot-lip" aria-hidden="true"></div>
 
@@ -2220,46 +2210,40 @@ Host: Ban Tổ chức GDG on Campus · HUST
                 ? `
               <div class="prs-paper-peek-row">
                 <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;</span>
-                <span class="prs-peek-copy">Đưa kịch bản lên thân máy <b>GDG-PR 6000</b> rồi bấm <b>IN SLIDE</b> — bản thiết kế chuẩn <b>Operation Training EP 1.0 &amp; 2.0</b> sẽ in trượt ra tại đây!</span>
+                <span class="prs-peek-copy">GDG-PR 6000 · Bấm <b>Tạo Slide</b> để in</span>
                 <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;</span>
               </div>`
                 : `
-              <!-- PRINTED SHEET HEADER -->
+              <!-- SHEET HEADER -->
               <div class="prs-paper-header">
-                <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;&gt;</span>
+                <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;</span>
                 <div class="prs-paper-title-block">
-                  <span class="prs-paper-tag">#GDG-HUST · OFFICIAL CLUB SLIDE OUTPUT</span>
-                  <h3>${esc(hasPrintedDeck ? ui.deckTitle || "Bản in Slide GDG-HUST" : "Phiếu nộp & Đánh giá Slide PR")}</h3>
+                  <span class="prs-paper-tag">GDG-HUST · PR SLIDE</span>
+                  <h3>${esc(hasPrintedDeck ? ui.deckTitle || "Bản in Slide" : "Quản lý Slide PR")}</h3>
                 </div>
-                <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;&lt;</span>
+                <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;</span>
               </div>
 
-              <!-- PRINTED DECK DIRECT-EDIT & CANVA HANDOFF -->
+              <!-- PRINTED SLIDE WORKSPACE -->
               ${
                 hasPrintedDeck
                   ? `
                 <div class="prs-ticket-divider" aria-hidden="true"></div>
                 <div class="prs-paper-section">
                   <div class="prs-paper-sec-head">
-                    <strong>📄 Bản thảo đã in (${ui.slides.length} slide · 16:9 · ${esc(todayVN)})</strong>
+                    <strong>${ui.slides.length} trang · 16:9</strong>
                     <div class="prs-inline-tools">
-                      <button type="button" class="btn btn-subtle btn-sm js-prs-add-slide">+ Thêm trang</button>
-                      <button type="button" class="btn btn-subtle btn-sm js-prs-export-pptx" ${ui.exporting ? "disabled" : ""}>${ui.exporting ? "⏳ Đang đóng gói..." : "⬇ Chỉ tải .pptx"}</button>
-                      <button type="button" class="btn btn-yellow btn-sm js-prs-export-canva" ${ui.exporting ? "disabled" : ""}>🎨 Xuất .pptx (có sẵn Element CLB) &amp; Mở Canva ↗</button>
+                      <button type="button" class="btn btn-subtle btn-sm js-prs-export-pptx" ${ui.exporting ? "disabled" : ""}>
+                        ${pxIcon("disk.png")}<span>${ui.exporting ? "Đang xuất…" : "Tải .pptx"}</span>
+                      </button>
+                      <button type="button" class="btn btn-yellow btn-sm js-prs-export-canva" ${ui.exporting ? "disabled" : ""}>
+                        ${pxIcon("files.png")}<span>Mở Canva ↗</span>
+                      </button>
                     </div>
                   </div>
 
-                  ${
-                    ui.lastExportedFile
-                      ? `<div class="prs-canva-guide">
-                           <strong>✓ Đã xuất file "${esc(ui.lastExportedFile)}" kèm sẵn khung màu, Logo GDG-HUST &amp; Element CLB!</strong>
-                           Trên Canva, chọn <b>Tải lên (Upload)</b> → thả file <code>.pptx</code> vừa tải để tinh chỉnh thêm. Sửa ưng ý rồi bấm <b>Chia sẻ → Sao chép liên kết</b> dán vào phiếu nộp bên dưới để Lead đánh giá!
-                         </div>`
-                      : ""
-                  }
-
                   <div class="prs-workspace">
-                    <aside class="prs-thumbs" aria-label="Danh sách slide">
+                    <aside class="prs-thumbs" aria-label="Danh sách trang">
                       ${ui.slides
                         .map((sl, i) => {
                           const acc = GDG_COLORS[sl.accent] || GDG_COLORS.blue;
@@ -2270,42 +2254,38 @@ Host: Ban Tổ chức GDG on Campus · HUST
                             </button>`;
                         })
                         .join("")}
+                      <button type="button" class="prs-thumb is-add js-prs-add-slide">+ Thêm trang</button>
                     </aside>
 
                     <div class="prs-editor-col">
                       ${
                         activeSlide
                           ? `
-                        <div class="prs-canvas-bar" aria-label="Thanh chỉnh nhanh trên slide">
-                          <span class="prs-canvas-tip">✎ Chạm trực tiếp vào chữ trên slide để sửa</span>
+                        <div class="prs-canvas-bar" aria-label="Chỉnh nhanh trang">
+                          <div class="prs-dot-picker" role="group" aria-label="Màu chủ đạo">
+                            ${Object.entries(GDG_COLORS)
+                              .map(
+                                ([k, v]) =>
+                                  `<button type="button" class="prs-dot-btn ${activeSlide.accent === k ? "is-on" : ""}" data-accent="${k}" style="background:${v.hex};" title="${esc(v.name)}"></button>`
+                              )
+                              .join("")}
+                          </div>
+                          <select class="prs-mini-sel js-sl-layout" aria-label="Bố cục">
+                            ${LAYOUTS.map(([id, lb]) => `<option value="${id}" ${activeSlide.layout === id ? "selected" : ""}>${esc(lb)}</option>`).join("")}
+                          </select>
+                          <select class="prs-mini-sel js-sl-element" aria-label="Sticker CLB">
+                            <option value="">Không sticker</option>
+                            ${Object.values(CLUB_ELEMENTS)
+                              .map((el) => `<option value="${el.id}" ${activeSlide.elementId === el.id ? "selected" : ""}>${esc(el.label)}</option>`)
+                              .join("")}
+                          </select>
                           <div class="prs-canvas-mini-tools">
-                            <div class="prs-dot-picker" role="group" aria-label="Đổi màu khung GDG">
-                              ${Object.entries(GDG_COLORS)
-                                .map(
-                                  ([k, v]) =>
-                                    `<button type="button" class="prs-dot-btn ${activeSlide.accent === k ? "is-on" : ""}" data-accent="${k}" style="background:${v.hex};" title="${esc(v.name)}"></button>`
-                                )
-                                .join("")}
-                            </div>
-                            <select class="prs-mini-sel js-sl-layout" aria-label="Đổi bố cục slide" title="Đổi bố cục slide">
-                              ${LAYOUTS.map(([id, lb]) => `<option value="${id}" ${activeSlide.layout === id ? "selected" : ""}>${esc(lb)}</option>`).join("")}
-                            </select>
-                            <select class="prs-mini-sel js-sl-element" aria-label="Đổi Element CLB trên slide" title="Đổi Element CLB trên slide">
-                              <option value="">🎨 Không chèn Element</option>
-                              ${Object.values(CLUB_ELEMENTS)
-                                .map((el) => `<option value="${el.id}" ${activeSlide.elementId === el.id ? "selected" : ""}>🎨 ${esc(el.label)}</option>`)
-                                .join("")}
-                            </select>
-                            <button type="button" class="prs-mini-icon js-sl-up" title="Đưa trang lên trên" ${ui.selectedIdx === 0 ? "disabled" : ""}>↑</button>
-                            <button type="button" class="prs-mini-icon js-sl-down" title="Đưa trang xuống dưới" ${ui.selectedIdx === ui.slides.length - 1 ? "disabled" : ""}>↓</button>
-                            <button type="button" class="prs-mini-icon is-danger js-sl-del" title="Xóa trang này" ${ui.slides.length <= 1 ? "disabled" : ""}>✕</button>
+                            <button type="button" class="prs-mini-icon js-sl-up" title="Lên" ${ui.selectedIdx === 0 ? "disabled" : ""}>↑</button>
+                            <button type="button" class="prs-mini-icon js-sl-down" title="Xuống" ${ui.selectedIdx === ui.slides.length - 1 ? "disabled" : ""}>↓</button>
+                            <button type="button" class="prs-mini-icon is-danger js-sl-del" title="Xóa" ${ui.slides.length <= 1 ? "disabled" : ""}>×</button>
                           </div>
                         </div>
-                        ${renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId)}
-                        <div class="prs-canva-handoff-strip">
-                          <span>Chỉnh chữ, đổi màu khung hoặc đổi Element CLB ngay trên slide → Bấm <b>Xuất .pptx &amp; Mở Canva</b> để tinh chỉnh tiếp, rồi dán link nộp bên dưới.</span>
-                          ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-strip-link">Mở Template Canva CLB ↗</a>` : ""}
-                        </div>`
+                        ${renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId)}`
                           : ""
                       }
                     </div>
@@ -2314,60 +2294,59 @@ Host: Ban Tổ chức GDG on Campus · HUST
                   : ""
               }
 
-              <!-- CANVA SUBMISSION SLIP -->
+              <!-- SUBMISSION SLIP -->
               ${
                 hasPrintedDeck || ui.submitOpen
                   ? `
                 <div class="prs-ticket-divider" aria-hidden="true"></div>
                 <div class="prs-paper-section">
                   <div class="prs-paper-sec-head">
-                    <strong>✅ Xác nhận hoàn thành &amp; Gửi Lead đánh giá</strong>
-                    <span class="prs-paper-date">(${esc(todayVN)})</span>
+                    <strong>${pxIcon("mail.png")} Nộp bản Canva</strong>
+                    <span class="prs-paper-date">${esc(todayVN)}</span>
                   </div>
                   <form class="prs-submit-form js-prs-submit-form">
                     <div class="prs-step1-grid">
                       <div class="field">
-                        <label for="prs-canva-url">Link Canva / Google Slides đã chỉnh sửa *</label>
-                        <input id="prs-canva-url" type="url" required value="${esc(ui.canvaUrl)}" placeholder="https://www.canva.com/design/... hoặc https://docs.google.com/presentation/..." />
+                        <label for="prs-canva-url">Link Canva *</label>
+                        <input id="prs-canva-url" type="url" required value="${esc(ui.canvaUrl)}" placeholder="https://www.canva.com/design/..." />
                       </div>
                       <div class="field">
-                        <label for="prs-submit-event">Thuộc Sự kiện (tùy chọn)</label>
+                        <label for="prs-submit-event">Sự kiện</label>
                         <select id="prs-submit-event">
-                          <option value="">— Không gắn sự kiện cụ thể —</option>
+                          <option value="">Không gắn</option>
                           ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
                         </select>
                       </div>
                     </div>
                     <div class="prs-step1-grid">
                       <div class="field">
-                        <label for="prs-submit-task">Gắn vào Đầu việc đang mở (chờ Lead duyệt mới hoàn thành)</label>
+                        <label for="prs-submit-task">Đầu việc</label>
                         <select id="prs-submit-task">
-                          <option value="">— Chỉ nộp vào danh sách Slide PR —</option>
+                          <option value="">Không gắn</option>
                           ${myPrTasks.map((t) => `<option value="${esc(t.id)}" ${ui.taskId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}
                         </select>
                       </div>
                       <div class="field">
-                        <label for="prs-submit-note">Ghi chú cho Lead / Admin</label>
-                        <input id="prs-submit-note" type="text" value="${esc(ui.submitNote)}" maxlength="200" placeholder="VD: Em đã hoàn thiện trên Canva, nhờ anh/chị đánh giá ạ!" />
+                        <label for="prs-submit-note">Ghi chú</label>
+                        <input id="prs-submit-note" type="text" value="${esc(ui.submitNote)}" maxlength="200" placeholder="Ghi chú ngắn cho Lead..." />
                       </div>
                     </div>
                     <div class="prs-gen-row">
-                      <button type="submit" class="btn btn-green">✓ Xác nhận hoàn thành &amp; Gửi đánh giá</button>
-                      <span class="prs-gen-note">Lead đánh giá ổn mới chốt OK lên Kệ Gen 6; nếu chưa đạt sẽ gửi góp ý để chỉnh sửa lại.</span>
+                      <button type="submit" class="btn btn-green btn-sm">Xác nhận nộp</button>
                     </div>
                   </form>
                 </div>`
                   : ""
               }
 
-              <!-- PRINTED SUBMISSIONS & REVIEW LOG -->
+              <!-- SUBMISSIONS & REVIEW LIST -->
               ${
                 submissions.length > 0
                   ? `
                 <div class="prs-ticket-divider" aria-hidden="true"></div>
                 <div class="prs-paper-section">
                   <div class="prs-paper-sec-head">
-                    <strong>📚 Danh sách Slide đã nộp &amp; Đánh giá (${submissions.length})</strong>
+                    <strong>${pxIcon("files.png")} Slide đã nộp (${submissions.length})</strong>
                   </div>
                   <div class="prs-sub-list">
                     ${submissions
@@ -2377,7 +2356,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
                         const needsFix = sub.status === "Cần chỉnh sửa";
                         const rev = Math.max(1, Number(sub.revision) || 1);
                         const badgeCls = isApproved ? "badge-green" : needsFix ? "badge-red" : "badge-yellow";
-                        const badgeText = isApproved ? "Đã duyệt · OK" : needsFix ? "Cần chỉnh sửa" : "Chờ đánh giá";
+                        const badgeText = isApproved ? "Đã duyệt" : needsFix ? "Cần sửa" : "Chờ duyệt";
                         const stateCls = isApproved ? "is-approved" : needsFix ? "is-needs-fix" : "is-pending";
                         const canResubmit = needsFix && (sub.authorId === me.id || isAdmin);
                         const history = Array.isArray(sub.reviewHistory) ? sub.reviewHistory : [];
@@ -2390,35 +2369,28 @@ Host: Ban Tổ chức GDG on Campus · HUST
                                 <span class="badge ${badgeCls}">${esc(badgeText)}</span>
                               </div>
                               <div class="prs-sub-meta">
-                                Người nộp: <b>${esc(sub.authorName || "Thành viên PR")}</b>
-                                ${ev ? ` · Sự kiện: <b>${esc(ev.name)}</b>` : ""}
+                                <b>${esc(sub.authorName || "PR")}</b>
+                                ${ev ? ` · ${esc(ev.name)}` : ""}
                                 · ${esc(sub.submittedDate || "")}
-                                ${sub.note ? ` · “${esc(sub.note)}”` : ""}
+                                ${sub.note ? ` · ${esc(sub.note)}` : ""}
                               </div>
                               ${
                                 needsFix && sub.reviewFeedback
                                   ? `<div class="prs-fix-callout">
-                                       <strong>🔧 Yêu cầu fix từ ${esc(sub.reviewedBy || "Lead/Admin")}${sub.reviewedAt ? ` (${esc(sub.reviewedAt)})` : ""}:</strong>
+                                       <strong>Cần sửa (${esc(sub.reviewedBy || "Lead")}):</strong>
                                        <span>${esc(sub.reviewFeedback)}</span>
-                                     </div>`
-                                  : ""
-                              }
-                              ${
-                                isApproved && sub.reviewedBy
-                                  ? `<div class="prs-ok-callout">
-                                       ✓ <b>${esc(sub.reviewedBy)}</b> đã đánh giá ổn${sub.reviewedAt ? ` (${esc(sub.reviewedAt)})` : ""} &amp; lưu lên Kệ Slide Gen 6${sub.reviewFeedback ? ` — “${esc(sub.reviewFeedback)}”` : ""}.
                                      </div>`
                                   : ""
                               }
                               ${
                                 history.length > 1
                                   ? `<details class="prs-rev-history">
-                                       <summary>Lịch sử đánh giá &amp; chỉnh sửa (${history.length} lượt)</summary>
+                                       <summary>Lịch sử (${history.length})</summary>
                                        <ul>
                                          ${history
                                            .map(
                                              (h) =>
-                                               `<li><b>v${h.revision || 1}</b> · ${esc(h.at || "")} · <b>${esc(h.by || "")}</b> (${h.type === "fix" ? "Yêu cầu fix" : h.type === "approve" ? "Đánh giá OK" : "Nộp bản sửa"}): ${esc(h.text || "")}</li>`
+                                               `<li><b>v${h.revision || 1}</b> · ${esc(h.at || "")} · <b>${esc(h.by || "")}</b>: ${esc(h.text || "")}</li>`
                                            )
                                            .join("")}
                                        </ul>
@@ -2427,26 +2399,26 @@ Host: Ban Tổ chức GDG on Campus · HUST
                               }
                             </div>
                             <div class="prs-sub-acts">
-                              <a href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Mở Canva ↗</a>
+                              <a href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Canva ↗</a>
                               ${
                                 sub.scriptUrl
-                                  ? `<a href="${esc(sub.scriptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">📄 Kịch bản ↗</a>`
+                                  ? `<a href="${esc(sub.scriptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Kịch bản ↗</a>`
                                   : ""
                               }
                               ${
                                 canResubmit
-                                  ? `<button type="button" class="btn btn-blue btn-sm js-prs-resubmit" data-id="${esc(sub.id)}">🔄 Nộp bản đã fix</button>`
+                                  ? `<button type="button" class="btn btn-blue btn-sm js-prs-resubmit" data-id="${esc(sub.id)}">Nộp bản sửa</button>`
                                   : ""
                               }
                               ${
                                 isAdmin && !isApproved
-                                  ? `<button type="button" class="btn btn-green btn-sm js-prs-approve" data-id="${esc(sub.id)}">✓ Đánh giá ổn · OK</button>
-                                     <button type="button" class="btn btn-red btn-sm js-prs-request-fix" data-id="${esc(sub.id)}">🔧 Yêu cầu fix lại</button>`
+                                  ? `<button type="button" class="btn btn-green btn-sm js-prs-approve" data-id="${esc(sub.id)}">Duyệt OK</button>
+                                     <button type="button" class="btn btn-red btn-sm js-prs-request-fix" data-id="${esc(sub.id)}">Yêu cầu sửa</button>`
                                   : ""
                               }
                               ${
                                 isAdmin || sub.authorId === me.id
-                                  ? `<button type="button" class="btn btn-subtle btn-sm js-prs-del-sub" data-id="${esc(sub.id)}" title="Xóa bản nộp">✕</button>`
+                                  ? `<button type="button" class="btn btn-subtle btn-sm js-prs-del-sub" data-id="${esc(sub.id)}" title="Xóa">×</button>`
                                   : ""
                               }
                             </div>
@@ -2876,7 +2848,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
           ui.taskId || "",
           ui.eventId || "",
           title,
-          `🎨 ${me.name} vừa gửi xác nhận hoàn thành Slide "${title}" (v1 · chờ Lead đánh giá): ${safeUrl}`
+          `[PR Slide] ${me.name} vừa nộp Slide "${title}" (v1 · chờ duyệt): ${safeUrl}`
         );
       });
 
@@ -2937,7 +2909,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
           sub.taskId || "",
           sub.eventId || "",
           sub.title,
-          `✅ ${me.name} đã đánh giá ổn & chốt OK bộ Slide "${sub.title}" (đã lưu lên Kệ Slide Gen 6)!`
+          `[PR Slide] ${me.name} đã duyệt OK bộ Slide "${sub.title}" và lưu lên Kệ Gen 6.`
         );
 
         saveState(`Đã đánh giá ổn & đưa "${sub.title}" lên Giá sách Slide Gen 6!`);
@@ -3007,7 +2979,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
                 sub.taskId || "",
                 sub.eventId || "",
                 sub.title,
-                `🔧 ${me.name} đánh giá Slide "${sub.title}" chưa đạt và yêu cầu fix lại: "${feedback}"`
+                `[PR Slide] ${me.name} yêu cầu chỉnh sửa Slide "${sub.title}": "${feedback}"`
               );
 
               saveState(`Đã gửi yêu cầu fix lại cho ${sub.authorName || "thành viên PR"}!`);
@@ -3032,7 +3004,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
             <div class="form-stack">
               ${
                 sub.reviewFeedback
-                  ? `<div class="prs-fix-callout"><strong>🔧 Yêu cầu từ ${esc(sub.reviewedBy || "Lead/Admin")}:</strong> <span>${esc(sub.reviewFeedback)}</span></div>`
+                  ? `<div class="prs-fix-callout"><strong>Yêu cầu sửa (${esc(sub.reviewedBy || "Lead")}):</strong> <span>${esc(sub.reviewFeedback)}</span></div>`
                   : ""
               }
               <div class="field">
@@ -3090,7 +3062,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
                   sub.taskId || "",
                   sub.eventId || "",
                   sub.title,
-                  `🔄 ${me.name} vừa nộp lại bản fix v${nextRev} cho Slide "${sub.title}" (${fixNote}): ${safeUrl}`
+                  `[PR Slide] ${me.name} nộp lại bản sửa v${nextRev} cho Slide "${sub.title}" (${fixNote}): ${safeUrl}`
                 );
               });
 
