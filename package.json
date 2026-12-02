@@ -6,7 +6,10 @@
   "scripts": {
     "serve": "python3 -m http.server 4173 --bind 127.0.0.1 --directory public",
     "serve:repo": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "test:pr": "node --test tests/pr-slide-parser.test.mjs",
+    "check:js": "node --check public/js/app.js && node --check public/js/sheets/pr-slide-studio.js && node --check public/js/core/event-plan.js",
     "deploy": "npx -y firebase-tools@latest deploy --only hosting:gdg-hust --project gdg-hust-operation",
+    "deploy:all": "npx -y firebase-tools@latest deploy --only hosting --project gdg-hust-operation --non-interactive",
     "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules --project gdg-hust-operation",
     "fb": "npx -y firebase-tools@latest"
   }
