@@ -2598,6 +2598,10 @@
   background: #E8F0FE;
   color: #174EA6;
 }
+.wf-flag.is-done-flag {
+  background: #E6F4EA;
+  color: #0D652D;
+}
 
 .wf-row-meta {
   display: flex;
@@ -2698,9 +2702,20 @@
   border-color: #D93025;
 }
 .wf-act-btn.is-save {
-  background: #18191C;
-  border-color: #18191C;
+  background: #3EBC5C;
+  border-color: #1E8E3E;
   color: #FFFFFF !important;
+}
+.wf-act-btn.is-save:hover {
+  background: #1E8E3E;
+}
+.wf-act-btn.is-done-cta {
+  background: #3EBC5C;
+  border-color: #1E8E3E;
+  color: #FFFFFF !important;
+}
+.wf-act-btn.is-done-cta:hover {
+  background: #1E8E3E;
 }
 
 .wf-link-drawer {
