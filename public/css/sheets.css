@@ -3985,12 +3985,6 @@ select {
   background: #FAF2E6;
   box-shadow: inset 0 2px 5px rgba(96, 70, 40, 0.12);
 }
-.prs-deck-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .prs-print-action-bar {
   display: flex;
   align-items: center;
@@ -4202,11 +4196,6 @@ select {
   background: var(--g-blue-soft, #e8f2ff);
   border-color: var(--g-blue, #428eff);
 }
-.prs-tpl-desc {
-  margin: -4px 0 0;
-  font-size: 12px;
-  color: #5C4B38;
-}
 .prs-gen-row {
   display: flex;
   align-items: center;
@@ -4217,15 +4206,6 @@ select {
   font-size: 12px;
   font-weight: 700;
   color: #1D4ED8;
-}
-.prs-canva-guide {
-  padding: 10px 12px;
-  border: 1.5px solid #F59E0B;
-  border-radius: 8px;
-  background: #FFFBEB;
-  font-size: 12.5px;
-  color: #78350F;
-  line-height: 1.5;
 }
 .prs-workspace {
   display: grid;
@@ -4294,52 +4274,6 @@ select {
   src: url("../assets/pr-slides/SVN-Determination-Sans.otf") format("opentype");
   font-weight: 400 900;
   font-display: swap;
-}
-
-/* Live AI Thinking Pipeline inside Printer Chassis */
-.prs-thinking-box {
-  padding: 10px 14px;
-  border: 1.8px solid #18191C;
-  border-radius: 10px;
-  background: #14181F;
-  color: #E2E8F0;
-  font-family: "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
-  font-size: 12px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-.prs-thinking-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  color: #FDE047;
-  font-size: 12px;
-}
-.prs-thinking-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #34A853;
-  box-shadow: 0 0 8px #34A853;
-  animation: prsLedBlink 0.7s infinite alternate;
-}
-.prs-thinking-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-.prs-thinking-steps li {
-  color: #64748B;
-  transition: color 0.18s ease;
-}
-.prs-thinking-steps li.is-done {
-  color: #4ADE80;
-}
-.prs-thinking-steps li.is-active {
-  color: #FFFFFF;
-  font-weight: 700;
 }
 
 /* Official Operation Training EP 1.0 & EP 2.0 16:9 Slide Canvas */
@@ -4945,11 +4879,6 @@ select {
   border-radius: 9px;
   background: #F7F1E5;
 }
-.prs-canvas-tip {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #5C4B38;
-}
 .prs-canvas-mini-tools {
   display: flex;
   align-items: center;
@@ -5063,28 +4992,6 @@ select {
   font-size: 12px;
   line-height: 1.45;
 }
-.prs-canva-handoff-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 12px;
-  border: 1.5px dashed #CBD5E1;
-  border-radius: 9px;
-  background: #F8FAFC;
-  font-size: 12px;
-  color: #475569;
-}
-.prs-strip-link {
-  font-weight: 800;
-  color: #1A73E8;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.prs-strip-link:hover {
-  text-decoration: underline;
-}
 
 /* Submissions & Review/Fix Loop */
 .prs-sub-list {
@@ -5148,11 +5055,6 @@ select {
   font-size: 12.5px;
   color: #991B1B;
   line-height: 1.45;
-}
-.prs-ok-callout {
-  margin-top: 6px;
-  font-size: 12px;
-  color: #0D652D;
 }
 .prs-rev-history {
   margin-top: 7px;
