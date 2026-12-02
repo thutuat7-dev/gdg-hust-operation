@@ -224,18 +224,36 @@
         !task.pendingAssignments?.[person?.id]);
   }
 
+  function formatKeyShortVN(ymd) {
+    const m = String(ymd || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}` : "";
+  }
+
+  function isTaskEmailedForPerson(task, personId) {
+    return Boolean(task && personId && task.emailedDateByPerson && task.emailedDateByPerson[personId]);
+  }
+
+  // Returns open tasks assigned to `personId` that have NOT been emailed yet
+  // (assigned today OR assigned earlier and still unsent — never repeats already-emailed tasks).
   function getPendingTodayTasksForPerson(state, personId) {
     if (!state || !personId || !Array.isArray(state.tasks)) return [];
     const todayKey = getTodayKeyVN();
-    return state.tasks.filter((t) => {
+    const list = state.tasks.filter((t) => {
       if (!t || t.status === "Hoàn thành" || t.status === "Hủy") return false;
       if (isTaskEventLocked(state, t) || t.pendingAssignments?.[personId]) return false;
       const pids = getTaskPersonIds(t);
       if (!pids.includes(personId)) return false;
       const assignedDay = t.assignedDateByPerson && t.assignedDateByPerson[personId];
       const emailedDay = t.emailedDateByPerson && t.emailedDateByPerson[personId];
-      return assignedDay === todayKey && emailedDay !== todayKey;
+      return Boolean(assignedDay) && !emailedDay;
     });
+    list.sort((a, b) => {
+      const aToday = a.assignedDateByPerson?.[personId] === todayKey ? 0 : 1;
+      const bToday = b.assignedDateByPerson?.[personId] === todayKey ? 0 : 1;
+      if (aToday !== bToday) return aToday - bToday;
+      return String(b.assignedDateByPerson?.[personId] || "").localeCompare(String(a.assignedDateByPerson?.[personId] || ""));
+    });
+    return list;
   }
 
   function getOpenTasksForPerson(state, personId) {
@@ -265,8 +283,26 @@
       t.emailedDateByPerson[personId] = todayKey;
     });
     if (typeof saveFn === "function") {
-      saveFn("Đã ẩn nhắc gửi mail hôm nay cho thành viên này");
+      saveFn("Đã đánh dấu không cần gửi mail cho các việc này");
     }
+  }
+
+  function markPendingEmailsSentForPeople(state, personIds, saveFn) {
+    if (!state || !Array.isArray(personIds) || !personIds.length) return 0;
+    const todayKey = getTodayKeyVN();
+    let marked = 0;
+    personIds.forEach((pid) => {
+      const list = getPendingTodayTasksForPerson(state, pid);
+      list.forEach((t) => {
+        if (!t.emailedDateByPerson) t.emailedDateByPerson = {};
+        t.emailedDateByPerson[pid] = todayKey;
+        marked++;
+      });
+    });
+    if (marked > 0 && typeof saveFn === "function") {
+      saveFn(`Đã đánh dấu đã gửi mail cho ${personIds.length} thành viên`);
+    }
+    return marked;
   }
 
   function buildGmailComposeUrl(toEmails, subject, body) {
@@ -286,7 +322,7 @@
       const email = String(person.email || "").trim().toLowerCase();
       if (person.active === false || person.isClubAccount || person.isTester ||
           !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) return;
-      if (!recipients.has(email)) recipients.set(email, person.name);
+      if (!recipients.has(email)) recipients.set(email, { name: person.name, personId: person.id });
     });
 
     openModal("Soạn email hàng loạt", `
@@ -296,19 +332,21 @@
           ${recipients.size
             ? `<label class="check-line"><input name="selectAll" type="checkbox" checked /> Chọn tất cả (${recipients.size})</label>
               <div class="gdg-bulk-recipient-list">
-                ${Array.from(recipients, ([email, name]) => `
+                ${Array.from(recipients, ([email, info]) => `
                   <label class="check-line">
-                    <input name="recipient" type="checkbox" value="${esc(email)}" checked />
-                    <span>${esc(name)} · ${esc(email)}</span>
+                    <input name="recipient" type="checkbox" value="${esc(email)}" data-person-id="${esc(info.personId || "")}" checked />
+                    <span>${esc(info.name)} · ${esc(email)}</span>
                   </label>`).join("")}
               </div>`
             : '<p>Nhóm này chưa có địa chỉ email hợp lệ.</p>'}
         </fieldset>
         <label>Tiêu đề <input name="subject" required maxlength="180" value="${esc(draft.subject || "")}" /></label>
         <label>Nội dung <textarea name="body" rows="7" required>${esc(draft.body || "")}</textarea></label>
-        <p class="sheet-plain-meta">Kiểm tra bản soạn trong Gmail rồi bấm Gửi một lần cho cả nhóm.</p>
+        <p class="sheet-plain-meta">${esc(
+          draft.hint || "Kiểm tra bản soạn trong Gmail rồi bấm Gửi một lần cho cả nhóm."
+        )}</p>
         <div class="form-alert hidden" role="alert"></div>
-      </div>`, recipients.size ? "Mở bản soạn Gmail" : "", (form) => {
+      </div>`, recipients.size ? "Mở bản soạn Gmail" : "", (form, mDialog) => {
       const selectAll = form.elements.selectAll;
       const checkboxes = Array.from(form.querySelectorAll('[name="recipient"]'));
       selectAll?.addEventListener("change", () => {
@@ -325,6 +363,9 @@
         event.preventDefault();
         const fields = new FormData(form);
         const emails = fields.getAll("recipient");
+        const selectedPersonIds = checkboxes
+          .filter((input) => input.checked && input.dataset.personId)
+          .map((input) => input.dataset.personId);
         const alert = form.querySelector(".form-alert");
         const subject = fields.get("subject").trim();
         const body = fields.get("body").trim();
@@ -338,6 +379,10 @@
         }
         alert.classList.add("hidden");
         window.open(url.href, "_blank", "noopener,noreferrer");
+        if (typeof draft.onSent === "function") {
+          draft.onSent(selectedPersonIds, emails);
+          if (mDialog && mDialog.open) mDialog.close();
+        }
       };
     });
   }
@@ -383,30 +428,98 @@
     return { subject, body };
   }
 
+  function buildBlankPersonEmailDraft(me, person) {
+    return {
+      subject: `[GDG-HUST Operation] Trao đổi công việc ngày ${formatTodayDisplayVN()} — ${person.name}`,
+      body:
+        `Chào ${person.name},\n\n` +
+        `${(me && me.name) || "Ban Operation"} nhắn trao đổi nhanh về công việc tại Ban Operation GDG-HUST:\n- \n\n` +
+        `Xem bảng công việc tại: ${window.location.origin}${window.location.pathname}#mine\n\n` +
+        `Thân mến,\n${(me && me.name) || "Ban Operation"}`,
+    };
+  }
+
   function openPersonEmailComposerModal(ctx, me, person, customTasks) {
     const { state, esc, openModal, saveState, showToast, formatDateVN, renderApp } = ctx;
     if (!person) return;
 
-    const todayPending = getPendingTodayTasksForPerson(state, person.id);
+    const todayKey = getTodayKeyVN();
+    const unsentTasks = getPendingTodayTasksForPerson(state, person.id);
+    const unsentIds = new Set(unsentTasks.map((t) => t.id));
     const openTasks = getOpenTasksForPerson(state, person.id);
-    const targetTasks =
-      Array.isArray(customTasks) && customTasks.length > 0
-        ? customTasks
-        : todayPending.length > 0
-        ? todayPending
-        : openTasks;
+    const alreadySentTasks = openTasks.filter((t) => !unsentIds.has(t.id));
 
-    const draft =
-      targetTasks.length > 0
-        ? buildDailyTaskEmailDraft(state, me, person, targetTasks, formatDateVN)
-        : {
-            subject: `[GDG-HUST Operation] Trao đổi công việc ngày ${formatTodayDisplayVN()} — ${person.name}`,
-            body:
-              `Chào ${person.name},\n\n` +
-              `Chị ${me.name} nhắn trao đổi nhanh về công việc tại Ban Operation GDG-HUST:\n- \n\n` +
-              `Xem bảng công việc tại: ${window.location.origin}${window.location.pathname}#mine\n\n` +
-              `Thân mến,\n${me.name}`,
-          };
+    const hasCustom = Array.isArray(customTasks) && customTasks.length > 0;
+    const initialTasks = hasCustom ? customTasks : unsentTasks;
+    const initialIds = new Set(initialTasks.map((t) => t.id));
+
+    const allPickable = hasCustom
+      ? [...customTasks, ...openTasks.filter((t) => !initialIds.has(t.id))]
+      : [...unsentTasks, ...alreadySentTasks];
+    const taskById = new Map(allPickable.map((t) => [t.id, t]));
+
+    const buildDraftFor = (selectedList) =>
+      selectedList.length > 0
+        ? buildDailyTaskEmailDraft(state, me, person, selectedList, formatDateVN)
+        : buildBlankPersonEmailDraft(me, person);
+
+    const draft = buildDraftFor(initialTasks);
+    const todayUnsentCount = unsentTasks.filter((t) => t.assignedDateByPerson?.[person.id] === todayKey).length;
+    const earlierUnsentCount = unsentTasks.length - todayUnsentCount;
+
+    const renderTaskCheck = (t, checked, tagText, tagCls) => `
+      <label class="mc-task-item">
+        <input type="checkbox" class="js-mc-task" value="${esc(t.id)}" ${checked ? "checked" : ""} />
+        <span class="mc-task-title">${esc(t.title)}</span>
+        <span class="mc-task-tag ${tagCls}">${esc(tagText)}</span>
+      </label>`;
+
+    const bannerDesc = hasCustom
+      ? `Đang soạn email cho <strong>${initialTasks.length} đầu việc được chọn</strong>.`
+      : unsentTasks.length > 0
+        ? `Chỉ gom <strong>${unsentTasks.length} việc chưa gửi mail</strong>${
+            todayUnsentCount > 0 && earlierUnsentCount > 0
+              ? ` (${todayUnsentCount} việc mới hôm nay · ${earlierUnsentCount} việc giao trước chưa gửi)`
+              : todayUnsentCount > 0
+                ? ` (mới giao hôm nay ${formatTodayDisplayVN()})`
+                : " (giao trước đó nhưng chưa gửi)"
+          }. Các việc đã gửi trước đó sẽ <strong>không bị lặp lại</strong>.`
+        : alreadySentTasks.length > 0
+          ? `Tất cả <strong>${alreadySentTasks.length} việc đang mở</strong> của ${esc(person.name)} đều đã gửi mail trước đó (không gộp trùng). Soạn trao đổi mới hoặc mở mục bên dưới nếu muốn nhắc lại.`
+          : `Soạn email trao đổi trực tiếp với ${esc(person.name)}.`;
+
+    const unsentPickerHtml = (hasCustom ? initialTasks : unsentTasks).length
+      ? `<div class="mc-task-picker">
+           <div class="mc-task-picker-head">Đầu việc đưa vào email (chưa gửi mail)</div>
+           ${(hasCustom ? initialTasks : unsentTasks)
+             .map((t) => {
+               const isToday = t.assignedDateByPerson?.[person.id] === todayKey;
+               const tag = isToday
+                 ? "Mới hôm nay"
+                 : t.assignedDateByPerson?.[person.id]
+                   ? `Chưa gửi · ${formatKeyShortVN(t.assignedDateByPerson[person.id])}`
+                   : "Chưa gửi";
+               return renderTaskCheck(t, initialIds.has(t.id), tag, isToday ? "is-new" : "is-unsent");
+             })
+             .join("")}
+         </div>`
+      : "";
+
+    const sentPickerList = hasCustom ? openTasks.filter((t) => !initialIds.has(t.id)) : alreadySentTasks;
+    const sentPickerHtml = sentPickerList.length
+      ? `<details class="mc-sent-details">
+           <summary>Xem ${sentPickerList.length} việc đang mở đã gửi mail (bỏ chọn mặc định · tick nếu cần nhắc lại)</summary>
+           <div class="mc-task-picker is-sent-list">
+             ${sentPickerList
+               .map((t) => {
+                 const sentDay = t.emailedDateByPerson?.[person.id];
+                 const tag = sentDay ? `Đã gửi ${formatKeyShortVN(sentDay)}` : "Việc cũ";
+                 return renderTaskCheck(t, false, tag, "is-sent");
+               })
+               .join("")}
+           </div>
+         </details>`
+      : "";
 
     openModal(
       `Soạn & Kiểm tra Email gửi ${person.name}`,
@@ -414,16 +527,13 @@
         <div class="form-stack">
           <div class="mail-composer-banner">
             <div>
-              <strong>Chế độ tự soạn theo nội dung chính · Bạn đọc lại thấy Oke mới bấm Gửi!</strong>
-              <span>${
-                todayPending.length > 0
-                  ? `Đang tổng hợp <strong>${todayPending.length} đầu việc mới giao hôm nay (${formatTodayDisplayVN()})</strong> trong 1 email duy nhất.`
-                  : targetTasks.length > 0
-                  ? `Đang tổng hợp <strong>${targetTasks.length} đầu việc đang mở</strong> của ${esc(person.name)}.`
-                  : `Soạn email trao đổi trực tiếp với ${esc(person.name)}.`
-              }</span>
+              <strong>Chỉ tính đầu việc giao hôm nay / chưa gửi mail — không lặp việc cũ!</strong>
+              <span>${bannerDesc}</span>
             </div>
           </div>
+
+          ${unsentPickerHtml}
+          ${sentPickerHtml}
 
           <div class="field">
             <label for="mc-to-email">Người nhận (Gmail)</label>
@@ -437,26 +547,42 @@
 
           <div class="field">
             <label for="mc-body">Nội dung Email (Kiểm tra / Viết thêm lời nhắn trước khi gửi)</label>
-            <textarea id="mc-body" rows="11" class="mc-body-textarea">${esc(draft.body)}</textarea>
+            <textarea id="mc-body" rows="10" class="mc-body-textarea">${esc(draft.body)}</textarea>
           </div>
           <div id="mc-err" class="form-alert hidden"></div>
         </div>
       `,
       null,
-      (_mForm, mDialog) => {
+      (mForm, mDialog) => {
         const toInp = document.getElementById("mc-to-email");
         const subInp = document.getElementById("mc-subject");
         const bodyInp = document.getElementById("mc-body");
         const errEl = document.getElementById("mc-err");
+        const taskChecks = Array.from(mForm.querySelectorAll(".js-mc-task"));
 
-        const markSentToday = () => {
-          const todayKey = getTodayKeyVN();
-          targetTasks.forEach((t) => {
-            if (!t.emailedDateByPerson) t.emailedDateByPerson = {};
-            t.emailedDateByPerson[person.id] = todayKey;
+        const getSelectedTasks = () =>
+          taskChecks.filter((cb) => cb.checked).map((cb) => taskById.get(cb.value)).filter(Boolean);
+
+        taskChecks.forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const nextDraft = buildDraftFor(getSelectedTasks());
+            subInp.value = nextDraft.subject;
+            bodyInp.value = nextDraft.body;
           });
-          saveState(`Đã xác nhận gửi Email công việc cho ${person.name}`);
-          if (typeof renderApp === "function") renderApp();
+        });
+
+        const markSelectedSent = (toastMsg) => {
+          const selected = getSelectedTasks();
+          if (selected.length > 0) {
+            selected.forEach((t) => {
+              if (!t.emailedDateByPerson) t.emailedDateByPerson = {};
+              t.emailedDateByPerson[person.id] = todayKey;
+            });
+            saveState(toastMsg || `Đã đánh dấu đã gửi mail ${selected.length} việc cho ${person.name}`);
+            if (typeof renderApp === "function") renderApp();
+          } else if (toastMsg && typeof showToast === "function") {
+            showToast(toastMsg);
+          }
         };
 
         const copyBtn = document.getElementById("mc-copy-btn");
@@ -468,6 +594,14 @@
                 showToast("Đã sao chép tiêu đề & nội dung Email!");
               });
             }
+          });
+        }
+
+        const markDoneBtn = document.getElementById("mc-mark-sent-btn");
+        if (markDoneBtn) {
+          markDoneBtn.addEventListener("click", () => {
+            markSelectedSent(`Đã đánh dấu đã gửi mail cho ${person.name}`);
+            mDialog.close();
           });
         }
 
@@ -495,14 +629,15 @@
                 }),
               }).catch(() => {});
             }
-            markSentToday();
+            markSelectedSent(`Đã xác nhận gửi Email công việc cho ${person.name}`);
             mDialog.close();
           });
         }
       },
       `
         <button type="button" class="btn js-close-modal">Đóng</button>
-        <button type="button" id="mc-copy-btn" class="btn btn-subtle">Sao chép nội dung</button>
+        <button type="button" id="mc-copy-btn" class="btn btn-subtle">Sao chép</button>
+        ${unsentTasks.length > 0 ? '<button type="button" id="mc-mark-sent-btn" class="btn btn-subtle" title="Đánh dấu các việc đang chọn là đã gửi mail để không nhắc lại">✓ Đánh dấu đã gửi</button>' : ""}
         <button type="button" id="mc-send-gmail-btn" class="btn btn-primary">✉ Oke · Mở Gmail gửi ngay</button>
       `
     );
@@ -640,10 +775,12 @@
     isTaskEventLocked,
     canSeeTaskEvent,
     markTaskAssignedToday,
+    isTaskEmailedForPerson,
     getPendingTodayTasksForPerson,
     getOpenTasksForPerson,
     countPeopleWithPendingTodayEmail,
     dismissPendingTodayEmailForPerson,
+    markPendingEmailsSentForPeople,
     buildGmailComposeUrl,
     openBulkEmailComposer,
     buildDailyTaskEmailDraft,

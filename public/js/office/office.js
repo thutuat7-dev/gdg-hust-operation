@@ -89,7 +89,7 @@
       badgeCls: "badge-yellow",
     },
     gen6: {
-      title: "Bàn dài Gen 6",
+      title: "Bàn chung CLB",
       rugFill: "#F5EFE2",
       rugEdge: "#C9B38C",
       accentHex: "#3EBC5C",
@@ -155,17 +155,36 @@
     ],
   };
 
-  // 4. LONG 4-SEAT GEN 6 COLLABORATION CONFERENCE TABLE (`G6-01..G6-04` + overflow `G6-05..08`)
+  // 4. LONG SHARED CLUB COLLABORATION TABLE (`B-01..B-10+` — seats Gen 5, Gen 6 & any newly added members!)
   const GEN6_BASE_SEATS = [
-    { code: "G6-01", gx: 3.1, gy: 11.85, side: "front" },
-    { code: "G6-02", gx: 4.5, gy: 11.85, side: "front" },
-    { code: "G6-03", gx: 5.9, gy: 11.85, side: "front" },
-    { code: "G6-04", gx: 7.3, gy: 11.85, side: "front" },
-    { code: "G6-05", gx: 3.1, gy: 11.15, side: "back" },
-    { code: "G6-06", gx: 4.5, gy: 11.15, side: "back" },
-    { code: "G6-07", gx: 5.9, gy: 11.15, side: "back" },
-    { code: "G6-08", gx: 7.3, gy: 11.15, side: "back" },
+    { code: "G6-01", gx: 3.1, gy: 11.85, seatGy: 12.22, side: "front" },
+    { code: "G6-02", gx: 4.5, gy: 11.85, seatGy: 12.22, side: "front" },
+    { code: "G6-03", gx: 5.9, gy: 11.85, seatGy: 12.22, side: "front" },
+    { code: "G6-04", gx: 7.3, gy: 11.85, seatGy: 12.22, side: "front" },
+    { code: "G6-05", gx: 3.1, gy: 11.15, seatGy: 11.01, side: "back" },
+    { code: "G6-06", gx: 4.5, gy: 11.15, seatGy: 11.01, side: "back" },
+    { code: "G6-07", gx: 5.9, gy: 11.15, seatGy: 11.01, side: "back" },
+    { code: "G6-08", gx: 7.3, gy: 11.15, seatGy: 11.01, side: "back" },
+    { code: "G6-09", gx: 2.02, gy: 11.62, seatGy: 11.62, side: "end_left" },
+    { code: "G6-10", gx: 8.38, gy: 11.62, seatGy: 11.62, side: "end_right" },
   ];
+
+  function buildSharedTableSeat(idx) {
+    if (GEN6_BASE_SEATS[idx]) return GEN6_BASE_SEATS[idx];
+    const extraIdx = idx - GEN6_BASE_SEATS.length;
+    const isBack = extraIdx % 2 === 1;
+    const col = Math.floor(extraIdx / 2);
+    const gx = Number((2.55 + (col % 6) * 1.05).toFixed(2));
+    const rowShift = Math.floor(col / 6) * 0.65;
+    const gy = isBack ? Number((10.38 - rowShift).toFixed(2)) : Number((12.82 + rowShift).toFixed(2));
+    return {
+      code: `G6-${String(idx + 1).padStart(2, "0")}`,
+      gx,
+      gy,
+      seatGy: isBack ? gy - 0.1 : gy + 0.14,
+      side: isBack ? "back" : "front",
+    };
+  }
 
   const WALL_STATIONS = [
     { id: "vault", title: "Két Admin", gx: 1.4, gy: 1.1, standGx: 2.1, standGy: 1.7 },
@@ -605,6 +624,7 @@
         podIdx: slot.podIdx !== undefined ? slot.podIdx : -1,
         isGen6Table: Boolean(slot.isGen6Table),
         gen6Side: slot.side || "front",
+        gen6SeatGy: Number.isFinite(slot.seatGy) ? slot.seatGy : slot.side === "back" ? slot.gy - 0.12 : 12.22,
         zoneKey: zk,
         person,
         isOnline: onlineSet.has(person.id),
@@ -613,29 +633,49 @@
       });
     }
 
+    const assignedIds = new Set();
+    const pushAssigned = (slot, person, zoneKeyOverride) => {
+      if (!person || assignedIds.has(person.id)) return;
+      assignedIds.add(person.id);
+      pushSlot(slot, person, zoneKeyOverride);
+    };
+
     if (byId[CLUB_SLOT.personId]) {
-      pushSlot(CLUB_SLOT, byId[CLUB_SLOT.personId], "club");
+      pushAssigned(CLUB_SLOT, byId[CLUB_SLOT.personId], "club");
     }
-    HEAD_SLOTS.forEach((s) => pushSlot(s, byId[s.personId], "admin"));
+    HEAD_SLOTS.forEach((s) => pushAssigned(s, byId[s.personId], "admin"));
+    const vacantDeptSlots = [];
     ["HR", "Event", "PR"].forEach((tm) => {
-      DEPT_SLOTS[tm].forEach((s) => pushSlot(s, byId[s.personId], tm));
+      DEPT_SLOTS[tm].forEach((s) => {
+        if (byId[s.personId]) pushAssigned(s, byId[s.personId], tm);
+        else vacantDeptSlots.push({ slot: s, team: tm });
+      });
     });
 
-    const extraPeople = people.filter(
-      (p) => !FIXED_CORE_IDS.has(p.id) && (!p.isTester || me.id === p.id || onlineSet.has(p.id))
+    // Newly added members (Gen 5, Gen 6, or any new account): fill any vacant matching department desk first,
+    // then auto-seat everyone remaining around the shared long table (expanding seats dynamically — nobody is ever deskless!).
+    const remainingPeople = people.filter(
+      (p) => !assignedIds.has(p.id) && (!p.isTester || me.id === p.id || onlineSet.has(p.id))
     );
-    extraPeople.forEach((p, idx) => {
-      const baseSeat = GEN6_BASE_SEATS[idx] || {
-        code: `G6-0${idx + 1}`,
-        gx: 3.1 + ((idx % 4) * 1.4),
-        gy: idx % 2 === 0 ? 11.85 : 11.15,
-        side: idx % 2 === 0 ? "front" : "back",
-      };
-      pushSlot(
+    const overflowPeople = [];
+    remainingPeople.forEach((p) => {
+      const matchIdx = vacantDeptSlots.findIndex((v) => v.team === p.team);
+      if (matchIdx >= 0) {
+        const picked = vacantDeptSlots.splice(matchIdx, 1)[0];
+        pushAssigned(picked.slot, p, picked.team);
+      } else {
+        overflowPeople.push(p);
+      }
+    });
+
+    overflowPeople.forEach((p, idx) => {
+      const baseSeat = buildSharedTableSeat(idx);
+      pushAssigned(
         {
           code: baseSeat.code,
           gx: baseSeat.gx,
           gy: baseSeat.gy,
+          seatGy: baseSeat.seatGy,
           zBase: 0,
           isGen6Table: true,
           side: baseSeat.side,
@@ -1324,11 +1364,8 @@
 
     function getSeatedCharacterScreenPoint(rec) {
       if (rec.isGen6Table) {
-        const slotIdx = GEN6_BASE_SEATS.findIndex((s) => s.code === rec.code);
-        if (slotIdx >= 4) {
-          return isoProject(rec.gx, rec.gy - 0.12, 12);
-        }
-        return isoProject(rec.gx, 12.22, 11);
+        const seatGy = Number.isFinite(rec.gen6SeatGy) ? rec.gen6SeatGy : rec.gen6Side === "back" ? rec.gy - 0.12 : 12.22;
+        return isoProject(rec.gx, seatGy, rec.gen6Side === "back" ? 12 : 11);
       }
       if (rec.isFacingOut) {
         return isoProject(rec.gx, rec.gy - 0.26, (rec.zBase || 0) + 13);
@@ -1594,10 +1631,11 @@
     function getDeskSpeechAnchor(rec) {
       if (!rec) return { gx: 5.8, gy: 7.0, z: 88 };
       if (rec.isGen6Table) {
-        const isBack = rec.gen6Side === "back" || GEN6_BASE_SEATS.findIndex((s) => s.code === rec.code) >= 4;
+        const isBack = rec.gen6Side === "back";
+        const seatGy = Number.isFinite(rec.gen6SeatGy) ? rec.gen6SeatGy : isBack ? rec.gy - 0.10 : 12.22;
         return {
           gx: rec.gx,
-          gy: isBack ? rec.gy - 0.10 : 12.22,
+          gy: seatGy,
           z: isBack ? 86 : 85,
         };
       }
@@ -4498,16 +4536,38 @@
       }
     }
 
-    // GEN 6 WARM HONEY-OAK COLLABORATION CONFERENCE TABLE (Reference Image 2!)
+    // SHARED CLUB COLLABORATION TABLE (Seats Gen 5, Gen 6 & ALL newly added members dynamically!)
     function renderGen6LongTable(tick) {
       const gen6Recs = deskRecords.filter((r) => r.isGen6Table);
       const seatMap = {};
       gen6Recs.forEach((r) => {
         seatMap[r.code] = r;
       });
+      const baseCodes = new Set(GEN6_BASE_SEATS.slice(0, 8).map((s) => s.code));
+      const extraBackRecs = gen6Recs.filter((r) => !baseCodes.has(r.code) && r.gen6Side === "back");
+      const extraFrontRecs = gen6Recs.filter((r) => !baseCodes.has(r.code) && r.gen6Side !== "back");
 
-      // Back-side overflow swivel chairs (`G6-05..08`)
-      GEN6_BASE_SEATS.slice(4).forEach((s) => {
+      // Extra back overflow rows (if > 10 people share the long table)
+      extraBackRecs.forEach((rec) => {
+        const isSelf = rec.person.id === me.id;
+        const isOcc =
+          rec.isOnline &&
+          (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
+          !inFx(rec.person.id) &&
+          !isPresentingAtBoard(rec.person.id);
+        const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6;
+        drawSwivelChairSeatAndBase(rec.gx, rec.gen6SeatGy, 0, pal.accentHex, true);
+        if (isOcc) {
+          const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+          const pt = isoProject(rec.gx, rec.gen6SeatGy, 12);
+          const bob = Math.round(Math.sin(tick * 0.07 + rec.gx) * 1.1);
+          if (frames) drawSpriteCrisp(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
+          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf, rec.person.id, tick);
+        }
+      });
+
+      // Back-side swivel chairs (`G6-05..08`)
+      GEN6_BASE_SEATS.slice(4, 8).forEach((s) => {
         const rec = seatMap[s.code];
         if (!rec) return;
         const isSelf = rec.person.id === me.id;
@@ -4516,22 +4576,21 @@
           (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
           !inFx(rec.person.id) &&
           !isPresentingAtBoard(rec.person.id);
-        drawSwivelChairSeatAndBase(s.gx, s.gy - 0.14, 0, "#3EBC5C", true);
+        const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6;
+        drawSwivelChairSeatAndBase(s.gx, s.gy - 0.14, 0, pal.accentHex, true);
         if (isOcc) {
           const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
           const pt = isoProject(s.gx, s.gy - 0.10, 12);
           const bob = Math.round(Math.sin(tick * 0.07 + s.gx) * 1.1);
           if (frames) drawSpriteCrisp(frames.typing, pt.x - 28, pt.y - 54 + bob, 56, 64);
-          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), "#3EBC5C", isSelf, rec.person.id, tick);
+          drawOnlineHeadNameTag(pt.x, pt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf, rec.person.id, tick);
         }
       });
 
-      // Architectural Matte-Black Steel Block Legs + Beveled Honey-Oak Planked Conference Top (Image 2!)
+      // Architectural Matte-Black Steel Block Legs + Beveled Honey-Oak Planked Conference Top
       drawIsoBox(2.58, 11.24, 0.22, 0.72, 0, 17.5, "#32363F", "#23272E", "#181B20", DARK_EDGE);
       drawIsoBox(7.62, 11.24, 0.22, 0.72, 0, 17.5, "#32363F", "#23272E", "#181B20", DARK_EDGE);
       drawIsoBox(2.32, 11.12, 5.76, 0.92, 17.5, 4.8, "#EBC992", "#D9B074", "#C49A5D", DARK_EDGE);
-
-
 
       // Subtle wood-plank seam lines along the conference table
       [11.42, 11.72].forEach((seamGy) => {
@@ -4545,11 +4604,11 @@
         g.stroke();
       });
 
-      // Centerpiece Ceramic Succulents + Shared Red/Blue Notebooks (Image 2!)
+      // Centerpiece Ceramic Succulents + Shared Red/Blue Notebooks
       drawIsoBox(5.10, 11.42, 0.22, 0.22, 22.3, 4.5, "#F8FAFC", "#E2E8F0", "#CBD5E1", DARK_EDGE);
       drawIsoBox(5.12, 11.44, 0.18, 0.18, 26.8, 5.5, "#4ADE80", "#22C55E", "#16A34A", DARK_EDGE);
 
-      for (const slot of GEN6_BASE_SEATS.slice(4)) {
+      for (const slot of GEN6_BASE_SEATS.slice(4, 8)) {
         const rec = seatMap[slot.code];
         if (!rec?.isOnline || !(rec.person.id === me.id ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id))) continue;
         drawIsoBox(slot.gx - 0.18, 11.60, 0.36, 0.22, 22.3, 1.4, "#E2E8F0", "#CBD5E1", "#94A3B8", DARK_EDGE);
@@ -4598,6 +4657,32 @@
           drawSwivelChairFrontBackrest(slot.gx, cGy, 0, "#3EBC5C");
         }
       }
+
+      // Render end-of-table & overflow seats (`G6-09`, `G6-10`, `G6-11+`) so EVERY added member always has a visible seat!
+      extraFrontRecs.forEach((rec) => {
+        const isSelf = rec.person.id === me.id;
+        const isOcc =
+          rec.isOnline &&
+          (isSelf ? runtime.meAtOwnDesk : isRemotePeerAtDesk(rec.person.id)) &&
+          !inFx(rec.person.id) &&
+          !isPresentingAtBoard(rec.person.id);
+        const pal = ZONE_PALETTES[rec.zoneKey] || ZONE_PALETTES.gen6;
+        const cGy = rec.gen6SeatGy;
+        drawSwivelChairSeatAndBase(rec.gx, cGy, 0, pal.accentHex, false);
+        if (isOcc) {
+          const frames = buildDepartmentFrames(rec.zoneKey, imgBank);
+          const seatPt = isoProject(rec.gx, cGy, 11);
+          const bob = Math.round(Math.sin(tick * 0.07 + rec.gx) * 1.1);
+          if (frames) {
+            const sp = runtime.colleagueWaveCode === rec.code ? frames.seatedHello : frames.typing;
+            drawSpriteCrisp(sp, seatPt.x - 28, seatPt.y - 54 + bob, 56, 64);
+          }
+          drawSwivelChairFrontBackrest(rec.gx, cGy, 0, pal.accentHex);
+          drawOnlineHeadNameTag(seatPt.x, seatPt.y - 54 + bob, shortNameOf(rec.person), pal.accentHex, isSelf, rec.person.id, tick);
+        } else {
+          drawSwivelChairFrontBackrest(rec.gx, cGy, 0, pal.accentHex);
+        }
+      });
     }
 
     function renderRoamerCharacter(tick) {

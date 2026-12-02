@@ -1837,6 +1837,7 @@
     selectedBlueprintEventId: "",
     peopleQuery: "",
     peopleTeam: "all",
+    peopleGen: "all",
     peopleTab: "operation",
     hrTab: "keeptrack",
     prTab: "production",
@@ -4205,8 +4206,109 @@
   function renderPrProduction(me, mount) {
     const labels = ["Element CLB", "Nguồn in quanh Bách Khoa", "Tài liệu PR", "Slide Gen 5", "Slide Gen 6"];
     const defaults = {
+      // Design CLB (Element thiết kế CLB)
+      "default-design-0": {
+        category: labels[0],
+        title: "Design CLB · Kho Element thiết kế (SVG, AI, Font, Logo)",
+        url: "https://drive.google.com/drive/folders/1R17EX0CUI819TxS3r4-54jcf73_BMfD6",
+        note: "Thư mục gốc bộ nhận diện và element thiết kế của GDG on Campus · HUST",
+      },
+      "default-design-1": {
+        category: labels[0],
+        title: "SVG · Element Vector CLB",
+        url: "https://drive.google.com/drive/folders/1vER_hBP_gzuvqELSzByXK0jPN6W2SZKR",
+        note: "File SVG chèn trực tiếp vào Canva / Slide",
+      },
+      "default-design-2": {
+        category: labels[0],
+        title: "Font chữ chuẩn CLB",
+        url: "https://drive.google.com/drive/folders/1Dexxcz-v-djfZWkcWezFh7h_bo1z4pS_",
+        note: "Bộ font thiết kế chính thức của GDG-HUST",
+      },
+      "default-design-3": {
+        category: labels[0],
+        title: "AI · File thiết kế gốc & Bảng màu",
+        url: "https://drive.google.com/drive/folders/1x1Ccrz9TwVvVXIiOyaKTDSKBQYbzUcn2",
+        note: "File Adobe Illustrator gốc của CLB",
+      },
+      // Nhà in quanh Bách Khoa
       "default-2-0": { category: labels[1], title: "In Bách Khoa · In màu A5–A0", url: "https://inbachkhoa.com.vn/in-mau/" },
       "default-2-1": { category: labels[1], title: "In Hoa Hồng · In tài liệu và đóng quyển", url: "https://inhoahong.com/in-photocopy-ma-chu-vang-tai-dai-hoc-bkhn/" },
+      // Tài liệu PR tham khảo chung
+      "default-prdoc-0": {
+        category: labels[2],
+        title: "Kho bản sao Slide tham khảo PR (mở quyền xem)",
+        url: "https://drive.google.com/drive/folders/1zKBe2BLA1eElEynAe4t_QpXiV69kk0V6",
+        note: "Bản sao các slide bị hạn chế quyền để thành viên PR xem tham khảo thiết kế",
+      },
+      // Giá sách Slide Gen 5 (đầy đủ quyền xem cho thành viên PR)
+      "default-g5-0": {
+        category: labels[3],
+        title: "OPERATION TRAINING EP 1.0 (Gen 5)",
+        url: "https://docs.google.com/presentation/d/1hF5yo9kRJw_dSE0-2WBfj29fbaMV0e7f9nV_U82v4eg/edit",
+        note: "Slide đào tạo Operation Gen 5 · Phần 1",
+      },
+      "default-g5-1": {
+        category: labels[3],
+        title: "OPERATION TRAINING EP 2.0 (Gen 5)",
+        url: "https://docs.google.com/presentation/d/1S64a2QKDHRKFPUuvuqblOJIoF0lWgF17WQUNtBPKeQE/edit",
+        note: "Bản sao PR mở quyền xem · Operation Training Ep 2.0",
+      },
+      "default-g5-2": {
+        category: labels[3],
+        title: "Sharing Session 1 · Hackathon & Pitching",
+        url: "https://docs.google.com/presentation/d/1ey4o0jkTH4p2snSNGiFLU6ccTboUDyij7ULMinDsC4o/edit",
+        note: "Slide Sharing Session & Training Pitching Gen 5",
+      },
+      "default-g5-3": {
+        category: labels[3],
+        title: "Template Thuyết trình Dự án (Gen 5)",
+        url: "https://docs.google.com/presentation/d/1InMcZD2MNpHCqo6YyjI8S9gQznhKYas-pl6rkdKk_o8/edit",
+        note: "Mẫu slide thuyết trình dự án Internal Hackathon",
+      },
+      "default-g5-4": {
+        category: labels[3],
+        title: "Internal Hackathon 2026 · Slide chính",
+        url: "https://drive.google.com/file/d/1sl7v1s4XXyAoDdviJ826x2IZf-H-sSYq/view",
+        note: "File PPTX chính thức của Internal Hackathon 2026",
+      },
+      "default-g5-5": {
+        category: labels[3],
+        title: "Internal Hackathon 2026 · Slide DemoDay",
+        url: "https://drive.google.com/file/d/1jx88oWhjQ15uXTsqm17b37Og9Chzt5PX/view",
+        note: "Bản sao PR mở quyền xem · Slide DemoDay Hackathon",
+      },
+      "default-g5-6": {
+        category: labels[3],
+        title: "[BwAI26] Hướng dẫn nhận Cloud Credits",
+        url: "https://docs.google.com/presentation/d/112lk5ey75klsP3cCjcxwhUnpHOmiWLnhEZVs8MQ7oJU/edit",
+        note: "Slide sự kiện Build with AI 26",
+      },
+      // Giá sách Slide Gen 6 (đầy đủ quyền xem cho thành viên PR)
+      "default-g6-0": {
+        category: labels[4],
+        title: "FM GDG-HUST Gen 06",
+        url: "https://docs.google.com/presentation/d/1m3p6VS-YAohumIp0Pm_O0GbqO0V9eUmmk-8EyircgNY/edit",
+        note: "Bản sao PR mở quyền xem · Slide First Meeting Gen 6",
+      },
+      "default-g6-1": {
+        category: labels[4],
+        title: "Internal Hackathon 2026 Win · Slide",
+        url: "https://drive.google.com/file/d/1WVQ8fm4NygwATp1NGv_UmaPcCgMTboAZ/view",
+        note: "Slide mẫu từ thư mục Internal Hackathon Gen 6",
+      },
+      "default-g6-2": {
+        category: labels[4],
+        title: "OPERATION TRAINING EP 1.0 (Gen 6)",
+        url: "https://docs.google.com/presentation/d/1xGNIvJeFQP6_eD4IeNUPLdlBs6iEo--7x9Crzfs-HAI/edit",
+        note: "Bản sao PR mở quyền xem · Probation Gen 6",
+      },
+      "default-g6-3": {
+        category: labels[4],
+        title: "OPERATION TRAINING EP 2.0 (Gen 6)",
+        url: "https://docs.google.com/presentation/d/189lodTbM0N_f0H1uK2VcDe-uBPboOhzKa8z5oZN21HI/edit",
+        note: "Bản sao PR mở quyền xem · Probation Gen 6",
+      },
     };
     const saved = { ...defaults, ...state.prResources };
     const normalizeUrl = (value) => {
@@ -4372,7 +4474,21 @@
           coverSubline: "Kho tài liệu PR",
         })}
       </section>
+      <div id="pr-slide-studio-host"></div>
     `;
+    if (window.GDG_PR_SLIDE_STUDIO && typeof window.GDG_PR_SLIDE_STUDIO.render === "function") {
+      window.GDG_PR_SLIDE_STUDIO.render(
+        {
+          state,
+          me,
+          saveState,
+          showToast,
+          openModal,
+          onResourcesUpdated: redraw,
+        },
+        mount.querySelector("#pr-slide-studio-host")
+      );
+    }
     mount.querySelector("#pr-create-production-task")?.addEventListener("click", () => showAdminTaskModal(me, null, "PR"));
     mount.querySelectorAll(".js-mbk-tab").forEach((button) => {
       button.onclick = () => {
@@ -5352,6 +5468,7 @@
       btn.addEventListener("click", () => {
         filters.peopleTab = btn.dataset.tab;
         filters.peopleTeam = "all";
+        filters.peopleGen = "all";
         renderPeoplePage(me);
       });
     });
@@ -5390,6 +5507,7 @@
         const F = window.GDG_FEATURES;
         const pendingPeopleCnt = F ? F.countPeopleWithPendingTodayEmail(state) : 0;
         const todayDisplay = F ? F.formatTodayDisplayVN() : "hôm nay";
+        const todayKey = F ? F.getTodayKeyVN() : "";
         const pendingPeople = state.people.filter((person) => F?.getPendingTodayTasksForPerson(state, person.id).length);
 
         resultsEl.innerHTML = `
@@ -5397,8 +5515,8 @@
             pendingPeopleCnt > 0
               ? `<div class="ppl-daily-mail-summary">
                    <div>
-                     <strong>📩 Hôm nay (${esc(todayDisplay)}) bạn vừa giao công việc mới cho ${pendingPeopleCnt} thành viên!</strong>
-                     <span>Mỗi việc đã có thông báo riêng trong Hộp thư Web. Bạn có thể gửi một email nhắc chung cho cả nhóm.</span>
+                     <strong>📩 Có ${pendingPeopleCnt} thành viên đang có đầu việc chưa gửi mail!</strong>
+                     <span>Chỉ tính các việc giao hôm nay (${esc(todayDisplay)}) hoặc chưa từng gửi đi — gửi xong sẽ tự ẩn, không lặp lại việc cũ.</span>
                    </div>
                    <button type="button" class="btn btn-yellow js-bulk-task-mail">Soạn mail nhắc chung</button>
                  </div>`
@@ -5462,18 +5580,25 @@
 
                     ${
                       pendingTodayTasks.length > 0
-                        ? `<div class="id-daily-mail-alert">
+                        ? (() => {
+                            const todayOnlyCnt = pendingTodayTasks.filter((t) => t.assignedDateByPerson?.[p.id] === todayKey).length;
+                            const label =
+                              todayOnlyCnt === pendingTodayTasks.length
+                                ? `📩 Mới giao ${pendingTodayTasks.length} việc hôm nay`
+                                : `📩 ${pendingTodayTasks.length} việc chưa gửi mail`;
+                            return `<div class="id-daily-mail-alert">
                              <div class="id-dma-text">
-                               <strong>📩 Mới giao ${pendingTodayTasks.length} việc hôm nay</strong>
-                               <span>Gửi 1 Email tổng hợp cho ${esc(getShortName(p.name))} chứ?</span>
+                               <strong>${label}</strong>
+                               <span>Chỉ gom các việc chưa gửi mail cho ${esc(getShortName(p.name))}?</span>
                              </div>
                              <div class="id-dma-actions">
                                <button type="button" class="btn btn-yellow btn-sm js-compose-person-mail" data-person-id="${esc(p.id)}">
                                  ✉ Xem &amp; Gửi Mail
                                </button>
-                               <button type="button" class="id-dma-dismiss js-dismiss-person-mail" data-person-id="${esc(p.id)}" title="Đã báo / Không cần gửi Gmail hôm nay">Bỏ qua</button>
+                               <button type="button" class="id-dma-dismiss js-dismiss-person-mail" data-person-id="${esc(p.id)}" title="Đánh dấu không cần gửi Gmail cho các việc này">Bỏ qua</button>
                              </div>
-                           </div>`
+                           </div>`;
+                          })()
                         : ""
                     }
 
@@ -5508,6 +5633,14 @@
           F.openBulkEmailComposer(emailCtx, pendingPeople, {
             subject: "[GDG-HUST Operation] Nhắc việc mới · " + todayDisplay,
             body: `Chào mọi người,\n\nMọi người kiểm tra các việc mới được giao trong mục Việc của tôi nhé.\n\n${taskUrl.href}`,
+            hint: "Sau khi mở bản soạn Gmail, hệ thống tự đánh dấu các việc chưa gửi của nhóm đã chọn là đã gửi mail.",
+            onSent: (selectedPersonIds) => {
+              if (F.markPendingEmailsSentForPeople && selectedPersonIds.length > 0) {
+                F.markPendingEmailsSentForPeople(state, selectedPersonIds, saveState);
+                renderHeader(me, "people");
+                updatePeopleResults();
+              }
+            },
           });
         });
         resultsEl.querySelectorAll(".js-compose-person-mail").forEach((btn) => {
@@ -5550,11 +5683,183 @@
           });
         });
       } else {
-        let list = state.clubRoster;
-        if (filters.peopleTeam !== "all") list = list.filter((m) => m.ban === filters.peopleTeam);
+        const rosterAll = Array.isArray(state.clubRoster) ? state.clubRoster : [];
+        const parseGenNum = (m) => {
+          const match = String(m?.gen ?? "").match(/\d+/);
+          return match ? Number(match[0]) : 0;
+        };
+        const isGen6Member = (m) => parseGenNum(m) === 6;
+        const normalizeBan = (m) => {
+          const raw = String(m?.ban || "").trim().toLowerCase();
+          if (raw.includes("dev")) return "Developer";
+          if (raw.includes("op")) return "Operation";
+          if (raw.includes("mar")) return "Marcom";
+          if (raw.includes("inno") || raw.includes("bđh")) return "Inno";
+          return "Khác";
+        };
+        const banBadgeCls = (m) => {
+          const k = normalizeBan(m);
+          if (k === "Operation") return "badge-green";
+          if (k === "Developer") return "badge-blue";
+          if (k === "Marcom") return "badge-red";
+          if (k === "Inno") return "badge-yellow";
+          return "badge-neutral";
+        };
+
+        const gen6List = rosterAll.filter(isGen6Member);
+        const otherGenList = rosterAll.filter((m) => !isGen6Member(m));
+
+        const otherGenCounts = new Map();
+        otherGenList.forEach((m) => {
+          const gNum = parseGenNum(m);
+          const lbl = gNum ? `Gen ${gNum}` : "Khác";
+          otherGenCounts.set(lbl, (otherGenCounts.get(lbl) || 0) + 1);
+        });
+        const otherGenChips = Array.from(otherGenCounts.entries())
+          .sort((a, b) => b[0].localeCompare(a[0], "vi", { numeric: true }))
+          .map(([lbl, cnt]) => `<span class="crd-gen-chip">${esc(lbl)}: <b>${cnt}</b></span>`)
+          .join("");
+
+        const buildBanBreakdown = (items) => {
+          const total = items.length;
+          const core = [
+            { key: "Developer", label: "Developer", color: "#4285F4", soft: "#E8F0FE" },
+            { key: "Operation", label: "Operation", color: "#34A853", soft: "#E6F4EA" },
+            { key: "Marcom", label: "Marcom", color: "#EA4335", soft: "#FCE8E6" },
+          ];
+          const extraInno = items.filter((m) => normalizeBan(m) === "Inno").length;
+          const extraOther = items.filter((m) => normalizeBan(m) === "Khác").length;
+          const groups = core.map((g) => {
+            const count = items.filter((m) => normalizeBan(m) === g.key).length;
+            return { ...g, count, pct: total ? Math.round((count / total) * 100) : 0 };
+          });
+          if (extraInno > 0) {
+            groups.push({
+              key: "Inno",
+              label: "Inno / BĐH",
+              color: "#FBBC04",
+              soft: "#FEF7E0",
+              count: extraInno,
+              pct: total ? Math.round((extraInno / total) * 100) : 0,
+            });
+          }
+          if (extraOther > 0) {
+            groups.push({
+              key: "Khác",
+              label: "Khác",
+              color: "#94A3B8",
+              soft: "#F1F5F9",
+              count: extraOther,
+              pct: total ? Math.round((extraOther / total) * 100) : 0,
+            });
+          }
+          return { total, groups };
+        };
+
+        const renderDonutSvg = (breakdown) => {
+          const r = 34;
+          const c = 2 * Math.PI * r;
+          let offset = 0;
+          const segs = breakdown.total
+            ? breakdown.groups
+                .filter((g) => g.count > 0)
+                .map((g) => {
+                  const len = (g.count / breakdown.total) * c;
+                  const dash = `${len.toFixed(2)} ${(c - len).toFixed(2)}`;
+                  const curOffset = offset;
+                  offset += len;
+                  return `<circle cx="44" cy="44" r="${r}" fill="none" stroke="${g.color}" stroke-width="11" stroke-dasharray="${dash}" stroke-dashoffset="${(-curOffset).toFixed(2)}" transform="rotate(-90 44 44)"><title>${esc(g.label)}: ${g.count} (${g.pct}%)</title></circle>`;
+                })
+                .join("")
+            : "";
+          return `
+            <svg viewBox="0 0 88 88" class="crd-donut" aria-hidden="true">
+              <circle cx="44" cy="44" r="${r}" fill="none" stroke="#EFECE4" stroke-width="11"></circle>
+              ${segs}
+              <text x="44" y="42" text-anchor="middle" class="crd-donut-num">${breakdown.total}</text>
+              <text x="44" y="55" text-anchor="middle" class="crd-donut-lbl">thành viên</text>
+            </svg>`;
+        };
+
+        const renderDashCard = (cardKey, title, badgeText, accentColor, items, extraFooterHtml) => {
+          const bd = buildBanBreakdown(items);
+          const isActive = filters.peopleGen === cardKey;
+          const shareOfClub = rosterAll.length ? Math.round((bd.total / rosterAll.length) * 100) : 0;
+          return `
+            <article class="crd-card ${isActive ? "is-active" : ""} js-crd-gen-filter" data-gen="${cardKey}" role="button" tabindex="0" style="--crd-accent:${accentColor};" title="Bấm để lọc danh sách theo ${esc(title)}">
+              <div class="crd-card-head">
+                <div>
+                  <h3 class="crd-card-title">${esc(title)}</h3>
+                  <span class="crd-card-sub">${cardKey === "all" ? "Tỉ lệ cơ cấu 3 ban toàn CLB" : `${shareOfClub}% tổng quân số CLB`}</span>
+                </div>
+                <span class="crd-card-pill">${esc(badgeText)}</span>
+              </div>
+              <div class="crd-card-body">
+                ${renderDonutSvg(bd)}
+                <div class="crd-rows">
+                  ${bd.groups
+                    .map(
+                      (g) => `
+                      <div class="crd-row">
+                        <div class="crd-row-top">
+                          <span class="crd-row-name"><i style="background:${g.color};"></i>${esc(g.label)}</span>
+                          <span class="crd-row-val"><strong>${g.count}</strong> <em>(${g.pct}%)</em></span>
+                        </div>
+                        <div class="crd-bar-track"><span style="width:${g.pct}%;background:${g.color};"></span></div>
+                      </div>`
+                    )
+                    .join("")}
+                </div>
+              </div>
+              ${extraFooterHtml ? `<div class="crd-card-foot">${extraFooterHtml}</div>` : ""}
+            </article>`;
+        };
+
+        const dashHtml = `
+          <section class="crd-dashboard" aria-label="Dashboard thống kê thành viên toàn CLB">
+            <div class="crd-dash-bar">
+              <div class="crd-dash-heading">
+                <span class="crd-dots" aria-hidden="true">
+                  <i style="background:#4285F4"></i><i style="background:#34A853"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i>
+                </span>
+                <strong>Dashboard cơ cấu thành viên CLB</strong>
+                <span class="crd-dash-hint">Bấm vào từng thẻ để lọc nhanh bảng bên dưới</span>
+              </div>
+              <div class="segmented">
+                ${[
+                  ["all", `Tất cả (${rosterAll.length})`],
+                  ["gen6", `Chỉ Gen 6 (${gen6List.length})`],
+                  ["other", `Các Gen còn lại (${otherGenList.length})`],
+                ]
+                  .map(
+                    ([k, lb]) =>
+                      `<button type="button" class="seg-btn js-crd-gen-filter ${filters.peopleGen === k ? "is-active" : ""}" data-gen="${k}">${esc(lb)}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <div class="crd-grid">
+              ${renderDashCard("all", "Tổng toàn CLB", `${rosterAll.length} TV`, "#4285F4", rosterAll, "")}
+              ${renderDashCard("gen6", "Riêng Gen 6", `${gen6List.length} TV`, "#34A853", gen6List, '<span class="crd-gen-chip is-g6">Khóa mới Gen 6</span>')}
+              ${renderDashCard(
+                "other",
+                "Các Gen còn lại",
+                `${otherGenList.length} TV`,
+                "#FBBC04",
+                otherGenList,
+                otherGenChips || '<span class="crd-gen-chip">Chưa có dữ liệu Gen khác</span>'
+              )}
+            </div>
+          </section>`;
+
+        let list = rosterAll;
+        if (filters.peopleGen === "gen6") list = gen6List;
+        else if (filters.peopleGen === "other") list = otherGenList;
+        if (filters.peopleTeam !== "all") list = list.filter((m) => normalizeBan(m) === filters.peopleTeam || m.ban === filters.peopleTeam);
         if (q) list = list.filter((m) => [m.name, m.email, m.schoolEmail, m.mssv, m.ban, m.mang, `gen ${m.gen}`].map(normText).join(" ").includes(q));
 
         resultsEl.innerHTML = `
+          ${dashHtml}
           <div class="sheet-card">
             <div class="sheet-scroll">
               <table class="sheet-table">
@@ -5569,23 +5874,43 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${list
-                    .map(
-                      (m) => `
-                      <tr>
-                        <td>${esc(m.stt)}</td>
-                        <td><strong>${esc(m.name)}</strong></td>
-                        <td><span class="badge badge-neutral">${esc(m.ban)}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
-                        <td>G${esc(m.gen)} ${esc(m.khoa || "")}</td>
-                        <td>${esc(m.mssv)}</td>
-                        <td style="color:var(--ink-secondary);">${esc(m.email || "—")}</td>
-                      </tr>`
-                    )
-                    .join("")}
+                  ${
+                    list.length
+                      ? list
+                          .map(
+                            (m, idx) => `
+                            <tr>
+                              <td>${esc(m.stt || idx + 1)}</td>
+                              <td><strong>${esc(m.name)}</strong></td>
+                              <td><span class="badge ${banBadgeCls(m)}">${esc(m.ban)}${m.mang ? " · " + esc(m.mang) : ""}</span></td>
+                              <td>G${esc(m.gen)} ${esc(m.khoa || "")}</td>
+                              <td>${esc(m.mssv)}</td>
+                              <td style="color:var(--ink-secondary);">${esc(m.email || "—")}</td>
+                            </tr>`
+                          )
+                          .join("")
+                      : '<tr><td colspan="6" style="text-align:center;color:var(--ink-secondary);padding:20px;">Không có thành viên nào khớp bộ lọc hiện tại.</td></tr>'
+                  }
                 </tbody>
               </table>
             </div>
           </div>`;
+
+        resultsEl.querySelectorAll(".js-crd-gen-filter").forEach((el) => {
+          const applyGen = () => {
+            filters.peopleGen = el.dataset.gen || "all";
+            updatePeopleResults();
+          };
+          el.addEventListener("click", applyGen);
+          if (el.tagName !== "BUTTON") {
+            el.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                applyGen();
+              }
+            });
+          }
+        });
       }
 
       bindActionButtons(me);
@@ -6000,8 +6325,8 @@
           mDialog.close();
           renderApp();
 
-          if (!waitingForUnlock && sendNotify && assignees.length > 0 && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
-            const firstPerson = getPersonById(assignees[0]);
+          if (!waitingForUnlock && sendNotify && newRecipients.length > 0 && window.GDG_FEATURES && window.GDG_FEATURES.openPersonEmailComposerModal) {
+            const firstPerson = getPersonById(newRecipients[0]);
             if (firstPerson) {
               window.GDG_FEATURES.openPersonEmailComposerModal(
                 { state, esc, openModal, saveState, showToast, formatDateVN, renderApp },

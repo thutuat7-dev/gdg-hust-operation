@@ -149,9 +149,16 @@
     return Number.isFinite(day.getTime()) ? day.toISOString().slice(0, 10) : "";
   }
 
+  const sharedClubRefs = [
+    ["Kho Element Thiết kế CLB (SVG, Font, Logo)", "https://drive.google.com/drive/folders/1R17EX0CUI819TxS3r4-54jcf73_BMfD6"],
+    ["Kho Slide tham khảo Gen 5 & Gen 6 (PR)", "https://drive.google.com/drive/folders/1zKBe2BLA1eElEynAe4t_QpXiV69kk0V6"],
+    ["Template Thuyết trình Dự án GDG-HUST", "https://docs.google.com/presentation/d/1InMcZD2MNpHCqo6YyjI8S9gQznhKYas-pl6rkdKk_o8/edit"],
+    ["Slide mẫu FM GDG-HUST Gen 06", "https://docs.google.com/presentation/d/1m3p6VS-YAohumIp0Pm_O0GbqO0V9eUmmk-8EyircgNY/edit"],
+  ];
+
   function getReferenceLinks(ev) {
     const template = templates.find(({ match }) => match.test(ev.name)) || fallback;
-    return [previousSeason, ...template.refs];
+    return [previousSeason, ...template.refs, ...sharedClubRefs];
   }
 
   function createPlan(ev) {

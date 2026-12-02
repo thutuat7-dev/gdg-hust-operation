@@ -1069,7 +1069,7 @@
     // Update HUD seat tag if changed
     const zones = (snap && snap.ZONE_PALETTES) || {};
     const zTitle = (zones[seat.zoneKey] && zones[seat.zoneKey].title) || "Văn phòng";
-    const seatLabel = seat.isGen6Table ? `${seat.code} · Bàn dài Gen 6` : `Bàn ${seat.code} · ${zTitle}`;
+    const seatLabel = seat.isGen6Table ? `${seat.code} · Bàn chung CLB` : `Bàn ${seat.code} · ${zTitle}`;
     if (stage.lastSeatLabel !== seatLabel) {
       stage.lastSeatLabel = seatLabel;
       stage.seatTag.textContent = `🪑 Góc nhìn từ ${seatLabel}`;

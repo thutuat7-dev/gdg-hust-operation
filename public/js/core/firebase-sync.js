@@ -38,7 +38,8 @@
     "meta",
   ];
 
-  const PRESENCE_TTL_MS = 90 * 1000;
+  // Keep background browser tabs online through Chrome timer throttling (5 min TTL)
+  const PRESENCE_TTL_MS = 5 * 60 * 1000;
   const HEARTBEAT_MS = 25 * 1000;
   const WALK_STREAM_MS = 90;
   const CHAT_SIGNAL_TTL_MS = 5000;
@@ -1769,6 +1770,21 @@
   window.addEventListener("online", () => {
     for (const [id, draft] of tableWrites) {
       if (!draft.sending && !draft.retry) writePendingTable(id, draft);
+    }
+    if (isReady && latestLocalPresence && latestLocalPresence.online) {
+      flushPresenceNow("action");
+    }
+  });
+
+  // Keep presence fresh immediately when switching back to this tab or window
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isReady && latestLocalPresence && latestLocalPresence.online) {
+      flushPresenceNow("action");
+    }
+  });
+  window.addEventListener("focus", () => {
+    if (isReady && latestLocalPresence && latestLocalPresence.online) {
+      flushPresenceNow("action");
     }
   });
 
