@@ -19,15 +19,15 @@ All graphics live in `public/assets/pr-slides/` and were extracted from official
 - **Typography**: `Google Sans` (`var(--font-sans)`) across controls; `GDG Determination` for Pixel Town display titles.
 - **Google 4-Color Palette**: Blue `#428EFF`, Red `#FF5145`, Yellow `#FFBB00`, Green `#3EBC5C`.
 
-## 3. Script Parsing Pipeline (`parseScriptSmartly`)
+## 3. Script Parsing & Visual Rhythm Pipeline (`parseScriptSmartly`)
 1. **Google Docs / Sheets Import**: `fetchScriptFromGoogleUrl` reads public Docs/Sheets export URLs (`export?format=txt` / `export?format=tsv`) and preserves the source link (`scriptUrl`) on the submission card.
-2. **Structured Extraction (`extractStructuredScript`)**:
-   - Detects 3-column MC tables (`STT | NỘI DUNG | NOTE`) and Sheets TSV rows.
-   - Strips spoken MC chatter, `"…….."` placeholders, and stage/logistics notes (`micro`, `bàn ghế`, `check-in ổn định`).
-   - Automatically picks bespoke slide layouts: `cover`, `agenda`, `roster_grid` (2×3 team/contestant grid), `pills_split` (judges/speakers), `stat` (Big Circle KPI for `12+`, `1.500+`, `%`), `section` (award/climax banners), `content`, and `closing`.
-3. **Deduplication Guard (`dedupeAndPolishDeck`)**:
+2. **Deep Prompt Expansion (`expandShortPromptToSections`)**: Short 1–5 line prompts are deeply analyzed (extracting cover title, date/place, event archetype, and core topics) and expanded into a complete 9–11 slide deck rather than a 3-slide stub.
+3. **Dense Section Splitting (`splitDenseSections`)**: Sections with 5+ bullets or long prose paragraphs are automatically broken into crisp, focused 2–4 point sub-slides with distinct sub-titles.
+4. **Anti-Repetition Visual Rhythm Director**: Alternates across **16 official `<GDG-HUST> Template Slide` layouts** and 4 visual surfaces (crisp white, solid half-color, colored border frame, Google Carbon `#202124` dark tech, full-bleed color) with zero consecutive duplicate layouts or colors:
+   - `cover`, `agenda`, `section`, `split_color` (`#54`), `framed_card` (`#43–#45`), `columns` (`#49/#50/#53`), `timeline` (`#77/#81/#84`), `dark_tech` (`#68/#69/#71`), `quote` (`#58`), `roster_grid`, `stat` (`#43/#56`), `pills_split`, `pillars`, `content`, `question`, `closing`.
+5. **Deduplication & Polish Guard (`dedupeAndPolishDeck`)**:
    - Guarantees zero duplicate normalized slide titles across both local and Gemini-assisted generation.
-   - Preserves `cover` and `closing` layouts from ever being overwritten by body sections.
+   - Preserves `cover` and `closing` layouts and resolves any adjacent layout/accent repetition.
 
 ## 4. Export & Admin Review Loop
 - **Direct Inline Editing**: Click any title, subtitle, kicker, or bullet on the 16:9 canvas (`contenteditable="true"`).
