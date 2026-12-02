@@ -4462,6 +4462,7 @@
               <img src="assets/club/${sticker}" alt="" class="px-art" />
             </div>`).join("")}
         </dl>
+        <div id="pr-slide-studio-host" class="prs-hero-host"></div>
       </section>
       <section class="sheet-card" aria-labelledby="pr-production-resources">
         <h2 id="pr-production-resources" class="sheet-plain-meta">Kho tài liệu PR</h2>
@@ -4474,7 +4475,6 @@
           coverSubline: "Kho tài liệu PR",
         })}
       </section>
-      <div id="pr-slide-studio-host"></div>
     `;
     if (window.GDG_PR_SLIDE_STUDIO && typeof window.GDG_PR_SLIDE_STUDIO.render === "function") {
       window.GDG_PR_SLIDE_STUDIO.render(

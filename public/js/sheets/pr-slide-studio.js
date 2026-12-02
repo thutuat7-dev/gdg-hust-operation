@@ -91,6 +91,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
   // Persistent UI state across redraws inside #PR
   const ui = {
     open: false,
+    submitOpen: false,
     templateId: "gdg_studio",
     eventId: "",
     taskId: "",
@@ -99,6 +100,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     slides: [],
     selectedIdx: 0,
     generating: false,
+    printPulse: false,
     genNote: "",
     canvaUrl: "",
     submitNote: "",
@@ -757,62 +759,81 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
     return buildZipBlob(files);
   }
 
-  // ---------- 3. Live 16:9 HTML Preview Renderer ----------
+  // ---------- 3. Live 16:9 Direct-Editable HTML Slide Renderer ----------
+  function renderEditableBullets(bullets, startIdx, tplInk, extraClass) {
+    const items = bullets
+      .map(
+        (b, offset) =>
+          `<li class="prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${startIdx + offset}" data-placeholder="Nhập nội dung ý...">${esc(b)}</li>`
+      )
+      .join("");
+    return `
+      <ul class="prs-prev-list ${extraClass || ""}" style="color:${tplInk};">
+        ${items}
+      </ul>
+      <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false" title="Thêm 1 gạch đầu dòng mới">+ Thêm ý</button>`;
+  }
+
   function renderSlidePreviewHtml(slide, idx, total, templateId) {
     const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_studio;
     const acc = GDG_COLORS[slide.accent] || GDG_COLORS.blue;
-    const bullets = slide.bullets || [];
+    const bullets = Array.isArray(slide.bullets) ? slide.bullets : [];
     let inner = "";
 
     if (slide.layout === "cover" || slide.layout === "closing") {
       inner = `
         <div class="prs-prev-hero" style="background:${tpl.surface};border-color:${tpl.border};border-left:10px solid ${acc.hex};">
-          <span class="prs-prev-kicker" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG ON CAMPUS · HUST")}</span>
-          <h3 class="prs-prev-hero-title" style="color:${tpl.ink};">${esc(slide.title)}</h3>
-          ${slide.subtitle ? `<p class="prs-prev-sub" style="color:${tpl.muted};">${esc(slide.subtitle)}</p>` : ""}
-          ${bullets.length ? `<ul class="prs-prev-list" style="color:${tpl.ink};">${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}
+          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="GDG ON CAMPUS · HUST" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG ON CAMPUS · HUST")}</span>
+          <h3 class="prs-prev-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
+          <p class="prs-prev-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle" data-placeholder="Nhấn để thêm thời gian / địa điểm / phụ đề..." style="color:${tpl.muted};">${esc(slide.subtitle || "")}</p>
+          ${bullets.length || slide.layout === "closing" ? renderEditableBullets(bullets, 0, tpl.ink) : ""}
         </div>`;
     } else if (slide.layout === "two_col") {
-      const mid = Math.ceil(bullets.length / 2);
+      const mid = Math.max(1, Math.ceil(bullets.length / 2));
       const leftB = bullets.slice(0, mid);
       const rightB = bullets.slice(mid);
       inner = `
         <div class="prs-prev-head">
-          <span class="prs-prev-kicker" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "NỘI DUNG")}</span>
-          <h3 class="prs-prev-title" style="color:${tpl.ink};">${esc(slide.title)}</h3>
+          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="NỘI DUNG" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "NỘI DUNG")}</span>
+          <h3 class="prs-prev-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
         </div>
         <div class="prs-prev-2col">
           <div class="prs-prev-box" style="background:${tpl.surface};border-color:${tpl.border};">
-            <ul class="prs-prev-list" style="color:${tpl.ink};">${leftB.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+            ${renderEditableBullets(leftB, 0, tpl.ink)}
           </div>
           <div class="prs-prev-box" style="background:${tpl.surface};border-color:${acc.hex};">
-            <ul class="prs-prev-list" style="color:${rightB.length ? tpl.ink : tpl.muted};">${(rightB.length ? rightB : ["Chèn hình ảnh / element CLB trên Canva"]).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+            ${
+              rightB.length
+                ? renderEditableBullets(rightB, mid, tpl.ink)
+                : `<p class="prs-prev-empty-hint" style="color:${tpl.muted};">Chèn hình ảnh / element CLB trên Canva hoặc bấm bên dưới để thêm ý cột phải</p>
+                   <button type="button" class="prs-inline-add-bullet js-sl-add-bullet" contenteditable="false">+ Thêm ý cột phải</button>`
+            }
           </div>
         </div>`;
     } else if (slide.layout === "highlight") {
       inner = `
         <div class="prs-prev-highlight" style="background:${tpl.dark ? "#1E293B" : acc.soft};border-color:${acc.hex};">
-          <span class="prs-prev-kicker" style="background:${acc.hex};color:#FFFFFF;border-color:${acc.hex};">${esc(slide.kicker || "ĐIỂM NHẤN")}</span>
-          <h3 class="prs-prev-hero-title" style="color:${tpl.ink};text-align:center;">${esc(slide.title)}</h3>
-          ${bullets.length ? `<ul class="prs-prev-list is-center" style="color:${tpl.ink};">${bullets.map((b) => `<li>★ ${esc(b)}</li>`).join("")}</ul>` : ""}
+          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="ĐIỂM NHẤN" style="background:${acc.hex};color:#FFFFFF;border-color:${acc.hex};">${esc(slide.kicker || "ĐIỂM NHẤN")}</span>
+          <h3 class="prs-prev-hero-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập thông điệp nổi bật..." style="color:${tpl.ink};text-align:center;">${esc(slide.title)}</h3>
+          ${renderEditableBullets(bullets, 0, tpl.ink, "is-center")}
         </div>`;
     } else {
       const isAgenda = slide.layout === "agenda";
       inner = `
         <div class="prs-prev-head">
-          <span class="prs-prev-kicker" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG-HUST")}</span>
-          <h3 class="prs-prev-title" style="color:${tpl.ink};">${esc(slide.title)}</h3>
+          <span class="prs-prev-kicker prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="GDG-HUST" style="background:${tpl.dark ? acc.hex : acc.soft};color:${tpl.dark ? "#FFFFFF" : acc.text};border-color:${acc.hex};">${esc(slide.kicker || "GDG-HUST")}</span>
+          <h3 class="prs-prev-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title" data-placeholder="Nhập tiêu đề slide..." style="color:${tpl.ink};">${esc(slide.title)}</h3>
         </div>
         <div class="prs-prev-content-grid ${isAgenda ? "is-full" : ""}">
           <div class="prs-prev-box" style="background:${tpl.surface};border-color:${tpl.border};">
-            <ul class="prs-prev-list" style="color:${tpl.ink};">${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+            ${renderEditableBullets(bullets, 0, tpl.ink)}
           </div>
           ${
             isAgenda
               ? ""
               : `<div class="prs-prev-media-slot" style="background:${tpl.dark ? "#172033" : acc.soft};border-color:${acc.hex};color:${tpl.muted};">
                    <strong style="color:${tpl.dark ? acc.hex : acc.text};">🖼 Element / Ảnh CLB</strong>
-                   <span>${esc(slide.elementHint || "Kéo ảnh hoặc sticker từ kho Design CLB trên Canva")}</span>
+                   <span class="prs-editable" contenteditable="true" spellcheck="false" data-edit="hint" data-placeholder="Ghi chú ảnh / sticker chèn trên Canva...">${esc(slide.elementHint || "Kéo ảnh hoặc sticker từ kho Design CLB trên Canva")}</span>
                  </div>`
           }
         </div>`;
@@ -888,42 +909,71 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 
     const redraw = () => render(ctx, hostEl);
     const activeSlide = ui.slides[ui.selectedIdx] || null;
+    const todayVN = window.GDG_FEATURES?.formatTodayDisplayVN
+      ? window.GDG_FEATURES.formatTodayDisplayVN()
+      : new Date().toLocaleDateString("vi-VN");
+    const hasPrintedDeck = ui.slides.length > 0;
+    const showPaperFull = hasPrintedDeck || ui.submitOpen || submissions.length > 0;
+    const lcdText = ui.generating
+      ? "{ PRINTING SLIDES... }"
+      : hasPrintedDeck
+        ? `{ ${ui.slides.length} SLIDES READY }`
+        : "{ Slide Printer }";
+    const animateFeed = ui.printPulse;
+    if (ui.printPulse) ui.printPulse = false;
 
     hostEl.innerHTML = `
-      <section class="sheet-card prs-studio-card" aria-labelledby="prs-studio-title">
-        <div class="prs-head">
-          <div>
-            <h2 id="prs-studio-title" class="prs-title">✨ Studio Tạo Slide AI → Canva → Nộp bài</h2>
-            <p class="prs-sub">Đưa kịch bản lên → AI dàn bộ slide đúng template GDG-HUST → xuất file sang Canva chỉnh lần cuối → bấm Xác nhận nộp.</p>
-          </div>
-          <div class="prs-head-actions">
-            ${
-              isAdmin
-                ? `<button type="button" class="btn btn-subtle btn-sm js-prs-config">⚙ Cài đặt AI &amp; Canva CLB</button>`
-                : ""
-            }
-            <button type="button" class="btn ${ui.open ? "btn-subtle" : "btn-blue"} btn-sm js-prs-toggle">
-              ${ui.open ? "Thu gọn Studio" : "✨ Mở Studio Tạo Slide"}
+      <div class="prs-printer-wrap ${ui.generating ? "is-printing" : ""}" aria-labelledby="prs-studio-title">
+        <!-- RETRO PRINTER CHASSIS (Mounted right inside PR Coral Hero) -->
+        <div class="prs-printer-chassis">
+          <div class="prs-printer-top-bevel" aria-hidden="true"></div>
+
+          <!-- LCD Display Bezel -->
+          <div class="prs-lcd-row">
+            <button type="button" class="prs-lcd-bezel js-prs-toggle" title="Bấm để mở hoặc thu gọn bảng điều khiển máy in Slide">
+              <span id="prs-studio-title" class="prs-lcd-screen">${esc(lcdText)}</span>
             </button>
           </div>
-        </div>
 
-        ${
-          ui.open
-            ? `
-          <div class="prs-body">
-            <!-- STEP 1: Script & Template -->
-            <div class="prs-step-box">
-              <div class="prs-step-head">
-                <span class="prs-step-num">1</span>
-                <strong>Đưa kịch bản &amp; chọn Template CLB</strong>
-                <div class="prs-inline-tools">
-                  <select class="select-clean js-prs-event-import" aria-label="Lấy kịch bản từ Timeline sự kiện">
-                    <option value="">📥 Lấy nhanh từ Timeline Event…</option>
-                    ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
-                  </select>
-                  <button type="button" class="btn btn-subtle btn-sm js-prs-sample">📋 Kịch bản mẫu</button>
-                </div>
+          <!-- Brand Emblem, Card Slot, 4-Color LEDs & Physical Action Keys -->
+          <div class="prs-front-panel">
+            <div class="prs-brand-mark">
+              <span class="prs-led-row" aria-hidden="true">
+                <i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i>
+              </span>
+              <span class="prs-model-name">GDG-PR 6000</span>
+            </div>
+
+            <div class="prs-front-keys">
+              <button type="button" class="prs-key-btn ${ui.open ? "is-pressed" : ""} js-prs-toggle">
+                ${ui.open ? "▲ Thu gọn bàn phím" : "⌨ Nhập kịch bản & In Slide"}
+              </button>
+              <button type="button" class="prs-key-btn is-mint ${ui.submitOpen ? "is-pressed" : ""} js-prs-toggle-submit">
+                📤 Nộp link Canva
+              </button>
+              ${
+                isAdmin
+                  ? `<button type="button" class="prs-key-btn js-prs-config" title="Cài đặt AI & Template Canva CLB">⚙</button>`
+                  : ""
+              }
+            </div>
+
+            <div class="prs-card-slot" aria-hidden="true"><span></span></div>
+          </div>
+
+          <!-- ON-BODY CONSOLE: Script Input, Template Selector & PRINT Button -->
+          ${
+            ui.open
+              ? `
+            <div class="prs-chassis-deck">
+              <div class="prs-deck-toolbar">
+                <select class="select-clean js-prs-event-import" aria-label="Nạp nhanh kịch bản từ Timeline Event">
+                  <option value="">📥 Nạp kịch bản từ Timeline Event…</option>
+                  ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+                </select>
+                <button type="button" class="prs-key-btn js-prs-sample">📋 Dùng kịch bản mẫu</button>
+                <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">🎨 Kho Design CLB ↗</a>
+                ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-key-btn">📐 Template Canva ↗</a>` : ""}
               </div>
 
               <div class="prs-step1-grid">
@@ -943,200 +993,276 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
               <p class="prs-tpl-desc">${esc((TEMPLATES[ui.templateId] || TEMPLATES.gdg_studio).desc)}</p>
 
               <div class="field">
-                <label for="prs-script">Kịch bản / Dàn ý chương trình (mỗi mục hoặc khung giờ cách dòng)</label>
-                <textarea id="prs-script" rows="7" placeholder="Dán kịch bản MC, agenda sự kiện hoặc dàn ý từng phần vào đây...">${esc(ui.scriptText)}</textarea>
+                <label for="prs-script">Kịch bản / Dàn ý chương trình (mỗi phần hoặc khung giờ cách dòng)</label>
+                <textarea id="prs-script" rows="6" placeholder="Dán kịch bản MC, agenda sự kiện hoặc dàn ý từng mục vào đây rồi bấm IN SLIDE...">${esc(ui.scriptText)}</textarea>
               </div>
 
-              <div class="prs-gen-row">
-                <button type="button" class="btn btn-blue js-prs-generate" ${ui.generating ? "disabled" : ""}>
-                  ${ui.generating ? "⏳ Đang tạo bộ slide…" : geminiKey ? "✨ Tạo bộ Slide bằng Gemini AI" : "✨ Tạo bộ Slide theo Template CLB"}
+              <div class="prs-print-action-bar">
+                <button type="button" class="prs-print-trigger js-prs-generate" ${ui.generating ? "disabled" : ""}>
+                  ${ui.generating ? "⏳ ĐANG IN SLIDE..." : geminiKey ? "🖨 IN SLIDE BẰNG GEMINI AI" : "🖨 IN BỘ SLIDE THEO TEMPLATE CLB"}
                 </button>
-                <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">🎨 Kho Element Design CLB ↗</a>
-                ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">📐 Template Canva CLB ↗</a>` : ""}
                 ${ui.genNote ? `<span class="prs-gen-note">${esc(ui.genNote)}</span>` : ""}
               </div>
-            </div>
+            </div>`
+              : ""
+          }
+        </div>
 
-            <!-- STEP 2: Preview & Quick Edit -->
+        <!-- DARK PAPER EXIT SLOT & SLIDING PRINTED RECEIPT PAPER -->
+        <div class="prs-paper-bay">
+          <div class="prs-paper-slot-lip" aria-hidden="true"></div>
+
+          <div class="prs-receipt-paper ${animateFeed ? "is-feeding" : ""} ${showPaperFull ? "is-expanded" : "is-peek"}">
             ${
-              ui.slides.length > 0
+              !showPaperFull
                 ? `
-              <div class="prs-step-box">
-                <div class="prs-step-head">
-                  <span class="prs-step-num">2</span>
-                  <strong>Xem trước &amp; chỉnh nhanh (${ui.slides.length} slide · chuẩn 16:9)</strong>
-                  <div class="prs-inline-tools">
-                    <button type="button" class="btn btn-subtle btn-sm js-prs-add-slide">+ Thêm trang</button>
-                    <button type="button" class="btn btn-yellow btn-sm js-prs-export-pptx">⬇ Tải file .pptx (để nhập Canva)</button>
-                    <a href="${CANVA_IMPORT_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm js-prs-open-canva">🎨 Mở Canva chỉnh sửa ↗</a>
-                  </div>
+              <div class="prs-paper-peek-row">
+                <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;</span>
+                <span class="prs-peek-copy">Đưa kịch bản lên thân máy <b>GDG-PR 6000</b> rồi bấm <b>IN SLIDE</b> — bản thiết kế chuẩn CLB sẽ in trượt ra tại đây!</span>
+                <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;</span>
+              </div>`
+                : `
+              <!-- PRINTED SHEET HEADER -->
+              <div class="prs-paper-header">
+                <span class="prs-chevrons" aria-hidden="true">&gt;&gt;&gt;&gt;&gt;&gt;</span>
+                <div class="prs-paper-title-block">
+                  <span class="prs-paper-tag">#GDG-HUST · PR SLIDE OUTPUT</span>
+                  <h3>${esc(hasPrintedDeck ? ui.deckTitle || "Bản in Slide GDG-HUST" : "Phiếu nộp & Lưu trữ Slide PR")}</h3>
                 </div>
+                <span class="prs-chevrons" aria-hidden="true">&lt;&lt;&lt;&lt;&lt;&lt;</span>
+              </div>
 
-                ${
-                  ui.lastExportedFile
-                    ? `<div class="prs-canva-guide">
-                         <strong>Đã tải "${esc(ui.lastExportedFile)}"!</strong>
-                         Mở Canva → bấm <b>Tải lên / Import file</b> → chọn file <code>.pptx</code> vừa tải để chỉnh sửa font, kéo thêm sticker/hình từ kho <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer">Design CLB</a>. Chỉnh xong bấm <b>Chia sẻ → Sao chép liên kết</b> rồi dán xuống Bước 3 để nộp!
-                       </div>`
-                    : ""
-                }
+              <!-- PRINTED DECK PREVIEW & CANVA HANDOFF -->
+              ${
+                hasPrintedDeck
+                  ? `
+                <div class="prs-ticket-divider" aria-hidden="true"></div>
+                <div class="prs-paper-section">
+                  <div class="prs-paper-sec-head">
+                    <strong>📄 Bản thảo đã in (${ui.slides.length} slide · 16:9 · ${esc(todayVN)})</strong>
+                    <div class="prs-inline-tools">
+                      <button type="button" class="btn btn-subtle btn-sm js-prs-add-slide">+ Thêm trang</button>
+                      <button type="button" class="btn btn-subtle btn-sm js-prs-export-pptx">⬇ Chỉ tải .pptx</button>
+                      <button type="button" class="btn btn-yellow btn-sm js-prs-export-canva">🎨 Xuất .pptx &amp; Mở Canva chỉnh sửa ↗</button>
+                    </div>
+                  </div>
 
-                <div class="prs-workspace">
-                  <aside class="prs-thumbs" aria-label="Danh sách slide">
-                    ${ui.slides
-                      .map((sl, i) => {
-                        const acc = GDG_COLORS[sl.accent] || GDG_COLORS.blue;
-                        return `
-                          <button type="button" class="prs-thumb ${i === ui.selectedIdx ? "is-active" : ""}" data-idx="${i}">
-                            <span class="prs-thumb-num" style="background:${acc.hex};">${i + 1}</span>
-                            <span class="prs-thumb-txt">${esc(sl.title || "Slide " + (i + 1))}</span>
-                          </button>`;
-                      })
-                      .join("")}
-                  </aside>
+                  ${
+                    ui.lastExportedFile
+                      ? `<div class="prs-canva-guide">
+                           <strong>✓ Đã xuất file "${esc(ui.lastExportedFile)}" và mở Canva!</strong>
+                           Trên Canva, chọn <b>Tải lên (Upload)</b> → thả file <code>.pptx</code> vừa tải để kéo thêm element từ <a href="${DESIGN_FOLDER_URL}" target="_blank" rel="noopener noreferrer">Design CLB</a>. Sửa ưng ý rồi bấm <b>Chia sẻ → Sao chép liên kết</b> dán vào phiếu nộp bên dưới để Lead đánh giá!
+                         </div>`
+                      : ""
+                  }
 
-                  <div class="prs-editor-col">
-                    ${activeSlide ? renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId) : ""}
+                  <div class="prs-workspace">
+                    <aside class="prs-thumbs" aria-label="Danh sách slide">
+                      ${ui.slides
+                        .map((sl, i) => {
+                          const acc = GDG_COLORS[sl.accent] || GDG_COLORS.blue;
+                          return `
+                            <button type="button" class="prs-thumb ${i === ui.selectedIdx ? "is-active" : ""}" data-idx="${i}">
+                              <span class="prs-thumb-num" style="background:${acc.hex};">${i + 1}</span>
+                              <span class="prs-thumb-txt">${esc(sl.title || "Slide " + (i + 1))}</span>
+                            </button>`;
+                        })
+                        .join("")}
+                    </aside>
 
-                    ${
-                      activeSlide
-                        ? `
-                      <div class="prs-slide-form">
-                        <div class="prs-slide-form-row">
-                          <label>Bố cục
-                            <select class="js-sl-layout">
+                    <div class="prs-editor-col">
+                      ${
+                        activeSlide
+                          ? `
+                        <div class="prs-canvas-bar" aria-label="Thanh chỉnh nhanh trên slide">
+                          <span class="prs-canvas-tip">✎ Nhấn trực tiếp vào chữ trên slide để sửa</span>
+                          <div class="prs-canvas-mini-tools">
+                            <div class="prs-dot-picker" role="group" aria-label="Đổi màu điểm nhấn GDG">
+                              ${Object.entries(GDG_COLORS)
+                                .map(
+                                  ([k, v]) =>
+                                    `<button type="button" class="prs-dot-btn ${activeSlide.accent === k ? "is-on" : ""}" data-accent="${k}" style="background:${v.hex};" title="${esc(v.name)}"></button>`
+                                )
+                                .join("")}
+                            </div>
+                            <select class="prs-mini-sel js-sl-layout" aria-label="Đổi bố cục slide" title="Đổi bố cục slide">
                               ${LAYOUTS.map(([id, lb]) => `<option value="${id}" ${activeSlide.layout === id ? "selected" : ""}>${esc(lb)}</option>`).join("")}
                             </select>
-                          </label>
-                          <label>Màu điểm nhấn GDG
-                            <select class="js-sl-accent">
-                              ${Object.entries(GDG_COLORS)
-                                .map(([k, v]) => `<option value="${k}" ${activeSlide.accent === k ? "selected" : ""}>${esc(v.name)}</option>`)
-                                .join("")}
-                            </select>
-                          </label>
-                          <label>Nhãn trên (Kicker)
-                            <input type="text" class="js-sl-kicker" value="${esc(activeSlide.kicker || "")}" maxlength="50" />
-                          </label>
+                            <button type="button" class="prs-mini-icon js-sl-up" title="Đưa trang lên trên" ${ui.selectedIdx === 0 ? "disabled" : ""}>↑</button>
+                            <button type="button" class="prs-mini-icon js-sl-down" title="Đưa trang xuống dưới" ${ui.selectedIdx === ui.slides.length - 1 ? "disabled" : ""}>↓</button>
+                            <button type="button" class="prs-mini-icon is-danger js-sl-del" title="Xóa trang này" ${ui.slides.length <= 1 ? "disabled" : ""}>✕</button>
+                          </div>
                         </div>
-                        <div class="prs-slide-form-row is-two">
-                          <label>Tiêu đề slide
-                            <input type="text" class="js-sl-title" value="${esc(activeSlide.title || "")}" maxlength="120" />
-                          </label>
-                          <label>Phụ đề (nếu có)
-                            <input type="text" class="js-sl-sub" value="${esc(activeSlide.subtitle || "")}" maxlength="140" />
-                          </label>
-                        </div>
-                        <label>Nội dung các ý chính (mỗi dòng 1 ý)
-                          <textarea rows="4" class="js-sl-bullets">${esc((activeSlide.bullets || []).join("\n"))}</textarea>
-                        </label>
-                        <div class="prs-slide-actions">
-                          <button type="button" class="btn btn-subtle btn-sm js-sl-up" ${ui.selectedIdx === 0 ? "disabled" : ""}>↑ Lên</button>
-                          <button type="button" class="btn btn-subtle btn-sm js-sl-down" ${ui.selectedIdx === ui.slides.length - 1 ? "disabled" : ""}>↓ Xuống</button>
-                          <button type="button" class="btn btn-subtle btn-sm js-sl-del" ${ui.slides.length <= 1 ? "disabled" : ""}>✕ Xóa trang này</button>
-                        </div>
-                      </div>`
-                        : ""
-                    }
+                        ${renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId)}
+                        <div class="prs-canva-handoff-strip">
+                          <span>Chỉnh chữ trực tiếp ngay trên slide → Bấm <b>Xuất .pptx &amp; Mở Canva chỉnh sửa</b> để tinh chỉnh hình ảnh, rồi dán link Canva xác nhận nộp bên dưới.</span>
+                          ${canvaTemplateUrl ? `<a href="${esc(canvaTemplateUrl)}" target="_blank" rel="noopener noreferrer" class="prs-strip-link">Mở Template Canva CLB ↗</a>` : ""}
+                        </div>`
+                          : ""
+                      }
+                    </div>
                   </div>
-                </div>
-              </div>`
-                : ""
+                </div>`
+                  : ""
+              }
+
+              <!-- CANVA SUBMISSION SLIP -->
+              ${
+                hasPrintedDeck || ui.submitOpen
+                  ? `
+                <div class="prs-ticket-divider" aria-hidden="true"></div>
+                <div class="prs-paper-section">
+                  <div class="prs-paper-sec-head">
+                    <strong>✅ Xác nhận hoàn thành &amp; Gửi Lead đánh giá</strong>
+                    <span class="prs-paper-date">(${esc(todayVN)})</span>
+                  </div>
+                  <form class="prs-submit-form js-prs-submit-form">
+                    <div class="prs-step1-grid">
+                      <div class="field">
+                        <label for="prs-canva-url">Link Canva / Google Slides đã chỉnh sửa *</label>
+                        <input id="prs-canva-url" type="url" required value="${esc(ui.canvaUrl)}" placeholder="https://www.canva.com/design/... hoặc https://docs.google.com/presentation/..." />
+                      </div>
+                      <div class="field">
+                        <label for="prs-submit-event">Thuộc Sự kiện (tùy chọn)</label>
+                        <select id="prs-submit-event">
+                          <option value="">— Không gắn sự kiện cụ thể —</option>
+                          ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+                        </select>
+                      </div>
+                    </div>
+                    <div class="prs-step1-grid">
+                      <div class="field">
+                        <label for="prs-submit-task">Gắn vào Đầu việc đang mở (chờ Lead duyệt mới hoàn thành)</label>
+                        <select id="prs-submit-task">
+                          <option value="">— Chỉ nộp vào danh sách Slide PR —</option>
+                          ${myPrTasks.map((t) => `<option value="${esc(t.id)}" ${ui.taskId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="prs-submit-note">Ghi chú cho Lead / Admin</label>
+                        <input id="prs-submit-note" type="text" value="${esc(ui.submitNote)}" maxlength="200" placeholder="VD: Em đã hoàn thiện trên Canva, nhờ anh/chị đánh giá ạ!" />
+                      </div>
+                    </div>
+                    <div class="prs-gen-row">
+                      <button type="submit" class="btn btn-green">✓ Xác nhận hoàn thành &amp; Gửi đánh giá</button>
+                      <span class="prs-gen-note">Lead đánh giá ổn mới chốt OK lên Kệ Gen 6; nếu chưa đạt sẽ gửi góp ý để chỉnh sửa lại.</span>
+                    </div>
+                  </form>
+                </div>`
+                  : ""
+              }
+
+              <!-- PRINTED SUBMISSIONS & REVIEW LOG -->
+              ${
+                submissions.length > 0
+                  ? `
+                <div class="prs-ticket-divider" aria-hidden="true"></div>
+                <div class="prs-paper-section">
+                  <div class="prs-paper-sec-head">
+                    <strong>📚 Danh sách Slide đã nộp &amp; Đánh giá (${submissions.length})</strong>
+                  </div>
+                  <div class="prs-sub-list">
+                    ${submissions
+                      .map((sub) => {
+                        const ev = sub.eventId && (state.events || []).find((e) => e.id === sub.eventId);
+                        const isApproved = sub.status === "Đã duyệt";
+                        const needsFix = sub.status === "Cần chỉnh sửa";
+                        const rev = Math.max(1, Number(sub.revision) || 1);
+                        const badgeCls = isApproved ? "badge-green" : needsFix ? "badge-red" : "badge-yellow";
+                        const badgeText = isApproved ? "Đã duyệt · OK" : needsFix ? "Cần chỉnh sửa" : "Chờ đánh giá";
+                        const stateCls = isApproved ? "is-approved" : needsFix ? "is-needs-fix" : "is-pending";
+                        const canResubmit = needsFix && (sub.authorId === me.id || isAdmin);
+                        const history = Array.isArray(sub.reviewHistory) ? sub.reviewHistory : [];
+                        return `
+                          <article class="prs-sub-item ${stateCls}">
+                            <div class="prs-sub-main">
+                              <div class="prs-sub-top">
+                                <strong>${esc(sub.title)}</strong>
+                                <span class="prs-rev-pill">v${rev}</span>
+                                <span class="badge ${badgeCls}">${esc(badgeText)}</span>
+                              </div>
+                              <div class="prs-sub-meta">
+                                Người nộp: <b>${esc(sub.authorName || "Thành viên PR")}</b>
+                                ${ev ? ` · Sự kiện: <b>${esc(ev.name)}</b>` : ""}
+                                · ${esc(sub.submittedDate || "")}
+                                ${sub.note ? ` · “${esc(sub.note)}”` : ""}
+                              </div>
+                              ${
+                                needsFix && sub.reviewFeedback
+                                  ? `<div class="prs-fix-callout">
+                                       <strong>🔧 Yêu cầu fix từ ${esc(sub.reviewedBy || "Lead/Admin")}${sub.reviewedAt ? ` (${esc(sub.reviewedAt)})` : ""}:</strong>
+                                       <span>${esc(sub.reviewFeedback)}</span>
+                                     </div>`
+                                  : ""
+                              }
+                              ${
+                                isApproved && sub.reviewedBy
+                                  ? `<div class="prs-ok-callout">
+                                       ✓ <b>${esc(sub.reviewedBy)}</b> đã đánh giá ổn${sub.reviewedAt ? ` (${esc(sub.reviewedAt)})` : ""} &amp; lưu lên Kệ Slide Gen 6${sub.reviewFeedback ? ` — “${esc(sub.reviewFeedback)}”` : ""}.
+                                     </div>`
+                                  : ""
+                              }
+                              ${
+                                history.length > 1
+                                  ? `<details class="prs-rev-history">
+                                       <summary>Lịch sử đánh giá &amp; chỉnh sửa (${history.length} lượt)</summary>
+                                       <ul>
+                                         ${history
+                                           .map(
+                                             (h) =>
+                                               `<li><b>v${h.revision || 1}</b> · ${esc(h.at || "")} · <b>${esc(h.by || "")}</b> (${h.type === "fix" ? "Yêu cầu fix" : h.type === "approve" ? "Đánh giá OK" : "Nộp bản sửa"}): ${esc(h.text || "")}</li>`
+                                           )
+                                           .join("")}
+                                       </ul>
+                                     </details>`
+                                  : ""
+                              }
+                            </div>
+                            <div class="prs-sub-acts">
+                              <a href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Mở Canva ↗</a>
+                              ${
+                                canResubmit
+                                  ? `<button type="button" class="btn btn-blue btn-sm js-prs-resubmit" data-id="${esc(sub.id)}">🔄 Nộp bản đã fix</button>`
+                                  : ""
+                              }
+                              ${
+                                isAdmin && !isApproved
+                                  ? `<button type="button" class="btn btn-green btn-sm js-prs-approve" data-id="${esc(sub.id)}">✓ Đánh giá ổn · OK</button>
+                                     <button type="button" class="btn btn-red btn-sm js-prs-request-fix" data-id="${esc(sub.id)}">🔧 Yêu cầu fix lại</button>`
+                                  : ""
+                              }
+                              ${
+                                isAdmin || sub.authorId === me.id
+                                  ? `<button type="button" class="btn btn-subtle btn-sm js-prs-del-sub" data-id="${esc(sub.id)}" title="Xóa bản nộp">✕</button>`
+                                  : ""
+                              }
+                            </div>
+                          </article>`;
+                      })
+                      .join("")}
+                  </div>
+                </div>`
+                  : ""
+              }
+            `
             }
-
-            <!-- STEP 3: Link Canva & Confirm Submission -->
-            <div class="prs-step-box is-submit">
-              <div class="prs-step-head">
-                <span class="prs-step-num">${ui.slides.length > 0 ? "3" : "2"}</span>
-                <strong>Dán link Canva đã chỉnh sửa &amp; Xác nhận nộp Slide</strong>
-              </div>
-              <form class="prs-submit-form js-prs-submit-form">
-                <div class="prs-step1-grid">
-                  <div class="field">
-                    <label for="prs-canva-url">Link Canva / Google Slides đã hoàn thiện *</label>
-                    <input id="prs-canva-url" type="url" required value="${esc(ui.canvaUrl)}" placeholder="https://www.canva.com/design/... hoặc https://docs.google.com/presentation/..." />
-                  </div>
-                  <div class="field">
-                    <label for="prs-submit-event">Thuộc Sự kiện (tùy chọn)</label>
-                    <select id="prs-submit-event">
-                      <option value="">— Không gắn sự kiện cụ thể —</option>
-                      ${events.map((e) => `<option value="${esc(e.id)}" ${ui.eventId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
-                    </select>
-                  </div>
-                </div>
-                <div class="prs-step1-grid">
-                  <div class="field">
-                    <label for="prs-submit-task">Gắn vào Đầu việc đang mở (tự nộp link kết quả)</label>
-                    <select id="prs-submit-task">
-                      <option value="">— Chỉ nộp vào danh sách Slide PR —</option>
-                      ${myPrTasks.map((t) => `<option value="${esc(t.id)}" ${ui.taskId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="prs-submit-note">Ghi chú cho Lead / Admin</label>
-                    <input id="prs-submit-note" type="text" value="${esc(ui.submitNote)}" maxlength="200" placeholder="VD: Đã chỉnh màu & chèn ảnh CLB trên Canva, nhờ chị duyệt ạ!" />
-                  </div>
-                </div>
-                <div class="prs-gen-row">
-                  <button type="submit" class="btn btn-green">✓ Xác nhận nộp Slide</button>
-                  <span class="prs-gen-note">Bấm nộp sẽ gửi thông báo trực tiếp vào Hộp thư Web của Admin để duyệt.</span>
-                </div>
-              </form>
-            </div>
-          </div>`
-            : ""
-        }
-
-        ${
-          submissions.length > 0
-            ? `
-          <div class="prs-submissions">
-            <h3 class="prs-sub-heading">📚 Slide PR đã nộp (${submissions.length})</h3>
-            <div class="prs-sub-list">
-              ${submissions
-                .map((sub) => {
-                  const ev = sub.eventId && (state.events || []).find((e) => e.id === sub.eventId);
-                  const isApproved = sub.status === "Đã duyệt";
-                  return `
-                    <article class="prs-sub-item ${isApproved ? "is-approved" : ""}">
-                      <div class="prs-sub-main">
-                        <div class="prs-sub-top">
-                          <strong>${esc(sub.title)}</strong>
-                          <span class="badge ${isApproved ? "badge-green" : "badge-yellow"}">${esc(sub.status || "Chờ duyệt")}</span>
-                        </div>
-                        <div class="prs-sub-meta">
-                          Người nộp: <b>${esc(sub.authorName || "Thành viên PR")}</b>
-                          ${ev ? ` · Sự kiện: <b>${esc(ev.name)}</b>` : ""}
-                          · ${esc(sub.submittedDate || "")}
-                          ${sub.note ? ` · “${esc(sub.note)}”` : ""}
-                        </div>
-                      </div>
-                      <div class="prs-sub-acts">
-                        <a href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Mở Slide ↗</a>
-                        ${
-                          isAdmin && !isApproved
-                            ? `<button type="button" class="btn btn-green btn-sm js-prs-approve" data-id="${esc(sub.id)}">✓ Duyệt &amp; lên Kệ Gen 6</button>`
-                            : ""
-                        }
-                        ${
-                          isAdmin || sub.authorId === me.id
-                            ? `<button type="button" class="btn btn-subtle btn-sm js-prs-del-sub" data-id="${esc(sub.id)}" title="Xóa bản nộp">✕</button>`
-                            : ""
-                        }
-                      </div>
-                    </article>`;
-                })
-                .join("")}
-            </div>
-          </div>`
-            : ""
-        }
-      </section>
+          </div>
+          <div class="prs-paper-zigzag" aria-hidden="true"></div>
+        </div>
+      </div>
     `;
 
     // Bind events
-    hostEl.querySelector(".js-prs-toggle")?.addEventListener("click", () => {
-      ui.open = !ui.open;
+    hostEl.querySelectorAll(".js-prs-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.open = !ui.open;
+        redraw();
+      });
+    });
+
+    hostEl.querySelector(".js-prs-toggle-submit")?.addEventListener("click", () => {
+      ui.submitOpen = !ui.submitOpen;
+      if (ui.submitOpen) ui.printPulse = true;
       redraw();
     });
 
@@ -1228,11 +1354,13 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
             ui.genNote = `Đã tạo ${slides.length} slide bằng bộ dàn trang tự động (Gemini tạm bận).`;
           }
         } else {
+          await new Promise((r) => setTimeout(r, 260));
           slides = parseScriptLocally(text, ui.deckTitle);
-          ui.genNote = `Đã tạo ${slides.length} slide chuẩn template CLB — xem trước & tải .pptx đưa lên Canva!`;
+          ui.genNote = `Đã in xong ${slides.length} slide chuẩn template CLB — xem bản in ngay bên dưới!`;
         }
         ui.slides = slides;
         ui.selectedIdx = 0;
+        ui.printPulse = true;
         if (!ui.deckTitle && slides[0]?.title) ui.deckTitle = slides[0].title;
       } finally {
         ui.generating = false;
@@ -1262,7 +1390,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       redraw();
     });
 
-    const exportPptx = () => {
+    const exportPptx = (openCanvaAfter) => {
       if (!ui.slides.length) return;
       const blob = createPptxBlob(ui.slides, ui.templateId);
       const safeName = (ui.deckTitle || "GDG-HUST-Slide")
@@ -1281,45 +1409,115 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       ui.lastExportedFile = fileName;
-      showToast(`Đã tải ${fileName} — mở Canva và tải file này lên để chỉnh sửa!`);
+      if (openCanvaAfter) {
+        window.open(canvaTemplateUrl || CANVA_IMPORT_URL, "_blank", "noopener,noreferrer");
+        showToast(`Đã xuất ${fileName} & mở Canva — tải file lên Canva để tinh chỉnh rồi dán link nộp!`);
+      } else {
+        showToast(`Đã tải ${fileName} — có thể đưa lên Canva chỉnh sửa bất cứ lúc nào!`);
+      }
       redraw();
     };
-    hostEl.querySelector(".js-prs-export-pptx")?.addEventListener("click", exportPptx);
+    hostEl.querySelector(".js-prs-export-pptx")?.addEventListener("click", () => exportPptx(false));
+    hostEl.querySelector(".js-prs-export-canva")?.addEventListener("click", () => exportPptx(true));
+
+    const pushInboxNotif = (recipient, taskId, eventId, taskTitle, message) => {
+      if (!recipient || !recipient.id || recipient.id === me.id) return;
+      state.notifications ||= [];
+      state.notifications.unshift({
+        id: `nt-prs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        recipientId: recipient.id,
+        recipientName: recipient.name || "",
+        recipientEmail: recipient.email || "",
+        senderId: me.id,
+        senderName: me.name,
+        senderTitle: isAdmin ? "Admin / Lead PR" : "Mảng PR",
+        taskId: taskId || "",
+        eventId: eventId || "",
+        taskTitle: taskTitle || "Slide PR",
+        message,
+        createdAt: new Date().toISOString(),
+        read: false,
+        emailSentVia: "Hộp thư Web",
+      });
+    };
 
     if (activeSlide) {
       hostEl.querySelector(".js-sl-layout")?.addEventListener("change", (e) => {
         activeSlide.layout = e.target.value;
         redraw();
       });
-      hostEl.querySelector(".js-sl-accent")?.addEventListener("change", (e) => {
-        activeSlide.accent = e.target.value;
-        redraw();
+      hostEl.querySelectorAll(".prs-dot-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const accKey = btn.dataset.accent;
+          if (!GDG_COLORS[accKey]) return;
+          activeSlide.accent = accKey;
+          redraw();
+        });
       });
-      const liveUpdatePreview = () => {
-        const prevHost = hostEl.querySelector(".prs-canvas-16x9");
-        if (!prevHost) return;
-        const wrap = document.createElement("div");
-        wrap.innerHTML = renderSlidePreviewHtml(activeSlide, ui.selectedIdx, ui.slides.length, ui.templateId).trim();
-        prevHost.replaceWith(wrap.firstElementChild);
-        const curThumb = hostEl.querySelector(`.prs-thumb[data-idx="${ui.selectedIdx}"] .prs-thumb-txt`);
-        if (curThumb) curThumb.textContent = activeSlide.title || `Slide ${ui.selectedIdx + 1}`;
-      };
-      hostEl.querySelector(".js-sl-kicker")?.addEventListener("input", (e) => {
-        activeSlide.kicker = e.target.value;
-        liveUpdatePreview();
+
+      // Direct inline editing right on the printed 16:9 slide surface
+      hostEl.querySelectorAll(".prs-canvas-16x9 .prs-editable").forEach((el) => {
+        el.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const plain = (e.clipboardData || window.clipboardData)?.getData("text/plain") || "";
+          document.execCommand("insertText", false, plain.replace(/\r?\n/g, " "));
+        });
+        el.addEventListener("input", () => {
+          const field = el.dataset.edit;
+          const val = String(el.textContent || "").replace(/\s+/g, " ").trim();
+          if (field === "kicker") activeSlide.kicker = val.slice(0, 60);
+          else if (field === "title") {
+            activeSlide.title = val.slice(0, 140);
+            const curThumb = hostEl.querySelector(`.prs-thumb[data-idx="${ui.selectedIdx}"] .prs-thumb-txt`);
+            if (curThumb) curThumb.textContent = activeSlide.title || `Slide ${ui.selectedIdx + 1}`;
+          } else if (field === "subtitle") activeSlide.subtitle = val.slice(0, 180);
+          else if (field === "hint") activeSlide.elementHint = val.slice(0, 180);
+          else if (field === "bullet") {
+            const bIdx = Number(el.dataset.bidx);
+            if (!Number.isNaN(bIdx) && bIdx >= 0) {
+              activeSlide.bullets ||= [];
+              activeSlide.bullets[bIdx] = val.slice(0, 220);
+            }
+          }
+        });
+        el.addEventListener("keydown", (e) => {
+          const field = el.dataset.edit;
+          if (field === "bullet") {
+            const bIdx = Number(el.dataset.bidx);
+            if (e.key === "Enter") {
+              e.preventDefault();
+              activeSlide.bullets ||= [];
+              const insertAt = Number.isNaN(bIdx) ? activeSlide.bullets.length : bIdx + 1;
+              activeSlide.bullets.splice(insertAt, 0, "");
+              redraw();
+              const nextEl = hostEl.querySelector(`.prs-canvas-16x9 [data-edit="bullet"][data-bidx="${insertAt}"]`);
+              nextEl?.focus();
+            } else if (e.key === "Backspace" && !String(el.textContent || "").trim() && (activeSlide.bullets || []).length > 1) {
+              e.preventDefault();
+              activeSlide.bullets.splice(bIdx, 1);
+              const focusIdx = Math.max(0, bIdx - 1);
+              redraw();
+              const prevEl = hostEl.querySelector(`.prs-canvas-16x9 [data-edit="bullet"][data-bidx="${focusIdx}"]`);
+              prevEl?.focus();
+            }
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            el.blur();
+          }
+        });
       });
-      hostEl.querySelector(".js-sl-title")?.addEventListener("input", (e) => {
-        activeSlide.title = e.target.value;
-        liveUpdatePreview();
+
+      hostEl.querySelectorAll(".js-sl-add-bullet").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeSlide.bullets ||= [];
+          const newIdx = activeSlide.bullets.length;
+          activeSlide.bullets.push("");
+          redraw();
+          const newEl = hostEl.querySelector(`.prs-canvas-16x9 [data-edit="bullet"][data-bidx="${newIdx}"]`);
+          newEl?.focus();
+        });
       });
-      hostEl.querySelector(".js-sl-sub")?.addEventListener("input", (e) => {
-        activeSlide.subtitle = e.target.value;
-        liveUpdatePreview();
-      });
-      hostEl.querySelector(".js-sl-bullets")?.addEventListener("input", (e) => {
-        activeSlide.bullets = e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-        liveUpdatePreview();
-      });
+
       hostEl.querySelector(".js-sl-up")?.addEventListener("click", () => {
         if (ui.selectedIdx <= 0) return;
         const [item] = ui.slides.splice(ui.selectedIdx, 1);
@@ -1361,7 +1559,7 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
       }
       const evObj = ui.eventId && (state.events || []).find((e) => e.id === ui.eventId);
       const title = String(ui.deckTitle || (evObj ? `Slide ${evObj.name}` : "Slide PR GDG-HUST")).trim().slice(0, 140);
-      const todayVN = window.GDG_FEATURES?.formatTodayDisplayVN ? window.GDG_FEATURES.formatTodayDisplayVN() : new Date().toLocaleDateString("vi-VN");
+      const cleanNote = String(ui.submitNote || "").trim().slice(0, 200);
       const entry = {
         id: "prs-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
         title,
@@ -1370,14 +1568,27 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
         taskId: ui.taskId || "",
         authorId: me.id,
         authorName: me.name,
-        note: String(ui.submitNote || "").trim().slice(0, 200),
+        note: cleanNote,
         submittedDate: todayVN,
-        status: "Chờ duyệt",
+        status: "Chờ đánh giá",
+        revision: 1,
+        reviewFeedback: "",
+        reviewedBy: "",
+        reviewedAt: "",
+        reviewHistory: [
+          {
+            at: todayVN,
+            by: me.name,
+            type: "submit",
+            revision: 1,
+            text: cleanNote || "Nộp bản Canva đầu tiên để Lead đánh giá",
+          },
+        ],
       };
       state.adminLinks ||= {};
       state.adminLinks.prSlideSubmissions = [entry, ...getSubmissions(state)].slice(0, 60);
 
-      // If linked to an open task, attach the Canva outputUrl directly and move to "Chờ duyệt"
+      // Attach Canva outputUrl to linked task and set to "Chờ duyệt" (ONLY Admin approval marks Hoàn thành)
       if (ui.taskId) {
         const task = (state.tasks || []).find((t) => t.id === ui.taskId);
         if (task) {
@@ -1390,41 +1601,60 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
 
       // Notify admins in Web Inbox
       const admins = (state.people || []).filter((p) => p && p.active && p.role === "admin" && p.id !== me.id);
-      const nowIso = new Date().toISOString();
-      state.notifications ||= [];
       admins.forEach((adm) => {
-        state.notifications.unshift({
-          id: `nt-prs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          recipientId: adm.id,
-          recipientName: adm.name,
-          recipientEmail: adm.email || "",
-          senderId: me.id,
-          senderName: me.name,
-          senderTitle: "Mảng PR",
-          taskId: ui.taskId || "",
-          eventId: ui.eventId || "",
-          taskTitle: title,
-          message: `🎨 ${me.name} vừa nộp bộ Slide "${title}" (chờ duyệt): ${safeUrl}`,
-          createdAt: nowIso,
-          read: false,
-          emailSentVia: "Hộp thư Web",
-        });
+        pushInboxNotif(
+          adm,
+          ui.taskId || "",
+          ui.eventId || "",
+          title,
+          `🎨 ${me.name} vừa gửi xác nhận hoàn thành Slide "${title}" (v1 · chờ Lead đánh giá): ${safeUrl}`
+        );
       });
 
       ui.canvaUrl = "";
       ui.submitNote = "";
       ui.taskId = "";
-      saveState(`Đã nộp Slide "${title}" và gửi thông báo tới Admin!`);
+      saveState(`Đã gửi Slide "${title}" tới Lead đánh giá!`);
       redraw();
     });
 
+    // Admin approves: marks OK, moves linked task to Hoàn thành, publishes to Gen 6 bookshelf & notifies author
     hostEl.querySelectorAll(".js-prs-approve").forEach((btn) => {
       btn.onclick = () => {
         const id = btn.dataset.id;
-        const list = getSubmissions(state);
-        const sub = list.find((s) => s.id === id);
+        const sub = getSubmissions(state).find((s) => s.id === id);
         if (!sub) return;
         sub.status = "Đã duyệt";
+        sub.reviewedBy = me.name;
+        sub.reviewedAt = todayVN;
+        sub.reviewFeedback = "";
+        sub.reviewHistory = Array.isArray(sub.reviewHistory) ? sub.reviewHistory : [];
+        sub.reviewHistory.push({
+          at: todayVN,
+          by: me.name,
+          type: "approve",
+          revision: Math.max(1, Number(sub.revision) || 1),
+          text: "Đánh giá ổn — chốt OK & đưa lên Giá sách Slide Gen 6",
+        });
+
+        // Mark linked task as Hoàn thành only when Admin approves
+        if (sub.taskId) {
+          const task = (state.tasks || []).find((t) => t.id === sub.taskId);
+          if (task) {
+            task.outputUrl = sub.url;
+            task.status = "Hoàn thành";
+            task.progress ||= {};
+            if (sub.authorId) {
+              task.progress[sub.authorId] = {
+                ...(task.progress[sub.authorId] || {}),
+                status: "Hoàn thành",
+                outputUrl: sub.url,
+                updatedAt: new Date().toISOString(),
+              };
+            }
+          }
+        }
+
         // Auto-add to Gen 6 Slide Bookshelf in state.prResources
         state.prResources ||= {};
         const key = "prs-approved-" + sub.id;
@@ -1434,9 +1664,181 @@ Thời gian: 18:00 - 20:00 | Địa điểm: Hội trường B1 · ĐHBK Hà N�
           url: sub.url,
           note: `Nộp bởi ${sub.authorName}${sub.note ? " · " + sub.note : ""}`,
         };
-        saveState(`Đã duyệt & đưa "${sub.title}" lên Giá sách Slide Gen 6!`);
+
+        // Notify author in Web Inbox
+        const author = (state.people || []).find((p) => p && p.id === sub.authorId) || { id: sub.authorId, name: sub.authorName };
+        pushInboxNotif(
+          author,
+          sub.taskId || "",
+          sub.eventId || "",
+          sub.title,
+          `✅ ${me.name} đã đánh giá ổn & chốt OK bộ Slide "${sub.title}" (đã lưu lên Kệ Slide Gen 6)!`
+        );
+
+        saveState(`Đã đánh giá ổn & đưa "${sub.title}" lên Giá sách Slide Gen 6!`);
         if (typeof onResourcesUpdated === "function") onResourcesUpdated();
         else redraw();
+      };
+    });
+
+    // Admin rejects / requests fix: sets "Cần chỉnh sửa", moves task back to "Đang làm", sends feedback to author
+    hostEl.querySelectorAll(".js-prs-request-fix").forEach((btn) => {
+      btn.onclick = () => {
+        if (typeof openModal !== "function") return;
+        const id = btn.dataset.id;
+        const sub = getSubmissions(state).find((s) => s.id === id);
+        if (!sub) return;
+        openModal(
+          `Yêu cầu chỉnh sửa lại · ${sub.title}`,
+          `
+            <div class="form-stack">
+              <p class="sheet-plain-meta">Bài nộp v${Math.max(1, Number(sub.revision) || 1)} của <b>${esc(sub.authorName || "Thành viên PR")}</b> — <a href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer">Mở link Canva kiểm tra ↗</a></p>
+              <div class="field">
+                <label for="prs-fix-feedback">Nội dung cần chỉnh sửa / fix lại *</label>
+                <textarea id="prs-fix-feedback" rows="4" required placeholder="VD: Slide 3 hơi nhiều chữ, ảnh bìa chưa đúng bảng màu GDG, em chỉnh lại trên Canva rồi gửi lại bản v2 nhé!">${esc(sub.reviewFeedback || "")}</textarea>
+              </div>
+            </div>
+          `,
+          "Gửi yêu cầu fix lại",
+          (form, dialog) => {
+            form.onsubmit = (ev) => {
+              ev.preventDefault();
+              const feedback = String(form.querySelector("#prs-fix-feedback")?.value || "").trim().slice(0, 500);
+              if (!feedback) {
+                showToast("Hãy nhập góp ý cụ thể để thành viên biết cần fix phần nào.");
+                return;
+              }
+              sub.status = "Cần chỉnh sửa";
+              sub.reviewFeedback = feedback;
+              sub.reviewedBy = me.name;
+              sub.reviewedAt = todayVN;
+              sub.reviewHistory = Array.isArray(sub.reviewHistory) ? sub.reviewHistory : [];
+              sub.reviewHistory.push({
+                at: todayVN,
+                by: me.name,
+                type: "fix",
+                revision: Math.max(1, Number(sub.revision) || 1),
+                text: feedback,
+              });
+
+              // Re-open linked task so it doesn't stay completed or waiting
+              if (sub.taskId) {
+                const task = (state.tasks || []).find((t) => t.id === sub.taskId);
+                if (task) {
+                  task.status = "Đang làm";
+                  task.progress ||= {};
+                  if (sub.authorId) {
+                    task.progress[sub.authorId] = {
+                      ...(task.progress[sub.authorId] || {}),
+                      status: "Đang làm",
+                      reviewNote: feedback,
+                      updatedAt: new Date().toISOString(),
+                    };
+                  }
+                }
+              }
+
+              // Notify author in Web Inbox
+              const author = (state.people || []).find((p) => p && p.id === sub.authorId) || { id: sub.authorId, name: sub.authorName };
+              pushInboxNotif(
+                author,
+                sub.taskId || "",
+                sub.eventId || "",
+                sub.title,
+                `🔧 ${me.name} đánh giá Slide "${sub.title}" chưa đạt và yêu cầu fix lại: "${feedback}"`
+              );
+
+              saveState(`Đã gửi yêu cầu fix lại cho ${sub.authorName || "thành viên PR"}!`);
+              dialog.close();
+              redraw();
+            };
+          }
+        );
+      };
+    });
+
+    // Member submits fixed revision (v2, v3...) -> status returns to "Chờ đánh giá" & notifies Admins
+    hostEl.querySelectorAll(".js-prs-resubmit").forEach((btn) => {
+      btn.onclick = () => {
+        if (typeof openModal !== "function") return;
+        const id = btn.dataset.id;
+        const sub = getSubmissions(state).find((s) => s.id === id);
+        if (!sub) return;
+        const nextRev = Math.max(1, Number(sub.revision) || 1) + 1;
+        openModal(
+          `Nộp lại bản đã fix (v${nextRev}) · ${sub.title}`,
+          `
+            <div class="form-stack">
+              ${
+                sub.reviewFeedback
+                  ? `<div class="prs-fix-callout"><strong>🔧 Yêu cầu từ ${esc(sub.reviewedBy || "Lead/Admin")}:</strong> <span>${esc(sub.reviewFeedback)}</span></div>`
+                  : ""
+              }
+              <div class="field">
+                <label for="prs-resub-url">Link Canva / Google Slides sau khi fix *</label>
+                <input id="prs-resub-url" type="url" required value="${esc(sub.url)}" placeholder="https://www.canva.com/design/..." />
+              </div>
+              <div class="field">
+                <label for="prs-resub-note">Tóm tắt những điểm em đã sửa *</label>
+                <textarea id="prs-resub-note" rows="3" required placeholder="VD: Em đã rút gọn chữ Slide 3 và chỉnh lại bố cục bìa theo màu GDG rồi ạ!"></textarea>
+              </div>
+            </div>
+          `,
+          `Gửi lại bản v${nextRev}`,
+          (form, dialog) => {
+            form.onsubmit = (ev) => {
+              ev.preventDefault();
+              const safeUrl = normalizeHttpUrl(form.querySelector("#prs-resub-url")?.value);
+              const fixNote = String(form.querySelector("#prs-resub-note")?.value || "").trim().slice(0, 260);
+              if (!safeUrl) {
+                showToast("Link Canva cần bắt đầu bằng https://");
+                return;
+              }
+              if (!fixNote) {
+                showToast("Hãy ghi ngắn gọn các điểm đã chỉnh sửa để Lead kiểm tra nhanh.");
+                return;
+              }
+              sub.url = safeUrl;
+              sub.revision = nextRev;
+              sub.status = "Chờ đánh giá";
+              sub.note = fixNote;
+              sub.submittedDate = todayVN;
+              sub.reviewHistory = Array.isArray(sub.reviewHistory) ? sub.reviewHistory : [];
+              sub.reviewHistory.push({
+                at: todayVN,
+                by: me.name,
+                type: "resubmit",
+                revision: nextRev,
+                text: fixNote,
+              });
+
+              if (sub.taskId) {
+                const task = (state.tasks || []).find((t) => t.id === sub.taskId);
+                if (task) {
+                  task.outputUrl = safeUrl;
+                  task.status = "Chờ duyệt";
+                  task.progress ||= {};
+                  task.progress[me.id] = { ...(task.progress[me.id] || {}), status: "Chờ duyệt", outputUrl: safeUrl, updatedAt: new Date().toISOString() };
+                }
+              }
+
+              const admins = (state.people || []).filter((p) => p && p.active && p.role === "admin" && p.id !== me.id);
+              admins.forEach((adm) => {
+                pushInboxNotif(
+                  adm,
+                  sub.taskId || "",
+                  sub.eventId || "",
+                  sub.title,
+                  `🔄 ${me.name} vừa nộp lại bản fix v${nextRev} cho Slide "${sub.title}" (${fixNote}): ${safeUrl}`
+                );
+              });
+
+              saveState(`Đã gửi bản fix v${nextRev} cho Lead đánh giá lại!`);
+              dialog.close();
+              redraw();
+            };
+          }
+        );
       };
     });
 
