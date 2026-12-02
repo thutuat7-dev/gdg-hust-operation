@@ -4700,10 +4700,18 @@
 
     const todoTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) !== "Hoàn thành");
     const doneTasks = sortedAll.filter((t) => getMemberEffectiveStatus(t, me) === "Hoàn thành");
+    const urgentTasks = todoTasks.filter((t) => {
+      const left = daysLeft(t.due);
+      const eff = getMemberEffectiveStatus(t, me);
+      return eff === "Bị chặn" || t.priority === "Cao" || (left !== null && left <= 2);
+    });
+    const progressPct = sortedAll.length > 0 ? Math.round((doneTasks.length / sortedAll.length) * 100) : 0;
 
     const shownTasks =
       curFilter === "done"
         ? doneTasks
+        : curFilter === "urgent"
+        ? urgentTasks
         : curFilter === "all"
         ? sortedAll
         : todoTasks;
@@ -4731,8 +4739,8 @@
       eventGroups.push({
         key: "__general__",
         evObj: null,
-        title: "Việc chung nội bộ CLB",
-        dateLabel: "Thường xuyên",
+        title: "Việc chung CLB",
+        dateLabel: "",
         items: groupedMap.get("__general__"),
       });
     }
@@ -4756,17 +4764,17 @@
       if (task.eventId) {
         const ev = state.events.find((e) => e.id === task.eventId);
         const tabKey = task.sourceTab || "overview";
-        if (tabKey === "docs") return { href: "#events/docs", label: "Mở Kho Tài Liệu Drive →" };
+        if (tabKey === "docs") return { href: "#events/docs", label: "Kho tài liệu" };
         if (ev) {
           return {
             href: `#event/${ev.id}/${tabKey}`,
-            label: `Mở mục ${task.sourceLabel || "Hồ sơ"} sự kiện ${ev.name} →`,
+            label: task.sourceLabel || "Mở sự kiện",
           };
         }
       }
-      if (task.team === "HR") return { href: "#HR/keeptrack", label: "Mở Bảng HR KeepTrack →" };
-      if (task.team === "PR") return { href: "#PR/partners", label: "Mở Bảng PR (BGK & Biên bản) →" };
-      return { href: "#events/docs", label: "Mở Sổ Kho Tài Liệu Drive CLB →" };
+      if (task.team === "HR") return { href: "#HR/keeptrack", label: "Bảng HR" };
+      if (task.team === "PR") return { href: "#PR/partners", label: "Bảng PR" };
+      return { href: "#events/docs", label: "Kho tài liệu" };
     }
 
     function renderSingleWorkflowTaskCard(t) {
@@ -4782,216 +4790,216 @@
       const wsLink = getWorkspaceShortcutForTask(t);
 
       const left = daysLeft(t.due);
-      let dueBadgeCls = "wf-due-normal";
-      let dueLabel = t.due ? `Hạn: ${formatDateVN(t.due)}` : "Theo lịch sự kiện";
+      let dueCls = "is-normal";
+      let dueText = t.due ? formatShortDateVN(t.due) : "";
       if (t.due && !isDone) {
         if (left !== null && left < 0) {
-          dueBadgeCls = "wf-due-overdue";
-          dueLabel = `Quá hạn ${Math.abs(left)} ngày (${formatShortDateVN(t.due)})`;
+          dueCls = "is-overdue";
+          dueText = `Trễ ${Math.abs(left)} ngày · ${formatShortDateVN(t.due)}`;
         } else if (left === 0) {
-          dueBadgeCls = "wf-due-soon";
-          dueLabel = `Hạn HÔM NAY (${formatShortDateVN(t.due)})`;
+          dueCls = "is-soon";
+          dueText = "Hạn hôm nay";
         } else if (left !== null && left <= 3) {
-          dueBadgeCls = "wf-due-soon";
-          dueLabel = `Còn ${left} ngày · ${formatShortDateVN(t.due)}`;
+          dueCls = "is-soon";
+          dueText = `Còn ${left} ngày · ${formatShortDateVN(t.due)}`;
+        } else {
+          dueText = `Hạn ${formatShortDateVN(t.due)}`;
         }
       }
 
-      const assigneeLabel =
+      // Only show assignee metadata when shared with a team or multiple teammates (avoid repeating your own name!)
+      const assigneeIds = getTaskAssigneeIds(t);
+      const sharedLabel =
         t.audience === "team"
-          ? `Giao chung cả mảng ${t.team}`
-          : getTaskAssigneeIds(t)
+          ? `Cả mảng ${t.team}`
+          : assigneeIds.length > 1
+          ? assigneeIds
               .map((pid) => getPersonById(pid))
               .filter(Boolean)
               .map((p) => getShortName(p.name))
-              .join(", ");
+              .join(", ")
+          : isTester && assigneeIds.length === 1
+          ? getShortName((getPersonById(assigneeIds[0]) || {}).name || "")
+          : "";
+
+      const metaParts = [];
+      if (dueText) metaParts.push(`<span class="wf-due-inline ${dueCls}">${esc(dueText)}</span>`);
+      if (t.sourceLabel && evObj) {
+        metaParts.push(
+          `<a href="#event/${esc(evObj.id)}/${esc(t.sourceTab || "overview")}" class="wf-meta-link">${esc(t.sourceLabel)} ↗</a>`
+        );
+      }
+      if (isTester || t.team !== me.team) {
+        metaParts.push(`<span class="wf-team-tag dept-${esc(t.team)}">${esc(t.team)}</span>`);
+      }
+      if (sharedLabel) metaParts.push(`<span>${esc(sharedLabel)}</span>`);
 
       return `
-        <article class="wf-my-card dept-${esc(t.team)} ${isDone ? "is-done" : ""}" data-wf-card="${esc(t.id)}">
-          <div class="wf-card-top">
-            <div class="wf-card-badges">
-              <span class="badge ${teamBadgeClass(t.team)}">Mảng ${esc(t.team)}</span>
+        <article class="wf-task-row dept-${esc(t.team)} ${isDone ? "is-done" : ""} ${isBlocked ? "is-blocked" : ""}" data-wf-card="${esc(t.id)}">
+          <div class="wf-row-main">
+            <button
+              type="button"
+              class="wf-check-btn ${isDone ? "is-checked" : ""} js-wf-set-status"
+              data-tid="${esc(t.id)}"
+              data-st="${isDone ? "Đang làm" : "Hoàn thành"}"
+              aria-label="${isDone ? "Mở lại việc" : "Đánh dấu hoàn thành"}"
+              title="${isDone ? "Mở lại việc" : "Đánh dấu hoàn thành"}"
+            >
+              ${isDone ? `<span class="wf-check-mark"></span>` : ""}
+            </button>
+
+            <div class="wf-row-body">
+              <div class="wf-row-title-line">
+                <h3 class="wf-row-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h3>
+                ${!isDone && t.priority === "Cao" ? `<span class="wf-flag is-urgent">Gấp</span>` : ""}
+                ${isBlocked ? `<span class="wf-flag is-blocked">Bị chặn</span>` : ""}
+                ${isDoing ? `<span class="wf-flag is-doing">Đang làm</span>` : ""}
+              </div>
+
               ${
-                t.sourceLabel && evObj
-                  ? `<a href="#event/${esc(evObj.id)}/${esc(t.sourceTab || "overview")}" class="wf-ev-pill" title="Nhảy tới đúng bảng trong Sự kiện">Từ mục: ${esc(t.sourceLabel)} ↗</a>`
+                metaParts.length
+                  ? `<div class="wf-row-meta">${metaParts.join(`<span class="wf-meta-sep">·</span>`)}</div>`
                   : ""
               }
-              ${
-                t.priority === "Cao"
-                  ? `<span class="badge badge-red">Ưu tiên Cao</span>`
-                  : ""
-              }
-              ${assigneeLabel ? `<span class="wf-who-pill">Phụ trách: ${esc(assigneeLabel)}</span>` : ""}
+
+              ${t.detail ? `<p class="wf-row-note">${esc(t.detail)}</p>` : ""}
             </div>
-            <div class="wf-card-right-meta">
-              <span class="wf-due-pill ${dueBadgeCls}">${esc(dueLabel)}</span>
-              <span class="badge ${badgeClass(effSt)}">${esc(effSt)}</span>
+
+            <div class="wf-row-actions">
+              ${
+                t.docUrl && docMeta
+                  ? `<a href="${esc(t.docUrl)}" target="_blank" rel="noopener noreferrer" class="wf-act-btn is-open js-wf-open-doc" data-tid="${esc(t.id)}">Mở ${esc(docMeta.short)} ↗</a>`
+                  : `<a href="${esc(wsLink.href)}" class="wf-act-btn is-ghost">${esc(wsLink.label)} ↗</a>`
+              }
+
+              ${
+                t.outputUrl
+                  ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="wf-act-btn is-submitted">Đã nộp ↗</a>
+                     <button type="button" class="wf-act-btn is-ghost js-wf-toggle-link" data-tid="${esc(t.id)}" title="Sửa link kết quả">Sửa link</button>`
+                  : `<button type="button" class="wf-act-btn is-ghost js-wf-toggle-link" data-tid="${esc(t.id)}">Nộp link</button>`
+              }
+
+              ${
+                isDone
+                  ? `<button type="button" class="wf-act-btn is-ghost js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">Mở lại</button>`
+                  : `${
+                      !isDoing
+                        ? `<button type="button" class="wf-act-btn is-ghost js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">Làm ngay</button>`
+                        : ""
+                    }
+                     <button type="button" class="wf-act-btn is-warn ${isBlocked ? "is-on" : ""} js-wf-set-status" data-tid="${esc(t.id)}" data-st="Bị chặn">Báo vướng</button>`
+              }
             </div>
           </div>
 
-          <h3 class="wf-card-title ${isDone ? "is-strike" : ""}">${esc(t.title)}</h3>
-          ${
-            t.detail
-              ? `<div class="wf-card-detail"><strong>Chi tiết / Đầu ra:</strong> ${esc(t.detail)}</div>`
-              : ""
-          }
-
-          <!-- 3-ROW INLINE EXECUTION WORKBENCH -->
-          <div class="wf-workbench">
-            <div class="wf-bench-row">
-              <span class="wf-bench-step">1. Nơi làm việc:</span>
-              <div class="wf-bench-content">
-                ${
-                  t.docUrl && docMeta
-                    ? `<a
-                         href="${esc(t.docUrl)}"
-                         target="_blank"
-                         rel="noopener noreferrer"
-                         class="btn btn-blue btn-sm wf-open-doc-btn js-wf-open-doc"
-                         data-tid="${esc(t.id)}"
-                       >
-                         <span>Mở ${esc(docMeta.short)} để bắt đầu làm ↗</span>
-                       </a>`
-                    : `<a href="${esc(wsLink.href)}" class="btn btn-sm wf-open-ws-btn">${esc(wsLink.label)}</a>`
-                }
-              </div>
-            </div>
-
-            <div class="wf-bench-row">
-              <label class="wf-bench-step" for="wf-out-${esc(t.id)}">2. Link kết quả:</label>
-              <div class="wf-bench-content wf-out-form-row">
-                <input
-                  id="wf-out-${esc(t.id)}"
-                  type="url"
-                  class="wf-out-inp js-wf-out-inp"
-                  data-tid="${esc(t.id)}"
-                  value="${esc(t.outputUrl || "")}"
-                  placeholder="Dán link Google Docs / Sheets / Canva / Hóa đơn kết quả bàn giao (nếu có)..."
-                />
-                <button type="button" class="btn btn-sm js-wf-save-out" data-tid="${esc(t.id)}">Lưu link</button>
-                ${
-                  t.outputUrl
-                    ? `<a href="${esc(t.outputUrl)}" target="_blank" rel="noopener noreferrer" class="wf-submitted-chip">✓ Đã nộp file · Mở xem ↗</a>`
-                    : ""
-                }
-              </div>
-            </div>
-
-            <div class="wf-bench-row wf-bench-actions-row">
-              <span class="wf-bench-step">3. Chốt tiến độ:</span>
-              <div class="wf-status-btns">
-                ${
-                  isDone
-                    ? `<span class="wf-done-stamp">✓ Bạn đã hoàn thành đầu việc này!</span>
-                       <button type="button" class="btn btn-sm js-wf-set-status" data-tid="${esc(t.id)}" data-st="Đang làm">↺ Mở lại thành Đang làm</button>`
-                    : `<button
-                         type="button"
-                         class="wf-st-btn ${isDoing ? "is-active-doing" : ""} js-wf-set-status"
-                         data-tid="${esc(t.id)}"
-                         data-st="Đang làm"
-                       >▶ Đang làm</button>
-                       <button
-                         type="button"
-                         class="wf-st-btn ${isBlocked ? "is-active-blocked" : ""} js-wf-set-status"
-                         data-tid="${esc(t.id)}"
-                         data-st="Bị chặn"
-                       >⚠ Báo vướng / Cần hỗ trợ</button>
-                       <button
-                         type="button"
-                         class="wf-complete-cta js-wf-set-status"
-                         data-tid="${esc(t.id)}"
-                         data-st="Hoàn thành"
-                       >✓ Đánh dấu Hoàn thành</button>`
-                }
-              </div>
-            </div>
+          <div class="wf-link-drawer hidden" data-wf-drawer="${esc(t.id)}">
+            <input
+              id="wf-out-${esc(t.id)}"
+              type="url"
+              class="wf-out-inp js-wf-out-inp"
+              data-tid="${esc(t.id)}"
+              value="${esc(t.outputUrl || "")}"
+              placeholder="Dán link Docs / Sheets / Canva / Drive kết quả..."
+            />
+            <button type="button" class="wf-act-btn is-save js-wf-save-out" data-tid="${esc(t.id)}">Lưu</button>
           </div>
         </article>
       `;
     }
 
+    const myNoteText = (state.personalNotes && state.personalNotes[me.id]) || "";
+
     appEl.innerHTML = `
-      <div class="page-bar px-page-banner">
-        <div class="px-banner-title-row">
-          <img src="assets/club/computer.png" alt="" class="px-art" style="height:34px;width:auto;" />
+      <div class="wf-page-head">
+        <div class="wf-head-left">
+          <img src="assets/club/computer.png" alt="" class="px-art" style="height:32px;width:auto;" />
           <h1 class="page-title">Việc Của Tôi</h1>
         </div>
-      </div>
 
-      ${
-        isTester
-          ? `<div class="wf-tester-banner">
-               <strong>Chế độ Tester:</strong>
-               <div class="wf-tester-team-pills">
-                 ${[
-                   { k: "all", lbl: "Tất cả mảng" },
-                   { k: "Event", lbl: "Mảng Event" },
-                   { k: "HR", lbl: "Mảng HR" },
-                   { k: "PR", lbl: "Mảng PR" },
-                   { k: "Inno", lbl: "Mảng Inno" },
-                 ]
-                   .map(
-                     (tm) => `<button type="button" class="wf-team-chip ${
-                       (filters.mineTeamFilter || "all") === tm.k ? "is-active" : ""
-                     }" data-wf-team="${tm.k}">${tm.lbl}</button>`
-                   )
-                   .join("")}
-               </div>
-             </div>`
-          : ""
-      }
-
-      <!-- Event Filter Strip -->
-      ${
-        sortedEventsWithTasks.length > 0 || nonEventCount > 0
-          ? `<div class="wf-ev-filter-row" aria-label="Lọc việc theo sự kiện">
-               <span class="wf-ev-filter-lbl">SỰ KIỆN:</span>
-               <button type="button" class="wf-team-chip ${curEventFilter === "all" ? "is-active" : ""}" data-wf-ev="all">
-                 Tất cả sự kiện (${statusPoolForChips.length})
-               </button>
-               ${sortedEventsWithTasks
-                 .map(
-                   (ev) => `<button type="button" class="wf-team-chip ${curEventFilter === ev.id ? "is-active" : ""}" data-wf-ev="${esc(ev.id)}">
-                     ${esc(ev.name)} (${eventCountsMap.get(ev.id) || 0})
-                   </button>`
-                 )
-                 .join("")}
-               ${
-                 nonEventCount > 0
-                   ? `<button type="button" class="wf-team-chip ${curEventFilter === "__general__" ? "is-active" : ""}" data-wf-ev="__general__">
-                        Việc nội bộ chung (${nonEventCount})
-                      </button>`
-                   : ""
-               }
-             </div>`
-          : ""
-      }
-
-      <!-- Filter Tabs: Todo vs Completed vs All -->
-      <div class="wf-filter-bar">
-        <div class="segmented" role="tablist">
-          <button type="button" class="seg-btn ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">
-            <span>Việc cần làm (${todoTasks.length})</span>
+        <div class="wf-head-kpis" role="group" aria-label="Tóm tắt tiến độ">
+          <button type="button" class="wf-kpi-pill is-blue ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">
+            <b>${todoTasks.length}</b><span>Cần làm</span>
           </button>
-          <button type="button" class="seg-btn ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">
-            <span>Đã hoàn thành (${doneTasks.length})</span>
-          </button>
-          <button type="button" class="seg-btn ${curFilter === "all" ? "is-active" : ""}" data-wf-filter="all">
-            <span>Tất cả (${sortedAll.length})</span>
+          ${
+            urgentTasks.length > 0
+              ? `<button type="button" class="wf-kpi-pill is-red ${curFilter === "urgent" ? "is-active" : ""}" data-wf-filter="urgent">
+                   <b>${urgentTasks.length}</b><span>Gấp / Sắp hạn</span>
+                 </button>`
+              : ""
+          }
+          <button type="button" class="wf-kpi-pill is-green ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">
+            <b>${doneTasks.length}</b><span>Đã xong</span>
           </button>
         </div>
       </div>
 
-      <!-- Event-Grouped Task Sections -->
+      ${
+        sortedAll.length > 0
+          ? `<div class="wf-progress-wrap" aria-label="Tiến độ hoàn thành ${progressPct}%">
+               <div class="wf-progress-track">
+                 <div class="wf-progress-fill" style="width:${progressPct}%;"></div>
+               </div>
+               <span class="wf-progress-pct">${doneTasks.length}/${sortedAll.length} xong (${progressPct}%)</span>
+             </div>`
+          : ""
+      }
+
+      <!-- Unified 1-Line KeepTrack Toolbar -->
+      <div class="wf-toolbar">
+        <div class="segmented" role="tablist">
+          <button type="button" class="seg-btn ${curFilter === "todo" ? "is-active" : ""}" data-wf-filter="todo">Cần làm (${todoTasks.length})</button>
+          <button type="button" class="seg-btn ${curFilter === "done" ? "is-active" : ""}" data-wf-filter="done">Đã xong (${doneTasks.length})</button>
+          <button type="button" class="seg-btn ${curFilter === "all" ? "is-active" : ""}" data-wf-filter="all">Tất cả (${sortedAll.length})</button>
+        </div>
+
+        <div class="wf-toolbar-selects">
+          ${
+            sortedEventsWithTasks.length > 0 || nonEventCount > 0
+              ? `<select class="select-clean wf-compact-sel" id="wf-ev-select" aria-label="Lọc theo sự kiện">
+                   <option value="all" ${curEventFilter === "all" ? "selected" : ""}>Tất cả sự kiện (${statusPoolForChips.length})</option>
+                   ${sortedEventsWithTasks
+                     .map(
+                       (ev) => `<option value="${esc(ev.id)}" ${curEventFilter === ev.id ? "selected" : ""}>${esc(ev.name)} (${eventCountsMap.get(ev.id) || 0})</option>`
+                     )
+                     .join("")}
+                   ${
+                     nonEventCount > 0
+                       ? `<option value="__general__" ${curEventFilter === "__general__" ? "selected" : ""}>Việc chung CLB (${nonEventCount})</option>`
+                       : ""
+                   }
+                 </select>`
+              : ""
+          }
+          ${
+            isTester
+              ? `<select class="select-clean wf-compact-sel" id="wf-team-select" aria-label="Lọc theo mảng">
+                   ${[
+                     { k: "all", lbl: "Mọi mảng" },
+                     { k: "Event", lbl: "Event" },
+                     { k: "HR", lbl: "HR" },
+                     { k: "PR", lbl: "PR" },
+                     { k: "Inno", lbl: "Inno" },
+                   ]
+                     .map((tm) => `<option value="${tm.k}" ${(filters.mineTeamFilter || "all") === tm.k ? "selected" : ""}>${tm.lbl}</option>`)
+                     .join("")}
+                 </select>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <!-- Event-Grouped Task List -->
       <div class="wf-event-groups-stack">
         ${
           eventGroups.length === 0
             ? `<div class="wf-empty-card">
-                 <img src="assets/club/hooray.png" alt="" class="px-art" style="height:44px;width:auto;" />
+                 <img src="assets/club/hooray.png" alt="" class="px-art" style="height:40px;width:auto;" />
                  <strong>${
                    curFilter === "done"
-                     ? "Chưa có công việc nào được đánh dấu Hoàn thành."
-                     : "Tuyệt vời! Hiện bạn không còn đầu việc nào tồn đọng."
+                     ? "Chưa có việc nào hoàn thành."
+                     : curFilter === "urgent"
+                     ? "Không có đầu việc gấp hay trễ hạn."
+                     : "Xong hết rồi! Không còn đầu việc tồn đọng."
                  }</strong>
                </div>`
             : eventGroups
@@ -5002,12 +5010,12 @@
                       <div class="wf-event-group-title">
                         <span class="wf-ev-dot"></span>
                         <h2>${esc(grp.title)}</h2>
-                        <span class="wf-ev-date-chip">${esc(grp.dateLabel)}</span>
-                        <span class="wf-ev-cnt-chip">${grp.items.length} đầu việc</span>
+                        ${grp.dateLabel ? `<span class="wf-ev-date-chip">${esc(grp.dateLabel)}</span>` : ""}
+                        <span class="wf-ev-cnt-chip">${grp.items.length} việc</span>
                       </div>
                       ${
                         grp.evObj
-                          ? `<a href="#event/${esc(grp.evObj.id)}/overview" class="wf-ev-open-link">Mở Sự kiện ↗</a>`
+                          ? `<a href="#event/${esc(grp.evObj.id)}/overview" class="wf-ev-open-link">Sự kiện ↗</a>`
                           : ""
                       }
                     </header>
@@ -5021,16 +5029,17 @@
         }
       </div>
 
-      <!-- Personal Scratchpad -->
-      <aside class="scratchpad" style="margin-top:20px;">
-        <strong style="font-size:14px;display:block;">Sổ nháp cá nhân của ${esc(getShortName(me.name))}</strong>
-        <textarea id="personal-note-input" placeholder="Ghi chú cá nhân...">${esc(
-          (state.personalNotes && state.personalNotes[me.id]) || ""
-        )}</textarea>
-      </aside>
+      <!-- Collapsible Personal Scratchpad -->
+      <details class="wf-scratch-fold" ${myNoteText.trim() ? "open" : ""}>
+        <summary class="wf-scratch-sum">
+          <img src="assets/club/text.png" alt="" class="px-art" style="height:18px;width:auto;" />
+          <span>Sổ nháp cá nhân</span>
+        </summary>
+        <textarea id="personal-note-input" placeholder="Ghi chú nhanh của riêng bạn...">${esc(myNoteText)}</textarea>
+      </details>
     `;
 
-    // Wire filter buttons
+    // Wire filter buttons & dropdowns
     appEl.querySelectorAll("[data-wf-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         filters.mineFilter = btn.dataset.wfFilter;
@@ -5039,19 +5048,36 @@
       });
     });
 
-    appEl.querySelectorAll("[data-wf-team]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        filters.mineTeamFilter = btn.dataset.wfTeam;
+    const evSelect = document.getElementById("wf-ev-select");
+    if (evSelect) {
+      evSelect.addEventListener("change", () => {
+        filters.mineEventFilter = evSelect.value;
         renderStreamlinedMyWorkflowPage(me, appEl);
         bindActionButtons(me);
       });
-    });
+    }
 
-    appEl.querySelectorAll("[data-wf-ev]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        filters.mineEventFilter = btn.dataset.wfEv;
+    const teamSelect = document.getElementById("wf-team-select");
+    if (teamSelect) {
+      teamSelect.addEventListener("change", () => {
+        filters.mineTeamFilter = teamSelect.value;
         renderStreamlinedMyWorkflowPage(me, appEl);
         bindActionButtons(me);
+      });
+    }
+
+    // Toggle inline link submission drawer
+    appEl.querySelectorAll(".js-wf-toggle-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.tid;
+        const drawer = appEl.querySelector(`.wf-link-drawer[data-wf-drawer="${tid}"]`);
+        if (!drawer) return;
+        const willOpen = drawer.classList.contains("hidden");
+        drawer.classList.toggle("hidden", !willOpen);
+        if (willOpen) {
+          const inp = drawer.querySelector(".js-wf-out-inp");
+          if (inp) inp.focus();
+        }
       });
     });
 
