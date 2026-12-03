@@ -441,7 +441,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
         if (!line) return false;
         if (/^#{1,3}\s+/.test(line)) return true;
         if (timeRangeRe.test(line)) return true;
-        if (/^(phần|mục|chương|phase|module|vòng)\s*[\dIVX]+[:.\s-]/i.test(line) && line.length <= 95) return true;
+        if (/^(slide|phần|mục|chương|phase|module|vòng)\s*[\dIVX]+[:.\s-]/i.test(line) && line.length <= 115) return true;
         if (/^[IVX]+\.\s+\S+/.test(line) && line.length <= 95) return true;
         // Top-level numbered heading ONLY when NOT inside an active inline enumeration (e.g., after "Thứ tự:" or "giới thiệu:")
         if (/^\d+[.)]\s+\S+/.test(line) && line.length <= 85 && !expectingListItems) {
@@ -926,8 +926,447 @@ Host: Ban Tổ chức GDG on Campus · HUST
     return out;
   }
 
+  // ---------- 1c. Magazine-Grade Rich Structure Parser (SLIDE N: scripts, data charts, nested dept cards, project tables, dark timelines, QR slides) ----------
+  function parseRichSlideBlueprint(rawScript, fallbackTitle, tpl) {
+    const raw = String(rawScript || "").replace(/\r\n/g, "\n").trim();
+    if (!raw) return null;
+    const rawLines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+    const slideHeaderRe = /^SLIDE\s*(\d+)\s*[:.\-–—]\s*(.+)$/i;
+    const slideMatches = rawLines.filter((l) => slideHeaderRe.test(l));
+    if (slideMatches.length < 2) return null;
+
+    // 1. Parse preamble + explicit SLIDE N blocks
+    let docTitle = fallbackTitle ? String(fallbackTitle).trim() : "";
+    let docDuration = "";
+    const blocks = [];
+    let curBlock = null;
+
+    rawLines.forEach((line) => {
+      // Skip author layout hint lines like "(Gợi ý bố cục: ...)"
+      if (/^\(\s*gợi ý/i.test(line)) return;
+      const sm = line.match(slideHeaderRe);
+      if (sm) {
+        if (curBlock) blocks.push(curBlock);
+        curBlock = { num: Number(sm[1]), heading: sm[2].trim(), lines: [] };
+        return;
+      }
+      if (!curBlock) {
+        if (/^(thời lượng|thời gian|địa điểm)\s*[:\-]/i.test(line)) {
+          const val = line.replace(/^(thời lượng(\s+dự kiến)?|thời gian|địa điểm)\s*[:\-]\s*/i, "").trim();
+          docDuration = docDuration ? `${docDuration} · ${val}` : val;
+        } else if (!docTitle) {
+          docTitle = line.replace(/^nội dung slide\s*/i, "").trim();
+        }
+      } else {
+        curBlock.lines.push(line);
+      }
+    });
+    if (curBlock) blocks.push(curBlock);
+    if (!blocks.length) return null;
+
+    const slides = [];
+    const coverAccent = tpl.coverAccent || "red";
+
+    // Helper: split numbered sub-parts ("1. ...:" / "2. ...:") inside a dense SLIDE block
+    const splitSubParts = (block) => {
+      const subs = [];
+      let curSub = null;
+      block.lines.forEach((ln) => {
+        const m = ln.match(/^(\d+)\.\s+(.+)$/);
+        if (m && m[2].length >= 8 && m[2].length <= 105) {
+          if (curSub) subs.push(curSub);
+          curSub = { heading: m[2].replace(/:$/, "").trim(), lines: [] };
+        } else {
+          if (!curSub) curSub = { heading: block.heading, lines: [] };
+          curSub.lines.push(ln);
+        }
+      });
+      if (curSub) subs.push(curSub);
+      return subs;
+    };
+
+    // Helper A: Detect Stat + Proportional Horizontal Bar Chart (`bar_chart_stat`)
+    const tryBuildBarChart = (heading, lines, kicker) => {
+      const pctLines = [];
+      lines.forEach((ln) => {
+        const m = ln.match(/^([^:–—-]{2,36})\s*[:–—-]\s*(\d[\d.,]*\s*[^()]*\(\s*~?(\d+(?:[.,]\d+)?)\s*%\s*\))$/);
+        if (m && !/tổng số|tỷ lệ|cơ cấu|khóa/i.test(m[1])) {
+          const pctNum = parseFloat(m[3].replace(",", ".")) / 100;
+          pctLines.push({ label: m[1].trim(), valueText: m[2].trim(), pct: pctNum });
+        }
+      });
+      if (pctLines.length < 2) return null;
+
+      const joined = lines.join(" ");
+      const totalM = joined.match(/tổng(?:\s+số)?[^:\d]{0,25}[:\s]*(\d[\d.,]*)\s*([a-zA-ZÀ-ỹ]+)?/i);
+      const rateM = joined.match(/tỷ lệ[^()]{0,30}(~?\s*\d+(?:[.,]\d+)?\s*%)/i);
+      const statNum = totalM ? totalM[1] : String(pctLines.length);
+      const statLabel = totalM && totalM[2] ? `${totalM[2].toUpperCase()} ĐĂNG KÝ` : "TỔNG SỐ LIỆU";
+      const statSub = rateM ? `Tỷ lệ chọn lọc ${rateM[1].replace(/\s+/g, "")}` : "";
+
+      // Extract cohort / secondary comparison callout (e.g. Khóa 2008: 285 (~73,6%), Khóa 2007: 83)
+      const calloutItems = [];
+      let calloutTitle = "";
+      const cohortLine = lines.find((l) => /cơ cấu|khóa|so sánh|nổi bật/i.test(l));
+      if (cohortLine) {
+        calloutTitle = cohortLine.includes(":") ? cohortLine.split(":")[0].trim() : "CƠ CẤU NỔI BẬT";
+        const k2008 = cohortLine.match(/khóa\s*(\d{4})[^0-9]{0,28}(\d+)\s*(?:đơn)?\s*(\(~?\d+(?:[.,]\d+)?%\))?/i);
+        const k2007 = cohortLine.match(/tiếp theo[^0-9]{0,24}khóa\s*(\d{4})[^0-9]{0,10}(\d+)/i);
+        if (k2008) calloutItems.push({ value: `${k2008[2]} đơn ${k2008[3] || ""}`.trim(), label: `Khóa ${k2008[1]} · Chiếm áp đảo` });
+        if (k2007) calloutItems.push({ value: `${k2007[2]} đơn`, label: `Khóa ${k2007[1]} · Tiếp theo` });
+      }
+
+      const barCols = ["#4285F4", "#34A853", "#EA4335", "#FBBC04"];
+      return {
+        layout: "bar_chart_stat",
+        accent: "blue",
+        kicker,
+        title: heading,
+        subtitle: statSub,
+        statNum,
+        statLabel,
+        statSub,
+        chartTitle: `Phân bổ ${statNum} ${totalM && totalM[2] ? totalM[2] : "mục"} theo nhóm`,
+        bars: pctLines.slice(0, 4).map((b, i) => ({ ...b, color: barCols[i % 4] })),
+        calloutTitle,
+        calloutItems,
+        bullets: pctLines.map((b) => `${b.label}: ${b.valueText}`),
+        elementId: "sticker_presenter",
+        notes: "Slide biểu đồ số liệu chuẩn Master Template GDG-HUST.",
+      };
+    };
+
+    // Helper B: Detect Nested Group / Department Breakdown (`dept_cards`)
+    const tryBuildDeptCards = (heading, lines, kicker) => {
+      const groups = [];
+      let curG = null;
+      const gCols = ["#4285F4", "#EA4335", "#34A853"];
+      lines.forEach((ln) => {
+        const gm = ln.match(/^((?:Ban|Mảng|Nhóm|Team)\s+[^–—:-]{2,32})\s*[–—:-]\s*(\d+)\s*[^()]*(\(\s*\d+(?:[.,]\d+)?\s*%\s*\))?\s*:?$/i);
+        if (gm) {
+          if (curG) groups.push(curG);
+          curG = {
+            name: gm[1].trim(),
+            count: gm[2].trim(),
+            pct: gm[3] ? gm[3].replace(/[()]/g, "").trim() : "",
+            color: gCols[groups.length % 3],
+            subs: [],
+          };
+          return;
+        }
+        const sm = ln.match(/^([^:]{2,36})\s*:\s*(\d[\d.,]*(?:\s*[a-zA-ZÀ-ỹ]+)?)$/);
+        if (sm && curG) {
+          const val = /^\d+$/.test(sm[2].trim()) ? `${sm[2].trim()} thành viên` : sm[2].trim();
+          curG.subs.push([sm[1].trim(), val]);
+        }
+      });
+      if (curG) groups.push(curG);
+      if (groups.length < 2) return null;
+
+      return {
+        layout: "dept_cards",
+        accent: "green",
+        kicker,
+        title: heading,
+        subtitle: "",
+        groups: groups.slice(0, 3),
+        bullets: groups.map((g) => `${g.name}: ${g.count}${g.pct ? ` (${g.pct})` : ""}`),
+        elementId: "sticker_growth",
+        notes: "Slide phân bổ cơ cấu các ban chuẩn 3 cột GDG-HUST.",
+      };
+    };
+
+    // Helper C: Detect Multi-line Project Table (`framed_projects`) + nested milestone spinoff (`dark_timeline`)
+    const tryBuildProjectsAndTimeline = (heading, lines, kicker) => {
+      // Strip table header lines ("Dự án / Cuộc thi", "Thời gian chính", "Mục tiêu & Quy mô triển khai")
+      const cleanLines = lines.filter((l) => !/^(dự án\s*\/\s*cuộc thi|thời gian chính|mục tiêu\s*&\s*quy mô|hạng mục|ghi chú)$/i.test(l));
+      const dateLineRe = /^(đầu\s+tháng|cuối\s+tháng|tháng\s+\d|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s*[–—-]\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)?)/i;
+
+      const projects = [];
+      let curP = null;
+      for (let i = 0; i < cleanLines.length; i++) {
+        const ln = cleanLines[i];
+        const nextLn = cleanLines[i + 1] || "";
+        // Detect a project entry: title line followed immediately by a date/time line!
+        if (!/^[•\-*]/.test(ln) && ln.length <= 55 && dateLineRe.test(nextLn)) {
+          if (curP) projects.push(curP);
+          curP = { title: ln, tag: nextLn, descLines: [], milestones: [] };
+          i++; // skip date line
+          continue;
+        }
+        if (curP) {
+          const ms = ln.match(/^[•\-*]\s*([^:]{4,28})\s*:\s*(.+)$/);
+          if (ms && /\d{1,2}\/\d{1,2}/.test(ms[1])) {
+            curP.milestones.push({ date: ms[1].trim(), text: ms[2].trim() });
+          } else {
+            curP.descLines.push(ln.replace(/^[•\-*]\s*/, ""));
+          }
+        }
+      }
+      if (curP) projects.push(curP);
+      if (projects.length < 2) return null;
+
+      const out = [];
+      const pCols = ["#4285F4", "#EA4335", "#34A853"];
+      let milestoneProject = null;
+      const cards = projects.slice(0, 3).map((p, idxP) => {
+        if (p.milestones.length >= 2) milestoneProject = p;
+        const fullDesc = p.descLines.join(" ").replace(/:$/, ".").trim();
+        const parenM = fullDesc.match(/\(([^()]{10,85})\)/);
+        const foot = p.milestones.length >= 2
+          ? "Xem lộ trình chi tiết ở slide sau →"
+          : parenM
+          ? parenM[1]
+          : "";
+        const cleanDesc = parenM ? fullDesc.replace(parenM[0], "").replace(/\s+\./g, ".").trim() : fullDesc;
+        return {
+          tag: p.tag,
+          title: p.title,
+          desc: cleanDesc,
+          foot,
+          color: pCols[idxP % 3],
+        };
+      });
+
+      out.push({
+        layout: "framed_projects",
+        accent: "yellow",
+        kicker,
+        title: heading,
+        subtitle: "",
+        cards,
+        bullets: cards.map((c) => `${c.title} (${c.tag})`),
+        elementId: "sticker_coder",
+        notes: "Slide tổng hợp các dự án trọng điểm chuẩn khung vàng GDG-HUST.",
+      });
+
+      // Automatically spin off a sleek Dark Carbon Timeline slide for any project with 2+ round milestones!
+      if (milestoneProject) {
+        const sCols = ["#4285F4", "#FBBC04", "#34A853", "#EA4335"];
+        const steps = milestoneProject.milestones.slice(0, 4).map((m, si) => {
+          const parts = m.text.split(/\s*[&;]\s+/);
+          const headM = m.text.match(/^([^(:;]{4,36})/);
+          const sTitle = headM ? headM[1].trim() : `Chặng 0${si + 1}`;
+          const rest = m.text.slice(sTitle.length).replace(/^[\s(:;-]+/, "").replace(/\)$/, "").trim();
+          const bList = rest ? rest.split(/\s*[;&]\s+/).map((x) => x.replace(/^[()\s]+|[()\s]+$/g, "").trim()).filter(Boolean) : [m.text];
+          return {
+            date: m.date,
+            title: sTitle,
+            bullets: bList.length ? bList.slice(0, 2) : parts.slice(0, 2),
+            color: sCols[si % 4],
+          };
+        });
+        out.push({
+          layout: "dark_timeline",
+          accent: "blue",
+          kicker: `${milestoneProject.title.toUpperCase()} · ${milestoneProject.tag}`,
+          title: `Lộ trình ${milestoneProject.title}`,
+          subtitle: "PRODUCT & TEAMWORK",
+          steps,
+          bullets: steps.map((s) => `${s.date}: ${s.title}`),
+          elementId: "sticker_laptop",
+          notes: "Slide lộ trình Dark Tech #202124 chuẩn Master Template.",
+        });
+      }
+      return out;
+    };
+
+    // Helper D: Detect Flagship Hero + 3 Role Pillars (`hero_pillars`)
+    const tryBuildHeroPillars = (heading, lines, kicker) => {
+      const joined = lines.join(" ");
+      const has3Teams = /(dev|kỹ thuật)/i.test(joined) && /(marcom|truyền thông)/i.test(joined) && /(operation|vận hành|đối ngoại)/i.test(joined);
+      const flagshipLine = lines.find((l) => /sự kiện lớn|hackathon|trọng tâm/i.test(l));
+      if (!has3Teams || !flagshipLine) return null;
+
+      const heroTitle = flagshipLine.includes(":") ? flagshipLine.split(":").slice(1).join(":").trim() : flagshipLine;
+      const timeLine = lines.find((l) => /thời gian|tháng/i.test(l) && l !== flagshipLine) || "";
+      const roleLine = lines.find((l) => /vai trò|nòng cốt|phối hợp/i.test(l)) || "";
+      const cards = [
+        { tag: "DEVELOPER", title: "Mảng Kỹ thuật", desc: "Phát triển nền tảng kỹ thuật, cố vấn đề bài & đảm bảo trải nghiệm thi đấu.", color: "#4285F4" },
+        { tag: "MARCOM", title: "Mảng Truyền thông", desc: "Chiến dịch phủ sóng thương hiệu, sản xuất nội dung, hình ảnh & ấn phẩm.", color: "#FBBC04" },
+        { tag: "OPERATION", title: "Vận hành & Đối ngoại", desc: "Điều phối sự kiện, kết nối đối tác – nhà tài trợ, diễn giả & nhân sự.", color: "#34A853" },
+      ];
+      return {
+        layout: "hero_pillars",
+        accent: "red",
+        kicker: heading.toUpperCase(),
+        title: heroTitle || heading,
+        subtitle: timeLine.replace(/^thời gian(?:\s+triển khai)?\s*[:\-]\s*/i, "").trim(),
+        leadCopy: roleLine.replace(/^vai trò[^:]*:\s*/i, "").trim(),
+        cards,
+        bullets: cards.map((c) => `${c.tag}: ${c.title}`),
+        elementId: "sticker_idea",
+        notes: "Slide sự kiện trọng tâm full-bleed đỏ chuẩn Master Template.",
+      };
+    };
+
+    // Helper E: Detect Action + QR Slide (`action_qr`)
+    const tryBuildActionQr = (heading, lines, kicker) => {
+      const joined = lines.join(" ");
+      if (!/(mã\s*qr|vote|bình chọn|đồng phục|link\s+form)/i.test(joined)) return null;
+      const schedLine = lines.find((l) => /thời gian|dự kiến|\d{1,2}\/\d{1,2}/i.test(l)) || "";
+      const noteLine = lines.find((l) => /chốt lịch|chốt khung giờ|kết quả vote/i.test(l)) || "";
+      const acts = lines
+        .filter((l) => l !== schedLine && l !== noteLine && !/^hành động/i.test(l))
+        .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+        .filter((l) => l.length >= 6);
+      return {
+        layout: "action_qr",
+        accent: "blue",
+        kicker,
+        title: heading,
+        subtitle: schedLine.replace(/^thời gian(?:\s+dự kiến)?\s*[:\-]\s*/i, "").trim(),
+        scheduleTitle: schedLine.replace(/^thời gian(?:\s+dự kiến)?\s*[:\-]\s*/i, "").trim() || "Theo thông báo BTC",
+        scheduleNote: noteLine.replace(/^cách thức(?:\s+chốt lịch)?\s*[:\-]\s*/i, "").trim(),
+        qrCaption: "Chèn mã QR vote lịch & đăng ký tại đây",
+        bullets: acts.length ? acts.slice(0, 3) : ["Quét mã QR bình chọn ngay sau chương trình", "Q&A trực tiếp cùng Ban Điều Hành"],
+        elementId: "b1_blue",
+        notes: "Slide hành động kèm khung QR chuẩn GDG-HUST.",
+      };
+    };
+
+    // 2. Build Slide 1 (Cover) from first block if it's a cover block, else preamble
+    let startIdx = 0;
+    let coverTitle = docTitle || "GDG on Campus · HUST";
+    let coverSub = docDuration || "GDG on Campus · Hanoi University of Science and Technology";
+    if (/bìa|cover|chào mừng|welcome/i.test(blocks[0].heading)) {
+      const tLine = blocks[0].lines.find((l) => /^tiêu đề/i.test(l));
+      const cLine = blocks[0].lines.find((l) => /^nội dung/i.test(l));
+      if (tLine) coverTitle = tLine.replace(/^tiêu đề(?:\s+chính)?\s*[:\-]\s*/i, "").trim();
+      if (cLine) coverSub = cLine.replace(/^nội dung\s*[:\-]\s*/i, "").trim();
+      startIdx = 1;
+    }
+
+    slides.push({
+      layout: "cover",
+      accent: coverAccent,
+      kicker: docDuration ? `GDG ON CAMPUS · HUST · ${docDuration}` : "GDG ON CAMPUS · HUST",
+      title: tpl.masterStyle ? coverTitle : coverTitle.toUpperCase(),
+      subtitle: coverSub,
+      bullets: [],
+      elementId: "sticker_highfive",
+      notes: "Slide bìa chính thức chuẩn khung GDG-HUST.",
+    });
+
+    // 3. Build Slide 2 (Agenda) from remaining top-level SLIDE blocks
+    const bodyBlocks = blocks.slice(startIdx);
+    if (bodyBlocks.length >= 2) {
+      slides.push({
+        layout: "agenda",
+        accent: "green",
+        kicker: docDuration || "NỘI DUNG CHƯƠNG TRÌNH",
+        title: "AGENDA",
+        subtitle: `${bodyBlocks.length} phần chính`,
+        bullets: bodyBlocks.slice(0, 6).map((b) => prettifySectionHeading(b.heading)),
+        elementId: "sandglass",
+        notes: "Tổng quan lịch trình chuẩn lưới Icon 4 màu Google.",
+      });
+    }
+
+    // 4. Process each SLIDE block deeply into bespoke rich slides!
+    const fallbackLayouts = ["split_color", "columns", "framed_card", "timeline", "dark_tech", "pills_split"];
+    let fbIdx = 0;
+
+    bodyBlocks.forEach((blk, bIdx) => {
+      const prettyBlk = prettifySectionHeading(blk.heading);
+      const kicker = `PHẦN 0${bIdx + 1} · ${prettyBlk.slice(0, 28).toUpperCase()}`;
+      const subParts = splitSubParts(blk);
+      const blockGenerated = [];
+
+      subParts.forEach((sp) => {
+        const spHeading = prettifySectionHeading(sp.heading);
+        const barSlide = tryBuildBarChart(spHeading, sp.lines, kicker);
+        if (barSlide) {
+          blockGenerated.push(barSlide);
+          return;
+        }
+        const deptSlide = tryBuildDeptCards(spHeading, sp.lines, kicker);
+        if (deptSlide) {
+          blockGenerated.push(deptSlide);
+          return;
+        }
+        const projSlides = tryBuildProjectsAndTimeline(spHeading, sp.lines, kicker);
+        if (projSlides) {
+          projSlides.forEach((ps) => blockGenerated.push(ps));
+          return;
+        }
+        const heroSlide = tryBuildHeroPillars(spHeading, sp.lines, kicker);
+        if (heroSlide) {
+          blockGenerated.push(heroSlide);
+          return;
+        }
+        const qrSlide = tryBuildActionQr(spHeading, sp.lines, kicker);
+        if (qrSlide) {
+          blockGenerated.push(qrSlide);
+          return;
+        }
+
+        // Date-tagged bonding / activity list -> Split Half-Color (White + Solid Green)!
+        const cleanPts = sp.lines.map((l) => l.replace(/^[-•*]\s*/, "").trim()).filter((l) => l.length >= 4);
+        const isBonding = /gắn kết|nội bộ|sinh nhật|giáng sinh|chụp ảnh/i.test(spHeading + " " + cleanPts.join(" "));
+        if (isBonding && cleanPts.length >= 2) {
+          blockGenerated.push({
+            layout: "split_color",
+            accent: "green",
+            kicker,
+            title: spHeading,
+            subtitle: "WORK HARD, BOND HARDER!",
+            bullets: cleanPts.slice(0, 4),
+            elementId: "doodle_happy",
+            notes: "Slide chia nửa màu xanh lá chuẩn Master #54.",
+          });
+          return;
+        }
+
+        const lay = fallbackLayouts[fbIdx++ % fallbackLayouts.length];
+        blockGenerated.push({
+          layout: lay,
+          accent: ACCENT_ORDER[(bIdx + fbIdx) % 4],
+          kicker,
+          title: spHeading,
+          subtitle: lay === "split_color" ? extractShortLabel(cleanPts[0] || spHeading) : "",
+          bullets: cleanPts.slice(0, 4),
+          elementId: pickClubElement(spHeading, lay, bIdx + fbIdx, tpl),
+          notes: "",
+        });
+      });
+
+      // If one SLIDE block expanded into >= 3 slides (e.g., HK1: 3 Projects + Hackathon Timeline + Bonding), prepend a vibrant full-bleed Chapter divider!
+      if (blockGenerated.length >= 3) {
+        slides.push({
+          layout: "section",
+          accent: "blue",
+          kicker: `PHẦN 0${bIdx + 1}`,
+          title: prettyBlk,
+          subtitle: blockGenerated.map((g) => g.title).slice(0, 2).join(" · "),
+          bullets: [],
+          elementId: "sticker_jumper",
+          notes: "Slide chuyển chương full màu chuẩn Master #27.",
+        });
+      }
+      blockGenerated.forEach((g) => slides.push(g));
+    });
+
+    // 5. Final Closing Slide
+    slides.push({
+      layout: "closing",
+      accent: "green",
+      kicker: "GDG ON CAMPUS · HUST",
+      title: "Q&A & CẢM ƠN!",
+      subtitle: `Chào mừng đồng hành cùng ${coverTitle}!`,
+      bullets: [],
+      elementId: "sticker_highfive",
+      notes: "Slide kết thúc chuẩn khung xanh lá GDG-HUST.",
+    });
+
+    return dedupeAndPolishDeck(slides);
+  }
+
   function parseScriptSmartly(rawScript, fallbackTitle, templateId) {
     const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
+    // Fast-track deep structured analyzer for explicit `SLIDE 1:` / `SLIDE 2:` rich blueprints!
+    const richDeck = parseRichSlideBlueprint(rawScript, fallbackTitle, tpl);
+    if (richDeck && richDeck.length >= 4) return richDeck;
     const extracted = extractStructuredScript(rawScript, fallbackTitle);
     let { title, subtitle, metaLine, sections, agendaItems } = extracted;
     if (!sections.length && !title) return [];
