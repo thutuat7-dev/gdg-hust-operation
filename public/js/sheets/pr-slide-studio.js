@@ -110,6 +110,12 @@
   const LAYOUTS = [
     ["cover", "Bìa"],
     ["agenda", "Agenda"],
+    ["bar_chart_stat", "Biểu đồ & Số liệu"],
+    ["dept_cards", "Thẻ phân ban"],
+    ["framed_projects", "Khung 3 dự án"],
+    ["dark_timeline", "Lộ trình Dark Tech"],
+    ["hero_pillars", "Hero + 3 mảng"],
+    ["action_qr", "Hành động & QR"],
     ["section", "Chương màu"],
     ["split_color", "Chia nửa màu"],
     ["framed_card", "Khung viền màu"],
@@ -841,9 +847,15 @@ Host: Ban Tổ chức GDG on Campus · HUST
     cover: "framed",
     closing: "framed",
     section: "color",
+    hero_pillars: "color",
     split_color: "color",
     framed_card: "framed",
+    framed_projects: "framed",
     dark_tech: "dark",
+    dark_timeline: "dark",
+    bar_chart_stat: "light",
+    dept_cards: "light",
+    action_qr: "light",
     agenda: "light",
     columns: "light",
     timeline: "light",
@@ -1355,16 +1367,18 @@ Host: Ban Tổ chức GDG on Campus · HUST
 
   const hexClean = (h) => String(h || "#000000").replace(/^#/, "").toUpperCase();
 
-  function pptxRect(id, name, x, y, cx, cy, fillHex, lineHex, lineW, prst) {
+  function pptxRect(id, name, x, y, cx, cy, fillHex, lineHex, lineW, prst, roundRadius, dash) {
     const fill = fillHex ? `<a:solidFill><a:srgbClr val="${hexClean(fillHex)}"/></a:solidFill>` : `<a:noFill/>`;
+    const dashXml = dash ? `<a:prstDash val="${dash}"/>` : "";
     const ln = lineHex
-      ? `<a:ln w="${lineW || 19050}"><a:solidFill><a:srgbClr val="${hexClean(lineHex)}"/></a:solidFill></a:ln>`
+      ? `<a:ln w="${lineW || 19050}"><a:solidFill><a:srgbClr val="${hexClean(lineHex)}"/></a:solidFill>${dashXml}</a:ln>`
       : `<a:ln><a:noFill/></a:ln>`;
+    const avLst = roundRadius ? `<a:gd name="adj" fmla="val ${roundRadius}"/>` : "";
     return `<p:sp>
       <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
       <p:spPr>
         <a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>
-        <a:prstGeom prst="${prst || "rect"}"><a:avLst/></a:prstGeom>
+        <a:prstGeom prst="${prst || "rect"}"><a:avLst>${avLst}</a:avLst></a:prstGeom>
         ${fill}${ln}
       </p:spPr>
       <p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody>
@@ -1380,6 +1394,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       : `<a:ln><a:noFill/></a:ln>`;
     const prst = opts.prst || "rect";
     const avLst = opts.roundRadius ? `<a:gd name="adj" fmla="val ${opts.roundRadius}"/>` : "";
+    const txBoxAttr = prst === "rect" && !opts.fill && !opts.line ? ' txBox="1"' : "";
     const pXml = paragraphs
       .map((p) => {
         const sz = Math.round((p.size || 18) * 100);
@@ -1403,7 +1418,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       })
       .join("");
     return `<p:sp>
-      <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+      <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr${txBoxAttr}/><p:nvPr/></p:nvSpPr>
       <p:spPr>
         <a:xfrm><a:off x="${Math.round(x)}" y="${Math.round(y)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>
         <a:prstGeom prst="${prst}"><a:avLst>${avLst}</a:avLst></a:prstGeom>
@@ -1657,6 +1672,260 @@ Host: Ban Tổ chức GDG on Campus · HUST
         );
       });
       addImage(LOGO_ASSET, "GDG-HUST Logo", 460000, 6100000, 3850000, 492000);
+    } else if (slide.layout === "bar_chart_stat") {
+      // Magazine-grade Master #43/#56: Big Stat Circle Left + Proportional Google Horizontal Bar Chart + Highlight Callout Right!
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      shapes.push(pptxTextBox(nextId++, "BCS Kicker", emu(0.6), emu(0.42), emu(8.5), emu(0.36), [{ text: (slide.kicker || "TỔNG QUAN SỐ LIỆU").toUpperCase(), size: 12, bold: true, color: acc.hex }]));
+      shapes.push(pptxTextBox(nextId++, "BCS Title", emu(0.6), emu(0.76), emu(10.5), emu(0.62), [{ text: slide.title, size: 28, bold: true, color: "#202124" }]));
+      shapes.push(pptxRect(nextId++, "BCS Rule", emu(0.6), emu(1.48), emu(12.1), emu(0.025), "#DADCE0"));
+
+      const statNum = slide.statNum || slide.kicker || "100%";
+      const statCap = slide.statLabel || "CHỈ SỐ NỔI BẬT";
+      const statSub = slide.statSub || slide.subtitle || "";
+      shapes.push(
+        pptxTextBox(
+          nextId++,
+          "BCS Circle",
+          emu(0.72),
+          emu(1.86),
+          emu(3.6),
+          emu(3.6),
+          [
+            { text: statNum, size: 58, bold: true, color: "#FFFFFF", align: "ctr", spaceAfter: 2 },
+            { text: statCap, size: 14, bold: true, color: "#E8F0FE", align: "ctr", spaceAfter: 6 },
+            ...(statSub ? [{ text: statSub, size: 13, bold: true, color: "#FFFFFF", align: "ctr" }] : []),
+          ],
+          { fill: acc.hex, prst: "ellipse", align: "ctr", anchor: "ctr" }
+        )
+      );
+      const pres = elObj || CLUB_ELEMENTS.sticker_presenter;
+      addImage(pres.src, pres.label, emu(3.55), emu(3.82), emu(1.98), emu(2.1));
+
+      const bars = Array.isArray(slide.bars) && slide.bars.length
+        ? slide.bars.slice(0, 4)
+        : bullets.slice(0, 3).map((b, i) => ({
+            label: b.split(":")[0].trim(),
+            valueText: b.split(":").slice(1).join(":").trim() || b,
+            pct: Math.max(0.15, 0.8 - i * 0.25),
+            color: ["#4285F4", "#34A853", "#EA4335", "#FBBC04"][i % 4],
+          }));
+      shapes.push(pptxRect(nextId++, "BCS Chart Card", emu(5.75), emu(1.8), emu(6.98), emu(2.8), "#F8F9FA", "#DADCE0", 15000, "roundRect", 6000));
+      shapes.push(pptxTextBox(nextId++, "BCS Chart Title", emu(6.02), emu(1.96), emu(6.4), emu(0.38), [{ text: slide.chartTitle || "Phân bổ chi tiết", size: 15.5, bold: true, color: "#202124" }]));
+      const barColors = ["#4285F4", "#34A853", "#EA4335", "#FBBC04"];
+      bars.forEach((b, i) => {
+        const by = 2.48 + i * 0.66;
+        const bCol = b.color || barColors[i % 4];
+        const pct = Math.max(0.08, Math.min(1, Number(b.pct) || 0.4));
+        shapes.push(pptxTextBox(nextId++, `Bar Lbl ${i}`, emu(6.02), emu(by), emu(3.2), emu(0.3), [{ text: b.label || "", size: 13.5, bold: true, color: "#202124" }]));
+        shapes.push(pptxTextBox(nextId++, `Bar Val ${i}`, emu(9.15), emu(by), emu(3.25), emu(0.3), [{ text: b.valueText || "", size: 13, bold: true, color: bCol, align: "r" }], { align: "r" }));
+        shapes.push(pptxRect(nextId++, `Bar Track ${i}`, emu(6.02), emu(by + 0.32), emu(6.38), emu(0.22), "#E2E8F0", null, 0, "roundRect", 50000));
+        shapes.push(pptxRect(nextId++, `Bar Fill ${i}`, emu(6.02), emu(by + 0.32), emu(Math.max(0.45, 6.38 * pct)), emu(0.22), bCol, null, 0, "roundRect", 50000));
+      });
+
+      const callouts = Array.isArray(slide.calloutItems) && slide.calloutItems.length ? slide.calloutItems.slice(0, 2) : [];
+      if (callouts.length) {
+        shapes.push(pptxRect(nextId++, "BCS Cohort Card", emu(5.75), emu(4.82), emu(6.98), emu(1.6), "#FEF7E0", "#FBBC04", 22000, "roundRect", 6000));
+        shapes.push(pptxTextBox(nextId++, "BCS Cohort Head", emu(6.02), emu(4.96), emu(6.4), emu(0.34), [{ text: (slide.calloutTitle || "ĐIỂM NHẤN NỔI BẬT").toUpperCase(), size: 11.5, bold: true, color: "#8A5300" }]));
+        callouts.forEach((ci, idxC) => {
+          const cx = 6.02 + idxC * 3.45;
+          shapes.push(pptxTextBox(nextId++, `Cohort ${idxC}`, emu(cx), emu(5.34), emu(3.15), emu(0.95), [
+            { text: ci.value || "", size: 22, bold: true, color: "#202124", spaceAfter: 2 },
+            { text: ci.label || "", size: 12.5, color: "#3C4043" },
+          ]));
+        });
+      }
+      addImage(LOGO_ASSET, "GDG-HUST Logo", emu(0.55), emu(6.72), emu(3.8), emu(0.48));
+    } else if (slide.layout === "dept_cards") {
+      // Magazine-grade Master #50/#53: 3 Color-Topped Nested Breakdown Cards (e.g., Dev 36 / Marcom 13 / Ops 10)
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      shapes.push(pptxTextBox(nextId++, "DC Kicker", emu(0.6), emu(0.42), emu(8.5), emu(0.36), [{ text: (slide.kicker || "PHÂN BỔ CƠ CẤU").toUpperCase(), size: 12, bold: true, color: "#34A853" }]));
+      shapes.push(pptxTextBox(nextId++, "DC Title", emu(0.6), emu(0.76), emu(10.5), emu(0.62), [{ text: slide.title, size: 28, bold: true, color: "#202124" }]));
+      shapes.push(pptxRect(nextId++, "DC Rule", emu(0.6), emu(1.48), emu(12.1), emu(0.025), "#DADCE0"));
+      const groups = Array.isArray(slide.groups) && slide.groups.length
+        ? slide.groups.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            name: b.split(":")[0].trim(),
+            count: `0${i + 1}`,
+            pct: "",
+            color: ["#4285F4", "#EA4335", "#34A853"][i % 3],
+            subs: [[b, ""]],
+          }));
+      const pal = [
+        { hex: "#4285F4", soft: "#E8F0FE", ink: "#174EA6" },
+        { hex: "#EA4335", soft: "#FCE8E6", ink: "#A50E0E" },
+        { hex: "#34A853", soft: "#E6F4EA", ink: "#0D652D" },
+      ];
+      const gw = groups.length === 2 ? 5.85 : 3.85;
+      const gStep = groups.length === 2 ? 6.24 : 4.14;
+      groups.forEach((g, idxG) => {
+        const p = pal[idxG % 3];
+        const colHex = g.color || p.hex;
+        const x = 0.6 + idxG * gStep;
+        shapes.push(pptxRect(nextId++, `DC Card ${idxG}`, emu(x), emu(1.82), emu(gw), emu(4.56), idxG === groups.length - 1 ? "#F1F3F4" : "#F8F9FA", "#DADCE0", 16000, "roundRect", 6000));
+        shapes.push(pptxRect(nextId++, `DC Top ${idxG}`, emu(x), emu(1.82), emu(gw), emu(0.16), colHex));
+        shapes.push(pptxTextBox(nextId++, `DC Name ${idxG}`, emu(x + 0.24), emu(2.14), emu(gw - 0.48), emu(0.42), [{ text: g.name || "", size: 19, bold: true, color: "#202124" }]));
+        shapes.push(pptxTextBox(nextId++, `DC Num ${idxG}`, emu(x + 0.24), emu(2.64), emu(1.45), emu(0.8), [{ text: String(g.count || ""), size: 40, bold: true, color: colHex }]));
+        if (g.pct) {
+          shapes.push(pptxTextBox(nextId++, `DC Pct ${idxG}`, emu(x + 1.65), emu(2.84), emu(gw - 1.9), emu(0.42), [{ text: g.pct, size: 12, bold: true, color: p.ink, align: "ctr" }], { fill: p.soft, prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+        }
+        shapes.push(pptxRect(nextId++, `DC Div ${idxG}`, emu(x + 0.24), emu(3.62), emu(gw - 0.48), emu(0.02), "#DADCE0"));
+        (g.subs || []).slice(0, 4).forEach((sub, si) => {
+          const sy = 3.84 + si * 0.66;
+          shapes.push(pptxRect(nextId++, `DC Sub ${idxG}_${si}`, emu(x + 0.24), emu(sy), emu(gw - 0.48), emu(0.54), "#FFFFFF", "#DADCE0", 12000, "roundRect", 10000));
+          shapes.push(pptxRect(nextId++, `DC SubBar ${idxG}_${si}`, emu(x + 0.24), emu(sy), emu(0.09), emu(0.54), colHex));
+          shapes.push(pptxTextBox(nextId++, `DC SubL ${idxG}_${si}`, emu(x + 0.44), emu(sy + 0.08), emu(gw - 1.8), emu(0.36), [{ text: sub[0] || "", size: 13.5, bold: true, color: "#202124" }], { anchor: "ctr" }));
+          if (sub[1]) {
+            shapes.push(pptxTextBox(nextId++, `DC SubR ${idxG}_${si}`, emu(x + gw - 1.62), emu(sy + 0.08), emu(1.26), emu(0.36), [{ text: sub[1], size: 12.5, bold: true, color: p.ink, align: "r" }], { align: "r", anchor: "ctr" }));
+          }
+        });
+      });
+      const gr = elObj || CLUB_ELEMENTS.sticker_growth;
+      addImage(gr.src, gr.label, emu(11.42), emu(0.42), emu(1.25), emu(1.02));
+      addImage(LOGO_ASSET, "GDG-HUST Logo", emu(0.55), emu(6.72), emu(3.8), emu(0.48));
+    } else if (slide.layout === "framed_projects") {
+      // Magazine-grade Master #44: Vibrant Yellow/Blue Outer Frame + 3 Structured Project Cards
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      slideBgHex = hexClean(acc.hex);
+      shapes.push(pptxRect(nextId++, "FP Stage", emu(0.38), emu(0.34), emu(12.57), emu(6.82), "#FFFFFF", null, 0, "roundRect", 3000));
+      shapes.push(pptxTextBox(nextId++, "FP Kicker", emu(0.78), emu(0.62), emu(8.8), emu(0.34), [{ text: (slide.kicker || "DỰ ÁN TRỌNG ĐIỂM").toUpperCase(), size: 11.5, bold: true, color: acc.text }]));
+      shapes.push(pptxTextBox(nextId++, "FP Title", emu(0.78), emu(0.94), emu(10.2), emu(0.58), [{ text: slide.title, size: 27, bold: true, color: "#202124" }]));
+      const coder = elObj || CLUB_ELEMENTS.sticker_coder;
+      addImage(coder.src, coder.label, emu(11.42), emu(0.54), emu(1.12), emu(1.12));
+
+      const cards = Array.isArray(slide.cards) && slide.cards.length
+        ? slide.cards.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            tag: `MỤC 0${i + 1}`,
+            title: b.split(":")[0].trim(),
+            desc: b.split(":").slice(1).join(":").trim() || b,
+            foot: "",
+          }));
+      const cPal = [
+        { hex: "#4285F4", soft: "#E8F0FE", ink: "#174EA6" },
+        { hex: "#EA4335", soft: "#FCE8E6", ink: "#A50E0E" },
+        { hex: "#34A853", soft: "#E6F4EA", ink: "#0D652D" },
+      ];
+      const cw = cards.length === 2 ? 5.65 : 3.74;
+      const cStep = cards.length === 2 ? 6.02 : 3.98;
+      cards.forEach((c, i) => {
+        const p = cPal[i % 3];
+        const cx = 0.78 + i * cStep;
+        shapes.push(pptxRect(nextId++, `FP Card ${i}`, emu(cx), emu(1.86), emu(cw), emu(4.28), "#F8F9FA", c.color || p.hex, 24000, "roundRect", 7000));
+        if (c.tag) {
+          shapes.push(pptxTextBox(nextId++, `FP Tag ${i}`, emu(cx + 0.22), emu(2.12), emu(2.65), emu(0.36), [{ text: c.tag.toUpperCase(), size: 10.5, bold: true, color: p.ink, align: "ctr" }], { fill: p.soft, prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+        }
+        shapes.push(pptxTextBox(nextId++, `FP CTitle ${i}`, emu(cx + 0.22), emu(2.62), emu(cw - 0.44), emu(0.74), [{ text: c.title || "", size: 19, bold: true, color: "#202124" }]));
+        shapes.push(pptxTextBox(nextId++, `FP CDesc ${i}`, emu(cx + 0.22), emu(3.42), emu(cw - 0.44), emu(1.78), [{ text: c.desc || "", size: 13, color: "#3C4043" }]));
+        if (c.foot) {
+          shapes.push(pptxRect(nextId++, `FP CLine ${i}`, emu(cx + 0.22), emu(5.32), emu(cw - 0.44), emu(0.02), "#DADCE0"));
+          shapes.push(pptxTextBox(nextId++, `FP CFoot ${i}`, emu(cx + 0.22), emu(5.44), emu(cw - 0.44), emu(0.56), [{ text: c.foot, size: 11.8, bold: true, color: p.ink }]));
+        }
+      });
+      addImage(LOGO_ASSET, "GDG-HUST Logo", emu(0.78), emu(6.46), emu(3.55), emu(0.46));
+    } else if (slide.layout === "dark_timeline") {
+      // Magazine-grade Master #68/#69: Dark Carbon #202124 + 3 Connected Numbered Milestone Cards
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      slideBgHex = "202124";
+      shapes.push(pptxTextBox(nextId++, "DTL Kicker", emu(0.65), emu(0.5), emu(7.4), emu(0.36), [{ text: `// ${(slide.kicker || "TECH ROADMAP").toUpperCase()}`, size: 12, bold: true, color: "#8AB4F8", font: "Roboto Mono" }]));
+      shapes.push(pptxTextBox(nextId++, "DTL Title", emu(0.65), emu(0.88), emu(7.8), emu(0.66), [{ text: slide.title, size: 30, bold: true, color: "#FFFFFF" }]));
+      const lap = elObj || CLUB_ELEMENTS.sticker_laptop;
+      addImage(lap.src, lap.label, emu(8.25), emu(0.54), emu(1.36), emu(0.66));
+      shapes.push(pptxTextBox(nextId++, "DTL Badge", emu(9.78), emu(0.72), emu(2.85), emu(0.44), [{ text: (slide.subtitle || "PRODUCT & TEAMWORK").toUpperCase(), size: 11, bold: true, color: "#202124", align: "ctr", font: "Roboto Mono" }], { fill: "#34A853", prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+
+      shapes.push(pptxRect(nextId++, "DTL Track", emu(1.4), emu(2.32), emu(10.5), emu(0.06), "#3C4043", null, 0, "roundRect", 50000));
+      const steps = Array.isArray(slide.steps) && slide.steps.length
+        ? slide.steps.slice(0, 4)
+        : bullets.slice(0, 3).map((b, i) => ({
+            date: `CHẶNG 0${i + 1}`,
+            title: b.split(":")[0].trim(),
+            bullets: [b.split(":").slice(1).join(":").trim() || b],
+          }));
+      const sCols = ["#4285F4", "#FBBC04", "#34A853", "#EA4335"];
+      const count = Math.max(2, steps.length);
+      const sw = count === 4 ? 2.86 : count === 2 ? 5.85 : 3.84;
+      const sStep = count === 4 ? 3.08 : count === 2 ? 6.24 : 4.12;
+      steps.forEach((st, i) => {
+        const col = st.color || sCols[i % 4];
+        const x = 0.65 + i * sStep;
+        const darkInk = col === "#FBBC04" ? "#202124" : "#FFFFFF";
+        shapes.push(pptxTextBox(nextId++, `DTL Node ${i}`, emu(x + sw / 2 - 0.38), emu(1.96), emu(0.76), emu(0.76), [{ text: `0${i + 1}`, size: 17, bold: true, color: darkInk, align: "ctr" }], { fill: col, prst: "ellipse", align: "ctr", anchor: "ctr" }));
+        shapes.push(pptxRect(nextId++, `DTL Card ${i}`, emu(x), emu(2.98), emu(sw), emu(3.32), "#292A2D", col, 22000, "roundRect", 7000));
+        if (st.date) {
+          shapes.push(pptxTextBox(nextId++, `DTL Date ${i}`, emu(x + 0.22), emu(3.18), emu(Math.min(2.35, sw - 0.44)), emu(0.34), [{ text: st.date, size: 11, bold: true, color: darkInk, align: "ctr", font: "Roboto Mono" }], { fill: col, prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+        }
+        shapes.push(pptxTextBox(nextId++, `DTL STitle ${i}`, emu(x + 0.22), emu(3.66), emu(sw - 0.44), emu(0.64), [{ text: st.title || "", size: 16.5, bold: true, color: "#FFFFFF" }]));
+        const sPts = Array.isArray(st.bullets) && st.bullets.length ? st.bullets : [];
+        shapes.push(pptxTextBox(nextId++, `DTL SBody ${i}`, emu(x + 0.22), emu(4.38), emu(sw - 0.44), emu(1.78), sPts.map((pt) => ({ text: pt, size: 12.5, color: "#E8EAED", bullet: true, spaceAfter: 8 }))));
+      });
+      shapes.push(pptxTextBox(nextId++, "DTL Foot", emu(0.65), emu(6.72), emu(6.2), emu(0.38), [{ text: "GDG on Campus · Hanoi University of Science and Technology", size: 11, color: "#9AA0A6" }]));
+    } else if (slide.layout === "hero_pillars") {
+      // Magazine-grade Master #30/#55: Full-Bleed Vibrant Red/Blue Hero Top + 3 Crisp White Role Cards Bottom
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      slideBgHex = hexClean(acc.hex);
+      shapes.push(pptxTextBox(nextId++, "HP Kicker", emu(0.65), emu(0.56), emu(3.8), emu(0.4), [{ text: (slide.kicker || "TRỌNG TÂM NĂM HỌC").toUpperCase(), size: 11.5, bold: true, color: "#FFFFFF", align: "ctr" }], { fill: acc.text, prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+      shapes.push(pptxTextBox(nextId++, "HP Title", emu(0.65), emu(1.18), emu(9.1), emu(1.45), [
+        { text: slide.title, size: 40, bold: true, color: "#FFFFFF", spaceAfter: 6 },
+        ...(slide.subtitle ? [{ text: slide.subtitle, size: 17.5, bold: true, color: "#FEF08A" }] : []),
+      ]));
+      if (slide.leadCopy) {
+        shapes.push(pptxTextBox(nextId++, "HP Lead", emu(0.65), emu(2.74), emu(8.9), emu(0.86), [{ text: slide.leadCopy, size: 15.5, color: "#FFFFFF" }]));
+      }
+      const idea = elObj || CLUB_ELEMENTS.sticker_idea;
+      addImage(idea.src, idea.label, emu(10.45), emu(0.84), emu(2.1), emu(2.8));
+
+      const cards = Array.isArray(slide.cards) && slide.cards.length
+        ? slide.cards.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            tag: ["DEVELOPER", "MARCOM", "OPERATION"][i % 3],
+            title: b.split(":")[0].trim(),
+            desc: b.split(":").slice(1).join(":").trim() || b,
+          }));
+      const rCols = ["#4285F4", "#FBBC04", "#34A853"];
+      cards.forEach((c, i) => {
+        const col = c.color || rCols[i % 3];
+        const x = 0.65 + i * 4.12;
+        shapes.push(pptxRect(nextId++, `HP Card ${i}`, emu(x), emu(3.86), emu(3.84), emu(2.42), "#FFFFFF", null, 0, "roundRect", 7000));
+        shapes.push(pptxRect(nextId++, `HP Bar ${i}`, emu(x), emu(3.86), emu(3.84), emu(0.14), col));
+        shapes.push(pptxTextBox(nextId++, `HP Tag ${i}`, emu(x + 0.24), emu(4.14), emu(1.75), emu(0.32), [{ text: (c.tag || "").toUpperCase(), size: 10.5, bold: true, color: col === "#FBBC04" ? "#202124" : "#FFFFFF", align: "ctr" }], { fill: col, prst: "roundRect", roundRadius: 50000, align: "ctr", anchor: "ctr" }));
+        shapes.push(pptxTextBox(nextId++, `HP RTitle ${i}`, emu(x + 0.24), emu(4.56), emu(3.36), emu(0.42), [{ text: c.title || "", size: 17.5, bold: true, color: "#202124" }]));
+        shapes.push(pptxTextBox(nextId++, `HP RDesc ${i}`, emu(x + 0.24), emu(5.02), emu(3.36), emu(1.12), [{ text: c.desc || "", size: 12.5, color: "#3C4043" }]));
+      });
+      shapes.push(pptxRect(nextId++, "HP Logo Pill", emu(0.65), emu(6.52), emu(4.1), emu(0.58), "#FFFFFF", null, 0, "roundRect", 50000));
+      addImage(LOGO_ASSET, "GDG-HUST Logo", emu(0.88), emu(6.59), emu(3.65), emu(0.45));
+    } else if (slide.layout === "action_qr") {
+      // Magazine-grade Master #45/#53: Split Schedule & Actions Left + Google-Framed QR Placeholder Right
+      const IN = 914400;
+      const emu = (v) => Math.round(v * IN);
+      shapes.push(pptxTextBox(nextId++, "QR Kicker", emu(0.62), emu(0.44), emu(8.5), emu(0.36), [{ text: (slide.kicker || "HÀNH ĐỘNG TIẾP THEO").toUpperCase(), size: 12, bold: true, color: "#4285F4" }]));
+      shapes.push(pptxTextBox(nextId++, "QR Title", emu(0.62), emu(0.8), emu(10.5), emu(0.62), [{ text: slide.title, size: 28, bold: true, color: "#202124" }]));
+      shapes.push(pptxRect(nextId++, "QR Rule", emu(0.62), emu(1.52), emu(12.1), emu(0.025), "#DADCE0"));
+
+      shapes.push(pptxRect(nextId++, "QR Sched", emu(0.62), emu(1.86), emu(7.1), emu(1.48), "#E8F0FE", "#4285F4", 20000, "roundRect", 7000));
+      shapes.push(pptxTextBox(nextId++, "QR Sched Txt", emu(0.88), emu(1.98), emu(6.55), emu(1.24), [
+        { text: "THỜI GIAN DỰ KIẾN", size: 11, bold: true, color: "#174EA6", spaceAfter: 3 },
+        { text: slide.scheduleTitle || slide.subtitle || "Theo thông báo BTC", size: 21, bold: true, color: "#202124", spaceAfter: 4 },
+        ...(slide.scheduleNote ? [{ text: slide.scheduleNote, size: 12.5, color: "#3C4043" }] : []),
+      ]));
+
+      const actCols = ["#34A853", "#EA4335", "#FBBC04"];
+      bullets.slice(0, 3).forEach((b, i) => {
+        const ay = 3.68 + i * 1.1;
+        shapes.push(pptxRect(nextId++, `QR Act ${i}`, emu(0.62), emu(ay), emu(7.1), emu(0.96), "#F8F9FA", "#DADCE0", 15000, "roundRect", 7000));
+        shapes.push(pptxTextBox(nextId++, `QR Num ${i}`, emu(0.84), emu(ay + 0.21), emu(0.54), emu(0.54), [{ text: String(i + 1), size: 15, bold: true, color: "#FFFFFF", align: "ctr" }], { fill: actCols[i % 3], prst: "ellipse", align: "ctr", anchor: "ctr" }));
+        shapes.push(pptxTextBox(nextId++, `QR ActTxt ${i}`, emu(1.54), emu(ay + 0.14), emu(5.96), emu(0.72), [{ text: b, size: 14, bold: true, color: "#202124" }], { anchor: "ctr" }));
+      });
+
+      shapes.push(pptxRect(nextId++, "QR Outer", emu(8.12), emu(1.86), emu(4.6), emu(4.5), "#F8F9FA", "#4285F4", 26000, "roundRect", 8000));
+      shapes.push(pptxTextBox(nextId++, "QR Head", emu(8.42), emu(2.08), emu(4.0), emu(0.4), [{ text: "QUÉT MÃ QR TẠI ĐÂY", size: 15, bold: true, color: "#174EA6", align: "ctr" }], { align: "ctr" }));
+      shapes.push(pptxRect(nextId++, "QR Dashed", emu(8.92), emu(2.64), emu(3.0), emu(2.65), "#FFFFFF", "#4285F4", 24000, "roundRect", 6000, "dash"));
+      addImage(CLUB_ELEMENTS.b1_blue.src, "B1 HUST", emu(9.88), emu(3.1), emu(1.08), emu(1.2));
+      shapes.push(pptxTextBox(nextId++, "QR Hint", emu(9.1), emu(4.42), emu(2.64), emu(0.74), [{ text: slide.qrCaption || "Chèn mã QR bình chọn\n& đăng ký tại đây", size: 11.5, bold: true, color: "#5F6368", align: "ctr" }], { align: "ctr", anchor: "ctr" }));
+      addImage(LOGO_ASSET, "GDG-HUST Logo", emu(0.62), emu(6.72), emu(3.8), emu(0.48));
     } else if (slide.layout === "split_color") {
       // Master Template #54: Left crisp white copy + Right 45% solid Google vibrant color hero block + sticker
       const splitX = 6700000;
@@ -2130,7 +2399,12 @@ Host: Ban Tổ chức GDG on Campus · HUST
       if (sl.layout === "split_color") neededAssets.add(CLUB_ELEMENTS.sticker_coder.src);
       if (sl.layout === "framed_card") neededAssets.add(CLUB_ELEMENTS.sticker_growth.src);
       if (sl.layout === "columns") neededAssets.add(CLUB_ELEMENTS.sticker_idea.src);
-      if (sl.layout === "dark_tech") neededAssets.add(CLUB_ELEMENTS.sticker_laptop.src);
+      if (sl.layout === "dark_tech" || sl.layout === "dark_timeline") neededAssets.add(CLUB_ELEMENTS.sticker_laptop.src);
+      if (sl.layout === "bar_chart_stat") neededAssets.add(CLUB_ELEMENTS.sticker_presenter.src);
+      if (sl.layout === "dept_cards") neededAssets.add(CLUB_ELEMENTS.sticker_growth.src);
+      if (sl.layout === "framed_projects") neededAssets.add(CLUB_ELEMENTS.sticker_coder.src);
+      if (sl.layout === "hero_pillars") neededAssets.add(CLUB_ELEMENTS.sticker_idea.src);
+      if (sl.layout === "action_qr") neededAssets.add(CLUB_ELEMENTS.b1_blue.src);
       if (sl.elementId && CLUB_ELEMENTS[sl.elementId]) neededAssets.add(CLUB_ELEMENTS[sl.elementId].src);
     });
 
@@ -2379,6 +2653,317 @@ Host: Ban Tổ chức GDG on Campus · HUST
               <div class="prs-stat-circle" style="background:${acc.hex};">
                 <span class="prs-stat-num prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker" data-placeholder="97%">${esc(slide.kicker || "100%")}</span>
                 <span class="prs-stat-cap">GDG-HUST IMPACT</span>
+              </div>
+            </div>
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 3a-1. BAR CHART & STAT SLIDE (Big Google Circle + Real Proportional Horizontal Bars + Cohort Callout)
+    if (slide.layout === "bar_chart_stat") {
+      const presEl = elObj || CLUB_ELEMENTS.sticker_presenter;
+      const barColors = ["#4285F4", "#34A853", "#EA4335", "#FBBC04"];
+      const bars = Array.isArray(slide.bars) && slide.bars.length
+        ? slide.bars.slice(0, 4)
+        : bullets.slice(0, 3).map((b, i) => ({
+            label: b.split(":")[0].trim(),
+            valueText: b.split(":").slice(1).join(":").trim() || b,
+            pct: Math.max(0.18, 0.82 - i * 0.25),
+            color: barColors[i % 4],
+          }));
+      const callouts = Array.isArray(slide.calloutItems) ? slide.calloutItems.slice(0, 2) : [];
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean prs-bcs-slide ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-header is-rich">
+            <span class="prs-rich-kicker" style="color:${acc.hex};">${esc(slide.kicker || "TỔNG QUAN SỐ LIỆU")}</span>
+            <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+          </div>
+          <div class="prs-bcs-grid">
+            <div class="prs-bcs-left">
+              <div class="prs-bcs-circle" style="background:${acc.hex};">
+                <span class="prs-bcs-num prs-editable" contenteditable="true" spellcheck="false" data-edit="kicker">${esc(slide.statNum || "100%")}</span>
+                <span class="prs-bcs-cap">${esc(slide.statLabel || "ĐƠN ĐĂNG KÝ")}</span>
+                ${slide.statSub ? `<span class="prs-bcs-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle">${esc(slide.statSub)}</span>` : ""}
+              </div>
+              <img src="${presEl.src}" alt="" class="prs-bcs-presenter" />
+            </div>
+            <div class="prs-bcs-right">
+              <div class="prs-bcs-card">
+                <div class="prs-bcs-card-head">${esc(slide.chartTitle || "Phân bổ chi tiết")}</div>
+                <div class="prs-bcs-bars">
+                  ${bars
+                    .map((b, i) => {
+                      const col = b.color || barColors[i % 4];
+                      const wPct = Math.max(8, Math.min(100, Math.round((Number(b.pct) || 0.4) * 100)));
+                      return `
+                        <div class="prs-bcs-bar-item">
+                          <div class="prs-bcs-bar-meta">
+                            <strong>${esc(b.label || "")}</strong>
+                            <span style="color:${col};">${esc(b.valueText || "")}</span>
+                          </div>
+                          <div class="prs-bcs-track"><div class="prs-bcs-fill" style="width:${wPct}%;background:${col};"></div></div>
+                        </div>`;
+                    })
+                    .join("")}
+                </div>
+              </div>
+              ${
+                callouts.length
+                  ? `<div class="prs-bcs-cohort">
+                       <div class="prs-bcs-cohort-head">${esc(slide.calloutTitle || "ĐIỂM NHẤN NỔI BẬT")}</div>
+                       <div class="prs-bcs-cohort-cols">
+                         ${callouts.map((c) => `<div><strong>${esc(c.value || "")}</strong><span>${esc(c.label || "")}</span></div>`).join("")}
+                       </div>
+                     </div>`
+                  : ""
+              }
+            </div>
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 3a-2. NESTED DEPARTMENT / GROUP BREAKDOWN CARDS (3 Color-Topped Cards with Sub-team Rows)
+    if (slide.layout === "dept_cards") {
+      const grEl = elObj || CLUB_ELEMENTS.sticker_growth;
+      const pal = [
+        { hex: "#4285F4", soft: "#E8F0FE", ink: "#174EA6" },
+        { hex: "#EA4335", soft: "#FCE8E6", ink: "#A50E0E" },
+        { hex: "#34A853", soft: "#E6F4EA", ink: "#0D652D" },
+      ];
+      const groups = Array.isArray(slide.groups) && slide.groups.length
+        ? slide.groups.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            name: b.split(":")[0].trim(),
+            count: `0${i + 1}`,
+            pct: "",
+            subs: [[b, ""]],
+          }));
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean prs-dc-slide ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-header is-rich">
+            <span class="prs-rich-kicker" style="color:#34A853;">${esc(slide.kicker || "PHÂN BỔ CƠ CẤU")}</span>
+            <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+            <img src="${grEl.src}" alt="" class="prs-rich-head-art" />
+          </div>
+          <div class="prs-dc-grid" style="grid-template-columns:repeat(${groups.length}, minmax(0, 1fr));">
+            ${groups
+              .map((g, gi) => {
+                const p = pal[gi % 3];
+                const col = g.color || p.hex;
+                return `
+                  <div class="prs-dc-card ${gi === groups.length - 1 ? "is-tint" : ""}" style="border-top-color:${col};">
+                    <div class="prs-dc-name">${esc(g.name || "")}</div>
+                    <div class="prs-dc-stat-row">
+                      <span class="prs-dc-count" style="color:${col};">${esc(g.count || "")}</span>
+                      ${g.pct ? `<span class="prs-dc-pct" style="background:${p.soft};color:${p.ink};">${esc(g.pct)}</span>` : ""}
+                    </div>
+                    <div class="prs-dc-subs">
+                      ${(g.subs || [])
+                        .slice(0, 4)
+                        .map(
+                          (sub) => `
+                        <div class="prs-dc-sub" style="border-left-color:${col};">
+                          <strong>${esc(sub[0] || "")}</strong>
+                          ${sub[1] ? `<span style="color:${p.ink};">${esc(sub[1])}</span>` : ""}
+                        </div>`
+                        )
+                        .join("")}
+                    </div>
+                  </div>`;
+              })
+              .join("")}
+          </div>
+          <div class="prs-ep-clean-foot">
+            <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+            <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 3a-3. FRAMED 3-PROJECT SHOWCASE (Master #44 Vibrant Outer Border + 3 Crisp Project Cards)
+    if (slide.layout === "framed_projects") {
+      const coderEl = elObj || CLUB_ELEMENTS.sticker_coder;
+      const cPal = [
+        { hex: "#4285F4", soft: "#E8F0FE", ink: "#174EA6" },
+        { hex: "#EA4335", soft: "#FCE8E6", ink: "#A50E0E" },
+        { hex: "#34A853", soft: "#E6F4EA", ink: "#0D652D" },
+      ];
+      const cards = Array.isArray(slide.cards) && slide.cards.length
+        ? slide.cards.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            tag: `MỤC 0${i + 1}`,
+            title: b.split(":")[0].trim(),
+            desc: b.split(":").slice(1).join(":").trim() || b,
+            foot: "",
+          }));
+      return `
+        <div class="prs-canvas-16x9 prs-master-frame ${pixelCls}" style="background:${acc.hex};">
+          <div class="prs-master-inner prs-fp-inner">
+            <div class="prs-fp-head">
+              <div>
+                <span class="prs-rich-kicker" style="color:${acc.text};">${esc(slide.kicker || "DỰ ÁN TRỌNG ĐIỂM")}</span>
+                <h3 class="prs-fc-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+              </div>
+              <img src="${coderEl.src}" alt="" class="prs-fp-art" />
+            </div>
+            <div class="prs-fp-grid" style="grid-template-columns:repeat(${cards.length}, minmax(0, 1fr));">
+              ${cards
+                .map((c, ci) => {
+                  const p = cPal[ci % 3];
+                  return `
+                    <div class="prs-fp-card" style="border-color:${c.color || p.hex};">
+                      ${c.tag ? `<span class="prs-fp-tag" style="background:${p.soft};color:${p.ink};">${esc(c.tag)}</span>` : ""}
+                      <h4 class="prs-fp-ctitle">${esc(c.title || "")}</h4>
+                      <p class="prs-fp-cdesc">${esc(c.desc || "")}</p>
+                      ${c.foot ? `<div class="prs-fp-cfoot" style="color:${p.ink};">${esc(c.foot)}</div>` : ""}
+                    </div>`;
+                })
+                .join("")}
+            </div>
+            <div class="prs-ep-clean-foot is-tight">
+              <img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" />
+              <span class="prs-ep-page-num">${idx + 1} / ${total}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // 3a-4. DARK CARBON TECH TIMELINE (Master #68/#69 #202124 + 3 Connected Milestone Cards)
+    if (slide.layout === "dark_timeline") {
+      const lapEl = elObj || CLUB_ELEMENTS.sticker_laptop;
+      const sCols = ["#4285F4", "#FBBC04", "#34A853", "#EA4335"];
+      const steps = Array.isArray(slide.steps) && slide.steps.length
+        ? slide.steps.slice(0, 4)
+        : bullets.slice(0, 3).map((b, i) => ({
+            date: `CHẶNG 0${i + 1}`,
+            title: b.split(":")[0].trim(),
+            bullets: [b.split(":").slice(1).join(":").trim() || b],
+          }));
+      return `
+        <div class="prs-canvas-16x9 prs-dark-tech prs-dtl-slide ${pixelCls}">
+          <div class="prs-dt-top">
+            <div class="prs-dt-head">
+              <span class="prs-dt-kicker">// ${esc(slide.kicker || "TECH ROADMAP")}</span>
+              <h3 class="prs-dt-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+            </div>
+            <div class="prs-dtl-top-right">
+              <img src="${lapEl.src}" alt="" class="prs-dtl-lap" />
+              <span class="prs-dt-badge prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle">${esc(slide.subtitle || "PRODUCT & TEAMWORK")}</span>
+            </div>
+          </div>
+          <div class="prs-dtl-wrap">
+            <div class="prs-dtl-track" aria-hidden="true"></div>
+            <div class="prs-dtl-steps" style="grid-template-columns:repeat(${steps.length}, minmax(0, 1fr));">
+              ${steps
+                .map((st, si) => {
+                  const col = st.color || sCols[si % 4];
+                  const darkInk = col === "#FBBC04" ? "#202124" : "#FFFFFF";
+                  return `
+                    <div class="prs-dtl-step">
+                      <span class="prs-dtl-node" style="background:${col};color:${darkInk};">0${si + 1}</span>
+                      <div class="prs-dtl-card" style="border-color:${col};">
+                        ${st.date ? `<span class="prs-dtl-date" style="background:${col};color:${darkInk};">${esc(st.date)}</span>` : ""}
+                        <h4 class="prs-dtl-stitle">${esc(st.title || "")}</h4>
+                        <ul class="prs-dtl-bullets">
+                          ${(st.bullets || []).map((pt) => `<li>${esc(pt)}</li>`).join("")}
+                        </ul>
+                      </div>
+                    </div>`;
+                })
+                .join("")}
+            </div>
+          </div>
+          <div class="prs-dt-foot">
+            <span>GDG on Campus · Hanoi University of Science and Technology</span>
+            <span>${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 3a-5. FULL-BLEED HERO + 3 WHITE ROLE PILLARS (Master #30/#55)
+    if (slide.layout === "hero_pillars") {
+      const ideaEl = elObj || CLUB_ELEMENTS.sticker_idea;
+      const rCols = ["#4285F4", "#FBBC04", "#34A853"];
+      const cards = Array.isArray(slide.cards) && slide.cards.length
+        ? slide.cards.slice(0, 3)
+        : bullets.slice(0, 3).map((b, i) => ({
+            tag: ["DEVELOPER", "MARCOM", "OPERATION"][i % 3],
+            title: b.split(":")[0].trim(),
+            desc: b.split(":").slice(1).join(":").trim() || b,
+          }));
+      return `
+        <div class="prs-canvas-16x9 prs-hp-slide ${pixelCls}" style="background:${acc.hex};">
+          <div class="prs-hp-top">
+            <div class="prs-hp-copy">
+              <span class="prs-hp-kicker">${esc(slide.kicker || "TRỌNG TÂM NĂM HỌC")}</span>
+              <h3 class="prs-hp-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+              <p class="prs-hp-sub prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle">${esc(slide.subtitle || "")}</p>
+              ${slide.leadCopy ? `<p class="prs-hp-lead">${esc(slide.leadCopy)}</p>` : ""}
+            </div>
+            <img src="${ideaEl.src}" alt="" class="prs-hp-art" />
+          </div>
+          <div class="prs-hp-cards" style="grid-template-columns:repeat(${cards.length}, minmax(0, 1fr));">
+            ${cards
+              .map((c, ci) => {
+                const col = c.color || rCols[ci % 3];
+                return `
+                  <div class="prs-hp-card" style="border-top-color:${col};">
+                    <span class="prs-hp-tag" style="background:${col};color:${col === "#FBBC04" ? "#202124" : "#FFFFFF"};">${esc(c.tag || "")}</span>
+                    <h4>${esc(c.title || "")}</h4>
+                    <p>${esc(c.desc || "")}</p>
+                  </div>`;
+              })
+              .join("")}
+          </div>
+          <div class="prs-hp-foot">
+            <div class="prs-master-logo-pill"><img src="${LOGO_ASSET}" alt="GDG on Campus HUST" class="prs-gdg-logo is-foot" /></div>
+            <span class="prs-hp-page">${idx + 1} / ${total}</span>
+          </div>
+        </div>`;
+    }
+
+    // 3a-6. SPLIT ACTION & FRAMED QR CODE SLIDE (Master #45/#53)
+    if (slide.layout === "action_qr") {
+      const actCols = ["#34A853", "#EA4335", "#FBBC04"];
+      return `
+        <div class="prs-canvas-16x9 prs-tpl-clean prs-aqr-slide ${pixelCls} ${dotBgCls}">
+          <div class="prs-ep-header is-rich">
+            <span class="prs-rich-kicker" style="color:#4285F4;">${esc(slide.kicker || "HÀNH ĐỘNG NGAY")}</span>
+            <h3 class="prs-ep-head-title prs-editable" contenteditable="true" spellcheck="false" data-edit="title">${esc(slide.title)}</h3>
+          </div>
+          <div class="prs-aqr-grid">
+            <div class="prs-aqr-left">
+              <div class="prs-aqr-sched">
+                <span>THỜI GIAN DỰ KIẾN</span>
+                <strong class="prs-editable" contenteditable="true" spellcheck="false" data-edit="subtitle">${esc(slide.scheduleTitle || slide.subtitle || "Theo thông báo BTC")}</strong>
+                ${slide.scheduleNote ? `<p>${esc(slide.scheduleNote)}</p>` : ""}
+              </div>
+              <div class="prs-aqr-list">
+                ${bullets
+                  .slice(0, 3)
+                  .map(
+                    (b, i) => `
+                  <div class="prs-aqr-item">
+                    <span class="prs-aqr-num" style="background:${actCols[i % 3]};">${i + 1}</span>
+                    <div class="prs-aqr-txt prs-editable" contenteditable="true" spellcheck="false" data-edit="bullet" data-bidx="${i}">${formatBulletRichHtml(b)}</div>
+                  </div>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <div class="prs-aqr-right">
+              <div class="prs-aqr-qrhead">QUÉT MÃ QR TẠI ĐÂY</div>
+              <div class="prs-aqr-qrbox">
+                <img src="${CLUB_ELEMENTS.b1_blue.src}" alt="" class="prs-aqr-art" />
+                <span>${esc(slide.qrCaption || "Chèn mã QR bình chọn & đăng ký tại đây")}</span>
               </div>
             </div>
           </div>
@@ -3460,7 +4045,7 @@ Host: Ban Tổ chức GDG on Campus · HUST
       hostEl.querySelector(".js-sl-layout")?.addEventListener("change", (e) => {
         activeSlide.layout = e.target.value;
         if (
-          ["agenda", "pills_split", "pillars", "content", "split_color", "framed_card", "columns", "timeline", "dark_tech", "roster_grid"].includes(activeSlide.layout) &&
+          ["agenda", "pills_split", "pillars", "content", "split_color", "framed_card", "columns", "timeline", "dark_tech", "roster_grid", "bar_chart_stat", "dept_cards", "framed_projects", "dark_timeline", "hero_pillars", "action_qr"].includes(activeSlide.layout) &&
           (!activeSlide.bullets || !activeSlide.bullets.length)
         ) {
           activeSlide.bullets = ["Ý chính 1", "Ý chính 2", "Ý chính 3"];
