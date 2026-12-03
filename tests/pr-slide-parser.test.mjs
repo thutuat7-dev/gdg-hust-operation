@@ -221,3 +221,90 @@ test("exports valid PPTX ZIP blob across all 6 new Master Template layouts", asy
   assert.equal(bytes[2], 0x03);
   assert.equal(bytes[3], 0x04);
 });
+
+test("turns full Onboarding Gen 6.0 SLIDE-blueprint script into 11 unique-layout magazine slides + valid PPTX", async () => {
+  const onboardingScript = `NỘI DUNG SLIDE ONBOARDING GEN 6.0 (GDG ON CAMPUS HUST)
+Thời lượng dự kiến: 18h00 – 18h45 (45 phút)
+
+SLIDE 1: BÌA CHƯƠNG TRÌNH
+Tiêu đề chính: ONBOARDING GEN 6.0 – WELCOME TO GDG ON CAMPUS HUST
+Nội dung: Chào mừng 59 thành viên chính thức gia nhập đại gia đình GDG-HUST nhiệm kỳ 2026–2027.
+SLIDE 2: TỔNG KẾT TUYỂN THÀNH VIÊN & VÒNG PROBATION
+(Gợi ý bố cục: Chia 2 phần trái/phải hoặc 2 slide liên tiếp cho số liệu vòng đơn và số liệu thành viên chính thức)
+
+1. Tổng quan Vòng Đơn (Thu hút ứng viên):
+Tổng số đơn đăng ký: 387 đơn (Tỷ lệ chọn lọc chung ~ 15,2%)
+Phân bổ theo Ban (Vòng đơn):
+Developer: 292 đơn (75,5%)
+Operation: 67 đơn (17,3%)
+Marcom: 28 đơn (7,2%)
+Cơ cấu năm sinh: Khóa 2008 chiếm áp đảo với 285 đơn (~73,6%), tiếp theo là khóa 2007 (83 đơn).
+2. Chân dung 59 Thành viên chính thức vượt qua Probation:
+Ban Developer – 36 thành viên (61,0%):
+Data & AI: 20
+Web: 9
+Mobile: 7
+Ban Marcom – 13 thành viên (22,0%):
+Content: 7
+Photo: 4
+Design: 2
+Ban Operation – 10 thành viên (17,0%):
+Event (Sự kiện): 6
+HR (Nhân sự): 2
+PR (Đối ngoại): 2
+SLIDE 3: KẾ HOẠCH HOẠT ĐỘNG HỌC KỲ 1 (THÁNG 12/2026)
+1. Ba dự án & cuộc thi chuyên môn trọng điểm:
+Dự án / Cuộc thi
+Thời gian chính
+Mục tiêu & Quy mô triển khai
+Web Portfolio CLB
+Đầu tháng 12/2026
+Xây dựng website chính thức giới thiệu hình ảnh, dự án và dấu ấn hoạt động của GDG-HUST.
+Internal Hackathon 2026
+01/12 – 15/12/2026
+Cuộc thi phát triển sản phẩm nội bộ giúp thành viên rèn tư duy làm sản phẩm & teamwork:
+• 01/12 – 06/12: Vòng 1 (Ý tưởng, slide, docs) & Sharing Vibecoding (04/12)
+• 07/12 – 13/12: Vòng 2 (Code sản phẩm & Mentoring; hạn nộp 22h00 ngày 13/12)
+• 15/12/2026: Demo Day (Chung kết & bảo vệ sản phẩm)
+MiniHack HUST x VinUni
+19/12/2026
+Giải đấu Hackathon giao lưu liên trường tổ chức tại VinUniversity (Tuyển chọn 3–5 đội thi đại diện GDG-HUST).
+2. Chuỗi hoạt động nội bộ & gắn kết cuối năm:
+Chụp ảnh CLB (Gen 6): 12/12 – 13/12/2026.
+Lễ Kiện toàn & Sinh nhật CLB: Dự kiến cuối tháng 12/2026 (điều chỉnh lịch để tránh trùng MiniHack 19/12).
+Sự kiện Giáng sinh CLB: 22/12/2026.
+SLIDE 4: TRỌNG TÂM HỌC KỲ 2 (THÁNG 3 – THÁNG 5/2027)
+Sự kiện lớn nhất năm: HACKATHON VIETNAM 2027
+Thời gian triển khai: Từ tháng 3 đến tháng 5/2027.
+Vai trò Gen 6.0: Là lực lượng nòng cốt phối hợp cùng Ban Điều Hành và các Gen trước trên cả 3 mảng Kỹ thuật (Dev), Truyền thông (Marcom) và Vận hành – Đối ngoại (Operation).
+SLIDE 5: KẾ HOẠCH CHỤP ẢNH GEN 6.0 & Q&A
+Thời gian dự kiến: Hai ngày cuối tuần 12/12 – 13/12/2026.
+Cách thức chốt lịch: Chốt khung giờ chính thức dựa trên kết quả vote của toàn thể thành viên Gen 6.
+Hành động ngay sau buổi Onboarding:
+Quét mã QR / truy cập link vote lịch chụp và cập nhật thông tin áo/đồng phục CLB.
+Giải đáp thắc mắc (Q&A) trực tiếp cùng Ban Điều Hành và Head các ban.`;
+
+  const slides = studio.parseScriptSmartly(onboardingScript, "", "gdg_master_kit");
+  assert.equal(slides.length, 11, `Expected 11 slides, got ${slides.length}`);
+  const uniqueLayouts = new Set(slides.map((s) => s.layout));
+  assert.equal(uniqueLayouts.size, 11, `Expected all 11 slides to use distinct layouts, got ${Array.from(uniqueLayouts).join(", ")}`);
+
+  const barSlide = slides.find((s) => s.layout === "bar_chart_stat");
+  assert.ok(barSlide && barSlide.statNum === "387" && barSlide.bars.length === 3);
+  const deptSlide = slides.find((s) => s.layout === "dept_cards");
+  assert.ok(deptSlide && deptSlide.groups.length === 3 && deptSlide.groups[0].count === "36");
+  const projSlide = slides.find((s) => s.layout === "framed_projects");
+  assert.ok(projSlide && projSlide.cards.length === 3);
+  const dtlSlide = slides.find((s) => s.layout === "dark_timeline");
+  assert.ok(dtlSlide && dtlSlide.steps.length === 3);
+  const heroSlide = slides.find((s) => s.layout === "hero_pillars");
+  assert.ok(heroSlide && /HACKATHON VIETNAM 2027/i.test(heroSlide.title) && heroSlide.cards.length === 3);
+  const qrSlide = slides.find((s) => s.layout === "action_qr");
+  assert.ok(qrSlide && /12\/12/.test(qrSlide.scheduleTitle));
+
+  const blob = await studio.createPptxBlob(slides, "gdg_master_kit");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assert.ok(bytes.length > 8000);
+  assert.equal(bytes[0], 0x50);
+  assert.equal(bytes[1], 0x4b);
+});
