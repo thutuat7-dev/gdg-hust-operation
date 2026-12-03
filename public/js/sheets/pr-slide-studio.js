@@ -158,10 +158,10 @@ Host: Ban Tổ chức GDG on Campus · HUST
 - Chụp ảnh tập thể lưu niệm toàn CLB tại sân khấu chính`;
 
   const THINKING_STEPS = [
-    "Phân tích & tách ý",
-    "Phối bố cục đa dạng",
-    "Ghép màu & sticker CLB",
-    "Hoàn thiện bản in",
+    "Đọc sâu & trích xuất toàn bộ số liệu",
+    "Phân rã bảng, mốc & nhóm nội dung",
+    "Dàn 22 bố cục Master CLB & kiểm duyệt",
+    "Đóng gói 16:9 & PPTX Canva",
   ];
 
   // Persistent UI state across redraws inside #PR
@@ -1635,69 +1635,154 @@ Host: Ban Tổ chức GDG on Campus · HUST
     return dedupeAndPolishDeck(slides);
   }
 
-  async function generateSlidesWithGemini(apiKey, scriptText, deckTitle, templateId) {
+  async function generateSlidesWithGemini(apiKey, scriptText, deckTitle, templateId, onStep) {
     const tpl = TEMPLATES[templateId] || TEMPLATES.gdg_master_kit;
     const validElements = Object.keys(CLUB_ELEMENTS).join(", ");
-    const prompt = [
-      "Bạn là Giám đốc sáng tạo mảng PR của CLB Google Developer Groups on Campus · HUST (GDG-HUST).",
-      `Hãy PHÂN TÍCH THẬT KỸ nội dung/prompt sau và thiết kế thành bộ slide ĐẦY ĐỦ, CHIA NHỎ Ý SÂU SẮC, ĐA DẠNG BỐ CỤC theo bộ nhận diện "${tpl.name}" (<GDG-HUST> Template Slide 96 trang & Operation Training EP 1.0/2.0).`,
-      "Quy tắc BẮT BUỘC (KHÔNG ĐƯỢC VI PHẠM):",
-      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```), gồm 10 đến 15 slide hoàn chỉnh (nếu người dùng chỉ nhập prompt ngắn 1–3 câu, hãy tự mở rộng đầy đủ bối cảnh, trọng tâm chia nhỏ, lộ trình, điểm nhấn chuyên môn, quyền lợi/giá trị, số liệu/thông điệp — tuyệt đối không làm bộ slide cụt 3-4 trang!).",
-      "- CHIA NHỎ NỘI DUNG: Mỗi slide chỉ tập trung 1 ý rõ ràng (tối đa 2–4 gạch đầu dòng súc tích, mỗi ý <= 85 ký tự). Nếu một phần có nhiều ý, hãy tách thành 2 slide riêng với tiêu đề con khác nhau.",
-      "- TUYỆT ĐỐI KHÔNG lặp cùng một layout ở 2 slide liên tiếp, KHÔNG lặp cùng 1 màu accent liên tiếp, và KHÔNG để quá 2 slide nền trắng liền nhau — hãy xen kẽ linh hoạt nền trắng, chia nửa màu, khung viền màu, nền tối Tech (#202124), và trang chương full màu!",
-      "- TUYỆT ĐỐI KHÔNG tạo 2 slide trùng tiêu đề hoặc trùng nội dung.",
-      "- LỌC SẠCH lời dẫn MC thừa ('Các bạn thân mến', 'Xin mời lên sân khấu'), ký tự chấm '……..', và đạo cụ hậu cần ('micro, bàn ghế'). CHỈ đưa thông tin đáng chiếu lên màn hình hội trường.",
-      "- Khai thác ĐA DẠNG tối thiểu 6–8 loại bố cục chuẩn trong <GDG-HUST> Template Slide:",
-      "  + 'cover': slide bìa mở đầu.",
-      "  + 'agenda': lịch trình tổng quan 3..6 mốc (bullets = tên từng phần).",
-      "  + 'split_color': nửa trái nền trắng + nửa phải khối màu đặc Google nổi bật (subtitle = câu nhấn ngắn ở khối màu).",
-      "  + 'framed_card': khung viền 4 màu Google bọc thẻ trắng 2 cột gọn gàng (rất hợp 3–4 điểm chính/quyền lợi).",
-      "  + 'columns': chia 2 hoặc 3 cột editorial có thanh màu Google trên đầu.",
-      "  + 'timeline': lộ trình 3–4 bước ngang nối mũi tên 4 màu Google (rất hợp quy trình, vòng thi, lịch trình chi tiết).",
-      "  + 'dark_tech': slide nền tối Google Carbon #202124 cực chất cho chủ đề công nghệ/AI/Demo/Chuyên môn (subtitle = badge ngắn VD 'LIVE DEMO').",
-      "  + 'stat': vòng tròn số liệu lớn nổi bật (kicker = con số VD '1.500+' hoặc '12+').",
-      "  + 'quote': câu thông điệp / trích dẫn lớn căn giữa.",
-      "  + 'section': trang chương full-bleed màu nổi bật (hợp mốc cao trào / Trao giải).",
-      "  + 'roster_grid': lưới thẻ 2×3 dành cho 4..6 đội thi / BGK / ban chuyên môn.",
-      "  + 'pills_split': tiêu đề bên trái + 3..4 viên thuốc 4 màu Google bên phải.",
-      "  + 'pillars': 3 khối màu ngang + sticker phía dưới.",
-      "  + 'content': nội dung trái + sticker CLB phải (chỉ dùng xen kẽ, không lạm dụng).",
-      "  + 'question': 1 câu hỏi mở nổi bật ở giữa.",
-      "  + 'closing': slide kết thúc Q&A & Cảm ơn.",
-      `- Mỗi phần tử có đúng các trường: layout, accent ('red'|'blue'|'yellow'|'green'), kicker, title, subtitle, bullets (array 0..6), elementId (chọn 1 trong: ${validElements}), notes.`,
+    const validLayouts = new Set(LAYOUTS.map(([id]) => id));
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    async function callGeminiJson(promptText, thinkingBudget, temperature) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: {
+            temperature,
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget },
+          },
+        }),
+      });
+      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      // Skip thought parts (part.thought === true) and grab the final JSON output text
+      const textPart = parts.find((p) => !p.thought && typeof p.text === "string") || parts[parts.length - 1];
+      const raw = textPart?.text || "";
+      const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
+      if (!Array.isArray(parsed) || parsed.length < 2) throw new Error("Dữ liệu slide không hợp lệ");
+      return parsed;
+    }
+
+    // PASS 1: Deep Script Architect (Extended Thinking 8192 tokens) — Extract 100% facts, tables, stats, sub-teams into rich 22-layout Master schema!
+    if (typeof onStep === "function") onStep(0);
+    const pass1Prompt = [
+      "Bạn là Giám đốc Sáng tạo & Kiến trúc sư Thiết kế của CLB Google Developer Groups on Campus · HUST (GDG-HUST).",
+      `Nhiệm vụ VÒNG 1: PHÂN TÍCH THẬT SÂU, CHẬM RÃI, KHÔNG BỎ SÓT BẤT KỲ CON SỐ / MỐC NGÀY / NHÓM NHÂN SỰ / DỰ ÁN NÀO từ kịch bản/prompt sau, và dựng thành bộ 10 đến 15 slide đẳng cấp theo "<GDG-HUST> Template Slide" (96 trang chuẩn CLB).`,
+      "QUY TẮC BẮT BUỘC:",
+      "- Trả về DUY NHẤT một JSON array (không bọc markdown ```).",
+      "- KHÔNG BỎ SÓT DỮ LIỆU: Giữ chính xác 100% số liệu, tỷ lệ %, tên ban/mảng, ngày giờ, tên dự án và hành động từ kịch bản gốc.",
+      "- CHIA NHỎ NỘI DUNG: Nếu một mục có cả vòng đơn lẫn thành viên chính thức, hoặc có bảng 3 dự án kèm lịch trình vòng thi, BẮT BUỘC tách thành các slide riêng biệt (mỗi slide tập trung 1 cấu trúc trực quan, dễ nhìn!).",
+      "- ĐA DẠNG BỐ CỤC TỐI ĐA (KHÔNG lặp layout ở 2 slide liền kề, KHÔNG lặp màu accent liên tiếp, xen kẽ nền trắng / khung màu / full màu / nền tối Carbon #202124):",
+      "  + 'cover': slide bìa khung màu CLB.",
+      "  + 'agenda': lưới 4..6 thẻ Icon tổng quan chương trình.",
+      "  + 'bar_chart_stat': vòng tròn số liệu lớn + biểu đồ thanh ngang tỷ lệ % + khung điểm nhấn. Trường riêng: statNum (VD '387'), statLabel ('ĐƠN ĐĂNG KÝ'), statSub ('Tỷ lệ chọn lọc ~15,2%'), chartTitle, bars ([{label, valueText, pct (0..1), color}]), calloutTitle, calloutItems ([{value, label}]).",
+      "  + 'dept_cards': 3 cột phân ban/nhóm có mảng con. Trường riêng: groups ([{name, count, pct, color, subs: [[tenMang, soLuong], ...]}]).",
+      "  + 'framed_projects': khung viền vàng/xanh bọc 2..3 thẻ dự án/cuộc thi. Trường riêng: cards ([{tag, title, desc, foot, color}]).",
+      "  + 'dark_timeline': nền tối Tech #202124 + 3..4 chặng lộ trình nối nhau (cực hợp Hackathon/quy trình). Trường riêng: steps ([{date, title, bullets: [...], color}]).",
+      "  + 'hero_pillars': nền full màu Đỏ/Xanh nổi bật phía trên + 3 thẻ vai trò trắng phía dưới. Trường riêng: leadCopy, cards ([{tag, title, desc, color}]).",
+      "  + 'action_qr': khung lịch dự kiến + danh sách hành động bên trái + khung mã QR bên phải. Trường riêng: scheduleTitle, scheduleNote, qrCaption.",
+      "  + 'section': trang chuyển chương full-bleed màu nổi bật.",
+      "  + 'split_color': nửa trái trắng + nửa phải khối màu đặc Google (rất hợp chuỗi hoạt động gắn kết / điểm nhấn).",
+      "  + 'framed_card', 'columns', 'timeline', 'dark_tech', 'stat', 'roster_grid', 'pills_split', 'pillars', 'quote', 'content', 'question', 'closing'.",
+      `- Mỗi slide có: layout, accent ('red'|'blue'|'yellow'|'green'), kicker, title, subtitle, bullets (array 0..6), elementId (chọn 1 trong: ${validElements}), notes + các trường dữ liệu riêng của layout tương ứng.`,
       deckTitle ? `Tên bộ slide dự kiến: ${deckTitle}` : "",
-      "Prompt / Kịch bản gốc:",
-      scriptText.slice(0, 14000),
+      "Kịch bản / Prompt gốc:",
+      scriptText.slice(0, 24000),
     ].join("\n");
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.55,
-          responseMimeType: "application/json",
-        },
-      }),
+    const draftSlides = await callGeminiJson(pass1Prompt, 8192, 0.45);
+    if (typeof onStep === "function") onStep(1);
+
+    // PASS 2: Brand & Visual Rhythm Director Audit (Extended Thinking 4096 tokens)
+    let finalSlides = draftSlides;
+    try {
+      if (typeof onStep === "function") onStep(2);
+      const pass2Prompt = [
+        "Bạn là Giám đốc Kiểm duyệt Thiết kế của GDG on Campus · HUST.",
+        "Hãy kiểm tra thật kỹ BẢN NHÁP SLIDE JSON bên dưới so với KỊCH BẢN GỐC và trả về BẢN HOÀN THIỆN DUY NHẤT (JSON array):",
+        "1. Đối chiếu mọi con số, %, ngày tháng, tên ban/mảng, tên dự án từ KỊCH BẢN GỐC — nếu bản nháp bỏ sót chi tiết nào, BỔ SUNG ĐẦY ĐỦ.",
+        "2. Kiểm tra tính đa dạng thị giác: TUYỆT ĐỐI không để 2 slide liền kề trùng layout hoặc trùng màu accent; đảm bảo có đủ tương phản (nền trắng, khung màu, nửa màu, nền tối #202124, full màu).",
+        "3. Tinh gọn các câu dài dòng (> 95 ký tự) cho sắc nét kiểu thuyết trình, KHÔNG làm mất thông tin thực tế.",
+        "4. Giữ nguyên và hoàn thiện đúng schema JSON cho các layout giàu dữ liệu (bars, groups, cards, steps, calloutItems, scheduleTitle, qrCaption, leadCopy).",
+        "KỊCH BẢN GỐC:",
+        scriptText.slice(0, 12000),
+        "BẢN NHÁP JSON VÒNG 1:",
+        JSON.stringify(draftSlides).slice(0, 20000),
+      ].join("\n");
+      finalSlides = await callGeminiJson(pass2Prompt, 4096, 0.3);
+    } catch (_auditErr) {
+      // Gracefully keep Pass 1 deep-thought deck if Pass 2 times out
+      finalSlides = draftSlides;
+    }
+
+    if (typeof onStep === "function") onStep(3);
+    const sanitizeColor = (c, fallback) => (typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c.trim()) ? c.trim() : fallback);
+    const mapped = finalSlides.slice(0, 18).map((s, idx) => {
+      const obj = {
+        layout: validLayouts.has(s.layout) ? s.layout : idx === 0 ? "cover" : "content",
+        accent: GDG_COLORS[s.accent] ? s.accent : ACCENT_ORDER[idx % 4],
+        kicker: String(s.kicker || "GDG-HUST").slice(0, 70),
+        title: String(s.title || `Slide ${idx + 1}`).slice(0, 130),
+        subtitle: String(s.subtitle || "").slice(0, 170),
+        bullets: Array.isArray(s.bullets) ? s.bullets.map((b) => String(b || "").trim()).filter(Boolean).slice(0, 6) : [],
+        elementId: CLUB_ELEMENTS[s.elementId] ? s.elementId : pickClubElement(s.title, s.layout, idx, tpl),
+        notes: String(s.notes || "").slice(0, 240),
+      };
+      if (s.statNum) obj.statNum = String(s.statNum).slice(0, 24);
+      if (s.statLabel) obj.statLabel = String(s.statLabel).slice(0, 40);
+      if (s.statSub) obj.statSub = String(s.statSub).slice(0, 70);
+      if (s.chartTitle) obj.chartTitle = String(s.chartTitle).slice(0, 80);
+      if (s.calloutTitle) obj.calloutTitle = String(s.calloutTitle).slice(0, 60);
+      if (s.leadCopy) obj.leadCopy = String(s.leadCopy).slice(0, 220);
+      if (s.scheduleTitle) obj.scheduleTitle = String(s.scheduleTitle).slice(0, 90);
+      if (s.scheduleNote) obj.scheduleNote = String(s.scheduleNote).slice(0, 150);
+      if (s.qrCaption) obj.qrCaption = String(s.qrCaption).slice(0, 100);
+      if (Array.isArray(s.bars)) {
+        obj.bars = s.bars.slice(0, 4).map((b, i) => ({
+          label: String(b?.label || "").slice(0, 45),
+          valueText: String(b?.valueText || "").slice(0, 45),
+          pct: Math.max(0.05, Math.min(1, Number(b?.pct) || 0.4)),
+          color: sanitizeColor(b?.color, ["#4285F4", "#34A853", "#EA4335", "#FBBC04"][i % 4]),
+        }));
+      }
+      if (Array.isArray(s.calloutItems)) {
+        obj.calloutItems = s.calloutItems.slice(0, 2).map((c) => ({
+          value: String(c?.value || "").slice(0, 40),
+          label: String(c?.label || "").slice(0, 70),
+        }));
+      }
+      if (Array.isArray(s.groups)) {
+        obj.groups = s.groups.slice(0, 3).map((g, i) => ({
+          name: String(g?.name || "").slice(0, 45),
+          count: String(g?.count || "").slice(0, 16),
+          pct: String(g?.pct || "").slice(0, 30),
+          color: sanitizeColor(g?.color, ["#4285F4", "#EA4335", "#34A853"][i % 3]),
+          subs: Array.isArray(g?.subs)
+            ? g.subs.slice(0, 4).map((sub) => (Array.isArray(sub) ? [String(sub[0] || "").slice(0, 40), String(sub[1] || "").slice(0, 30)] : [String(sub || "").slice(0, 40), ""]))
+            : [],
+        }));
+      }
+      if (Array.isArray(s.cards)) {
+        obj.cards = s.cards.slice(0, 3).map((c, i) => ({
+          tag: String(c?.tag || "").slice(0, 35),
+          title: String(c?.title || "").slice(0, 65),
+          desc: String(c?.desc || "").slice(0, 220),
+          foot: String(c?.foot || "").slice(0, 90),
+          color: sanitizeColor(c?.color, ["#4285F4", "#EA4335", "#34A853"][i % 3]),
+        }));
+      }
+      if (Array.isArray(s.steps)) {
+        obj.steps = s.steps.slice(0, 4).map((st, i) => ({
+          date: String(st?.date || "").slice(0, 35),
+          title: String(st?.title || "").slice(0, 65),
+          bullets: Array.isArray(st?.bullets) ? st.bullets.slice(0, 3).map((x) => String(x || "").slice(0, 120)) : [],
+          color: sanitizeColor(st?.color, ["#4285F4", "#FBBC04", "#34A853", "#EA4335"][i % 4]),
+        }));
+      }
+      return obj;
     });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-    const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
-    if (!Array.isArray(parsed) || parsed.length < 2) throw new Error("Dữ liệu slide không hợp lệ");
-    const validLayouts = new Set(LAYOUTS.map(([id]) => id));
-    const mapped = parsed.slice(0, 18).map((s, idx) => ({
-      layout: validLayouts.has(s.layout) ? s.layout : idx === 0 ? "cover" : "content",
-      accent: GDG_COLORS[s.accent] ? s.accent : ACCENT_ORDER[idx % 4],
-      kicker: String(s.kicker || "GDG-HUST").slice(0, 60),
-      title: String(s.title || `Slide ${idx + 1}`).slice(0, 120),
-      subtitle: String(s.subtitle || "").slice(0, 150),
-      bullets: Array.isArray(s.bullets) ? s.bullets.map((b) => String(b || "").trim()).filter(Boolean).slice(0, 6) : [],
-      elementId: CLUB_ELEMENTS[s.elementId] ? s.elementId : pickClubElement(s.title, s.layout, idx, tpl),
-      notes: String(s.notes || "").slice(0, 240),
-    }));
     return dedupeAndPolishDeck(mapped);
   }
 
@@ -4359,25 +4444,20 @@ Host: Ban Tổ chức GDG on Campus · HUST
       try {
         let slides = null;
         if (geminiKey) {
-          const stepTimer = setInterval(() => {
-            if (ui.generating && ui.thinkingStep < 3) {
-              ui.thinkingStep++;
-              redraw();
-            }
-          }, 700);
           try {
-            slides = await generateSlidesWithGemini(geminiKey, text, ui.deckTitle, ui.templateId);
+            slides = await generateSlidesWithGemini(geminiKey, text, ui.deckTitle, ui.templateId, (stepIdx) => {
+              ui.thinkingStep = stepIdx;
+              redraw();
+            });
             ui.thinkingStep = 3;
             redraw();
             await wait(300);
             const uniqueLayouts = new Set(slides.map((s) => s.layout)).size;
-            ui.genNote = `Gemini AI · ${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
+            ui.genNote = `Gemini Deep AI (2 vòng) · ${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
           } catch (_err) {
             slides = parseScriptSmartly(text, ui.deckTitle, ui.templateId);
             const uniqueLayouts = new Set(slides.map((s) => s.layout)).size;
             ui.genNote = `${slides.length} slide · ${uniqueLayouts} bố cục CLB`;
-          } finally {
-            clearInterval(stepTimer);
           }
         } else {
           // Deliberate 4-step visible creative pipeline so user sees deep analysis -> diverse layout -> club assets -> print
