@@ -2776,6 +2776,481 @@
   resize: vertical;
 }
 
+/* ==========================================================================
+   v48: In-Browser 3NF SQLite Analytics Dashboard & SQL Explorer (#analytics)
+   ========================================================================== */
+.sqla-loading-card {
+  max-width: 560px;
+  margin: 48px auto;
+  padding: 24px 26px;
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  box-shadow: 4px 4px 0 rgba(24, 25, 28, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  color: #18191C;
+}
+
+.sqla-err-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.8px solid #EA4335;
+  background: #FCE8E6;
+  color: #B31412;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.sqla-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 0 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sqla-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  box-shadow: 4px 4px 0 rgba(24, 25, 28, 0.1);
+}
+.sqla-head-left {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.sqla-head-left .page-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: #18191C;
+  line-height: 1.2;
+}
+.sqla-sub-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #E8F0FE;
+  color: #174EA6;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.sqla-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sqla-btn {
+  appearance: none;
+  border: 1.8px solid #18191C;
+  border-radius: 10px;
+  padding: 7px 14px;
+  background: #FFFFFF;
+  color: #18191C;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 2px 2px 0 rgba(24, 25, 28, 0.12);
+}
+.sqla-btn:hover {
+  background: #F8FAFC;
+  transform: translateY(-1px);
+}
+.sqla-btn.is-primary {
+  background: #4285F4;
+  border-color: #174EA6;
+  color: #FFFFFF;
+}
+.sqla-btn.is-primary:hover {
+  background: #2B72E6;
+}
+
+.sqla-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sqla-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.sqla-kpi {
+  padding: 15px 17px;
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  box-shadow: 3px 3px 0 rgba(24, 25, 28, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top-width: 5px;
+}
+.sqla-kpi.is-blue { border-top-color: #4285F4; }
+.sqla-kpi.is-red { border-top-color: #EA4335; }
+.sqla-kpi.is-yellow { border-top-color: #FBBC04; }
+.sqla-kpi.is-green { border-top-color: #34A853; }
+.sqla-kpi span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+.sqla-kpi strong {
+  font-size: 26px;
+  font-weight: 800;
+  color: #18191C;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.sqla-kpi small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.sqla-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sqla-card {
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  box-shadow: 4px 4px 0 rgba(24, 25, 28, 0.09);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+.sqla-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px dashed rgba(24, 25, 28, 0.15);
+}
+.sqla-card-head h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #18191C;
+}
+.sqla-sql-link {
+  appearance: none;
+  border: 1.4px solid rgba(66, 133, 244, 0.45);
+  background: #E8F0FE;
+  color: #174EA6;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11.8px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sqla-sql-link:hover {
+  background: #D2E3FC;
+}
+
+.sqla-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sqla-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sqla-bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.sqla-bar-meta strong {
+  color: #18191C;
+  font-weight: 800;
+}
+.sqla-bar-meta span {
+  color: #475569;
+  font-size: 12.2px;
+  font-weight: 600;
+}
+.sqla-bar-meta b {
+  color: #D93025;
+}
+.sqla-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #EEF2F6;
+  overflow: hidden;
+  border: 1px solid rgba(24, 25, 28, 0.12);
+}
+.sqla-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.sqla-bar-sub {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 600;
+}
+.sqla-empty {
+  margin: 0;
+  padding: 16px 8px;
+  text-align: center;
+  color: #64748B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sqla-tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.sqla-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.8px;
+}
+.sqla-tbl th {
+  text-align: left;
+  padding: 8px 10px;
+  background: #F8FAFC;
+  border-bottom: 1.8px solid rgba(24, 25, 28, 0.2);
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.sqla-tbl td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(24, 25, 28, 0.08);
+  color: #1E293B;
+  vertical-align: middle;
+}
+.sqla-tbl tbody tr:hover td {
+  background: #F8FAFC;
+}
+.sqla-tbl .is-pos {
+  color: #1E8E3E;
+  font-weight: 800;
+}
+.sqla-tbl .is-neg,
+.sqla-meta-txt .is-neg {
+  color: #D93025;
+  font-weight: 800;
+}
+.sqla-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #FEF7E0;
+  border: 1.2px solid #FBBC04;
+  color: #78350F;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+/* SQL Explorer */
+.sqla-explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sqla-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+.sqla-preset-chip {
+  appearance: none;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.6px solid rgba(24, 25, 28, 0.2);
+  background: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+}
+.sqla-preset-chip:hover {
+  border-color: #4285F4;
+  background: #F8FBFF;
+  transform: translateY(-1px);
+}
+.sqla-preset-chip.is-active {
+  border-color: #174EA6;
+  background: #E8F0FE;
+  box-shadow: 2px 2px 0 rgba(23, 78, 166, 0.22);
+}
+.sqla-preset-chip span {
+  font-size: 12.6px;
+  font-weight: 800;
+  color: #18191C;
+}
+.sqla-preset-chip small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #475569;
+  letter-spacing: 0.03em;
+}
+
+.sqla-editor-box {
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #111827;
+  overflow: hidden;
+  box-shadow: 4px 4px 0 rgba(24, 25, 28, 0.12);
+}
+.sqla-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  padding: 14px 16px;
+  background: #111827;
+  color: #E2E8F0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  min-height: 126px;
+}
+.sqla-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #F8FAFC;
+  border-top: 1.5px solid rgba(24, 25, 28, 0.15);
+}
+.sqla-meta-txt {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #475569;
+}
+.sqla-editor-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Schema 3NF & ERD cards */
+.sqla-schema-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+.sqla-schema-card {
+  border-radius: 14px;
+  border: 2px solid #18191C;
+  background: #FFFFFF;
+  box-shadow: 3px 3px 0 rgba(24, 25, 28, 0.09);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.sqla-schema-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sqla-schema-top strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 800;
+  color: #18191C;
+}
+.sqla-cnt {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #E6F4EA;
+  color: #137333;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.sqla-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sqla-key {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sqla-key.is-pk {
+  background: #FEF7E0;
+  border: 1px solid #FBBC04;
+  color: #78350F;
+}
+.sqla-key.is-fk {
+  background: #E8F0FE;
+  border: 1px solid #93C5FD;
+  color: #174EA6;
+}
+.sqla-schema-note {
+  margin: 0;
+  font-size: 12.6px;
+  color: #475569;
+  line-height: 1.45;
+  flex: 1;
+}
+
+@media (max-width: 820px) {
+  .sqla-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sqla-grid {
+    grid-template-columns: 1fr;
+  }
+  .sqla-head {
+    padding: 13px 14px;
+  }
+}
+
 
 
 
