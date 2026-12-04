@@ -1885,6 +1885,9 @@
       return isAdminMasterSession(me) ? { route: "switch", sub: "" } : { route: "home", sub: "" };
     }
     if (base === "fund") return { route: me.role === "admin" ? "fund" : "home", sub: "" };
+    if (base === "analytics" || base === "sql") {
+      return (me.role === "admin" || me.canViewAllTeams) ? { route: "analytics", sub } : { route: "home", sub: "" };
+    }
     if (base === "people") {
       return me.role === "admin" ? { route: "people", sub } : { route: "home", sub: "" };
     }
@@ -1923,6 +1926,7 @@
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
         { route: "people", href: "#people", label: "Thành viên", badge: pendingMailPeople, colorKey: "people" },
         { route: "fund", href: "#fund", label: "Quỹ CLB", colorKey: "home" },
+        { route: "analytics", href: "#analytics", label: "SQL KPI", dot: "dot-yellow", colorKey: "home" },
       ];
     }
 
@@ -1935,6 +1939,7 @@
         { route: "events", href: "#events", label: "Event", dot: "dot-blue", colorKey: "events" },
         { route: "HR", href: "#HR/keeptrack", label: "HR", dot: "dot-green", colorKey: "HR" },
         { route: "PR", href: "#PR", label: "PR", dot: "dot-red", colorKey: "PR" },
+        { route: "analytics", href: "#analytics", label: "SQL KPI", dot: "dot-yellow", colorKey: "home" },
       ];
     }
 
@@ -7121,6 +7126,9 @@
     else if (parsed.route === "people") renderPeoplePage(me);
     else if (parsed.route === "fund") window.GDG_FUND_ADMIN.render({
       state, me, esc, formatDate: formatDateVN, badgeClass, mount: document.getElementById("app"),
+    });
+    else if (parsed.route === "analytics" && window.GDG_SQL_ANALYTICS) window.GDG_SQL_ANALYTICS.render({
+      state, me, esc, mount: document.getElementById("app"), showToast,
     });
     else renderTaskOrDeptPage(me, parsed.route);
 
