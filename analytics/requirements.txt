@@ -1,0 +1,6 @@
+pandas>=2.2.0
+matplotlib>=3.9.0
+plotly>=5.24.0
+nbformat>=5.10.0
+nbclient>=0.10.0
+ipykernel>=6.29.0
