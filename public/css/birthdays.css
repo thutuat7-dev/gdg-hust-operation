@@ -1,0 +1,199 @@
+/* ==========================================================================
+   GDG-HUST · Birthday KeepTrack (js/people/birthdays.js)
+   #people → 🎂 Sinh nhật tab, and the strip at the top of Việc của tôi.
+   Uses the club tokens from base.css (pixel borders, Google 4 colours).
+   ========================================================================== */
+
+/* Strip on Việc của tôi */
+.bd-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-px-lg);
+  background: var(--g-yellow-soft);
+  box-shadow: var(--px-shadow-xs);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.bd-strip-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+.bd-strip-text {
+  flex: 1;
+  min-width: 0;
+}
+.bd-strip-link {
+  font-weight: 700;
+  color: var(--g-blue-ink);
+}
+
+/* Full panel */
+.bd-panel {
+  display: grid;
+  gap: 18px;
+}
+.bd-admin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-px-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--px-shadow-sm);
+}
+.bd-admin-text {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  min-width: 0;
+}
+.bd-admin-text small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.bd-admin-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bd-today-banner {
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-px-lg);
+  background: var(--g-yellow-card);
+  box-shadow: var(--px-shadow-sm);
+  font-size: 15px;
+}
+.bd-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.bd-section {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.bd-h {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bd-count {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.bd-row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-px-lg);
+  background: var(--bg-surface);
+}
+.bd-row.is-today {
+  border-color: var(--ink);
+  background: var(--g-yellow-soft);
+  box-shadow: var(--px-shadow-xs);
+}
+.bd-date {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  padding: 3px 0;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-px);
+  background: var(--g-red-soft);
+  font-variant-numeric: tabular-nums;
+}
+.bd-date b {
+  font-size: 15px;
+}
+.bd-date small {
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.bd-who {
+  display: grid;
+  min-width: 0;
+}
+.bd-who strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bd-who small {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.bd-when {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--g-red-ink);
+  white-space: nowrap;
+}
+.bd-row.is-today .bd-when {
+  color: var(--g-green-ink);
+}
+.bd-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.bd-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.bd-month {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-px-lg);
+  background: var(--bg-subtle);
+  min-width: 0;
+}
+.bd-month.is-current {
+  border: 2px solid var(--ink);
+  background: var(--g-blue-soft);
+}
+.bd-month-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.bd-list-tight .bd-row {
+  grid-template-columns: 46px 1fr;
+  padding: 5px 8px;
+}

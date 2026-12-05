@@ -1,0 +1,438 @@
+// ============================================================================
+// GDG-HUST · Birthday KeepTrack
+// - Admin imports birthdays from the club member sheet (Google Sheets, read-only
+//   OAuth, same flow as the fund page). Only name, ban, mảng, gen, email and the
+//   DAY + MONTH are kept (never the birth year), in state.adminLinks.birthdays,
+//   which syncs to everyone through the `meta` slice.
+// - Everyone gets one reminder a day when someone's birthday is today or within
+//   REMIND_DAYS; the #people page has a full "Sinh nhật" tab; the Office shows a
+//   cake next to the name of whoever has a birthday today.
+// ============================================================================
+(function () {
+  "use strict";
+
+  const DEFAULT_SHEET_URL =
+    "https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit";
+  const SHEET_RANGE = "Main!A1:Z1000";
+  const REMIND_DAYS = 3; // daily toast covers today .. today+3
+  const NOTICE_KEY = "gdg-birthday-notice-day";
+  const MONTHS = ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
+
+  let sheetSession = null; // { uid, token }
+
+  const pad = (n) => String(n).padStart(2, "0");
+
+  function norm(s) {
+    return String(s || "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // Today's date in Vietnam, whatever the device timezone.
+  function todayVN() {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const [y, m, d] = parts.split("-").map(Number);
+    return { y, m, d, iso: parts };
+  }
+
+  // "26/06/2006", "6/7/2006", "2008-12-19", "26-06-2006", "26.06.2006", Sheets serial 39000 -> { day, month }
+  function parseDob(raw) {
+    if (raw == null) return null;
+    if (typeof raw === "number" && raw > 1000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + raw * 86400000);
+      return valid(dt.getUTCDate(), dt.getUTCMonth() + 1);
+    }
+    const s = String(raw).trim();
+    if (!s) return null;
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (m) return valid(Number(m[3]), Number(m[2]));
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/);
+    if (m) return valid(Number(m[1]), Number(m[2]));
+    return null;
+  }
+
+  function valid(day, month) {
+    if (!(month >= 1 && month <= 12)) return null;
+    const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    if (!(day >= 1 && day <= max)) return null;
+    return { day, month };
+  }
+
+  function isLeap(y) {
+    return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  }
+
+  // Days from today until this person's next birthday (0 = today). 29/02 counts on 28/02 in other years.
+  function daysUntil(entry, today) {
+    const t = today || todayVN();
+    const at = (y) => {
+      const d = entry.month === 2 && entry.day === 29 && !isLeap(y) ? 28 : entry.day;
+      return Date.UTC(y, entry.month - 1, d);
+    };
+    const now = Date.UTC(t.y, t.m - 1, t.d);
+    let next = at(t.y);
+    if (next < now) next = at(t.y + 1);
+    return Math.round((next - now) / 86400000);
+  }
+
+  function getList(state) {
+    const b = state && state.adminLinks && state.adminLinks.birthdays;
+    return b && Array.isArray(b.list) ? b.list : [];
+  }
+
+  function getMeta(state) {
+    const b = (state && state.adminLinks && state.adminLinks.birthdays) || {};
+    return { updatedAt: b.updatedAt || "", total: b.total || 0, missing: b.missing || 0, updatedBy: b.updatedBy || "" };
+  }
+
+  // Everyone with a birthday in the next `days` days, soonest first.
+  function upcoming(state, days) {
+    const t = todayVN();
+    return getList(state)
+      .map((e) => ({ ...e, inDays: daysUntil(e, t) }))
+      .filter((e) => e.inDays <= days)
+      .sort((a, b) => a.inDays - b.inDays || a.name.localeCompare(b.name, "vi"));
+  }
+
+  function whenLabel(n) {
+    if (n === 0) return "Hôm nay";
+    if (n === 1) return "Ngày mai";
+    if (n === 2) return "Ngày kia";
+    return `Còn ${n} ngày`;
+  }
+
+  // Which web accounts (state.people ids) have their birthday today: matched by email, then by full name.
+  let todayCache = { list: null, people: null, iso: "", ids: new Set() };
+
+  function todayPersonIds(state) {
+    const list = getList(state);
+    const iso = todayVN().iso;
+    if (todayCache.list === list && todayCache.people === state.people && todayCache.iso === iso) return todayCache.ids;
+    todayCache = { list, people: state.people, iso, ids: computeTodayIds(state) };
+    return todayCache.ids;
+  }
+
+  function computeTodayIds(state) {
+    const today = upcoming(state, 0);
+    if (!today.length) return new Set();
+    const emails = new Set(today.map((e) => norm(e.email)).filter(Boolean));
+    const names = new Set(today.map((e) => norm(e.name)).filter(Boolean));
+    const ids = new Set();
+    (state.people || []).forEach((p) => {
+      if (!p) return;
+      if ((p.email && emails.has(norm(p.email))) || (p.name && names.has(norm(p.name)))) ids.add(p.id);
+    });
+    return ids;
+  }
+
+  function entryFor(state, person) {
+    if (!person) return null;
+    const em = norm(person.email);
+    const nm = norm(person.name);
+    return getList(state).find((e) => (em && norm(e.email) === em) || (nm && norm(e.name) === nm)) || null;
+  }
+
+  // ---------- Import from the member sheet (admin) ----------
+  function sheetIdOf(url) {
+    const m = String(url || "").match(/\/spreadsheets\/d\/([A-Za-z0-9_-]+)/);
+    return m ? m[1] : "";
+  }
+
+  async function readSheet(url) {
+    const fb = window.firebase;
+    const auth = fb && fb.auth ? fb.auth() : null;
+    const user = auth && auth.currentUser;
+    if (!user) throw new Error("Đăng nhập web bằng tài khoản Google để đọc sheet thành viên.");
+    if (!sheetSession || sheetSession.uid !== user.uid) {
+      const provider = new fb.auth.GoogleAuthProvider();
+      provider.addScope("https://www.googleapis.com/auth/spreadsheets.readonly");
+      const result = await user.reauthenticateWithPopup(provider);
+      if (!result.credential || !result.credential.accessToken) throw new Error("Google chưa cấp quyền đọc sheet.");
+      sheetSession = { uid: user.uid, token: result.credential.accessToken };
+    }
+    const id = sheetIdOf(url);
+    if (!id) throw new Error("Link sheet không đúng dạng docs.google.com/spreadsheets/d/…");
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(SHEET_RANGE)}?valueRenderOption=FORMATTED_VALUE`,
+      { headers: { Authorization: `Bearer ${sheetSession.token}` }, cache: "no-store" }
+    );
+    if (res.status === 401) {
+      sheetSession = null;
+      throw new Error("Phiên đọc sheet đã hết hạn. Bấm Cập nhật lại.");
+    }
+    if (res.status === 403) throw new Error("Google từ chối: tài khoản này chưa có quyền xem sheet thành viên.");
+    if (!res.ok) throw new Error("Chưa đọc được sheet thành viên.");
+    const json = await res.json();
+    return json.values || [];
+  }
+
+  // Header names in the member sheet -> field.
+  const HEADERS = {
+    name: ["ho va ten", "ho ten", "ten"],
+    dob: ["ngay sinh", "sinh nhat", "dob"],
+    ban: ["ban"],
+    mang: ["mang"],
+    gen: ["gen"],
+    email: ["email"],
+    mssv: ["mssv"],
+  };
+
+  function buildList(rows, roster) {
+    if (!rows.length) return { list: [], total: 0, missing: 0 };
+    const head = rows[0].map(norm);
+    const col = {};
+    Object.entries(HEADERS).forEach(([key, names]) => {
+      col[key] = head.findIndex((h) => names.includes(h));
+    });
+    if (col.name < 0 || col.dob < 0) throw new Error('Sheet cần có cột "Họ và tên" và "Ngày sinh" ở dòng đầu.');
+    const byMssv = new Map();
+    const byEmail = new Map();
+    const byName = new Map();
+    (roster || []).forEach((r) => {
+      if (!r) return;
+      if (r.mssv) byMssv.set(String(r.mssv).trim(), r);
+      if (r.email) byEmail.set(norm(r.email), r);
+      if (r.name) byName.set(norm(r.name), r);
+    });
+    const cell = (row, key) => (col[key] >= 0 ? String(row[col[key]] == null ? "" : row[col[key]]).trim() : "");
+    const list = [];
+    let total = 0;
+    let missing = 0;
+    rows.slice(1).forEach((row) => {
+      const name = cell(row, "name");
+      if (!name) return;
+      total += 1;
+      const banCell = cell(row, "ban");
+      const dob = parseDob(cell(row, "dob"));
+      if (!dob) {
+        missing += 1;
+        return;
+      }
+      const mssv = cell(row, "mssv");
+      const email = cell(row, "email").toLowerCase();
+      const rosterRow = (mssv && byMssv.get(mssv)) || (email && byEmail.get(norm(email))) || byName.get(norm(name)) || null;
+      list.push({
+        name,
+        ban: banCell || (rosterRow && rosterRow.ban) || "",
+        mang: cell(row, "mang") || (rosterRow && rosterRow.mang) || "",
+        gen: cell(row, "gen") || (rosterRow && rosterRow.gen) || "",
+        email,
+        day: dob.day,
+        month: dob.month,
+      });
+    });
+    return { list, total, missing };
+  }
+
+  async function importFromSheet(ctx) {
+    const { state, me, saveState } = ctx;
+    if (!me || me.role !== "admin") throw new Error("Chỉ admin cập nhật được danh sách sinh nhật.");
+    state.adminLinks = state.adminLinks || {};
+    const url = state.adminLinks.birthdaySheetUrl || DEFAULT_SHEET_URL;
+    const rows = await readSheet(url);
+    const { list, total, missing } = buildList(rows, state.clubRoster);
+    state.adminLinks.birthdays = {
+      updatedAt: new Date().toISOString(),
+      updatedBy: me.name || me.id,
+      total,
+      missing,
+      list,
+    };
+    saveState(`Đã cập nhật sinh nhật: ${list.length} người có ngày sinh`);
+    return { count: list.length, total, missing };
+  }
+
+  // ---------- Daily reminder (once per day per browser) ----------
+  function maybeRemind(ctx) {
+    const { state, me, showToast } = ctx;
+    if (!me || typeof showToast !== "function") return;
+    if (!getList(state).length) return;
+    const t = todayVN();
+    try {
+      if (localStorage.getItem(NOTICE_KEY) === t.iso) return;
+    } catch (_e) {}
+    const soon = upcoming(state, REMIND_DAYS);
+    const mine = entryFor(state, me);
+    let msg = "";
+    if (mine && daysUntil(mine, t) === 0) {
+      const others = soon.filter((e) => e.inDays === 0 && e !== mine && norm(e.name) !== norm(mine.name));
+      msg = `🎉 Chúc mừng sinh nhật ${shortName(me.name)}! Cả CLB chúc bạn tuổi mới thật rực rỡ.` +
+        (others.length ? ` Hôm nay cũng là sinh nhật ${others.map((e) => shortName(e.name)).join(", ")}.` : "");
+    } else if (soon.length) {
+      const today = soon.filter((e) => e.inDays === 0);
+      const later = soon.filter((e) => e.inDays > 0);
+      const parts = [];
+      if (today.length) parts.push(`Hôm nay sinh nhật ${today.map((e) => shortName(e.name)).join(", ")}`);
+      if (later.length) {
+        parts.push(
+          "Sắp tới: " + later.slice(0, 4).map((e) => `${shortName(e.name)} (${whenLabel(e.inDays).toLowerCase()})`).join(", ") +
+            (later.length > 4 ? ` và ${later.length - 4} người nữa` : "")
+        );
+      }
+      msg = `🎂 ${parts.join(" · ")}. Xem ở Thành viên → Sinh nhật.`;
+    }
+    if (!msg) return;
+    try {
+      localStorage.setItem(NOTICE_KEY, t.iso);
+    } catch (_e) {}
+    showToast(msg);
+  }
+
+  function shortName(full) {
+    const parts = String(full || "").trim().split(/\s+/);
+    return parts.length > 1 ? parts.slice(-2).join(" ") : parts[0] || "";
+  }
+
+  // ---------- Views ----------
+  function row(e, esc, opts) {
+    const when = e.inDays != null ? whenLabel(e.inDays) : "";
+    const meta = [e.ban, e.mang, e.gen ? `Gen ${String(e.gen).replace(/^gen\s*/i, "")}` : ""].filter(Boolean).join(" · ");
+    return `
+      <li class="bd-row ${e.inDays === 0 ? "is-today" : ""}">
+        <span class="bd-date"><b>${pad(e.day)}</b><small>/${pad(e.month)}</small></span>
+        <span class="bd-who"><strong>${esc(e.name)}</strong>${meta ? `<small>${esc(meta)}</small>` : ""}</span>
+        ${opts && opts.hideWhen ? "" : `<span class="bd-when">${esc(when)}</span>`}
+      </li>`;
+  }
+
+  // Compact strip for any page (e.g. Việc của tôi): next birthdays within 7 days.
+  function stripHtml(state, esc, isAdmin) {
+    const soon = upcoming(state, 7);
+    if (!soon.length) return "";
+    return `
+      <aside class="bd-strip" aria-label="Sinh nhật sắp tới">
+        <span class="bd-strip-icon" aria-hidden="true">🎂</span>
+        <span class="bd-strip-text">${soon
+          .slice(0, 5)
+          .map((e) => `<b>${esc(shortName(e.name))}</b> ${esc(e.inDays === 0 ? "hôm nay" : whenLabel(e.inDays).toLowerCase())}`)
+          .join(" · ")}${soon.length > 5 ? ` · +${soon.length - 5}` : ""}</span>
+        ${isAdmin ? `<a class="bd-strip-link" href="#people/birthdays">Xem</a>` : ""}
+      </aside>`;
+  }
+
+  // Full tab on #people.
+  function panelHtml(ctx, query) {
+    const { state, me, esc } = ctx;
+    const isAdmin = Boolean(me && me.role === "admin");
+    const list = getList(state);
+    const meta = getMeta(state);
+    const q = norm(query || "");
+    const matches = (e) => !q || norm([e.name, e.ban, e.mang, `gen ${e.gen}`, `${pad(e.day)}/${pad(e.month)}`].join(" ")).includes(q);
+    const t = todayVN();
+    const withDays = list.map((e) => ({ ...e, inDays: daysUntil(e, t) })).filter(matches);
+    const today = withDays.filter((e) => e.inDays === 0);
+    const week = withDays.filter((e) => e.inDays > 0 && e.inDays <= 7).sort((a, b) => a.inDays - b.inDays);
+    const month = withDays.filter((e) => e.inDays > 7 && e.inDays <= 30).sort((a, b) => a.inDays - b.inDays);
+    const byMonth = MONTHS.map((label, i) => ({
+      label,
+      month: i + 1,
+      items: withDays.filter((e) => e.month === i + 1).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name, "vi")),
+    }));
+    const updated = meta.updatedAt
+      ? new Date(meta.updatedAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" })
+      : "";
+    const sheetUrl = (state.adminLinks && state.adminLinks.birthdaySheetUrl) || DEFAULT_SHEET_URL;
+
+    const adminBar = isAdmin
+      ? `
+        <div class="bd-admin">
+          <div class="bd-admin-text">
+            <span>${
+              list.length
+                ? `<b>${list.length}</b> người có ngày sinh${meta.missing ? ` · <b>${meta.missing}</b> người trong sheet chưa điền` : ""}${
+                    updated ? ` · cập nhật ${esc(updated)}${meta.updatedBy ? ` bởi ${esc(meta.updatedBy)}` : ""}` : ""
+                  }`
+                : "Chưa có dữ liệu. Bấm Cập nhật để đọc ngày sinh từ sheet thành viên."
+            }</span>
+            <small>Web chỉ lưu ngày và tháng sinh, không lưu năm sinh.</small>
+          </div>
+          <div class="bd-admin-actions">
+            <a class="btn btn-sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener noreferrer">Mở sheet ↗</a>
+            <button type="button" class="btn btn-sm btn-primary" id="bd-import-btn">Cập nhật từ Sheet</button>
+          </div>
+        </div>`
+      : "";
+
+    const section = (title, items, empty, opts) => `
+      <section class="bd-section">
+        <h3 class="bd-h">${esc(title)} <span class="bd-count">${items.length}</span></h3>
+        ${items.length ? `<ul class="bd-list">${items.map((e) => row(e, esc, opts)).join("")}</ul>` : `<p class="bd-empty">${esc(empty)}</p>`}
+      </section>`;
+
+    if (!list.length) {
+      return `<div class="bd-panel">${adminBar}<p class="bd-empty">${isAdmin ? "" : "Admin chưa cập nhật danh sách sinh nhật."}</p></div>`;
+    }
+
+    return `
+      <div class="bd-panel">
+        ${adminBar}
+        ${today.length ? `<div class="bd-today-banner">🎉 Hôm nay sinh nhật <b>${today.map((e) => esc(e.name)).join(", ")}</b>. Nhớ chúc mừng nhé!</div>` : ""}
+        <div class="bd-cols">
+          ${section("7 ngày tới", [...today, ...week], "Không có ai trong 7 ngày tới.")}
+          ${section("Trong tháng tới", month, "Không có ai từ ngày thứ 8 đến ngày thứ 30.")}
+        </div>
+        <section class="bd-section">
+          <h3 class="bd-h">Cả năm theo tháng</h3>
+          <div class="bd-months">
+            ${byMonth
+              .map(
+                (m) => `
+              <div class="bd-month ${m.month === t.m ? "is-current" : ""}">
+                <div class="bd-month-h">${esc(m.label)} <span class="bd-count">${m.items.length}</span></div>
+                ${
+                  m.items.length
+                    ? `<ul class="bd-list bd-list-tight">${m.items.map((e) => row(e, esc, { hideWhen: true })).join("")}</ul>`
+                    : `<p class="bd-empty">Chưa có</p>`
+                }
+              </div>`
+              )
+              .join("")}
+          </div>
+        </section>
+      </div>`;
+  }
+
+  function bindPanel(ctx, rerender) {
+    const btn = document.getElementById("bd-import-btn");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Đang đọc sheet…";
+      try {
+        const res = await importFromSheet(ctx);
+        ctx.showToast(
+          `Đã cập nhật ${res.count} ngày sinh từ sheet` + (res.missing ? ` · ${res.missing} người chưa điền ngày sinh` : "") + "."
+        );
+      } catch (err) {
+        ctx.showToast((err && err.message) || "Chưa cập nhật được sinh nhật.");
+      } finally {
+        if (typeof rerender === "function") rerender();
+      }
+    });
+  }
+
+  window.GDG_BIRTHDAYS = {
+    parseDob,
+    daysUntil,
+    upcoming,
+    todayPersonIds,
+    buildList,
+    importFromSheet,
+    maybeRemind,
+    stripHtml,
+    panelHtml,
+    bindPanel,
+    whenLabel,
+    _todayVN: todayVN,
+  };
+})();

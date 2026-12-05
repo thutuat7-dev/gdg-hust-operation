@@ -1308,6 +1308,10 @@
 
     function drawOnlineHeadNameTag(cx, topHatY, labelText, accentHex, isMe, personId, tick) {
       drawCamFace(personId, cx, topHatY);
+      // Birthday today: a cake in front of the name (same list as the #people "Sinh nhật" tab).
+      if (window.GDG_BIRTHDAYS && personId && window.GDG_BIRTHDAYS.todayPersonIds(state).has(personId)) {
+        labelText = "🎂 " + labelText;
+      }
       g.save();
       g.font = "800 9.5px 'Google Sans', sans-serif";
       const speaking = isPersonSpeakingMic(personId);

@@ -4933,6 +4933,7 @@
     const myNoteText = (state.personalNotes && state.personalNotes[me.id]) || "";
 
     appEl.innerHTML = `
+      ${window.GDG_BIRTHDAYS ? window.GDG_BIRTHDAYS.stripHtml(state, esc, me.role === "admin") : ""}
       <div class="wf-page-head">
         <div class="wf-head-left">
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:32px;width:auto;" />
@@ -5492,6 +5493,9 @@
       <div class="folder-tab-strip">
         <button type="button" class="diecut-tab tab-c-blue js-ppl-tab ${filters.peopleTab === "operation" ? "is-active" : ""}" data-tab="operation">Thẻ ID Ban Operation (${state.people.length})</button>
         <button type="button" class="diecut-tab tab-c-green js-ppl-tab ${filters.peopleTab === "all" ? "is-active" : ""}" data-tab="all">Danh bạ toàn CLB (${state.clubRoster.length})</button>
+        <button type="button" class="diecut-tab tab-c-yellow js-ppl-tab ${filters.peopleTab === "birthdays" ? "is-active" : ""}" data-tab="birthdays">🎂 Sinh nhật${
+          window.GDG_BIRTHDAYS && window.GDG_BIRTHDAYS.upcoming(state, 7).length ? ` (${window.GDG_BIRTHDAYS.upcoming(state, 7).length} sắp tới)` : ""
+        }</button>
       </div>
 
       <div class="dossier-clean-body">
@@ -5503,7 +5507,7 @@
               <button id="people-clear-btn" type="button" class="search-clear ${filters.peopleQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
             </div>
 
-            <div class="segmented">
+            <div class="segmented ${filters.peopleTab === "birthdays" ? "hidden" : ""}">
               ${(filters.peopleTab === "operation" ? ["all", "Inno", "Event", "HR", "PR", "Chung"] : ["all", "Operation", "Developer", "Marcom", "Inno"])
                 .map(
                   (t) =>
@@ -5552,6 +5556,13 @@
     function updatePeopleResults() {
       const q = normText(filters.peopleQuery.trim());
       const resultsEl = document.getElementById("people-results");
+
+      if (filters.peopleTab === "birthdays" && window.GDG_BIRTHDAYS) {
+        const bctx = { state, me, esc, saveState, showToast };
+        resultsEl.innerHTML = window.GDG_BIRTHDAYS.panelHtml(bctx, filters.peopleQuery);
+        window.GDG_BIRTHDAYS.bindPanel(bctx, () => renderPeoplePage(me));
+        return;
+      }
 
       if (filters.peopleTab === "operation") {
         let list = state.people;
@@ -7123,7 +7134,10 @@
     else if (parsed.route === "switch") renderAccountSwitcherPage(me);
     else if (parsed.route === "event") SHEETS.renderEventWorkspace(buildSheetContext(me), parsed.eventId, parsed.eventTab);
     else if (parsed.route === "events") renderEventsPage(me);
-    else if (parsed.route === "people") renderPeoplePage(me);
+    else if (parsed.route === "people") {
+      if (parsed.sub === "birthdays") filters.peopleTab = "birthdays";
+      renderPeoplePage(me);
+    }
     else if (parsed.route === "fund") window.GDG_FUND_ADMIN.render({
       state, me, esc, formatDate: formatDateVN, badgeClass, mount: document.getElementById("app"),
     });
@@ -7131,6 +7145,9 @@
       state, me, esc, mount: document.getElementById("app"), showToast,
     });
     else renderTaskOrDeptPage(me, parsed.route);
+
+    // Birthday reminder: at most once a day per browser, as soon as the birthday list has synced.
+    if (window.GDG_BIRTHDAYS) window.GDG_BIRTHDAYS.maybeRemind({ state, me, showToast });
 
     // Auto-open Step-by-Step Onboarding Guide on the very first login of each account!
     const guideSeenKey = `gdg_guide_seen_v34_${me.id}`;

@@ -13,6 +13,7 @@
     "deploy": "npx -y firebase-tools@latest deploy --only hosting:gdg-hust --project gdg-hust-operation",
     "deploy:all": "npx -y firebase-tools@latest deploy --only hosting --project gdg-hust-operation --non-interactive",
     "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules --project gdg-hust-operation",
-    "fb": "npx -y firebase-tools@latest"
+    "fb": "npx -y firebase-tools@latest",
+    "test:birthdays": "node --test tests/birthdays.test.mjs"
   }
 }
