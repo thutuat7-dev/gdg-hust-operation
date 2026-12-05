@@ -1,9 +1,9 @@
 // ============================================================================
 // GDG-HUST · Birthday KeepTrack
-// - Admin or HR imports birthdays from the club member sheet (Google Sheets, read-only
-//   OAuth, same flow as the fund page). Only name, ban, mảng, gen, email and the
-//   DAY + MONTH are kept (never the birth year), in state.adminLinks.birthdays,
-//   which syncs to everyone through the `meta` slice.
+// - Admin or HR imports birthdays from the club member sheet: straight from its CSV
+//   export when the sheet is shared by link, else with read-only Google Sheets OAuth.
+//   Only name, ban, mảng, gen, email and the DAY + MONTH are kept (never the birth
+//   year), in state.adminLinks.birthdays, which syncs to everyone (`meta` slice).
 // - Everyone gets one reminder a day when someone's birthday is today or within
 //   REMIND_DAYS; the green HR board (#HR/keeptrack) has a "Sinh nhật sắp tới" card;
 //   the Office shows a cake next to the name of whoever has a birthday today.
@@ -153,20 +153,82 @@
     return m ? m[1] : "";
   }
 
-  async function readSheet(url) {
+  function gidOf(url) {
+    const m = String(url || "").match(/[#&?]gid=(\d+)/);
+    return m ? m[1] : "0";
+  }
+
+  // RFC 4180 CSV -> rows (quoted fields, "" escapes, newlines inside quotes).
+  function parseCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = "";
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else quoted = false;
+        } else field += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else field += ch;
+    }
+    if (field || row.length) {
+      row.push(field);
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  // 1) Sheet shared "anyone with the link": read its CSV export directly, no Google popup.
+  async function readSheetPublic(id, gid) {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const text = await res.text();
+    if (/^\s*</.test(text)) return null; // got a Google sign-in page: the sheet is not shared by link
+    return parseCsv(text);
+  }
+
+  // 2) Private sheet: read-only Google Sheets permission for the signed-in Google account.
+  async function readSheetWithGoogle(id) {
     const fb = window.firebase;
     const auth = fb && fb.auth ? fb.auth() : null;
     const user = auth && auth.currentUser;
-    if (!user) throw new Error("Đăng nhập web bằng tài khoản Google để đọc sheet thành viên.");
+    if (!user) throw new Error("Sheet đang khóa link. Đăng nhập web bằng tài khoản Google có quyền xem sheet rồi bấm lại.");
+    const viaGoogle = (user.providerData || []).some((p) => p && p.providerId === "google.com");
+    if (!viaGoogle) {
+      throw new Error(
+        "Sheet đang khóa link và bạn đăng nhập web bằng email/mật khẩu. Cách nhanh nhất: trong sheet bấm Chia sẻ → Bất kỳ ai có đường liên kết → Người xem, rồi bấm Cập nhật lại."
+      );
+    }
     if (!sheetSession || sheetSession.uid !== user.uid) {
       const provider = new fb.auth.GoogleAuthProvider();
       provider.addScope("https://www.googleapis.com/auth/spreadsheets.readonly");
-      const result = await user.reauthenticateWithPopup(provider);
+      let result;
+      try {
+        result = await user.reauthenticateWithPopup(provider);
+      } catch (err) {
+        const code = String((err && err.code) || "");
+        if (code.includes("popup-blocked")) throw new Error("Trình duyệt chặn cửa sổ Google. Bấm biểu tượng chặn pop-up trên thanh địa chỉ → Luôn cho phép, rồi bấm lại.");
+        if (code.includes("popup-closed") || code.includes("cancelled")) throw new Error("Cửa sổ Google đã đóng trước khi cấp quyền. Bấm lại và chọn Cho phép.");
+        if (code.includes("user-mismatch")) throw new Error("Hãy chọn đúng tài khoản Google bạn đang dùng để đăng nhập web.");
+        throw new Error("Google chưa cấp quyền: " + ((err && err.message) || code));
+      }
       if (!result.credential || !result.credential.accessToken) throw new Error("Google chưa cấp quyền đọc sheet.");
       sheetSession = { uid: user.uid, token: result.credential.accessToken };
     }
-    const id = sheetIdOf(url);
-    if (!id) throw new Error("Link sheet không đúng dạng docs.google.com/spreadsheets/d/…");
     const res = await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(SHEET_RANGE)}?valueRenderOption=FORMATTED_VALUE`,
       { headers: { Authorization: `Bearer ${sheetSession.token}` }, cache: "no-store" }
@@ -175,10 +237,29 @@
       sheetSession = null;
       throw new Error("Phiên đọc sheet đã hết hạn. Bấm Cập nhật lại.");
     }
-    if (res.status === 403) throw new Error("Google từ chối: tài khoản này chưa có quyền xem sheet thành viên.");
+    if (res.status === 403) {
+      const body = await res.text().catch(() => "");
+      sheetSession = null;
+      if (/insufficient|scope/i.test(body)) {
+        throw new Error("Lúc cấp quyền chưa tích ô \"Xem bảng tính Google Trang tính\". Bấm lại và tích ô đó trước khi Tiếp tục.");
+      }
+      throw new Error("Tài khoản Google này chưa được chia sẻ sheet thành viên.");
+    }
     if (!res.ok) throw new Error("Chưa đọc được sheet thành viên.");
     const json = await res.json();
     return json.values || [];
+  }
+
+  async function readSheet(url) {
+    const id = sheetIdOf(url);
+    if (!id) throw new Error("Link sheet không đúng dạng docs.google.com/spreadsheets/d/…");
+    let rows = null;
+    try {
+      rows = await readSheetPublic(id, gidOf(url));
+    } catch (_e) {
+      rows = null; // network/CORS: fall back to the Google permission flow
+    }
+    return rows || readSheetWithGoogle(id);
   }
 
   // Header names in the member sheet -> field.
@@ -438,6 +519,7 @@
 
   window.GDG_BIRTHDAYS = {
     parseDob,
+    parseCsv,
     daysUntil,
     upcoming,
     todayPersonIds,

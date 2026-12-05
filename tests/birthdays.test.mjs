@@ -55,3 +55,10 @@ test("imports names and day/month from sheet rows, never the year", () => {
 test("refuses a sheet without the name or birthday columns", () => {
   assert.throws(() => B.buildList([["STT", "Họ và tên"], ["1", "A"]], []), /Ngày sinh/);
 });
+
+test("reads the sheet's CSV export, including quoted cells with commas and newlines", () => {
+  const rows = B.parseCsv('STT,Họ và tên,Ngày sinh\r\n1,"Nguyễn, Văn ""Thử""",26/06/2006\n2,"Dòng\nhai",\n');
+  assert.equal(rows.length, 3);
+  assert.deepEqual([...rows[1]], ["1", 'Nguyễn, Văn "Thử"', "26/06/2006"]);
+  assert.deepEqual([...rows[2]], ["2", "Dòng\nhai", ""]);
+});
