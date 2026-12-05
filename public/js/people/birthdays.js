@@ -299,13 +299,13 @@
   }
 
   // ---------- Views ----------
-  // Same colours as the "Cơ cấu thành viên theo Ban" bar on the HR board.
+  // Same colour family as the "Cơ cấu thành viên theo Ban" bar on the HR board (Inno darkened for text contrast).
   function banColor(ban) {
     const b = norm(ban);
     if (b.includes("op")) return "#34A853";
     if (b.includes("dev")) return "#4285F4";
     if (b.includes("mar")) return "#EA4335";
-    if (b.includes("inno") || b.includes("bdh")) return "#F5B400";
+    if (b.includes("inno") || b.includes("bdh")) return "#B27E00"; // Inno yellow, darkened so the date reads on white
     return "#5F6368";
   }
 
