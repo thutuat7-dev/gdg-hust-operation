@@ -4601,11 +4601,25 @@
                 })
                 .join("")}
             </div>
+
+            <div id="hr-bday-slot" class="hr-bday-slot"></div>
           </div>
         </section>
 
         <div id="hr-tab-body" class="dossier-clean-body"></div>
       `;
+
+      // Birthday KeepTrack card inside the green HR board (redraws itself only).
+      if (window.GDG_BIRTHDAYS) {
+        const bctx = { state, me, esc, saveState, showToast };
+        const drawBday = () => {
+          const slot = document.getElementById("hr-bday-slot");
+          if (!slot) return;
+          slot.innerHTML = window.GDG_BIRTHDAYS.hrCardHtml(bctx);
+          window.GDG_BIRTHDAYS.bindHrCard(bctx, drawBday);
+        };
+        drawBday();
+      }
 
       SHEETS.renderHrKeepTrackPanel(ctx, document.getElementById("hr-tab-body"));
       bindActionButtons(me);
@@ -4933,7 +4947,7 @@
     const myNoteText = (state.personalNotes && state.personalNotes[me.id]) || "";
 
     appEl.innerHTML = `
-      ${window.GDG_BIRTHDAYS ? window.GDG_BIRTHDAYS.stripHtml(state, esc, me.role === "admin") : ""}
+      ${window.GDG_BIRTHDAYS ? window.GDG_BIRTHDAYS.stripHtml(state, esc, true) : ""}
       <div class="wf-page-head">
         <div class="wf-head-left">
           <img src="assets/club/computer.png" alt="" class="px-art" style="height:32px;width:auto;" />
@@ -5493,9 +5507,6 @@
       <div class="folder-tab-strip">
         <button type="button" class="diecut-tab tab-c-blue js-ppl-tab ${filters.peopleTab === "operation" ? "is-active" : ""}" data-tab="operation">Thẻ ID Ban Operation (${state.people.length})</button>
         <button type="button" class="diecut-tab tab-c-green js-ppl-tab ${filters.peopleTab === "all" ? "is-active" : ""}" data-tab="all">Danh bạ toàn CLB (${state.clubRoster.length})</button>
-        <button type="button" class="diecut-tab tab-c-yellow js-ppl-tab ${filters.peopleTab === "birthdays" ? "is-active" : ""}" data-tab="birthdays">🎂 Sinh nhật${
-          window.GDG_BIRTHDAYS && window.GDG_BIRTHDAYS.upcoming(state, 7).length ? ` (${window.GDG_BIRTHDAYS.upcoming(state, 7).length} sắp tới)` : ""
-        }</button>
       </div>
 
       <div class="dossier-clean-body">
@@ -5507,7 +5518,7 @@
               <button id="people-clear-btn" type="button" class="search-clear ${filters.peopleQuery ? "" : "hidden"}" aria-label="Xóa">${ICONS.close}</button>
             </div>
 
-            <div class="segmented ${filters.peopleTab === "birthdays" ? "hidden" : ""}">
+            <div class="segmented">
               ${(filters.peopleTab === "operation" ? ["all", "Inno", "Event", "HR", "PR", "Chung"] : ["all", "Operation", "Developer", "Marcom", "Inno"])
                 .map(
                   (t) =>
@@ -5556,13 +5567,6 @@
     function updatePeopleResults() {
       const q = normText(filters.peopleQuery.trim());
       const resultsEl = document.getElementById("people-results");
-
-      if (filters.peopleTab === "birthdays" && window.GDG_BIRTHDAYS) {
-        const bctx = { state, me, esc, saveState, showToast };
-        resultsEl.innerHTML = window.GDG_BIRTHDAYS.panelHtml(bctx, filters.peopleQuery);
-        window.GDG_BIRTHDAYS.bindPanel(bctx, () => renderPeoplePage(me));
-        return;
-      }
 
       if (filters.peopleTab === "operation") {
         let list = state.people;
@@ -7134,10 +7138,7 @@
     else if (parsed.route === "switch") renderAccountSwitcherPage(me);
     else if (parsed.route === "event") SHEETS.renderEventWorkspace(buildSheetContext(me), parsed.eventId, parsed.eventTab);
     else if (parsed.route === "events") renderEventsPage(me);
-    else if (parsed.route === "people") {
-      if (parsed.sub === "birthdays") filters.peopleTab = "birthdays";
-      renderPeoplePage(me);
-    }
+    else if (parsed.route === "people") renderPeoplePage(me);
     else if (parsed.route === "fund") window.GDG_FUND_ADMIN.render({
       state, me, esc, formatDate: formatDateVN, badgeClass, mount: document.getElementById("app"),
     });

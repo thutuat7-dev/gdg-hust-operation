@@ -1,18 +1,18 @@
 // ============================================================================
 // GDG-HUST · Birthday KeepTrack
-// - Admin imports birthdays from the club member sheet (Google Sheets, read-only
+// - Admin or HR imports birthdays from the club member sheet (Google Sheets, read-only
 //   OAuth, same flow as the fund page). Only name, ban, mảng, gen, email and the
 //   DAY + MONTH are kept (never the birth year), in state.adminLinks.birthdays,
 //   which syncs to everyone through the `meta` slice.
 // - Everyone gets one reminder a day when someone's birthday is today or within
-//   REMIND_DAYS; the #people page has a full "Sinh nhật" tab; the Office shows a
-//   cake next to the name of whoever has a birthday today.
+//   REMIND_DAYS; the green HR board (#HR/keeptrack) has a "Sinh nhật sắp tới" card;
+//   the Office shows a cake next to the name of whoever has a birthday today.
 // ============================================================================
 (function () {
   "use strict";
 
   const DEFAULT_SHEET_URL =
-    "https://docs.google.com/spreadsheets/d/16MXRHazrwdQhdnNF4Eor9tRsXUqoQA7Xe5-8EHTTfN0/edit";
+    "https://docs.google.com/spreadsheets/d/10V-2wQki-r4ua-mYcUYM5w3rbJo0_VKn03XaswcANT4/edit";
   const SHEET_RANGE = "Main!A1:Z1000";
   const REMIND_DAYS = 3; // daily toast covers today .. today+3
   const NOTICE_KEY = "gdg-birthday-notice-day";
@@ -142,7 +142,12 @@
     return getList(state).find((e) => (em && norm(e.email) === em) || (nm && norm(e.name) === nm)) || null;
   }
 
-  // ---------- Import from the member sheet (admin) ----------
+  // Admins and HR keep the birthday list up to date.
+  function canManage(me) {
+    return Boolean(me && (me.role === "admin" || me.team === "HR"));
+  }
+
+  // ---------- Import from the member sheet (admin / HR) ----------
   function sheetIdOf(url) {
     const m = String(url || "").match(/\/spreadsheets\/d\/([A-Za-z0-9_-]+)/);
     return m ? m[1] : "";
@@ -236,7 +241,7 @@
 
   async function importFromSheet(ctx) {
     const { state, me, saveState } = ctx;
-    if (!me || me.role !== "admin") throw new Error("Chỉ admin cập nhật được danh sách sinh nhật.");
+    if (!canManage(me)) throw new Error("Chỉ admin hoặc thành viên HR cập nhật được danh sách sinh nhật.");
     state.adminLinks = state.adminLinks || {};
     const url = state.adminLinks.birthdaySheetUrl || DEFAULT_SHEET_URL;
     const rows = await readSheet(url);
@@ -279,7 +284,7 @@
             (later.length > 4 ? ` và ${later.length - 4} người nữa` : "")
         );
       }
-      msg = `🎂 ${parts.join(" · ")}. Xem ở Thành viên → Sinh nhật.`;
+      msg = `🎂 ${parts.join(" · ")}. Xem ở HR → KeepTrack.`;
     }
     if (!msg) return;
     try {
@@ -294,19 +299,22 @@
   }
 
   // ---------- Views ----------
-  function row(e, esc, opts) {
-    const when = e.inDays != null ? whenLabel(e.inDays) : "";
-    const meta = [e.ban, e.mang, e.gen ? `Gen ${String(e.gen).replace(/^gen\s*/i, "")}` : ""].filter(Boolean).join(" · ");
-    return `
-      <li class="bd-row ${e.inDays === 0 ? "is-today" : ""}">
-        <span class="bd-date"><b>${pad(e.day)}</b><small>/${pad(e.month)}</small></span>
-        <span class="bd-who"><strong>${esc(e.name)}</strong>${meta ? `<small>${esc(meta)}</small>` : ""}</span>
-        ${opts && opts.hideWhen ? "" : `<span class="bd-when">${esc(when)}</span>`}
-      </li>`;
+  // Same colours as the "Cơ cấu thành viên theo Ban" bar on the HR board.
+  function banColor(ban) {
+    const b = norm(ban);
+    if (b.includes("op")) return "#34A853";
+    if (b.includes("dev")) return "#4285F4";
+    if (b.includes("mar")) return "#EA4335";
+    if (b.includes("inno") || b.includes("bdh")) return "#F5B400";
+    return "#5F6368";
   }
 
-  // Compact strip for any page (e.g. Việc của tôi): next birthdays within 7 days.
-  function stripHtml(state, esc, isAdmin) {
+  function metaLine(e) {
+    return [e.ban, e.mang, e.gen ? `Gen ${String(e.gen).replace(/^gen\s*/i, "")}` : ""].filter(Boolean).join(" · ");
+  }
+
+  // Compact strip for Việc của tôi: next birthdays within 7 days.
+  function stripHtml(state, esc, canOpenHr) {
     const soon = upcoming(state, 7);
     if (!soon.length) return "";
     return `
@@ -316,94 +324,101 @@
           .slice(0, 5)
           .map((e) => `<b>${esc(shortName(e.name))}</b> ${esc(e.inDays === 0 ? "hôm nay" : whenLabel(e.inDays).toLowerCase())}`)
           .join(" · ")}${soon.length > 5 ? ` · +${soon.length - 5}` : ""}</span>
-        ${isAdmin ? `<a class="bd-strip-link" href="#people/birthdays">Xem</a>` : ""}
+        ${canOpenHr ? `<a class="bd-strip-link" href="#HR/keeptrack">Xem</a>` : ""}
       </aside>`;
   }
 
-  // Full tab on #people.
-  function panelHtml(ctx, query) {
+  let yearOpen = false;
+
+  // Card inside the green HR board (.hr-mosaic-strip), built from the same pieces as its other cards.
+  function hrCardHtml(ctx) {
     const { state, me, esc } = ctx;
-    const isAdmin = Boolean(me && me.role === "admin");
     const list = getList(state);
     const meta = getMeta(state);
-    const q = norm(query || "");
-    const matches = (e) => !q || norm([e.name, e.ban, e.mang, `gen ${e.gen}`, `${pad(e.day)}/${pad(e.month)}`].join(" ")).includes(q);
+    const manage = canManage(me);
     const t = todayVN();
-    const withDays = list.map((e) => ({ ...e, inDays: daysUntil(e, t) })).filter(matches);
-    const today = withDays.filter((e) => e.inDays === 0);
-    const week = withDays.filter((e) => e.inDays > 0 && e.inDays <= 7).sort((a, b) => a.inDays - b.inDays);
-    const month = withDays.filter((e) => e.inDays > 7 && e.inDays <= 30).sort((a, b) => a.inDays - b.inDays);
-    const byMonth = MONTHS.map((label, i) => ({
-      label,
-      month: i + 1,
-      items: withDays.filter((e) => e.month === i + 1).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name, "vi")),
-    }));
+    const soon = upcoming(state, 30);
+    const todayCount = soon.filter((e) => e.inDays === 0).length;
+    const weekCount = soon.filter((e) => e.inDays <= 7).length;
     const updated = meta.updatedAt
-      ? new Date(meta.updatedAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" })
+      ? new Date(meta.updatedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
       : "";
     const sheetUrl = (state.adminLinks && state.adminLinks.birthdaySheetUrl) || DEFAULT_SHEET_URL;
 
-    const adminBar = isAdmin
-      ? `
-        <div class="bd-admin">
-          <div class="bd-admin-text">
-            <span>${
-              list.length
-                ? `<b>${list.length}</b> người có ngày sinh${meta.missing ? ` · <b>${meta.missing}</b> người trong sheet chưa điền` : ""}${
-                    updated ? ` · cập nhật ${esc(updated)}${meta.updatedBy ? ` bởi ${esc(meta.updatedBy)}` : ""}` : ""
-                  }`
-                : "Chưa có dữ liệu. Bấm Cập nhật để đọc ngày sinh từ sheet thành viên."
-            }</span>
-            <small>Web chỉ lưu ngày và tháng sinh, không lưu năm sinh.</small>
+    const pill = (e) => {
+      const color = banColor(e.ban);
+      return `
+        <div class="hr-meter-pill hr-bday-pill ${e.inDays === 0 ? "is-today" : ""}" title="${esc(e.name)}">
+          <div class="meter-pct hr-bday-date" style="color:${color};">${pad(e.day)}<small>/${pad(e.month)}</small></div>
+          <div style="min-width:0;">
+            <div class="meter-title">${e.inDays === 0 ? "🎂 " : ""}${esc(e.name)}</div>
+            <div class="meter-sub">${esc(whenLabel(e.inDays))}${metaLine(e) ? ` · ${esc(metaLine(e))}` : ""}</div>
           </div>
-          <div class="bd-admin-actions">
-            <a class="btn btn-sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener noreferrer">Mở sheet ↗</a>
-            <button type="button" class="btn btn-sm btn-primary" id="bd-import-btn">Cập nhật từ Sheet</button>
-          </div>
-        </div>`
-      : "";
+        </div>`;
+    };
 
-    const section = (title, items, empty, opts) => `
-      <section class="bd-section">
-        <h3 class="bd-h">${esc(title)} <span class="bd-count">${items.length}</span></h3>
-        ${items.length ? `<ul class="bd-list">${items.map((e) => row(e, esc, opts)).join("")}</ul>` : `<p class="bd-empty">${esc(empty)}</p>`}
-      </section>`;
-
-    if (!list.length) {
-      return `<div class="bd-panel">${adminBar}<p class="bd-empty">${isAdmin ? "" : "Admin chưa cập nhật danh sách sinh nhật."}</p></div>`;
-    }
+    const months = MONTHS.map((label, i) => {
+      const items = list.filter((e) => e.month === i + 1).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name, "vi"));
+      return `
+        <div class="hr-bday-month ${i + 1 === t.m ? "is-current" : ""}">
+          <div class="mosaic-card-label">${esc(label)} · ${items.length}</div>
+          ${
+            items.length
+              ? `<ul>${items
+                  .map(
+                    (e) =>
+                      `<li><span class="hr-bday-dot" style="background:${banColor(e.ban)};"></span><b>${pad(e.day)}</b> ${esc(e.name)}</li>`
+                  )
+                  .join("")}</ul>`
+              : `<div class="meter-sub">Chưa có</div>`
+          }
+        </div>`;
+    }).join("");
 
     return `
-      <div class="bd-panel">
-        ${adminBar}
-        ${today.length ? `<div class="bd-today-banner">🎉 Hôm nay sinh nhật <b>${today.map((e) => esc(e.name)).join(", ")}</b>. Nhớ chúc mừng nhé!</div>` : ""}
-        <div class="bd-cols">
-          ${section("7 ngày tới", [...today, ...week], "Không có ai trong 7 ngày tới.")}
-          ${section("Trong tháng tới", month, "Không có ai từ ngày thứ 8 đến ngày thứ 30.")}
-        </div>
-        <section class="bd-section">
-          <h3 class="bd-h">Cả năm theo tháng</h3>
-          <div class="bd-months">
-            ${byMonth
-              .map(
-                (m) => `
-              <div class="bd-month ${m.month === t.m ? "is-current" : ""}">
-                <div class="bd-month-h">${esc(m.label)} <span class="bd-count">${m.items.length}</span></div>
-                ${
-                  m.items.length
-                    ? `<ul class="bd-list bd-list-tight">${m.items.map((e) => row(e, esc, { hideWhen: true })).join("")}</ul>`
-                    : `<p class="bd-empty">Chưa có</p>`
-                }
-              </div>`
-              )
-              .join("")}
+      <div class="hr-ban-bars hr-bday-card">
+        <div class="hr-bday-head">
+          <div class="mosaic-card-label">
+            Sinh nhật sắp tới · 30 ngày${list.length ? ` · <strong>${todayCount}</strong> hôm nay · <strong>${weekCount}</strong> trong 7 ngày` : ""}
           </div>
-        </section>
+          <div class="hr-bday-actions">
+            ${list.length ? `<button type="button" class="btn btn-sm" id="hr-bday-year" aria-expanded="${yearOpen}">${yearOpen ? "Thu gọn" : "Cả năm"}</button>` : ""}
+            ${manage ? `<a class="btn btn-sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener noreferrer">Mở sheet ↗</a>` : ""}
+            ${manage ? `<button type="button" class="btn btn-green btn-sm" id="hr-bday-import">Cập nhật từ Sheet</button>` : ""}
+          </div>
+        </div>
+        ${
+          !list.length
+            ? `<div class="meter-sub">${manage ? "Chưa có dữ liệu. Bấm Cập nhật từ Sheet để đọc ngày sinh từ sheet thành viên." : "HR chưa cập nhật danh sách sinh nhật."}</div>`
+            : soon.length
+            ? `<div class="hr-bday-row">${soon.slice(0, 8).map(pill).join("")}</div>${
+                soon.length > 8 ? `<div class="meter-sub">và ${soon.length - 8} người nữa trong 30 ngày tới · bấm Cả năm để xem hết</div>` : ""
+              }`
+            : `<div class="meter-sub">Không có ai sinh nhật trong 30 ngày tới.</div>`
+        }
+        ${
+          list.length
+            ? `<div class="ban-legend-row hr-bday-foot">
+                 <span><strong>${list.length}</strong> người có ngày sinh</span>
+                 ${meta.missing ? `<span><strong>${meta.missing}</strong> chưa điền trong sheet</span>` : ""}
+                 ${updated ? `<span>Cập nhật ${esc(updated)}${meta.updatedBy ? ` · ${esc(meta.updatedBy)}` : ""}</span>` : ""}
+                 <span>Chỉ lưu ngày/tháng, không lưu năm sinh</span>
+               </div>`
+            : ""
+        }
+        ${list.length && yearOpen ? `<div class="hr-bday-months">${months}</div>` : ""}
       </div>`;
   }
 
-  function bindPanel(ctx, rerender) {
-    const btn = document.getElementById("bd-import-btn");
+  function bindHrCard(ctx, rerender) {
+    const year = document.getElementById("hr-bday-year");
+    if (year) {
+      year.addEventListener("click", () => {
+        yearOpen = !yearOpen;
+        if (typeof rerender === "function") rerender();
+      });
+    }
+    const btn = document.getElementById("hr-bday-import");
     if (!btn) return;
     btn.addEventListener("click", async () => {
       btn.disabled = true;
@@ -430,8 +445,9 @@
     importFromSheet,
     maybeRemind,
     stripHtml,
-    panelHtml,
-    bindPanel,
+    hrCardHtml,
+    bindHrCard,
+    canManage,
     whenLabel,
     _todayVN: todayVN,
   };

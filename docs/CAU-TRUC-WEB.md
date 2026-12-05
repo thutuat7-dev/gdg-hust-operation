@@ -80,7 +80,7 @@ gdg-hust-operation/
 │   │   ├── office-pinboard.css     Văn phòng ảo, bảng ghim, Hộp thư Web, thanh dưới (~4.900 dòng)
 │   │   ├── meeting.css             Họp: nút mic/cam/chiếu, xem màn hình, bảng 📶   (~500 dòng)
 │   │   ├── workflow-night.css      Trang Việc của tôi, chế độ tắt điện              (~2.800 dòng)
-│   │   └── birthdays.css           Tab Sinh nhật và dải nhắc sinh nhật
+│   │   └── birthdays.css           Thẻ Sinh nhật trong bảng HR và dải nhắc sinh nhật
 │   ├── js/
 │   │   ├── app.js                  Bộ điều khiển chính: router, đăng nhập, các trang, Hộp thư (~7.600 dòng)
 │   │   ├── core/
@@ -105,7 +105,7 @@ gdg-hust-operation/
 │   │   ├── admin/
 │   │   │   └── fund-admin.js       Trang Quỹ CLB: đọc số dư từ sổ quỹ Google Sheets (chỉ admin)
 │   │   ├── people/
-│   │   │   └── birthdays.js        Sinh nhật thành viên: nhập từ sheet, nhắc hằng ngày, tab Sinh nhật, bánh 🎂 ở Office
+│   │   │   └── birthdays.js        Sinh nhật thành viên: nhập từ sheet, nhắc hằng ngày, thẻ trong bảng HR, bánh 🎂 ở Office
 │   │   └── ui/
 │   │       └── illustrations.js    Icon SVG và minh họa pixel dùng khắp web
 │   ├── assets/
@@ -256,11 +256,11 @@ Mọi đọc ghi lên cloud đều đi qua file này. Mở ra `window.GDG_CLOUD`
 
 ### 5.7 `js/people/birthdays.js`: sinh nhật thành viên
 
-- Admin vào **Thành viên → 🎂 Sinh nhật**, bấm **Cập nhật từ Sheet**. Web xin quyền Google Sheets chỉ đọc (giống trang Quỹ) và đọc sheet "[GDG-HUST] Danh sách thành viên", tab `Main`, theo tên cột "Họ và tên" và "Ngày sinh". Đọc được cả hai kiểu ngày `26/06/2006` và `2008-12-19`.
+- Nằm trong **bảng xanh thống kê của HR** (`#HR/keeptrack`), thẻ "Sinh nhật sắp tới" dưới cơ cấu Ban và các thanh tiến độ. Admin hoặc thành viên HR bấm **Cập nhật từ Sheet**: web xin quyền Google Sheets chỉ đọc (giống trang Quỹ) và đọc sheet thành viên (mặc định `10V-2wQki…`, tab `Main`) theo tên cột "Họ và tên" và "Ngày sinh". Đọc được cả hai kiểu ngày `26/06/2006` và `2008-12-19`. Nút **Cả năm** mở lịch 12 tháng.
 - Chỉ lưu tên, ban, mảng, gen, email và **ngày + tháng sinh** (không lưu năm) vào `state.adminLinks.birthdays` (lát `meta`), nên mọi thành viên đều nhận được.
 - Mỗi trình duyệt nhắc **một lần mỗi ngày** khi có người sinh nhật hôm nay hoặc trong 3 ngày tới. Người có sinh nhật hôm nay nhận lời chúc riêng.
 - Trang Việc của tôi có dải "🎂 sắp sinh nhật" trong 7 ngày tới. Trong Office, tên người có sinh nhật hôm nay có thêm 🎂.
-- Đổi sheet nguồn: đặt `state.adminLinks.birthdaySheetUrl`. Kiểm thử: `npm run test:birthdays`, trang `tests/birthdays-panel.html`.
+- Đổi sheet nguồn: đặt `state.adminLinks.birthdaySheetUrl`. Kiểm thử: `npm run test:birthdays`, trang `tests/birthdays-panel.html` (thẻ trong bảng HR với người giả).
 
 ### 5.8 `js/admin/fund-admin.js` và `js/ui/illustrations.js`
 
@@ -278,7 +278,7 @@ Mọi đọc ghi lên cloud đều đi qua file này. Mở ra `window.GDG_CLOUD`
 | `office-pinboard.css` | Văn phòng ảo, bảng ghim gỗ bần, thanh dưới (nút emoji), Hộp thư Web và khung trả lời hỗ trợ |
 | `meeting.css` | Nút mic/cam/chiếu, cửa sổ xem màn hình, viên "đang họp", bảng 📶, đồng hồ phút Daily |
 | `workflow-night.css` | Trang Việc của tôi, soạn mail theo ngày, chat hôm nay, chế độ tắt điện (giao diện tối) |
-| `birthdays.css` | Tab Sinh nhật trong Thành viên, dải nhắc sinh nhật |
+| `birthdays.css` | Thẻ Sinh nhật trong bảng xanh HR, dải nhắc sinh nhật |
 
 Các file nạp theo thứ tự trên; file sau có thể ghi đè file trước.
 
@@ -307,7 +307,6 @@ Web dùng **đường dẫn sau dấu `#`** để chuyển trang mà không tả
 | `#events/docs` | Kho tài liệu Drive | Mọi người |
 | `#event/<mã>/<tab>` | Hồ sơ một Event, ví dụ `#event/hk1-40/onsite` | Admin; member khi Event đã mở khóa |
 | `#people` | Thành viên, phân quyền | Admin |
-| `#people/birthdays` | Tab Sinh nhật | Admin |
 | `#fund` | Quỹ CLB | Admin |
 | `#switch` | Đổi tài khoản xem thử | Admin |
 

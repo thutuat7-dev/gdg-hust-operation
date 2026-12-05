@@ -3,14 +3,31 @@
 <head>
   <meta charset="utf-8" />
   <base href="../public/" />
-  <title>Birthday panel test (fake members)</title>
+  <title>HR birthday card test (fake members)</title>
   <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/birthdays.css" />
+  <link rel="stylesheet" href="css/sheets.css" />
+  <link rel="stylesheet" href="css/birthdays.css?t=1" />
 </head>
 <body style="padding:24px;max-width:1100px;margin:0 auto;">
-  <!-- Renders the #people "Sinh nhật" tab and the Việc của tôi strip with fake members; nothing is saved. -->
+  <!-- Renders the birthday card inside the green HR board, and the Việc của tôi strip, with fake members; nothing is saved. -->
   <div id="strip"></div>
-  <div id="panel"></div>
+  <section class="dossier-hero dossier-green" style="margin-top:40px;">
+    <div class="dossier-file-tab">HỒ SƠ NHÂN SỰ · KEEPTRACK CLB</div>
+    <h1 class="page-title">Mảng HR · KeepTrack 107 Thành viên</h1>
+    <div class="hr-mosaic-strip">
+      <div class="hr-ban-bars">
+        <div class="mosaic-card-label">Cơ cấu 107 thành viên theo Ban</div>
+        <div class="stacked-google-bar"><span style="width:40%;background:#34A853"></span><span style="width:30%;background:#4285F4"></span><span style="width:20%;background:#EA4335"></span><span style="width:10%;background:#F5B400"></span></div>
+        <div class="ban-legend-row"><span><i style="background:#34A853"></i>Operation: <strong>43</strong></span><span><i style="background:#4285F4"></i>Developer: <strong>32</strong></span></div>
+      </div>
+      <div class="hr-col-meters">
+        <div class="hr-meter-pill"><div class="meter-pct" style="color:#34A853">62%</div><div><div class="meter-title">Điểm danh</div><div class="meter-sub">66/107 hoàn tất</div></div></div>
+        <div class="hr-meter-pill"><div class="meter-pct" style="color:#4285F4">40%</div><div><div class="meter-title">Tương tác</div><div class="meter-sub">43/107 hoàn tất</div></div></div>
+        <div class="hr-meter-pill"><div class="meter-pct" style="color:#F5B400">15%</div><div><div class="meter-title">Đóng quỹ</div><div class="meter-sub">16/107 hoàn tất</div></div></div>
+      </div>
+      <div id="hr-bday-slot" class="hr-bday-slot"></div>
+    </div>
+  </section>
   <div id="toast" class="toast" role="status"></div>
   <script>
     window.__load = (async () => {
@@ -40,7 +57,12 @@
       const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const me = { id: "T-01", name: "Admin Thử", role: "admin" };
       document.getElementById("strip").innerHTML = B.stripHtml(state, esc, true);
-      document.getElementById("panel").innerHTML = B.panelHtml({ state, me, esc }, "");
+      const ctx = { state, me, esc, showToast: () => {}, saveState: () => {} };
+      const draw = () => {
+        document.getElementById("hr-bday-slot").innerHTML = B.hrCardHtml(ctx);
+        B.bindHrCard(ctx, draw);
+      };
+      draw();
       window.__toast = [];
       try { localStorage.removeItem("gdg-birthday-notice-day"); } catch (_e) {}
       B.maybeRemind({ state, me: { id: "T-09", name: "Ai Đó" }, showToast: (m) => window.__toast.push(m) });
