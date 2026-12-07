@@ -6893,6 +6893,7 @@
   function buildSheetContext(me) {
     return {
       state,
+      getState: () => state,
       me,
       esc,
       normText,

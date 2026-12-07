@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" /><base href="../public/" />
+  <title>Masterplan import test</title>
+  <link rel="stylesheet" href="css/base.css" /><link rel="stylesheet" href="css/sheets.css" />
+</head>
+<body style="padding:24px">
+  <!-- Open with ?id=<Google Sheet id>. Reads the real file into a fake event; nothing is saved. -->
+  <main id="app"></main>
+  <dialog id="modal" class="modal"><form id="form" class="modal-form"></form></dialog>
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    window.state = {
+      events: [{ id: "hk1-40", name: "Event thử", date: "2026-12-10" }],
+      eventWorkbooks: { "hk1-40": { masterplanId: new URLSearchParams(location.search).get("id"),
+        timeline: [], budget: [], risks: [], docs: [], checklist: [{ id: "hk1-40-ck-1", title: "Việc cũ", done: false }, { id: "web-1", title: "Chỉ có trên web" }] } },
+      prPartners: [], people: [{ id: "T-1", name: "Nguyễn Văn Đạt", active: true }],
+    };
+    window.toasts = [];
+    const ctx = { esc, getState: () => state, showToast: (m) => toasts.push(m), pushUndo() {}, syncEventWorkbook() {}, saveState() {}, bindActionButtons() {},
+      normText: (s) => String(s || "").toLowerCase(), formatDateVN: String, formatRangeVN: String, badgeClass: () => "", me: { id: "T-0", role: "admin", name: "Admin Thử" },
+      state, renderApp: () => GDG_SHEETS.renderEventWorkspace(ctx, "hk1-40", window.tab || "checklist"),
+      openModal(title, body, submit, mount) {
+        form.innerHTML = `<div class="modal-head"><h2 class="modal-title">${esc(title)}</h2></div><div class="modal-body">${body}</div>
+          <div class="modal-foot"><button class="btn btn-primary">${esc(submit)}</button></div>`;
+        modal.showModal(); mount(form, modal);
+      } };
+    state.tasks = []; state.adminLinks = {};
+    window.ready = (async () => {
+      for (const file of ["core/members", "core/data", "ui/illustrations", "core/hub-features", "sheets/sheets-shared", "core/event-plan", "sheets/masterplan-import", "sheets/sheets-events"]) {
+        await new Promise((ok) => { const el = document.createElement("script"); el.src = `js/${file}.js?t=${Date.now()}`; el.onload = ok; document.head.append(el); });
+      }
+      ctx.renderApp();
+    })();
+  </script>
+</body>
+</html>

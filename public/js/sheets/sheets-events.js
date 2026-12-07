@@ -1176,7 +1176,9 @@
                 <span class="date-tag">${esc(formatRangeVN(ev.date, ev.endDate))}</span>
                 ${ev.lockedForMembers ? `<span class="badge badge-neutral">${ICONS.lock}<span>Đang khóa TV</span></span>` : ""}
                 ${me.role === "admin" && ev.status !== "Hủy" ? `<span class="badge badge-neutral">
-                  ${ev.lockedForMembers ? "Masterplan chờ mở khóa Event" : "Masterplan tự đồng bộ"}
+                  ${wb.masterplanImportedAt
+                    ? `Lấy từ Masterplan lúc ${esc(new Date(wb.masterplanImportedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }))}`
+                    : ev.lockedForMembers ? "Masterplan chờ mở khóa Event" : "Masterplan tự đồng bộ"}
                 </span>` : ""}
               </div>
             </div>
@@ -1194,6 +1196,9 @@
                    </select>`
                 : `<span class="badge ${badgeClass(ev.status)}">${esc(ev.status)}</span>`
             }
+            ${me.role === "admin" && ev.status !== "Hủy" && window.GDG_MASTERPLAN_IMPORT.fileIdFor(ev, wb)
+              ? '<button type="button" id="ev-import-masterplan" class="btn btn-yellow btn-sm" title="Đọc file Google Sheet và cập nhật lên web, có xem trước">Lấy từ Masterplan</button>'
+              : ""}
             ${me.role === "admin" && /^[A-Za-z0-9_-]{20,}$/.test(wb.masterplanId || "")
               ? `<a href="https://docs.google.com/spreadsheets/d/${esc(wb.masterplanId)}/edit" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm">Masterplan ${ICONS.external}</a>`
               : ""}
@@ -1239,6 +1244,9 @@
 
     document.getElementById("ev-confirm-plan")?.addEventListener("click", () => {
       ctx.confirmEventPlan(ev.id);
+    });
+    document.getElementById("ev-import-masterplan")?.addEventListener("click", (e) => {
+      window.GDG_MASTERPLAN_IMPORT.run(ctx, ev.id, e.currentTarget);
     });
     document.getElementById("ev-send-assignments")?.addEventListener("click", () => {
       ctx.sendEventAssignments(ev.id);

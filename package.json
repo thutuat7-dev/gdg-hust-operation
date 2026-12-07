@@ -14,6 +14,7 @@
     "deploy:all": "npx -y firebase-tools@latest deploy --only hosting --project gdg-hust-operation --non-interactive",
     "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules --project gdg-hust-operation",
     "fb": "npx -y firebase-tools@latest",
+    "test:masterplan": "node --test tests/masterplan-import.test.mjs",
     "test:birthdays": "node --test tests/birthdays.test.mjs"
   }
 }
